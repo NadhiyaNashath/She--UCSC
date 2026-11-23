@@ -1,0 +1,147 @@
+{
+  "title": "Share an incident",
+  "description": "Text reports, voice input, and transcript review are being developed. This preview does not collect or submit incidents.",
+  "next": "Your words, your review",
+  "nextDescription": "You will be able to review and edit a transcript before choosing to submit a report.",
+  "stepOf": "Step {{current}} of {{total}}",
+  "headerTitle": "Report an incident",
+  "describe": {
+    "title": "What happened?",
+    "subtitle": "Share what you experienced or saw. You can write in English, සිංහල, தமிழ், or a mix.",
+    "a11yLabel": "Describe the incident",
+    "placeholder": "Describe the incident in your own words",
+    "counter": "{{count}} / {{max}}",
+    "error": "Please write at least {{min}} characters so we can understand what happened.",
+    "voice": "Speak instead",
+    "startOver": "Start over",
+    "transcriptTitle": "Check your transcript",
+    "transcriptBody": "Voice transcripts can contain mistakes. Read and edit the text above before you continue.",
+    "transcriptConfirm": "The transcript looks right",
+    "transcriptNeeded": "Please confirm the transcript to continue."
+  },
+  "voice": {
+    "title": "Voice input",
+    "demoNote": "Demo: no audio is recorded. A sample transcript is used until the speech service is connected.",
+    "idle": "Tap start, then describe what happened.",
+    "recording": "Listening… {{time}}",
+    "transcribing": "Turning your voice into text…",
+    "start": "Start",
+    "stop": "Stop and transcribe",
+    "error": "We couldn't transcribe that. Try again, or type instead.",
+    "retry": "Try again"
+  },
+  "when": {
+    "title": "When and where?",
+    "subtitle": "Approximate is fine, and both are optional.",
+    "whenLabel": "When did it happen?",
+    "options": {
+      "morning": "Morning",
+      "afternoon": "Afternoon",
+      "evening": "Evening",
+      "night": "Night",
+      "late_night": "Late night",
+      "not_sure": "Time unknown"
+    },
+    "whereLabel": "Where did it happen?",
+    "whereHint": "Only an approximate area is used, never your exact spot.",
+    "useCurrent": "Use my current location",
+    "locating": "Finding your approximate area…",
+    "pickDistrict": "Choose a district",
+    "selectedCurrent": "Approximate area near you",
+    "selectedDistrict": "{{district}} district",
+    "notShared": "Location not shared",
+    "remove": "Remove",
+    "denied": "Location permission is off. You can choose a district instead.",
+    "unavailable": "We couldn't get your location. You can choose a district instead.",
+    "districtTitle": "Choose a district",
+    "dateLabel": "Incident date (YYYY-MM-DD, optional)",
+    "clockLabel": "Clock time (HH:mm, 24-hour, optional)",
+    "dateHint": "Times use Sri Lanka time (UTC+05:30). A date needs a clock time; the server cannot store a date alone. If you only know a period, leave date and clock time blank. Nothing is inferred.",
+    "invalidTime": "Enter a valid date and 24-hour time. A date needs a clock time. Choose either a clock time or a period, not both."
+  },
+  "details": {
+    "title": "Anything else?",
+    "subtitle": "Optional. Skip anything you're not sure about.",
+    "lighting": "Lighting",
+    "lightingOptions": {
+      "well_lit": "Well lit",
+      "dim": "Dim",
+      "dark": "Dark",
+      "unsure": "Not sure"
+    }
+  },
+  "review": {
+    "title": "Review and submit",
+    "subtitle": "Check your report before you send it.",
+    "what": "What happened",
+    "whenWhere": "When and where",
+    "extra": "Extra details",
+    "notProvided": "Not provided",
+    "privacy": "Your description stays private. The public map only shows an approximate area and report counts.",
+    "submit": "Submit report",
+    "submitting": "Submitting your report.",
+    "errorTitle": "We couldn't submit your report",
+    "errorBody": "Your report is still on this device. Please try again.",
+    "invalid": "Check the report description, date, time, location and application language."
+  },
+  "submitted": {
+    "title": "Report received",
+    "subtitle": "Thank you for sharing this.",
+    "yourWords": "Your words",
+    "next": "Your report was saved. This confirmation does not indicate an AI analysis result.",
+    "viewMap": "View safety map",
+    "empty": "There is no report to show.",
+    "reportId": "Report ID: {{id}}",
+    "submittedAt": "Submitted: {{time}}"
+  },
+  "districts": {
+    "colombo": "Colombo",
+    "gampaha": "Gampaha",
+    "kalutara": "Kalutara",
+    "kandy": "Kandy",
+    "matale": "Matale",
+    "nuwara_eliya": "Nuwara Eliya",
+    "galle": "Galle",
+    "matara": "Matara",
+    "hambantota": "Hambantota",
+    "jaffna": "Jaffna",
+    "kilinochchi": "Kilinochchi",
+    "mannar": "Mannar",
+    "vavuniya": "Vavuniya",
+    "mullaitivu": "Mullaitivu",
+    "batticaloa": "Batticaloa",
+    "ampara": "Ampara",
+    "trincomalee": "Trincomalee",
+    "kurunegala": "Kurunegala",
+    "puttalam": "Puttalam",
+    "anuradhapura": "Anuradhapura",
+    "polonnaruwa": "Polonnaruwa",
+    "badulla": "Badulla",
+    "monaragala": "Monaragala",
+    "ratnapura": "Ratnapura",
+    "kegalle": "Kegalle"
+  },
+  "stops": {
+    "describe": "Describe",
+    "when": "When & where",
+    "details": "Details",
+    "review": "Review"
+  },
+  "aside": {
+    "title": "Good to know"
+  },
+  "auth": {
+    "title": "Log in to report an incident",
+    "body": "Incident reports require an authenticated account. You can still explore the public safety map.",
+    "login": "Log in"
+  },
+  "errors": {
+    "unauthorized": "Please log in again before submitting your report.",
+    "forbidden": "This account is not permitted to submit reports. Check your account verification or contact support.",
+    "validation": "Check the report description, date, time, location and application language.",
+    "rateLimit": "Too many requests. Wait before submitting again.",
+    "uncertain": "Submission could not be confirmed. It may already have been saved. Submitting again could create a duplicate.",
+    "accountChanged": "The account changed. Please review the report in your current account.",
+    "generic": "The report could not be submitted. Your draft is still available while you remain logged in."
+  }
+}
