@@ -1,0 +1,7 @@
+{
+  "app_name": "SafeStep",
+  "sos": "SOS",
+  "route_advice_template": "STUB: Route {route_id} has the lowest reported exposure among these options. Not enough data to assess actual conditions.",
+  "lowest_reported_exposure": "lowest reported exposure",
+  "not_enough_data": "not enough data"
+}

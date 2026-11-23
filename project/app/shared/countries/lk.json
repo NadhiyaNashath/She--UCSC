@@ -1,0 +1,14 @@
+{
+  "code": "lk",
+  "name": "Sri Lanka",
+  "default_language": "si",
+  "enabled_languages": ["si", "ta", "en"],
+  "emergency_numbers": {"police": "119"},
+  "map_region": {
+    "bounding_box": {"south": 5.8, "west": 79.5, "north": 9.9, "east": 82.0},
+    "default_centre": {"lat": 7.8731, "lng": 80.7718},
+    "default_zoom": 7
+  },
+  "routing_region": "lk",
+  "enabled_travel_modes": ["walk", "drive"]
+}

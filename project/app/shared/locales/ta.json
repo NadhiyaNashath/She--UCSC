@@ -1,0 +1,7 @@
+{
+  "app_name": "TODO_TRANSLATE: SafeStep",
+  "sos": "TODO_TRANSLATE: SOS",
+  "route_advice_template": "TODO_TRANSLATE: STUB: Route {route_id} has the lowest reported exposure among these options. Not enough data to assess actual conditions.",
+  "lowest_reported_exposure": "TODO_TRANSLATE: lowest reported exposure",
+  "not_enough_data": "TODO_TRANSLATE: not enough data"
+}

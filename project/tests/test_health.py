@@ -1,0 +1,159 @@
+"""Owner D: API contracts, stateless behavior, auth, and infrastructure seams."""
+
+from collections.abc import Iterator
+from io import StringIO
+import logging
+from unittest.mock import Mock
+
+import httpx
+import pytest
+from fastapi import BackgroundTasks
+from fastapi.testclient import TestClient
+
+from app.agents.base import Agent
+from app.core.db import JobPayload, enqueue_job, get_db_client
+from app.core.logging import JsonFormatter, configure_logging
+from main import create_app
+
+
+@pytest.fixture
+def client(monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
+    monkeypatch.setenv("APP_ENV", "dev")
+    with TestClient(create_app()) as connection:
+        yield connection
+
+
+SCOPE = {"country": "lk", "region": "stub-region"}
+POINT = {"lat": 7.87, "lng": 80.77}
+ENDPOINTS: list[tuple[str, str, dict[str, object] | None]] = [
+    ("GET", "/", None), ("GET", "/health", None), ("GET", "/config/country/lk", None),
+    ("POST", "/journeys/search-places", {"query": "STUB fictional place"}),
+    ("POST", "/journeys/routes", {"from": POINT, "to": POINT, "mode": "walk"}),
+    ("POST", "/journeys/start", {"route_id": "stub-route"}),
+    ("POST", "/journeys/stub-id/location", {"location": POINT}),
+    ("POST", "/journeys/stub-id/stop", None),
+    ("POST", "/share-sessions", {"journey_id": "stub-journey"}),
+    ("GET", "/track/stub-token", None),
+    ("POST", "/sos/trigger", {**SCOPE, "location": POINT}),
+    ("GET", "/sos/nearby-police", None), ("GET", "/sos/emergency-numbers", None),
+    ("POST", "/reports", {**SCOPE, "text": "STUB fictional report"}),
+    ("POST", "/reports/stub-id/followup", {**SCOPE, "text": "STUB follow-up"}),
+    ("POST", "/reports/stub-id/consent", {**SCOPE, "consent": True}),
+    ("GET", "/hotspots", None), ("GET", "/authority/cases", None),
+    ("GET", "/authority/cases/stub-id", None),
+    ("POST", "/authority/cases/stub-id/actions", {**SCOPE, "reason": "STUB review"}),
+    ("GET", "/authority/hotspots", None), ("GET", "/authority/actions", None),
+]
+
+
+@pytest.mark.parametrize("method,path,payload", ENDPOINTS)
+def test_all_stub_endpoints(
+    client: TestClient, method: str, path: str, payload: dict[str, object] | None,
+) -> None:
+    response = client.request(method, path, json=payload, headers={"X-Dev-Role": "authority"})
+    assert response.status_code == 200, response.text
+    assert response.json()["stub"] is True
+    assert response.headers["x-request-id"]
+
+
+def test_preserved_health_root_and_docs(client: TestClient) -> None:
+    assert client.get("/health").json() == {"status": "healthy", "stub": True}
+    assert client.get("/").json()["message"] == "SafeStep API is running!"
+    assert client.get("/docs").status_code == 200
+    specification = client.get("/openapi.json").json()
+    assert sum(len(operations) for operations in specification["paths"].values()) == len(ENDPOINTS)
+    route_input = specification["components"]["schemas"]["RoutesRequest"]["properties"]
+    assert {"from", "to", "mode"} <= route_input.keys()
+
+
+@pytest.mark.parametrize("path", ["/authority/cases", "/authority/cases/stub-id", "/authority/hotspots", "/authority/actions"])
+def test_authority_get_guards(client: TestClient, path: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    assert client.get(path).status_code == 401
+    assert client.get(path, headers={"X-Dev-Role": "traveller"}).status_code == 403
+    monkeypatch.setenv("APP_ENV", "production")
+    assert client.get(path, headers={"X-Dev-Role": "authority"}).status_code == 401
+
+
+def test_authority_action_guard_and_reason(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    path = "/authority/cases/stub-id/actions"
+    assert client.post(path, json={**SCOPE, "reason": "STUB"}).status_code == 401
+    headers = {"X-Dev-Role": "authority"}
+    for payload in (SCOPE, {**SCOPE, "reason": ""}, {**SCOPE, "reason": "   "}):
+        assert client.post(path, json=payload, headers=headers).status_code == 422
+    monkeypatch.setenv("APP_ENV", "staging")
+    assert client.post(path, json={**SCOPE, "reason": "STUB"}, headers=headers).status_code == 401
+
+
+def test_validation_and_identity_rejection(client: TestClient) -> None:
+    assert client.post("/journeys/routes", json={"from": POINT, "to": POINT, "mode": "fly"}).status_code == 422
+    for field in ("reporter_id", "nic", "name"):
+        assert client.post("/reports", json={**SCOPE, "text": "STUB", field: "fictional"}).status_code == 422
+
+
+def test_request_ids_cors_and_no_report_reflection(client: TestClient) -> None:
+    first, second = client.get("/health"), client.get("/health")
+    assert first.headers["x-request-id"] != second.headers["x-request-id"]
+    response = client.options("/health", headers={
+        "Origin": "http://localhost:5173", "Access-Control-Request-Method": "GET",
+    })
+    assert response.headers["access-control-allow-origin"] == "http://localhost:5173"
+    response = client.post("/reports", json={**SCOPE, "text": "STUB private fictional text"})
+    assert response.json()["job_status"] == "stub_scheduled"
+    assert "private fictional text" not in response.text
+
+
+def test_jurisdiction_query_and_stateless_tracking(client: TestClient) -> None:
+    response = client.get("/authority/cases?country=lk&region=other-fictional-region", headers={"X-Dev-Role": "authority"})
+    assert response.json()["cases"][0]["region"] == "other-fictional-region"
+    before = client.get("/track/stub-token").json()
+    client.post("/journeys/stub-id/location", json={"location": POINT})
+    assert client.get("/track/stub-token").json() == before
+
+
+@pytest.mark.asyncio
+async def test_job_runs_only_when_background_tasks_execute(monkeypatch: pytest.MonkeyPatch) -> None:
+    worker = Mock()
+    monkeypatch.setattr("app.core.db._run_stub_job", worker)
+    background = BackgroundTasks()
+    receipt = enqueue_job("report_analysis", JobPayload(record_id="stub-report", **SCOPE), background)
+    assert receipt.stub
+    worker.assert_not_called()
+    await background()
+    worker.assert_called_once()
+    payload = JobPayload.model_validate_json(worker.call_args.args[1])
+    assert payload.record_id == "stub-report"
+
+
+@pytest.mark.asyncio
+async def test_async_health_and_no_agent_in_requests(monkeypatch: pytest.MonkeyPatch) -> None:
+    # All current agents call this seam; fail if any endpoint tries to execute one.
+    monkeypatch.setattr(Agent, "_message", Mock(side_effect=AssertionError("Agent ran in request")))
+    monkeypatch.setenv("APP_ENV", "dev")
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=create_app()), base_url="http://stub") as client:
+        assert (await client.get("/health")).status_code == 200
+        assert (await client.post("/reports", json={**SCOPE, "text": "STUB"})).status_code == 200
+        assert (await client.post("/journeys/routes", json={"from": POINT, "to": POINT, "mode": "drive"})).status_code == 200
+
+
+def test_db_factory_is_only_a_descriptor() -> None:
+    assert get_db_client().model_dump() == {"stub": True, "backend": "supabase"}
+    assert get_db_client("postgres").backend == "postgres"
+
+
+def test_logger_recovers_from_closed_capture_stream(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+) -> None:
+    stream = StringIO()
+    handler = logging.StreamHandler(stream)
+    handler.setFormatter(JsonFormatter())
+    stream.close()
+    logger = logging.getLogger("safestep")
+    monkeypatch.setattr(logger, "handlers", [handler])
+    configure_logging("INFO")
+    configure_logging("INFO")
+    assert len(logger.handlers) == 1
+    assert logger.handlers[0] is not handler
+    logger.info("STUB: logger lifecycle check")
+    captured = capsys.readouterr()
+    assert '"message": "STUB: logger lifecycle check"' in captured.err
+    assert "Logging error" not in captured.err
