@@ -19,10 +19,10 @@ function deferred<T>() {
 function Probe() {
   const auth = useAuth();
   return <View>
-    <Text testID="status">{auth.status}:{auth.user?.id ?? 'none'}:{String(auth.guest)}</Text>
+    <Text testID="status">{auth.status}:{auth.user?.id ?? 'none'}</Text>
     <Button title="Login" onPress={() => { void auth.logIn({ email: user.email, password: 'test' }); }} />
     <Button title="Logout" onPress={() => { void auth.logOut(); }} />
-    <Button title="Guest" onPress={auth.continueAsGuest} />
+    <Button title="Reauthenticate" onPress={auth.requestLogin} />
   </View>;
 }
 
@@ -40,14 +40,13 @@ describe('authentication provider lifecycle', () => {
   afterEach(() => { queryClient.clear(); });
   const mount = () => render(<QueryClientProvider client={queryClient}><AuthProvider><Probe /></AuthProvider></QueryClientProvider>);
 
-  it('stays restoring until storage resolves and then permits guest access', async () => {
+  it('stays restoring until storage resolves and then requires login', async () => {
     const restoration = deferred<User | null>(); auth.getSession.mockReturnValue(restoration.promise);
     const view = await mount();
-    expect(screen.getByTestId('status').props.children).toEqual(['loading', ':', 'none', ':', 'false']);
+    expect(screen.getByTestId('status').props.children).toEqual(['loading', ':', 'none']);
     restoration.resolve(null);
     await waitFor(() => expect(screen.getByTestId('status').props.children[0]).toBe('ready'));
-    await fireEvent.press(screen.getByText('Guest'));
-    expect(screen.getByTestId('status').props.children[4]).toBe('true');
+    expect(screen.getByTestId('status').props.children[2]).toBe('none');
     await view.unmount(); expect(unsubscribe).toHaveBeenCalled();
   });
 
@@ -58,10 +57,22 @@ describe('authentication provider lifecycle', () => {
     await waitFor(() => expect(screen.getByTestId('status').props.children[2]).toBe('new-user'));
   });
 
+  it('retains backend 401 recovery by signing out and clearing private queries', async () => {
+    auth.getSession.mockResolvedValue(user); await mount();
+    await waitFor(() => expect(screen.getByTestId('status').props.children[2]).toBe(user.id));
+    queryClient.setQueryData(['contacts', user.id], [{ name: 'Private' }]);
+    await fireEvent.press(screen.getByText('Reauthenticate'));
+    await waitFor(() => expect(screen.getByTestId('status').props.children[2]).toBe('none'));
+    expect(auth.logOut).toHaveBeenCalledTimes(1);
+    expect(queryClient.getQueryData(['contacts', user.id])).toBeUndefined();
+  });
+
   it('clears private contact queries on SDK sign-out while retaining public data', async () => {
     auth.getSession.mockResolvedValue(user); await mount();
     await waitFor(() => expect(screen.getByTestId('status').props.children[2]).toBe(user.id));
     queryClient.setQueryData(['contacts', user.id], [{ name: 'Private' }]);
+    // Test explicit logout cleanup, not immediate garbage collection of inactive data.
+    queryClient.setQueryDefaults(['hotspots'], { gcTime: Infinity });
     queryClient.setQueryData(['hotspots'], { public: true });
     event(null);
     await waitFor(() => expect(screen.getByTestId('status').props.children[2]).toBe('none'));

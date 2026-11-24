@@ -7,7 +7,7 @@ import { env } from '../config/env';
 import { formatPhone } from '../features/account/phone';
 import i18n from '../i18n';
 import { getSupabaseClient } from '../services/auth/supabaseClient';
-import { mockServices } from '../services/mocks';
+import { testServices } from './fakes/services';
 import { renderWithProviders } from './renderWithProviders';
 
 jest.mock('../services/auth/supabaseClient', () => ({ getSupabaseClient: jest.fn() }));
@@ -19,10 +19,9 @@ function response(body: unknown, status: number) {
 }
 
 async function configureLiveSharing() {
-  env.authMode = 'supabase';
   env.apiBaseUrl = 'https://api.example.invalid';
   env.publicAppUrl = 'https://web.example.invalid';
-  const user = await mockServices.auth.getSession();
+  const user = await testServices.auth.getSession();
   const getSession = async () => ({
     data: { session: { user, access_token: 'test-access', refresh_token: 'test-refresh', expires_at: Date.now() / 1000 + 3600 } },
     error: null,
@@ -126,7 +125,7 @@ describe('SOS flow', () => {
     await fireEvent.press(send);
     expect(await screen.findByText('Message preview')).toBeTruthy();
     const [startUrl, startOptions] = fetch.mock.calls[0];
-    const base = 'https://api.example.invalid/api/v1/emergency-location-shares';
+    const base = 'https://api.example.invalid/emergency-location-shares';
     expect(startUrl).toBe(base);
     expect(startOptions?.method).toBe('POST');
     expect((startOptions?.headers as Headers).get('Authorization')).toBe('Bearer test-access');
@@ -182,14 +181,12 @@ describe('SOS flow', () => {
     queryClient.clear();
   });
 
-  it('never dials anyone as a guest: it sends them to log in', async () => {
+  it('keeps signed-out users on Auth without dialing or requesting location', async () => {
     const { queryClient } = await renderWithProviders(<RootNavigator />, { signedIn: false });
-    await fireEvent.press(screen.getByText('Continue without an account'));
-    await fireEvent.press(await screen.findByLabelText('SOS. Emergency help'));
-    expect(await screen.findByText('Add an emergency contact first')).toBeTruthy();
-    expect(openURL).not.toHaveBeenCalled();
-    await fireEvent.press(screen.getByText('Log in'));
     expect(await screen.findByText('Welcome back')).toBeTruthy();
+    expect(screen.queryByLabelText('SOS. Emergency help')).toBeNull();
+    expect(openURL).not.toHaveBeenCalled();
+    expect(Location.requestForegroundPermissionsAsync).not.toHaveBeenCalled();
     queryClient.clear();
   });
 

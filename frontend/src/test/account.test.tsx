@@ -6,9 +6,11 @@ import i18n from '../i18n';
 import { renderWithProviders } from './renderWithProviders';
 
 async function fillSignUp(name: string, email: string, password = 'password1') {
-  await fireEvent.changeText(screen.getByLabelText('Your name'), name);
+  await fireEvent.changeText(screen.getByLabelText('Name'), name);
   await fireEvent.changeText(screen.getByLabelText('Email'), email);
   await fireEvent.changeText(screen.getByLabelText('Password'), password);
+  await fireEvent.changeText(screen.getByLabelText('Confirm password'), password);
+  await fireEvent.changeText(screen.getByLabelText('NIC number'), '955501234V');
 }
 
 // "Create account" is both a tab and the submit button; the submit button comes last.
@@ -34,9 +36,9 @@ describe('login gate', () => {
   it('opens on login when nobody is signed in, with no SOS button to mistake for a working one', async () => {
     const { queryClient } = await renderWithProviders(<RootNavigator />, { signedIn: false });
     expect(await screen.findByText('Welcome back')).toBeTruthy();
-    expect(screen.getByText('Use demo account')).toBeTruthy();
-    expect(screen.getByText('Continue without an account')).toBeTruthy();
-    expect(screen.getByText(/Demo sign-in: no real account is created/)).toBeTruthy();
+    expect(screen.queryByText('Use demo account')).toBeNull();
+    expect(screen.queryByText('Continue without an account')).toBeNull();
+    expect(screen.queryByText(/Demo sign-in: no real account is created/)).toBeNull();
     expect(screen.queryByLabelText('SOS. Emergency help')).toBeNull();
     queryClient.clear();
   });
@@ -45,9 +47,9 @@ describe('login gate', () => {
     const { queryClient } = await renderWithProviders(<RootNavigator />, { signedIn: false });
     await fireEvent.press(screen.getAllByText('Create account')[0]);
     await pressCreateAccount();
-    expect(await screen.findByText('Please enter your name.')).toBeTruthy();
+    expect(screen.queryByText('A nickname is fine')).toBeNull();
     expect(screen.getByText('Please enter a valid email address.')).toBeTruthy();
-    expect(screen.getByText('Use at least 8 characters.')).toBeTruthy();
+    expect(screen.getByText('Use 8 to 72 characters, with letters and numbers.')).toBeTruthy();
     expect(screen.queryByLabelText('SOS. Emergency help')).toBeNull();
     queryClient.clear();
   });
@@ -57,7 +59,7 @@ describe('login gate', () => {
     await fireEvent.changeText(screen.getByLabelText('Email'), 'nobody@example.lk');
     await fireEvent.changeText(screen.getByLabelText('Password'), 'whatever');
     await fireEvent.press(screen.getAllByText('Log in').slice(-1)[0]);
-    expect(await screen.findByText(/couldn't find an account with that email/)).toBeTruthy();
+    expect(await screen.findByText('Incorrect email or password.')).toBeTruthy();
     queryClient.clear();
   });
 
@@ -83,29 +85,16 @@ describe('login gate', () => {
     await fireEvent.press(screen.getAllByText('Create account')[0]);
     await fillSignUp('Someone Else', 'DILANI@example.lk');
     await pressCreateAccount();
-    expect(await screen.findByText(/account with this email already exists/)).toBeTruthy();
+    expect(await screen.findByText(/couldn't create an account with these details/)).toBeTruthy();
     queryClient.clear();
   });
 
-  it('has a ready-made demo account with sample contacts, one tap away', async () => {
-    const { queryClient } = await renderWithProviders(<RootNavigator />, { signedIn: false });
-    await fireEvent.press(screen.getByText('Use demo account'));
-    expect(await screen.findByLabelText('SOS. Emergency help')).toBeTruthy();
-    await openAccountTab();
-    expect(await screen.findByText('Hello, Demo')).toBeTruthy();
-    expect(await screen.findByText('Amma (sample)')).toBeTruthy();
-    expect(screen.getByText('Friend (sample)')).toBeTruthy();
-    expect(screen.getByText('2 of 5')).toBeTruthy();
-    queryClient.clear();
-  });
 
-  it('lets someone continue without an account, and says what an account is for', async () => {
+  it('keeps signed-out users on Auth without account or map tabs', async () => {
     const { queryClient } = await renderWithProviders(<RootNavigator />, { signedIn: false });
-    await fireEvent.press(screen.getByText('Continue without an account'));
-    expect(await screen.findByLabelText('SOS. Emergency help')).toBeTruthy();
-    await openAccountTab();
-    expect(await screen.findByText('Log in to add emergency contacts')).toBeTruthy();
-    expect(screen.getByText(/You can still report incidents and view the map/)).toBeTruthy();
+    expect(await screen.findByText('Welcome back')).toBeTruthy();
+    expect(screen.queryByLabelText('Account tab')).toBeNull();
+    expect(screen.queryByLabelText('Safety Map tab')).toBeNull();
     queryClient.clear();
   });
 
@@ -114,7 +103,6 @@ describe('login gate', () => {
     await fireEvent.press(screen.getByLabelText('Interface language: English'));
     await fireEvent.press(screen.getByLabelText('தமிழ்'));
     expect(await screen.findByText('மீண்டும் வருக')).toBeTruthy();
-    expect(screen.getByText('டெமோ கணக்கைப் பயன்படுத்து')).toBeTruthy();
     queryClient.clear();
   });
 });

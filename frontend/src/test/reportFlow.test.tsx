@@ -15,15 +15,12 @@ async function openReport() {
 describe('report flow', () => {
   beforeEach(async () => { await i18n.changeLanguage('en'); });
 
-  it('keeps the map available to guests and asks them to log in before reporting', async () => {
+  it('requires sign-in before opening reports or the map', async () => {
     const { queryClient } = await renderWithProviders(<RootNavigator />, { signedIn: false });
-    await fireEvent.press(screen.getByText('Continue without an account'));
-    expect(screen.getByLabelText('Safety Map tab')).toBeTruthy();
-    await fireEvent.press(screen.getByLabelText('Report incident tab'));
-    expect(await screen.findByText('Log in to report an incident')).toBeTruthy();
-    expect(screen.queryByLabelText('Describe the incident')).toBeNull();
-    await fireEvent.press(screen.getByText('Log in'));
     expect(await screen.findByText('Welcome back')).toBeTruthy();
+    expect(screen.queryByLabelText('Safety Map tab')).toBeNull();
+    expect(screen.queryByLabelText('Report incident tab')).toBeNull();
+    expect(screen.queryByLabelText('Describe the incident')).toBeNull();
     queryClient.clear();
   });
 

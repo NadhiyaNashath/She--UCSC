@@ -3,7 +3,7 @@ import { contactErrorKey } from '../features/account/contactErrors';
 import { selectServices } from '../services';
 import { apiContacts } from '../services/api/contacts';
 import { getSupabaseClient } from '../services/auth/supabaseClient';
-import { mockServices } from '../services/mocks';
+import { testServices } from './fakes/services';
 
 jest.mock('../services/auth/supabaseClient', () => ({ getSupabaseClient: jest.fn() }));
 
@@ -23,7 +23,7 @@ function response(body: unknown, status = 200) {
 describe('authenticated emergency contacts', () => {
   const original = { ...env };
   beforeEach(() => {
-    env.authMode = 'supabase'; env.apiBaseUrl = 'https://example.invalid/api/v1/';
+env.apiBaseUrl = 'https://example.invalid/api/v1/';
     getSession.mockReset().mockResolvedValue({ data: { session }, error: null });
     jest.spyOn(global, 'fetch').mockRejectedValue(new Error('Unexpected request in contact test.'));
     jest.mocked(getSupabaseClient).mockReturnValue({ auth: { getSession } } as unknown as ReturnType<typeof getSupabaseClient>);
@@ -125,11 +125,9 @@ describe('authenticated emergency contacts', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it('rejects expired sessions and demo sessions without a backend request', async () => {
+  it('rejects expired sessions without a backend request', async () => {
     const fetch = jest.spyOn(global, 'fetch');
     getSession.mockResolvedValue({ data: { session: { ...session, expires_at: 1 } }, error: null });
-    await expect(apiContacts.list()).rejects.toMatchObject({ kind: 'unauthorized' });
-    env.authMode = 'demo';
     await expect(apiContacts.list()).rejects.toMatchObject({ kind: 'unauthorized' });
     expect(fetch).not.toHaveBeenCalled();
   });
@@ -152,16 +150,11 @@ describe('authenticated emergency contacts', () => {
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
-  it('preserves demo/local contacts and never falls back to them for a real account', async () => {
+  it('never falls back to test-only contacts for a real account', async () => {
     const fetch = jest.spyOn(global, 'fetch');
-    const demo = selectServices('mock', 'demo');
-    expect(demo.contacts).toBe(mockServices.contacts);
-    await demo.auth.signUp({ name: 'Demo', email: 'contact-test@example.invalid', password: 'password1' });
-    await demo.contacts.add(input);
-    expect(await demo.contacts.list()).toEqual([expect.objectContaining(input)]);
-    const localList = jest.spyOn(mockServices.contacts, 'list'); localList.mockClear();
-    await expect(selectServices('mock', 'supabase').contacts.list()).rejects.toMatchObject({ kind: 'not-implemented' });
+    const localList = jest.spyOn(testServices.contacts, 'list'); localList.mockClear();
+    await expect(selectServices('mock').contacts.list()).rejects.toMatchObject({ kind: 'not-implemented' });
     expect(localList).not.toHaveBeenCalled(); expect(fetch).not.toHaveBeenCalled();
-    expect(selectServices('api', 'supabase').contacts).toBe(apiContacts);
+    expect(selectServices('api').contacts).toBe(apiContacts);
   });
 });

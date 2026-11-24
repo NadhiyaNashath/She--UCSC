@@ -1,5 +1,6 @@
 """Owner D: SafeStep app factory, middleware, health, configuration, and routers."""
 
+from contextlib import asynccontextmanager
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException
@@ -9,6 +10,7 @@ from app.core.config import get_settings
 from app.core.countries import CountryRecord, get_country
 from app.core.logging import RequestIdMiddleware, configure_logging
 from app.modules.authority.router import router as authority_router
+from app.modules.auth.router import router as auth_router
 from app.modules.hotspots.router import router as hotspots_router
 from app.modules.journeys.router import router as journeys_router
 from app.modules.reports.router import router as reports_router
@@ -44,20 +46,27 @@ def country_config(code: str) -> CountryResponse:
         raise HTTPException(status_code=404, detail="Country not configured") from None
 
 
+@asynccontextmanager
+async def lifespan(application: FastAPI):
+    get_settings().validate_startup()
+    yield
+
+
 def create_app() -> FastAPI:
     """Build one stateless app with no connections or agent execution at startup."""
     settings = get_settings()
     configure_logging(settings.log_level)
-    application = FastAPI(title="SafeStep", description="Backend API for SafeStep", version="0.1.0")
+    application = FastAPI(title="SafeStep", description="Backend API for SafeStep", version="0.1.0", lifespan=lifespan)
     application.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins,
+                               allow_credentials=False,
                                allow_methods=["GET", "POST"],
-                               allow_headers=["Content-Type", "X-Dev-Role"],
+                               allow_headers=["Content-Type", "Authorization", "X-Dev-Role"],
                                expose_headers=["X-Request-ID"])
     application.add_middleware(RequestIdMiddleware)
     application.add_api_route("/", root, methods=["GET"], response_model=RootResponse)
     application.add_api_route("/health", health_check, methods=["GET"], response_model=HealthResponse)
     application.add_api_route("/config/country/{code}", country_config, methods=["GET"], response_model=CountryResponse)
-    for router in (journeys_router, hotspots_router, sos_router, reports_router, authority_router):
+    for router in (auth_router, journeys_router, hotspots_router, sos_router, reports_router, authority_router):
         application.include_router(router)
     return application
 

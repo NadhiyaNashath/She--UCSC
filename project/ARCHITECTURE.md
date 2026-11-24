@@ -36,7 +36,7 @@ SafeStep also provides live location sharing with an emergency contact and an SO
  | FastAPI modular monolith  (project/app)                       |
  |                                                               |
  |  modules/journeys   modules/sos   modules/reports   modules/authority |
- |  modules/hotspots                                             |
+ |  modules/hotspots   modules/auth                              |
  |  core: config, db, auth, countries, i18n, logging             |
  +------------------------------+-------------------------------+
                                 | enqueue_job(...)
@@ -81,11 +81,13 @@ project/
     core/
       config.py                settings (pydantic-settings)
       db.py                    Supabase/Postgres client factory
-      auth.py                  get_current_user, require_role("traveller"|"authority")
+      auth.py                  JWKS verification, get_current_user, require_role
+      nic.py                   pure NIC eligibility, canonicalisation and keyed hash
       countries.py             loads country records, get_country(code)
       i18n.py                  t(key, lang), locale loading, fallback to default language
       logging.py               structured logging, request id
     modules/
+      auth/                    public traveller signup, authenticated profile
       journeys/                places, routes, scoring, live journey, share sessions
       hotspots/                DBSCAN job, grid cells, 3-report minimum
       sos/                     SOS events, police lookup, actions log
@@ -229,7 +231,7 @@ The database is owned by B. This is the intended set of tables. Every table carr
 | Journeys | `journeys`, `route_options`, `journey_points` |
 | Sharing and SOS | `share_sessions`, `share_points`, `sos_events`, `sos_actions` |
 | Reports | `reports`, `report_messages`, `report_analysis`, `report_consents` |
-| Identity | `reporter_identities` (restricted vault, separate from reports) |
+| Identity | `reporter_identities` (restricted vault); `nic_registry` (private auth-only duplicate prevention, never joined to domain data) |
 | Evidence | `hotspots`, `hotspot_reports` (membership only) |
 | Review | `cases`, `authority_actions` |
 | System | `agent_traces`, `audit_log`, `places_cache` |
@@ -251,7 +253,7 @@ Key rules:
 5. **Wording:** advice says "lowest reported exposure". It never says "safe". "Unknown" is never shown as "low".
 6. **AI output is labelled as an estimate** and shown separately from the user's own words.
 7. **Authority never sees** raw report text, traces or the reporter's identity (unless the reporter consented to share identity). The system only recommends. The authority decides and logs every action with who, when and why.
-8. **No NIC numbers stored.** The NIC check is a basic eligibility check on the number's format. Keep only a verified flag and a timestamp, and discard the number. It does not prove identity. Verification must never be linked to report content.
+8. **Raw NIC is never stored, logged, traced, echoed or sent to models/third parties.** Retain only a keyed hash in private `nic_registry` for duplicate-account prevention, plus verification status/timestamp. Never link or join the registry to reports, report_analysis, cases, hotspots or anything exposed to officers/admins. NIC format eligibility does not prove identity. No module outside auth may import/access the registry, and no API exposes it.
 9. **No secrets in the repository.** Use `.env` locally and `.env.example` for names only.
 10. **Fictional data only** in tests, samples and demos.
 
@@ -261,11 +263,24 @@ These rules have tests in `tests/`. Do not weaken or skip them.
 
 ## 9. Authentication and roles
 
-- Roles: `traveller` and `authority`.
-- `app/core/auth.py` provides `get_current_user` and `require_role(...)`.
-- In dev mode (`APP_ENV=dev`) a stub reads the role from a header. In any other environment the stub must reject.
-- Production auth uses Supabase Auth with row-level security.
-- Authority accounts are seeded demo accounts only. Never use real officer details.
+- Roles: `traveller`, `officer`, `admin`, read only from backend-managed `app_metadata.role`.
+- `core/auth.py` verifies Supabase JWT signatures using cached JWKS (RS256/ES256), expiry, issuer and audience `authenticated`. Legacy HS256 is rejected until explicitly configured. It returns id, email, role and nic_verified. Missing/invalid tokens return 401; wrong roles return 403.
+- The default environment is `production`. Only explicit `APP_ENV=dev` permits `X-Dev-Role`. A supplied Authorization header never falls back to the stub. Authority routes require `officer`; agency jurisdiction remains a separate unimplemented feature.
+- Public Supabase signups are disabled. `POST /auth/signup` accepts email, password, confirm_password, nic and optional name. It consumes an atomic per-IP rolling-hour attempt in Postgres, validates details, checks female NIC eligibility locally, computes its canonical keyed hash, discards raw/canonical NIC, creates an email-confirmed traveller via the backend-only admin API, inserts nic_registry, then inserts profiles (country defaults to `LK`). No client role or arbitrary user_metadata is accepted. Passwords require 8–72 characters, letters and numbers, and at most 72 UTF-8 bytes; passwords are never truncated. Supabase's official Auth implementation sets MaxPasswordLength=72 and compares Go string byte length: https://github.com/supabase/auth/blob/master/internal/api/password.go.
+- Optional name is trimmed; missing/null/empty/whitespace-only is absent. A supplied nonempty name must be 1–60 characters after trimming or receives the same generic 422 as other signup validation failures. Only the backend maps it to user_metadata.display_name, never app_metadata. It has no authorization meaning. Signup still returns only 201 {id, email}; request bodies remain excluded from logs.
+- CORS_ORIGINS accepts comma-separated explicit origins (whitespace trimmed, empty entries ignored); legacy JSON lists remain supported. Default is http://localhost:5173. Wildcard origins are rejected, credentials are disabled, and Authorization/Content-Type headers are allowed. CORS_ORIGINS appears as a name only in .env.example. Routes remain /auth/signup and /auth/me, with no /api/v1 prefix.
+- Canonicalisation removes spaces and uppercases. Old `YY DDD SSS C + V/X` becomes `19 + YY + DDD + 0 + SSS + C`; new 12-digit format stays unchanged. Approved fictional pair: `955501234V` and `199555001234`. Hash using HMAC-SHA256(key=`NIC_HASH_PEPPER`, message=canonical NIC), lowercase hex. Both old/new forms produce the same hash. Python hash comparisons use hmac.compare_digest; database primary-key uniqueness is the authoritative duplicate guard, with no pre-check race.
+- `NIC_HASH_PEPPER` is a backend-only SecretStr, with no default or generated fallback. FastAPI lifespan rejects missing or fewer than 32 characters in every environment except explicit `APP_ENV=test`. Tests supply a fictional pepper for signup. Configure a securely generated pepper in the ignored .env before starting; keep it stable and secret. Never put it in mobile configuration or the repository.
+- NIC validation checks format, plausible birth year and female day encoding only; it does not prove identity. No checksum or calendar-specific day restriction is applied. Store nic_verified and UTC nic_verified_at in app_metadata, plus the timestamp in profiles; hash/user mapping lives only in nic_registry. Generic validation errors omit input entirely, including malformed JSON. Request logging captures metadata only and explicitly excludes signup body capture.
+- B owns `002_nic_registry.sql`: nic_hash primary key; unique user_id foreign key to auth.users with cascading delete; RLS enabled, no client policies, client privileges revoked. Signup never reads/returns registry data. Concurrent losers delete only rows for their own new user_id, never the winning hash mapping.
+- Registry unique violations return 409 `We could not create an account with these details. If you already have an account, please log in.` after cleanup, without identifying the NIC as registered. Registry failures (including uncertain committed inserts) remove registry rows by new user id and delete the auth user. Profile failures use the same cleanup; auth deletion cascades to registry/profiles. Cleanup retries transient errors up to three times per delete operation. Persistent failures emit only `signup_compensation_failed`, return 503 and require reconciliation. Duplicate email remains 409 `email already registered`; other provider errors are generic 503 responses. Upstream exceptions are not logged or chained into signup errors.
+- `GET /auth/me` returns id, email, role, country using the verified subject to read profiles. It supports all three roles (officer/admin provisioning must also create profiles).
+- Mobile login and refresh go directly to Supabase (`signInWithPassword`); logout is client `signOut`. No backend login, refresh, logout or session duration limits exist. Configure mobile persistent storage/refresh and Supabase session settings so sessions persist until logout; access-token expiry is still verified.
+- `SUPABASE_URL`, `SUPABASE_SECRET_KEY` configure the backend admin client. `SUPABASE_PUBLISHABLE_KEY` is reserved for mobile/client configuration and is never substituted for the secret. The admin client has no user session or refresh state. Existing stub DB factory remains intact for other modules.
+- B owns `app/db/migrations/001_profiles.sql`: profiles/RLS plus a small service-role-only rate-limit table/RPC. Apply before signup. Rate limiting fails closed if unavailable. Default `SIGNUP_RATE_LIMIT_PER_HOUR=5`; uses socket IP, ignoring untrusted forwarded headers. Configure trusted proxy handling at deployment so socket IP reflects clients. Rate buckets retain only IP hashes and hourly timestamps, never request details.
+- Shared schema `Role` is a legacy stub alias and is not used by auth; updating shared contracts requires all owners' agreement. Canonical authentication roles currently live in core/auth.py.
+- Never use real officer details in seeded/demo accounts.
+- Operations should periodically purge inactive signup-rate buckets using the maintenance SQL comment in the migration. Cleanup stays outside signup transactions to avoid locking unrelated IP buckets.
 
 ---
 
@@ -313,12 +328,13 @@ Stubs return fixed data labelled `"stub": true`, validated by Pydantic response 
 | Area | Endpoints |
 |---|---|
 | System | `GET /health`, `GET /config/country/{code}` |
+| Authentication | `POST /auth/signup` (public), `GET /auth/me` (Bearer token) |
 | Journeys | `POST /journeys/search-places`, `POST /journeys/routes`, `POST /journeys/start`, `POST /journeys/{id}/location`, `POST /journeys/{id}/stop` |
 | Sharing | `POST /share-sessions`, `GET /track/{token}` |
 | SOS | `POST /sos/trigger`, `GET /sos/nearby-police`, `GET /sos/emergency-numbers` |
 | Reports | `POST /reports`, `POST /reports/{id}/followup`, `POST /reports/{id}/consent` |
 | Hotspots | `GET /hotspots` |
-| Authority (role: authority) | `GET /authority/cases`, `GET /authority/cases/{id}`, `POST /authority/cases/{id}/actions` (reason required), `GET /authority/hotspots`, `GET /authority/actions` |
+| Authority (role: officer) | `GET /authority/cases`, `GET /authority/cases/{id}`, `POST /authority/cases/{id}/actions` (reason required), `GET /authority/hotspots`, `GET /authority/actions` |
 
 Live location sharing is an opt-in feature: it starts only when the user starts it, shows a visible "sharing is on" state, expires (default 30 minutes) and can be stopped at any time. The tracking link is tokenised.
 
@@ -366,6 +382,9 @@ The first service to split out later is the agents (as a worker service), then j
 - Synthetic data may not reflect how real reports are written. Results show behaviour, not real-world accuracy.
 - Report counts reflect reporting rates as well as risk. A low count is not evidence of safety.
 - The NIC check is a format check only and does not prove identity.
+- A person with several NICs or someone using another woman's NIC is not stopped by this check.
+- The NIC hashing pepper cannot be rotated without invalidating existing hashes. Raw NICs are unavailable for rehashing. Existing accounts from before the registry migration cannot be backfilled from discarded NICs and need a separately agreed re-verification flow.
+- Auth creation and PostgREST inserts are separate network operations, not one transaction. Tests cover observed failures and races with mocks; process termination, ambiguous auth-create timeouts, or persistent cleanup outages can require operational reconciliation. No implementation can guarantee remote cleanup while the provider is unavailable.
 - Gesture-triggered SOS works while the app is open. Background triggering needs native work and is future work.
 - Report text may reach the model provider. Redaction reduces but does not eliminate this.
 - SOS notification to an authority is opt-in and notification only. Nothing is dispatched, and users are always told to call the national emergency number for real emergencies.

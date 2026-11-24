@@ -1,0 +1,8 @@
+"""Explicit fictional hashing secret for tests; never a production fallback."""
+
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def test_nic_pepper(monkeypatch):
+    monkeypatch.setenv("NIC_HASH_PEPPER", "fictional-test-pepper-never-use-in-production")

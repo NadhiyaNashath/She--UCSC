@@ -59,3 +59,28 @@ def test_environment_settings_without_secrets(monkeypatch: pytest.MonkeyPatch) -
     settings = Settings(_env_file=None)
     assert settings.app_env == "staging"
     assert settings.cors_origins == ["http://localhost:3000"]
+
+
+def test_comma_separated_cors_origins(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("CORS_ORIGINS", " http://localhost:3000, https://mobile.example.com , ")
+    assert Settings(_env_file=None).cors_origins == ["http://localhost:3000", "https://mobile.example.com"]
+    with TestClient(create_app()) as client:
+        for origin in ("http://localhost:3000", "https://mobile.example.com"):
+            response = client.options("/auth/signup", headers={
+                "Origin": origin, "Access-Control-Request-Method": "POST",
+                "Access-Control-Request-Headers": "Authorization, Content-Type",
+            })
+            assert response.status_code == 200
+            assert response.headers["access-control-allow-origin"] == origin
+            assert "access-control-allow-credentials" not in response.headers
+        response = client.options("/auth/signup", headers={
+            "Origin": "https://unlisted.example.com", "Access-Control-Request-Method": "POST",
+        })
+        assert response.status_code == 400
+        assert "access-control-allow-origin" not in response.headers
+
+
+def test_cors_wildcard_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("CORS_ORIGINS", "http://localhost:3000,*")
+    with pytest.raises(ValidationError, match="explicit origins"):
+        Settings(_env_file=None)

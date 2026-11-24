@@ -6,7 +6,7 @@ describe('provisional service boundary', () => {
   it('selects mock mode by default and returns a valid synthetic result', async () => {
     const result = await services.status.getStatus();
     expect(serviceStatusSchema.parse(result)).toEqual({ source: 'mock', state: 'available' });
-    expect(services).toBe(selectServices('mock'));
+    expect(services.status).toBe(selectServices('mock').status);
   });
 
   it('returns independent mock results', async () => {

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { env } from '../config/env';
 import { ApiError, normalizeApiError } from '../services/api/ApiError';
 import { createApiClient } from '../services/api/client';
 
@@ -12,7 +13,9 @@ function response(body = '', status = 200) {
 }
 
 describe('API boundary', () => {
-  afterEach(() => { jest.restoreAllMocks(); jest.useRealTimers(); });
+  const originalPrefix = env.apiPrefix;
+  beforeEach(() => { env.apiPrefix = ''; });
+  afterEach(() => { env.apiPrefix = originalPrefix; jest.restoreAllMocks(); jest.useRealTimers(); });
 
   it('requires configuration before any request', async () => {
     const spy = jest.spyOn(global, 'fetch');
@@ -46,20 +49,27 @@ describe('API boundary', () => {
   });
 
   it.each([
-    ['https://example.invalid', '/health'],
-    ['https://example.invalid/', '/api/v1/health'],
-    ['https://example.invalid/api/v1', '/health'],
-    ['https://example.invalid/api/v1/', '/api/v1/health'],
-  ])('applies the API prefix once for %s and %s', async (baseUrl, path) => {
+    ['https://example.invalid', '/health', 'https://example.invalid/health'],
+    ['https://example.invalid/', '/auth/signup', 'https://example.invalid/auth/signup'],
+    ['https://example.invalid/api/v1', '/health', 'https://example.invalid/api/v1/health'],
+    ['https://example.invalid', '/api/v1/health', 'https://example.invalid/api/v1/health'],
+  ])('preserves explicit base and request paths for %s and %s', async (baseUrl, path, expected) => {
     const spy = jest.spyOn(global, 'fetch').mockResolvedValue(response('{"value":"ok"}'));
     await createApiClient(baseUrl).request(path, schema);
-    expect(spy.mock.calls[0][0]).toBe('https://example.invalid/api/v1/health');
+    expect(spy.mock.calls[0][0]).toBe(expected);
   });
 
   it('preserves deployment path prefixes and query parameters', async () => {
     const spy = jest.spyOn(global, 'fetch').mockResolvedValue(response('{"value":"ok"}'));
-    await createApiClient('https://example.invalid/backend/api/v1/').request('/api/v1/places?q=Fort', schema);
-    expect(spy.mock.calls[0][0]).toBe('https://example.invalid/backend/api/v1/places?q=Fort');
+    await createApiClient('https://example.invalid/backend/').request('/places?q=Fort', schema);
+    expect(spy.mock.calls[0][0]).toBe('https://example.invalid/backend/places?q=Fort');
+  });
+
+  it('prepends the configured optional prefix while preserving base paths and queries', async () => {
+    env.apiPrefix = '/gateway/v2';
+    const spy = jest.spyOn(global, 'fetch').mockResolvedValue(response('{"value":"ok"}'));
+    await createApiClient('https://example.invalid/backend/').request('/places?q=Fort', schema);
+    expect(spy.mock.calls[0][0]).toBe('https://example.invalid/backend/gateway/v2/places?q=Fort');
   });
 
   it('injects an optional user token without forwarding client-only options', async () => {

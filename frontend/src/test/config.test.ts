@@ -3,18 +3,14 @@ import { mapsConfig } from '../config/maps';
 
 describe('public configuration', () => {
   it('defaults to mock mode without a backend URL', () => {
-    expect(parseEnvironment({})).toEqual({ dataMode: 'mock', authMode: 'demo' });
-    expect(parseEnvironment({ dataMode: ' ', apiBaseUrl: '' })).toEqual({ dataMode: 'mock', authMode: 'demo' });
+    expect(parseEnvironment({})).toEqual({ dataMode: 'mock', apiPrefix: '' });
+    expect(parseEnvironment({ dataMode: ' ', apiBaseUrl: '' })).toEqual({ dataMode: 'mock', apiPrefix: '' });
   });
 
   it('allows explicit API mode before a backend URL exists', () => {
-    expect(parseEnvironment({ dataMode: 'api' })).toEqual({ dataMode: 'api', authMode: 'demo' });
+    expect(parseEnvironment({ dataMode: 'api' })).toEqual({ dataMode: 'api', apiPrefix: '' });
   });
 
-  it('selects authentication independently without requiring Supabase configuration for demo mode', () => {
-    expect(parseEnvironment({ dataMode: 'mock', authMode: 'supabase' })).toMatchObject({ dataMode: 'mock', authMode: 'supabase' });
-    expect(() => parseEnvironment({ authMode: 'invalid' })).toThrow('Invalid public app configuration');
-  });
 
   it('rejects invalid modes and private credential-bearing URLs without echoing them', () => {
     expect(() => parseEnvironment({ dataMode: 'other' })).toThrow('Invalid public app configuration');
@@ -34,4 +30,15 @@ describe('public configuration', () => {
     expect(mapsConfig.initialRegion.latitude).toBeGreaterThan(5);
     expect(mapsConfig.initialRegion.latitude).toBeLessThan(10);
   });
+
+  it('accepts an optional API prefix and trims its trailing slashes', () => {
+    expect(parseEnvironment({ apiPrefix: ' /gateway/v2/ ' }).apiPrefix).toBe('/gateway/v2');
+    expect(parseEnvironment({ apiPrefix: '/' }).apiPrefix).toBe('');
+  });
+
+  it.each(['api/v1', '//other.example.invalid', 'https://other.example.invalid', '/api?key=value', '/api#fragment', '/api/../private', '/api\\private'])(
+    'rejects a prefix that is not a plain absolute path (%s)', (apiPrefix) => {
+      expect(() => parseEnvironment({ apiPrefix })).toThrow('Invalid public app configuration');
+    },
+  );
 });

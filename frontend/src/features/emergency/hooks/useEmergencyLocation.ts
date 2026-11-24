@@ -109,7 +109,6 @@ export function useEmergencyLocation(userId: string) {
 
   const send = async (phone: string) => {
     if (pending.current || active.current) return;
-    if (env.authMode !== 'supabase') { setError('account'); return; }
     if (!env.apiBaseUrl || !env.publicAppUrl) { setError('configuration'); return; }
     pending.current = true;
     setBusy(true);

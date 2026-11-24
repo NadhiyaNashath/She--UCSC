@@ -1,6 +1,10 @@
 import { selectServices } from '../services';
 import { reportReceiptSchema, reportSubmissionSchema } from '../services/contracts/incident';
 
+jest.mock('../services/auth/supabaseClient', () => ({
+  getSupabaseClient: () => ({ auth: { getSession: async () => ({ data: { session: null }, error: null }) } }),
+}));
+
 describe('report services', () => {
   it('accepts a report with only a description; context stays optional', () => {
     expect(reportSubmissionSchema.safeParse({ description: 'Someone followed me home.', inputMethod: 'typed' }).success).toBe(true);

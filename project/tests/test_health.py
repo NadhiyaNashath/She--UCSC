@@ -50,7 +50,7 @@ ENDPOINTS: list[tuple[str, str, dict[str, object] | None]] = [
 def test_all_stub_endpoints(
     client: TestClient, method: str, path: str, payload: dict[str, object] | None,
 ) -> None:
-    response = client.request(method, path, json=payload, headers={"X-Dev-Role": "authority"})
+    response = client.request(method, path, json=payload, headers={"X-Dev-Role": "officer"})
     assert response.status_code == 200, response.text
     assert response.json()["stub"] is True
     assert response.headers["x-request-id"]
@@ -61,7 +61,9 @@ def test_preserved_health_root_and_docs(client: TestClient) -> None:
     assert client.get("/").json()["message"] == "SafeStep API is running!"
     assert client.get("/docs").status_code == 200
     specification = client.get("/openapi.json").json()
-    assert sum(len(operations) for operations in specification["paths"].values()) == len(ENDPOINTS)
+    assert "/auth/signup" in specification["paths"]
+    assert "/auth/me" in specification["paths"]
+    assert sum(len(operations) for operations in specification["paths"].values()) == len(ENDPOINTS) + 2
     route_input = specification["components"]["schemas"]["RoutesRequest"]["properties"]
     assert {"from", "to", "mode"} <= route_input.keys()
 
@@ -71,13 +73,13 @@ def test_authority_get_guards(client: TestClient, path: str, monkeypatch: pytest
     assert client.get(path).status_code == 401
     assert client.get(path, headers={"X-Dev-Role": "traveller"}).status_code == 403
     monkeypatch.setenv("APP_ENV", "production")
-    assert client.get(path, headers={"X-Dev-Role": "authority"}).status_code == 401
+    assert client.get(path, headers={"X-Dev-Role": "officer"}).status_code == 401
 
 
 def test_authority_action_guard_and_reason(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     path = "/authority/cases/stub-id/actions"
     assert client.post(path, json={**SCOPE, "reason": "STUB"}).status_code == 401
-    headers = {"X-Dev-Role": "authority"}
+    headers = {"X-Dev-Role": "officer"}
     for payload in (SCOPE, {**SCOPE, "reason": ""}, {**SCOPE, "reason": "   "}):
         assert client.post(path, json=payload, headers=headers).status_code == 422
     monkeypatch.setenv("APP_ENV", "staging")
@@ -103,7 +105,7 @@ def test_request_ids_cors_and_no_report_reflection(client: TestClient) -> None:
 
 
 def test_jurisdiction_query_and_stateless_tracking(client: TestClient) -> None:
-    response = client.get("/authority/cases?country=lk&region=other-fictional-region", headers={"X-Dev-Role": "authority"})
+    response = client.get("/authority/cases?country=lk&region=other-fictional-region", headers={"X-Dev-Role": "officer"})
     assert response.json()["cases"][0]["region"] == "other-fictional-region"
     before = client.get("/track/stub-token").json()
     client.post("/journeys/stub-id/location", json={"location": POINT})

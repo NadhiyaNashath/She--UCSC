@@ -2,11 +2,35 @@
 
 import json
 import logging
+import re
 from datetime import datetime, timezone
 from time import perf_counter
 from uuid import uuid4
 
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
+
+
+def safe_upstream_error_fields(error: Exception) -> tuple[str, str, str]:
+    """Allow only a class identifier, numeric HTTP status and PostgREST code.
+
+    Never stringify exceptions, response bodies, headers or arbitrary attributes.
+    Some SDK errors discard HTTP status; report unknown rather than guessing.
+    """
+    name = type(error).__name__
+    name = name if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,79}", name) else "Exception"
+    status = "unknown"
+    for candidate in (getattr(error, "status_code", None), getattr(error, "status", None),
+                      getattr(getattr(error, "response", None), "status_code", None)):
+        if type(candidate) is int and 100 <= candidate <= 599:
+            status = str(candidate)
+            break
+    raw_code = getattr(error, "code", None)
+    # PostgREST uses five-character SQLSTATE or PGRSTnnn codes. No SDK messages.
+    code = raw_code if isinstance(raw_code, str) and re.fullmatch(r"(?:[0-9A-Z]{5}|PGRST[0-9]{3})", raw_code) else "unknown"
+    # postgrest generates an integer code when the response was not valid JSON.
+    if status == "unknown" and type(raw_code) is int and 100 <= raw_code <= 599:
+        status = str(raw_code)
+    return name, status, code
 
 
 class JsonFormatter(logging.Formatter):
@@ -44,7 +68,10 @@ def configure_logging(level: str) -> None:
 
 
 class RequestIdMiddleware:
-    """Generate IDs per request; avoid trusting user-controlled logging metadata."""
+    """Log metadata only. Never read bodies, including /auth/signup inputs.
+
+    Body capture/tracing must honor exclude_body_logging if later introduced.
+    """
 
     def __init__(self, app: ASGIApp) -> None:
         self.app = app
@@ -55,6 +82,8 @@ class RequestIdMiddleware:
             return
         request_id = str(uuid4())
         scope.setdefault("state", {})["request_id"] = request_id
+        if scope.get("path", "").rstrip("/") == "/auth/signup":
+            scope["state"]["exclude_body_logging"] = True
         started = perf_counter()
         status = 500
 

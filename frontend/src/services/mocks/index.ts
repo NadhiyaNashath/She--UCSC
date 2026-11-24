@@ -1,5 +1,4 @@
 import type { AppServices, HotspotsRequest, HotspotsResult } from '../contracts';
-import { mockAuth, mockContacts } from './accounts';
 import { sampleTranscript } from './fixtures/analysis';
 import { searchDemoPlaces } from './fixtures/places';
 import { demoHotspots } from './fixtures/safetyMap';
@@ -27,9 +26,7 @@ function matchesTimePeriod(
 const mockLatencyMs = process.env.NODE_ENV === 'test' ? 0 : 1200;
 const wait = (ms: number) => new Promise<void>((resolve) => { setTimeout(resolve, ms); });
 
-export const mockServices: AppServices = {
-  auth: mockAuth,
-  contacts: mockContacts,
+export const mockDataServices: Omit<AppServices, 'auth' | 'contacts'> = {
   reports: {
     async submitReport(submission) {
       await wait(mockLatencyMs);

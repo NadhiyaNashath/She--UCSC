@@ -22,7 +22,7 @@ function response(body: unknown, status = 201) {
 describe('report creation contract', () => {
   const original = { ...env };
   beforeEach(async () => {
-    env.authMode = 'supabase'; env.apiBaseUrl = 'https://example.invalid/api/v1/';
+env.apiBaseUrl = 'https://example.invalid/api/v1/';
     await i18n.changeLanguage('en');
     getSession.mockReset().mockResolvedValue({ data: { session }, error: null });
     jest.mocked(getSupabaseClient).mockReturnValue({ auth: { getSession } } as unknown as ReturnType<typeof getSupabaseClient>);

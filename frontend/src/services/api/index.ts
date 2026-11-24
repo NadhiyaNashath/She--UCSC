@@ -30,16 +30,10 @@ const notAgreed = (what: string) => async (): Promise<never> => {
   throw new ApiError('not-implemented', `The backend ${what} contract has not been agreed.`);
 };
 
-export const apiServices: AppServices = {
+export const apiServices: Omit<AppServices, 'auth'> = {
   reports: {
     submitReport: submitApiReport,
     transcribeVoice: notAgreed('transcription'),
-  },
-  auth: {
-    getSession: notAgreed('authentication'),
-    signUp: notAgreed('authentication'),
-    logIn: notAgreed('authentication'),
-    logOut: notAgreed('authentication'),
   },
   contacts: apiContacts,
   status: {

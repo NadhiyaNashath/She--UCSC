@@ -32,8 +32,8 @@ Status reflects the code in this repository.
 | --- | --- |
 | Four tabs: Home (SOS), Report, Safety Map, Account; an SOS pill in every header | Implemented |
 | SOS: select a contact, call, or prepare an SMS with a 30-minute tracking link | Implemented. Live location sharing requires a real account and the backend |
-| Account: up to 5 emergency contacts (name, Sri Lankan phone number, optional relationship), make primary, edit, remove, call, log out | Stored on the backend with real accounts in API mode, or on the device in demo mode |
-| Login and sign-up, or continue without an account | Demo and Supabase authentication |
+| Account: up to 5 emergency contacts (name, Sri Lankan phone number, optional relationship), make primary, edit, remove, call, log out | Stored privately on the backend in API mode; unavailable in mock data mode |
+| Traveller signup and login | Signup through FastAPI, login directly through Supabase; persistent native session, traveller role required; no demo or guest entry |
 | Report flow: Describe, When & where (approximate location or district), Details, Review, Result | Implemented |
 | Voice input with transcript confirmation | **Demo:** records no audio and returns a sample transcript |
 | AI estimate of a report (category, severity, confidence, extracted details, what is missing) | **Mock:** keyword-based, labelled as demo in the UI |
@@ -79,43 +79,48 @@ npm start
 
 Press `a` for an Android emulator, `i` for an iOS simulator (macOS only), or scan the QR code with a compatible Expo Go. If your Expo Go does not support SDK 58, use a compatible release or a development build; do not downgrade native packages.
 
-**It runs with no keys and no backend.** The app starts in mock mode without an environment file.
+**Configure Supabase and FastAPI before using authentication.** The app opens on Auth when signed out, even in mock feature-data mode. Copy `.env.example` to `.env`, fill in the public settings described below, and restart Metro. Web authentication remains blocked; browser session storage was skipped.
 
-### Mock mode and API mode
+### Feature data and authentication
 
-Copy `.env.example` to `.env` to change anything. All `EXPO_PUBLIC_*` values are bundled into the app, so never put credentials in them. Restart Metro after changing them.
+The environment template contains variable names only. All `EXPO_PUBLIC_*` values are bundled into the app. Set the Supabase project URL and public `sb_publishable_` key for the same project as FastAPI, plus a device-reachable backend origin. Never add secret/service-role keys, `NIC_HASH_PEPPER`, passwords or session tokens.
 
 | Mode | `EXPO_PUBLIC_DATA_MODE` | Behaviour |
 | --- | --- | --- |
-| Mock (default) | `mock` | Everything uses clearly labelled sample data |
-| API | `api` | The Safety Map, place search and route comparison call the backend. Set auth mode to `supabase` for backend emergency contacts and SOS location sharing |
+| Mock (default) | `mock` | Synthetic feature data; real Supabase authentication; emergency contacts unavailable |
+| API | `api` | Feature adapters call the backend; Supabase authentication stays the same; backend emergency contacts and SOS location sharing |
 
 To use the live map:
 
 ```sh
-# backend (from the backend repo), listening on the network
-uvicorn app.main:app --host 0.0.0.0 --port 8000
+# backend (from project/), listening on the network
+uvicorn main:app --host 0.0.0.0 --port 8000
 
-# frontend-mobile/.env
+# frontend/.env
 EXPO_PUBLIC_DATA_MODE=api
 EXPO_PUBLIC_API_BASE_URL=http://<your-computer-LAN-IP>:8000
 ```
 
-A phone cannot reach `127.0.0.1`; use your computer's LAN address. The backend serves synthetic map data when it has no database credentials.
+A physical phone cannot reach your computer through `127.0.0.1`; use its LAN address. Set `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` too. `EXPO_PUBLIC_API_PREFIX` defaults to empty: no `/api/v1` is added automatically. Leave it empty for this backend. Feature adapters with explicit legacy paths retain those paths and require matching backend contracts; they are not rewritten by auth setup.
 
 `react-native-maps` is a native component, so the map needs a development build (`npx expo run:ios` or `npx expo run:android`) rather than plain Expo Go. Android additionally needs `GOOGLE_MAPS_ANDROID_API_KEY` at build time, restricted by package name and SHA-1 fingerprint; iOS uses Apple Maps and needs no key.
 
-### Demo sign-in
+### Signup, login and sessions
 
-On the login screen, tap **Use demo account** (or log in as `demo@safestep.lk` with any password), or choose **Create account** with any name, email and 8+ character password. No password is read, checked or stored. The demo account has two sample contacts with placeholder numbers; add your own to test dialling. Accounts and contacts are kept in the device's secure storage (Keychain / Keystore). Do not enter real people's numbers.
+Create account accepts optional name (trimmed, up to 60 characters), email, an 8-to-72-character password containing letters and numbers, matching confirmation, and NIC. It sends `POST /auth/signup` with `{name?, email, password, confirm_password, nic}`. FastAPI creates the user with its backend-only Supabase admin credentials and returns `201 {id, email}`. Public Supabase signup must be disabled. Optional name is `user_metadata.display_name`; the backend sets `app_metadata.role` to `traveller`.
+
+The app then logs in directly with Supabase `signInWithPassword`. If automatic login fails, Login opens with email filled and secrets cleared. Normal login also goes directly to Supabase; FastAPI does not implement login or refresh. Signup never calls Supabase `signUp`.
+
+Native sessions persist through the SDK's chunked Expo SecureStore adapter with automatic token refresh and no app-added short session limit. Login, session restoration and SDK events accept only travellers; the backend verifies JWTs and authorization. Local logout returns to Auth and removes private account state. Display name falls back to the full email. Web auth remains blocked.
+
+The app checks NIC format only; backend eligibility does not prove identity. Raw NICs and passwords are not persisted, logged or placed in navigation/query caches. Raw NICs are sent only to FastAPI, which keeps a private keyed hash for duplicate prevention and never sends the number to Supabase or a model. See [mobile authentication](docs/mobile-authentication.md) for the complete contract and storage behavior.
 
 ### SOS location sharing
 
-Set these values in `frontend-mobile/.env` and restart Expo:
+Set these values in `frontend/.env` and restart Expo:
 
 ```dotenv
 EXPO_PUBLIC_DATA_MODE=api
-EXPO_PUBLIC_AUTH_MODE=supabase
 EXPO_PUBLIC_API_BASE_URL=https://your-backend.example
 EXPO_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
 EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
@@ -163,8 +168,8 @@ Screens use hooks and never import fixtures; `src/services/index.ts` chooses moc
 
 - Location is requested only when you tap the button, is approximate for reports (about 1 km), and background location is disabled. Background audio is disabled.
 - Map data shows only aggregated areas and counts. Individual reports, descriptions and exact locations are never shown.
-- Report drafts live in memory and are cleared when you finish.
-- Demo accounts and contacts stay on the device in secure storage.
+- Report drafts live in memory and are cleared on completion or account change.
+- Native Supabase sessions use SecureStore. Real contacts use the backend; old device demo contacts are not loaded or migrated. Fake accounts and contacts exist only in tests.
 - No secrets are in this repository or bundled in the app.
 - SOS opens the phone or Messages for the contact you choose. Anyone with an active tracking link can view the latest shared location until you stop sharing or the link expires.
 - Use fictional data when testing.

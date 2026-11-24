@@ -1,61 +1,49 @@
 {
   "nav": {
-    "login": "Log in",
     "account": "Account",
-    "accountA11y": "Your account, {{name}}",
     "accountTabA11y": "Account tab"
   },
   "auth": {
     "loginTab": "Log in",
     "signupTab": "Create account",
-    "tabsA11y": "Log in or create an account",
     "loginTitle": "Welcome back",
     "loginSubtitle": "Log in to keep emergency contacts that SOS can call.",
     "signupTitle": "Create your account",
     "signupSubtitle": "An account lets you keep the people you trust ready for SOS.",
-    "name": "Your name",
+    "name": "Name",
     "email": "Email",
     "password": "Password",
-    "passwordHint": "At least 8 characters",
+    "confirmPassword": "Confirm password",
+    "passwordHint": "At least 8 characters, with letters and numbers.",
     "loginSubmit": "Log in",
     "signupSubmit": "Create account",
-    "demoNote": "Demo sign-in: no real account is created, nothing leaves this browser, and no password is checked or stored. Real sign-in arrives with the backend.",
     "errors": {
-      "name": "Please enter your name.",
+      "name": "Use a name of up to 60 characters.",
       "email": "Please enter a valid email address.",
-      "password": "Use at least 8 characters.",
+      "password": "Use 8 to 72 characters, with letters and numbers.",
+      "passwordMismatch": "Passwords don't match.",
       "passwordRequired": "Please enter your password.",
-      "notFound": "We couldn't find an account with that email. Check it, or create an account.",
-      "conflict": "An account with this email already exists. Try logging in.",
+      "conflict": "We couldn't create an account with these details. If you already have an account, please log in.",
+      "eligibility": "We couldn't verify eligibility from the details provided. Please check them and try again.",
+      "network": "We couldn't connect. Check your connection and try again.",
       "generic": "Something went wrong. Please try again.",
       "nic": "Enter a valid NIC number.",
-      "phone_number": "Enter a valid Sri Lankan phone number.",
-      "credentials": "The email or password is incorrect.",
-      "unconfirmed": "Confirm your email before logging in.",
-      "rateLimit": "Too many attempts. Please wait before trying again.",
+      "credentials": "Incorrect email or password.",
+      "role": "This account can't be used in this app.",
+      "rateLimit": "Too many attempts. Please wait a few minutes and try again.",
       "validation": "Something went wrong. Please try again.",
       "restore": "Unable to reach authentication. Check your connection and try again.",
       "configuration": "Authentication or secure storage is unavailable. Check the app configuration, unlock your device, and try again."
     },
-    "demoAccount": {
-      "title": "Just exploring?",
-      "body": "Use the demo account. It comes with two sample contacts, and any password works. Sample numbers are placeholders: add your own number to test dialling.",
-      "button": "Use demo account"
-    },
-    "guest": "Continue without an account",
     "nic": "NIC number",
-    "phone": "Phone number",
-    "registered": "If registration was successful, check your email for a confirmation link if required, then log in."
+    "registered": "Your account is ready. Logging you in...",
+    "loginAfterSignup": "Your account is ready. Please log in to continue."
   },
   "account": {
-    "title": "Your account",
     "hello": "Hello, {{name}}",
     "logout": "Log out",
     "loggingOut": "Logging out…",
-    "loading": "Loading your account…",
     "signedInAs": "Signed in as {{email}}",
-    "guestTitle": "Log in to add emergency contacts",
-    "guestBody": "SOS calls the people you choose. You can view the map without an account. Log in to report incidents.",
     "logoutError": "Could not log out. Please try again."
   },
   "contacts": {
@@ -106,7 +94,6 @@
     "removeBody": "SOS will no longer call this person.",
     "removeConfirm": "Yes, remove",
     "privacy": "Contacts are only used to place a call from your phone when you use SOS. SafeStep never contacts them for you.",
-    "demoStorage": "Demo: contacts are saved only in this browser.",
     "notConnected": "Emergency contacts are currently unavailable.",
     "retry": "Retry",
     "serverStorage": "Emergency contacts are saved privately to your account."

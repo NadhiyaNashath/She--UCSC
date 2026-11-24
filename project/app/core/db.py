@@ -10,6 +10,25 @@ from app.shared.schemas.common import CountryRegion, StubResponse
 logger = logging.getLogger("safestep.jobs")
 
 
+class SupabaseNotConfiguredError(RuntimeError):
+    """Typed configuration failure; contains no configuration values."""
+
+
+def get_admin_client():
+    """Backend-only privileged client. Never reuse a user's session here."""
+    from supabase import create_client
+    from supabase.lib.client_options import SyncClientOptions
+    from app.core.config import get_settings
+
+    settings = get_settings()
+    if not settings.supabase_url or not settings.supabase_secret_key:
+        raise SupabaseNotConfiguredError("Supabase admin configuration is missing")
+    return create_client(
+        settings.supabase_url, settings.supabase_secret_key.get_secret_value(),
+        options=SyncClientOptions(auto_refresh_token=False, persist_session=False),
+    )
+
+
 class DatabaseClient(StubResponse):
     """Configuration-only descriptor; opens no connection and exposes no queries."""
 

@@ -42,19 +42,7 @@ export function AccountScreen() {
     );
   }
 
-  // Someone using the app without an account: say what an account is for, and how to get one.
-  if (!user) {
-    return (
-      <SafeAreaView style={styles.safeArea} edges={['left', 'right']}>
-        <ScrollView contentContainerStyle={styles.content}>
-          <Text variant="headlineMedium" style={styles.title} accessibilityRole="header">{t('account.guestTitle')}</Text>
-          <Text variant="bodyLarge" style={styles.muted}>{t('account.guestBody')}</Text>
-          <AppButton mode="contained" onPress={() => { requestLogin('login'); }}>{t('auth.loginSubmit')}</AppButton>
-          <AppButton mode="outlined" onPress={() => { requestLogin('signup'); }}>{t('auth.signupSubmit')}</AppButton>
-        </ScrollView>
-      </SafeAreaView>
-    );
-  }
+  if (!user) return null;
 
   const permissionError = contacts.error instanceof ApiError && ['unauthorized', 'forbidden'].includes(contacts.error.kind);
   const list = permissionError ? [] : contacts.data ?? [];
@@ -136,7 +124,7 @@ export function AccountScreen() {
           </>
         ) : null}
         {operationError ? <InfoNote tone="error" text={t(contactErrorKey(operationError), { max: MAX_CONTACTS })} /> : null}
-        {needsLogin ? <AppButton mode="text" onPress={() => { requestLogin('login'); }}>{t('auth.loginSubmit')}</AppButton> : null}
+        {needsLogin ? <AppButton mode="text" onPress={() => { requestLogin(); }}>{t('auth.loginSubmit')}</AppButton> : null}
         {contacts.isSuccess && list.length === 0 ? (
           <View style={styles.empty}><Text variant="bodyLarge" style={styles.muted}>{t('contacts.empty')}</Text></View>
         ) : null}
@@ -160,7 +148,7 @@ export function AccountScreen() {
 
         <InfoNote icon="shield-check-outline" text={t('contacts.privacy')} />
         <Text variant="bodySmall" style={styles.muted}>{t(env.dataMode === 'api' ? 'contacts.serverStorage'
-          : env.authMode === 'demo' ? 'contacts.demoStorage' : 'contacts.notConnected')}</Text>
+          : 'contacts.notConnected')}</Text>
 
         {/* Logging out is rare and easy to regret, so it sits at the end, apart from the contacts. */}
         <View style={styles.footer}>

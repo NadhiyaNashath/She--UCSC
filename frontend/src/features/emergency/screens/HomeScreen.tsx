@@ -23,7 +23,7 @@ export function HomeScreen() {
   const { t: tc } = useTranslation();
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
   const sos = useSosContacts();
-  const { requestLogin, user } = useAuth();
+  const { user } = useAuth();
   const [failedContactId, setFailedContactId] = useState<string | null>(null);
   const failedContact = sos.contacts.find((contact) => contact.id === failedContactId);
 
@@ -77,16 +77,11 @@ export function HomeScreen() {
             </AppButton>
           </View>
         ) : null}
-        {sos.state === 'loggedOut' || sos.state === 'noContacts' ? (
+        {sos.state === 'noContacts' ? (
           <View style={[styles.section, styles.contactPrompt]}>
             <Text variant="titleMedium" accessibilityRole="header">{t('none.title')}</Text>
-            <Text variant="bodyMedium">{t(sos.state === 'loggedOut' ? 'none.loggedOut' : 'none.noContacts')}</Text>
-            {sos.state === 'noContacts' ? <AddEmergencyContact key={user?.id} count={0} /> : (
-              <>
-                <AppButton mode="contained" onPress={() => { requestLogin('login'); }}>{t('none.login')}</AppButton>
-                <AppButton mode="outlined" onPress={() => { requestLogin('signup'); }}>{t('none.signup')}</AppButton>
-              </>
-            )}
+            <Text variant="bodyMedium">{t('none.noContacts')}</Text>
+            <AddEmergencyContact key={user?.id} count={0} />
           </View>
         ) : null}
         {sos.state === 'loading' ? <Text accessibilityLiveRegion="polite">{tc('loading')}</Text> : null}

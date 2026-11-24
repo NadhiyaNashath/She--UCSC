@@ -6,23 +6,17 @@ import { env } from '../../config/env';
 import { ApiError } from '../api/ApiError';
 import { createApiClient } from '../api/client';
 import type { AuthService, User } from '../contracts';
-import { registrationSchema } from '../contracts/account';
-import { toAuthError } from './errors';
+import { registrationSchema, signupResponseSchema } from '../contracts/account';
+import { toAuthError, toSignupError } from './errors';
 import { assertStorageHealthy, subscribeStorageErrors } from './secureStorage';
 import { getSupabaseClient } from './supabaseClient';
 
-export const loginSchema = registrationSchema.pick({ email: true }).extend({ password: z.string().min(1).max(4096) });
-export const tokenResponseSchema = z.object({
-  access_token: z.string().min(1).regex(/^\S+$/),
-  refresh_token: z.string().min(1).regex(/^\S+$/),
-  token_type: z.string().toLowerCase().pipe(z.literal('bearer')),
-  expires_in: z.number().int().positive(),
-});
+export const loginSchema = z.object({ email: registrationSchema.shape.email, password: z.string().min(1).max(4096) });
 
 export function mapUser(user: SupabaseUser): User {
-  const name: unknown = user.user_metadata?.name ?? user.user_metadata?.full_name;
+  const name: unknown = user.user_metadata?.display_name;
   return { id: user.id, email: user.email ?? '',
-    name: typeof name === 'string' && name.trim() ? name.trim() : (user.email?.split('@')[0] || 'User') };
+    name: typeof name === 'string' && name.trim() ? name.trim() : (user.email ?? '') };
 }
 
 export function validSession(session: Session | null): session is Session {
@@ -34,6 +28,7 @@ export function validSession(session: Session | null): session is Session {
 let revision = 0;
 let installing = false;
 let localSignOutInProgress = false;
+let signOutReason: ApiError | undefined;
 let mutations: Promise<unknown> = Promise.resolve();
 let refreshLifecycle: Promise<unknown> = Promise.resolve();
 const listeners = new Set<(user: User | null, error?: Error) => void>();
@@ -44,62 +39,95 @@ function serialize<T>(operation: () => Promise<T>): Promise<T> {
   return next;
 }
 
-async function signOutLocally() {
+async function signOutLocally(reason?: ApiError) {
   localSignOutInProgress = true;
+  signOutReason = reason;
   try {
     const { error } = await getSupabaseClient().auth.signOut({ scope: 'local' });
     assertStorageHealthy();
     if (error) throw error;
-  } finally { localSignOutInProgress = false; }
+  } finally { localSignOutInProgress = false; signOutReason = undefined; }
+}
+
+function isTraveller(session: Session): boolean {
+  // Usability gate only. Backend JWT verification remains the authority.
+  return session.user.app_metadata?.role === 'traveller';
+}
+
+async function requireTraveller(session: Session) {
+  if (isTraveller(session)) return;
+  const error = new ApiError('forbidden', 'auth.errors.role', 403);
+  for (const listener of listeners) listener(null, error);
+  try { await signOutLocally(error); } catch { /* Fail closed even if SDK cleanup fails. */ }
+  throw error;
 }
 
 export const supabaseAuth: AuthService = {
   async getSession() {
+    const operation = revision;
     try {
       const { data, error } = await getSupabaseClient().auth.getSession();
       assertStorageHealthy();
       if (error) throw error;
+      if (data.session) {
+        await serialize(async () => {
+          if (operation !== revision) throw new ApiError('cancelled', 'auth.errors.generic');
+          await requireTraveller(data.session!);
+        });
+      }
       if (data.session && !validSession(data.session)) throw new ApiError('unauthorized', 'Your session has expired. Please log in again.');
       return data.session ? mapUser(data.session.user) : null;
     } catch (error) { throw toAuthError(error); }
   },
   async signUp(input) {
     const parsed = registrationSchema.safeParse(input);
-    if (!parsed.success) throw new ApiError('validation', 'Check your registration details.', 422);
-    await createApiClient(env.apiBaseUrl).request('/authentication/sign-up', z.void(), {
-      method: 'POST', json: parsed.data, credentials: 'omit', cache: 'no-store', redirect: 'error',
-    });
+    if (!parsed.success) throw toSignupError(new ApiError('validation', 'auth.errors.eligibility', 422));
+    const { name, email, password, confirmPassword, nic } = parsed.data;
+    try {
+      await createApiClient(env.apiBaseUrl).request('/auth/signup', signupResponseSchema, {
+        method: 'POST', json: { ...(name ? { name } : {}), email, password, confirm_password: confirmPassword, nic },
+        credentials: 'omit', cache: 'no-store', redirect: 'error',
+      });
+    } catch (error) { throw toSignupError(error); }
+    // Session establishment is handled by the screen in the subsequent UI step.
     return null;
   },
   async logIn(input) {
     const operation = ++revision;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       const parsed = loginSchema.safeParse(input);
       if (!parsed.success) throw new ApiError('validation', 'Check your email and password.', 422);
       const client = getSupabaseClient();
-      const tokens = await createApiClient(env.apiBaseUrl).request('/authentication/sign-in', tokenResponseSchema, {
-        method: 'POST', json: parsed.data, credentials: 'omit', cache: 'no-store', redirect: 'error',
-      });
-      return await serialize(async () => {
+      // The SDK persists before resolving. Gate its events and serialize mutations
+      // so a late timed-out success is cleaned up before a newer login starts.
+      const attempt = serialize(async () => {
         if (operation !== revision) throw new ApiError('cancelled', 'Authentication was interrupted.');
         installing = true;
         try {
-          const { data, error } = await client.auth.setSession({
-            access_token: tokens.access_token, refresh_token: tokens.refresh_token,
-          });
+          const { data, error } = await client.auth.signInWithPassword(parsed.data);
           assertStorageHealthy();
           if (error) throw error;
-          if (!validSession(data.session)) throw new ApiError('unauthorized', 'No valid authenticated session was returned.');
           if (operation !== revision) {
             await signOutLocally();
             throw new ApiError('cancelled', 'Authentication was interrupted.');
           }
+          if (!validSession(data.session)) throw new ApiError('unauthorized', 'No valid authenticated session was returned.');
+          await requireTraveller(data.session);
           const user = mapUser(data.session.user);
           for (const listener of listeners) listener(user);
           return user;
         } finally { installing = false; }
       });
+      const timeout = new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => {
+          if (operation === revision) revision++;
+          reject(new ApiError('timeout', 'auth.errors.network'));
+        }, 30_000);
+      });
+      return await Promise.race([attempt, timeout]);
     } catch (error) { throw toAuthError(error); }
+    finally { if (timer !== undefined) clearTimeout(timer); }
   },
   async logOut() {
     const operation = ++revision;
@@ -121,7 +149,17 @@ export const supabaseAuth: AuthService = {
         // Local operations already advanced the revision when requested. Their delayed SDK event
         // must not cancel a newer login that is waiting for a previous installation/logout.
         if (!localSignOutInProgress) revision++;
-        listener(null);
+        if (signOutReason) listener(null, signOutReason);
+        else listener(null);
+      }
+      else if (session && !isTraveller(session)) {
+        const error = new ApiError('forbidden', 'auth.errors.role', 403);
+        const rejection = ++revision;
+        listener(null, error);
+        // Do not await an SDK call inside its callback: queue cleanup outside it.
+        void serialize(async () => {
+          if (revision === rejection) await signOutLocally(error);
+        }).catch(() => { listener(null, error); });
       }
       else listener(validSession(session) ? mapUser(session.user) : null);
     });

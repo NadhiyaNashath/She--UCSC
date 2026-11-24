@@ -1,7 +1,6 @@
 import { z } from 'zod';
 
-// App-facing models shared by demo and real services. Contact slot metadata is validated at the
-// API boundary without changing the shape of existing locally stored demo contacts.
+// App-facing account contracts. Fake authentication exists only under src/test.
 
 // Confirmed by FastAPI's slot range 0..4 and the emergency-contact SQL allocation function.
 export const MAX_CONTACTS = 5;
@@ -35,26 +34,31 @@ export const logInInputSchema = z.object({
 });
 export type LogInInput = z.infer<typeof logInInputSchema>;
 
-export const signUpInputSchema = z.object({
-  name: z.string().trim().min(1).max(60),
-  email: z.email(),
-  password: z.string().min(8),
-});
-export type SignUpInput = z.infer<typeof signUpInputSchema>;
-
-// Real registration extends the demo form; backend accepts both old and new NIC formats.
-export const registrationSchema = signUpInputSchema.extend({
+// Convenience checks only. NIC eligibility and duplicate prevention belong to the backend.
+export const registrationSchema = z.object({
+  name: z.string().trim().refine((value) => Array.from(value).length <= 60).optional()
+    .transform((value) => value || undefined),
   email: z.string().trim().min(3).max(254).regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/),
-  password: z.string().min(8).max(4096),
-  nic: z.string().regex(/^(?:[0-9]{9}[VvXx]|[0-9]{12})$/),
-  phone_number: normalisedPhoneSchema,
+  password: z.string().refine((value) => {
+    const length = Array.from(value).length;
+    return length >= 8 && length <= 72 && /[A-Za-z]/.test(value) && /[0-9]/.test(value);
+  }),
+  confirmPassword: z.string(),
+  nic: z.string().transform((value) => value.replace(/\s+/g, '').toUpperCase())
+    .pipe(z.string().regex(/^(?:[0-9]{9}[VX]|[0-9]{12})$/)),
+}).superRefine((value, context) => {
+  if (value.password !== value.confirmPassword) {
+    context.addIssue({ code: 'custom', path: ['confirmPassword'], message: 'auth.errors.passwordMismatch' });
+  }
 });
 export type RegistrationInput = z.infer<typeof registrationSchema>;
+
+export const signupResponseSchema = z.object({ id: z.string().min(1), email: z.email() });
 
 export interface AuthService {
   // Resolves to the signed-in user, or null when there is no session.
   getSession(): Promise<User | null>;
-  signUp(input: SignUpInput | RegistrationInput): Promise<User | null>;
+  signUp(input: RegistrationInput): Promise<null>;
   logIn(input: LogInInput): Promise<User>;
   logOut(): Promise<void>;
   subscribe?(listener: (user: User | null, error?: Error) => void): () => void;

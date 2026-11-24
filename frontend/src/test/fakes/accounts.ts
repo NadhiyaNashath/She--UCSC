@@ -1,23 +1,20 @@
 import { z } from 'zod';
 
-import { DEMO_CONTACTS, DEMO_EMAIL, DEMO_NAME } from '../../config/demo';
-import { ApiError } from '../api/ApiError';
-import type { AuthService, ContactService, User } from '../contracts';
-import { emergencyContactSchema, MAX_CONTACTS, userSchema } from '../contracts/account';
-import { newId, readJson, removeKey, writeJson } from './demoStore';
+import { ApiError } from '../../services/api/ApiError';
+import type { AuthService, ContactService, User } from '../../services/contracts';
+import { emergencyContactSchema, MAX_CONTACTS, userSchema } from '../../services/contracts/account';
+import { newId, readJson, removeKey, writeJson } from './store';
 
 // SecureStore keys may only contain letters, digits, ".", "-" and "_".
-const accountsKey = 'safestep.demo.accounts';
-const sessionKey = 'safestep.demo.session';
-const contactsKey = (userId: string) => `safestep.demo.contacts.${userId}`;
+const accountsKey = 'safestep.test.accounts';
+const sessionKey = 'safestep.test.session';
+const contactsKey = (userId: string) => `safestep.test.contacts.${userId}`;
 
 const accountsSchema = z.array(userSchema);
 const sessionSchema = z.object({ userId: z.string() });
 const contactsSchema = z.array(emergencyContactSchema);
 
-// A touch of latency so loading states are visible in demos. Tests skip it.
-const latencyMs = process.env.NODE_ENV === 'test' ? 0 : 400;
-const wait = () => (latencyMs === 0 ? Promise.resolve() : new Promise<void>((resolve) => { setTimeout(resolve, latencyMs); }));
+const wait = () => Promise.resolve();
 
 async function accounts(): Promise<User[]> {
   const parsed = accountsSchema.safeParse(await readJson(accountsKey));
@@ -41,16 +38,8 @@ async function readContacts(userId: string) {
   return parsed.success ? parsed.data : [];
 }
 
-async function createDemoAccount(): Promise<User> {
-  const user: User = { id: newId(), name: DEMO_NAME, email: DEMO_EMAIL };
-  await writeJson(accountsKey, [...(await accounts()), user]);
-  await writeJson(contactsKey(user.id), DEMO_CONTACTS.map((contact) => ({ ...contact, id: newId() })));
-  return user;
-}
-
-// Demo sign-in: no password is read, checked, or stored. It exists to exercise the screens and the service
-// boundary, and must never be mistaken for real authentication.
-export const mockAuth: AuthService = {
+// Test-only fake. Passwords/NICs are never persisted; app code must not import this.
+export const fakeAuth: AuthService = {
   async getSession() {
     await wait();
     return currentUser();
@@ -61,19 +50,15 @@ export const mockAuth: AuthService = {
     if ((await accounts()).some((account) => account.email === normalised)) {
       throw new ApiError('conflict', 'An account with this email already exists.');
     }
-    const user: User = { id: newId(), name: name.trim(), email: normalised };
+    const user: User = { id: newId(), name: name?.trim() || normalised, email: normalised };
     await writeJson(accountsKey, [...(await accounts()), user]);
-    await writeJson(sessionKey, { userId: user.id });
-    return user;
+    return null;
   },
   async logIn({ email }) {
     await wait();
     const normalised = email.trim().toLowerCase();
-    // The demo account is created the first time anyone logs in with its email.
-    const user =
-      (await accounts()).find((account) => account.email === normalised) ??
-      (normalised === DEMO_EMAIL ? await createDemoAccount() : undefined);
-    if (!user) throw new ApiError('not-found', 'No account with this email.');
+    const user = (await accounts()).find((account) => account.email === normalised);
+    if (!user) throw new ApiError('unauthorized', 'auth.errors.credentials');
     await writeJson(sessionKey, { userId: user.id });
     return user;
   },
@@ -83,7 +68,7 @@ export const mockAuth: AuthService = {
   },
 };
 
-export const mockContacts: ContactService = {
+export const fakeContacts: ContactService = {
   async list() {
     await wait();
     return readContacts((await requireUser()).id);

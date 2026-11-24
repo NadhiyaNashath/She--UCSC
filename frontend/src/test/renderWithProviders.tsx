@@ -4,7 +4,7 @@ import type { ReactElement } from 'react';
 
 import { AppProviders } from '../app/AppProviders';
 import type { ContactInput } from '../services/contracts';
-import { mockServices } from '../services/mocks';
+import { testServices } from './fakes/services';
 
 export const defaultContact: ContactInput = { name: 'Amma', phone: '+94771234567', relationship: 'family' };
 
@@ -18,8 +18,9 @@ interface RenderOptions {
 // Seeds a session the same way the app does (through the service), then renders.
 export async function renderWithProviders(ui: ReactElement, { signedIn = true, contacts = [defaultContact] }: RenderOptions = {}) {
   if (signedIn) {
-    await mockServices.auth.signUp({ name: 'Nimali', email: 'nimali@example.lk', password: 'password1' });
-    for (const contact of contacts) await mockServices.contacts.add(contact);
+    await testServices.auth.signUp({ name: 'Nimali', email: 'nimali@example.lk', password: 'password1', confirmPassword: 'password1', nic: '955501234V' });
+    await testServices.auth.logIn({ email: 'nimali@example.lk', password: 'password1' });
+    for (const contact of contacts) await testServices.contacts.add(contact);
   }
   const queryClient = new QueryClient({
     defaultOptions: {

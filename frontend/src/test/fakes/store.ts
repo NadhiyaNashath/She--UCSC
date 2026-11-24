@@ -1,9 +1,7 @@
 import * as SecureStore from 'expo-secure-store';
 
-// Demo-only persistence so sign-in and contacts survive restarting the app. Everything here is synthetic: the
-// demo account stores no password, and this module is only reachable in mock mode. It uses the platform's
-// secure storage (Keychain / Keystore) because phone numbers are personal data, even in a demo. If secure
-// storage is unavailable, reads and writes fall back to memory for the session.
+// Test-only account/contact persistence using Jest's mocked SecureStore.
+// No runtime application module may import this file. Never store credentials/NICs.
 const memory = new Map<string, string>();
 
 export async function readJson(key: string): Promise<unknown> {

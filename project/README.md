@@ -1,6 +1,6 @@
 # SafeStep Phase 1 backend
 
-Owner D: backend setup and shared integration documentation. SafeStep is a safety platform for women travelling alone, starting in Sri Lanka. This backend is a modular FastAPI monolith containing interfaces and working stubs. Feature responses carry `stub: true`; reports, journeys, sharing, SOS events, and authority actions are fictional and never persisted. No model calls, routing requests, database queries, or DBSCAN clustering run.
+Owner D: backend setup and shared integration documentation. SafeStep is a safety platform for women travelling alone, starting in Sri Lanka. Traveller authentication uses Supabase Auth and profiles; the other feature modules remain working stubs. Reports, journeys, sharing, SOS events, and authority actions are fictional and never persisted. No model calls, routing requests or DBSCAN clustering run.
 
 ## Run locally
 
@@ -30,21 +30,25 @@ Open [health](http://127.0.0.1:8000/health), [Swagger docs](http://127.0.0.1:800
 
 ## Configuration
 
-`.env.example` contains variable names only. Bare names have no assigned values and leave the settings defaults in effect when copied to `.env`. To override a setting locally, assign `NAME=value` in the ignored `.env` file or set an environment variable. No credentials are needed to run the stubs.
+`.env.example` contains variable names only. Bare names have no assigned values and leave the settings defaults in effect when copied to `.env`. To override a setting locally, assign `NAME=value` in the ignored `.env` file or set an environment variable. NIC_HASH_PEPPER must be configured before startup outside explicit APP_ENV=test; Supabase credentials are required for authentication operations.
 
 | Variable | Default / purpose |
 | --- | --- |
-| `APP_ENV` | `dev`; header auth is available only for this exact value |
+| `APP_ENV` | `production`; header auth requires an explicit `dev` value |
 | `APP_NAME` | `SafeStep`; reserved configuration field; API metadata currently retains its original title |
 | `DEFAULT_COUNTRY` | `lk`; reserved default for future callers; stub request defaults currently use `lk` |
 | `DEFAULT_LANGUAGE` | `en`; fallback used by `t(key, lang)` |
-| `CORS_ORIGINS` | JSON list, default `["http://localhost:5173"]` |
+| `CORS_ORIGINS` | Comma-separated explicit origins, e.g. `http://localhost:5173,http://localhost:8081`; default `http://localhost:5173`. Legacy JSON lists also accepted. Wildcards rejected; credentials disabled. |
 | `LOG_LEVEL` | `INFO` |
-| `SUPABASE_URL`, `SUPABASE_KEY`, `DATABASE_URL` | Unset; reserved for a future client implementation |
+| `SUPABASE_URL`, `SUPABASE_SECRET_KEY` | Required for signup and profile access; secret stays backend-only |
+| `SUPABASE_PUBLISHABLE_KEY` | Client/mobile key; not used for backend admin operations |
+| `SIGNUP_RATE_LIMIT_PER_HOUR` | `5`; rolling-hour per-IP attempt limit shared in Postgres |
+| `NIC_HASH_PEPPER` | Required outside explicit `APP_ENV=test`; at least 32 characters, backend-only, stable secret |
+| `SUPABASE_KEY`, `DATABASE_URL` | Legacy/reserved settings, unused by authentication |
 | `COUNTRIES_DIR` | `app/shared/countries`, resolved from the backend directory |
 | `LOCALES_DIR` | `app/shared/locales`, resolved from the backend directory |
 
-Settings load `project/.env` independently of the working directory; environment values take precedence. Country and locale paths default to absolute package-relative paths. Explicit path overrides should use absolute paths for consistent startup from other directories. `.env` is ignored by Git; `.env.example` remains trackable.
+Settings load `project/.env` independently of the working directory; environment values take precedence. Startup requires NIC_HASH_PEPPER outside explicit APP_ENV=test, including when running feature stubs. Country and locale paths default to absolute package-relative paths. Explicit path overrides should use absolute paths for consistent startup from other directories. `.env` is ignored by Git; `.env.example` remains trackable.
 
 ## Folder map
 
@@ -152,7 +156,28 @@ Use Swagger for complete Pydantic request and response models. Report intake, co
 
 Route input uses `from` and `to` coordinate objects and `mode: "walk"` or `"drive"`. Output fields include `time_minutes`, `distance_km`, `exposure_count`, `recommended`, and `reasoning`. Zero exposure is fictional and conveys no measurement. Tracking returns a fixed placeholder even for unknown tokens; it never exposes a live location. SOS trigger does not send alerts or dispatch anyone. Emergency numbers come from country configuration; police `119` is the explicitly required Sri Lanka configuration value.
 
-Every authority endpoint requires `X-Dev-Role: authority` with `APP_ENV=dev`. Missing or invalid headers return 401; the `traveller` role returns 403. Any other environment rejects stub authentication with 401. Public stub endpoints remain available. The authority country/region query is a placeholder filter, not verified jurisdiction authorization. Action reasons are mandatory and cannot be blank.
+Every authority endpoint requires an `officer` access token. For explicit `APP_ENV=dev` only, `X-Dev-Role: officer` supplies a fictional principal. Invalid/missing tokens return 401; wrong roles return 403. The authority country/region query is a placeholder filter, not verified jurisdiction authorization. Action reasons are mandatory and cannot be blank.
+
+## Traveller authentication setup
+
+1. Coordinate with B and apply `app/db/migrations/001_profiles.sql`, then `002_nic_registry.sql` in Supabase. They create profiles/RLS, the service-role-only rolling-hour rate limiter and the private keyed-hash registry.
+2. Keep public Supabase signup disabled. Set `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `NIC_HASH_PEPPER` (securely generated, at least 32 characters), and optionally `SIGNUP_RATE_LIMIT_PER_HOUR` in the ignored `.env`. Startup fails without a valid pepper except in explicit `APP_ENV=test`; there is no default pepper. Set `APP_ENV=production` for real-token testing. Use asymmetric JWT signing keys (ES256 or RS256); legacy HS256 is intentionally unsupported pending an explicit setting.
+3. Open `/docs` and call `POST /auth/signup` with fictional test details: email `traveller@example.com`, password/confirmation `Fictional123`, invented NIC `955501234V`, and optionally name `Fictional Traveller`. Success is 201 with id and email only; duplicate email is 409 `email already registered`. Routes have no `/api/v1` prefix.
+4. Log in from the mobile app using Supabase `signInWithPassword` and the publishable key, then authorize Swagger with the returned access token. Call `GET /auth/me` to retrieve id, email, role and country.
+
+NIC format eligibility does not prove identity. Raw/canonical NIC is discarded; retain only verification status/timestamp and an HMAC-SHA256 hex digest in private nic_registry for duplicate prevention. Remove spaces, uppercase, then convert old `YY DDD SSS C + V/X` to `19 + YY + DDD + 0 + SSS + C`; the approved fictional pair `955501234V` and `199555001234` hashes identically with the same pepper. The primary key on nic_hash prevents concurrent duplicates. Duplicate NIC attempts receive generic 409 `We could not create an account with these details. If you already have an account, please log in.`
+
+The registry has no public API or client access and must never be joined to reports, cases, hotspots or data an officer/admin can query. Request bodies and validation inputs must never be logged or traced. All signup validation failures use the same generic response. Clients cannot choose a role; signup always creates a traveller in app_metadata. Officer/admin provisioning must also insert a profile. Multiple NICs or another woman's NIC can bypass this eligibility check. The pepper cannot be rotated without invalidating existing hashes; existing accounts cannot be backfilled from NICs that were previously discarded.
+
+Signup accepts optional `name`: trim surrounding whitespace; omitted, null, empty and whitespace-only values are absent. A nonempty name must contain 1–60 characters after trimming. The backend stores it only as `user_metadata.display_name`; it is never a role or app_metadata field and never appears in the signup response. Passwords must match, contain letters and numbers, and be 8–72 characters with at most 72 UTF-8 bytes. No truncation is performed. Invalid name/password returns the existing generic 422 message. Supabase's [official Auth source](https://github.com/supabase/auth/blob/master/internal/api/password.go) sets a 72 limit and checks byte length; multibyte passwords may reach it before 72 characters.
+
+For browser clients, set `CORS_ORIGINS` in the ignored `.env` to comma-separated origins such as `http://localhost:5173,http://localhost:8081`. Authorization and Content-Type headers are allowed; credentialed CORS is disabled and wildcard origins are rejected. `.env.example` contains the variable name only. Changing this setting does not add an API path prefix.
+
+Login, refresh, persistent session storage and logout belong to the mobile client and Supabase. Enable client persistent storage/automatic refresh and leave Supabase session time-box/inactivity limits disabled for sessions that persist until logout. The backend adds no session limit and verifies each access token's normal expiry. Configure trusted proxy handling at deployment for accurate client IP rate limiting; untrusted forwarded headers are ignored by the application.
+
+Signup creates the auth user, inserts the private hash registry row, then inserts profiles. Registry/profile insert failures trigger registry deletion by the new user's id followed by auth-user deletion (which also cascades); cleanup retries transient failures. A failed deletion emits the fixed event `signup_compensation_failed` and requires operational reconciliation. Upstream exception details are never logged, returned or chained into signup errors. Auth creation and PostgREST inserts are separate operations: provider outages, process termination and ambiguous auth-create timeouts cannot be made fully atomic by this compensation. No live Supabase calls are required by the tests.
+
+B/operations should periodically purge inactive rate-limit buckets using the SQL comment in the migration. Each active IP bucket retains at most the configured number of attempts; cleanup runs separately from signup transactions.
 
 ## Agent and job interfaces
 
@@ -181,7 +206,7 @@ All locale files must contain the same flat string keys and template parameters.
 
 ## Privacy and persistence boundaries
 
-All future domain tables must carry `country` and `region`; relevant record schemas already require them. Reports carry no reporter identity or identity references; identity belongs only in a separate vault that is not built here. NIC numbers must never be stored; verification retains only a verified flag and timestamp in that separate identity system. Stub report text is not reflected or retained. Logs contain metadata rather than bodies, tracking tokens, or identities.
+All future domain tables must carry `country` and `region`; relevant record schemas already require them. Reports carry no reporter identity or identity references; identity belongs only in a separate vault that is not built here. Raw NIC numbers must never be stored; retain only verification status/timestamp and a keyed hash in the private auth-only registry, never linked to reports. Stub report text is not reflected or retained. Logs contain metadata rather than bodies, tracking tokens, or identities.
 
 ## Phase 1 versus later scaling
 
@@ -191,7 +216,7 @@ All future domain tables must carry `country` and `region`; relevant record sche
 | Background work | Non-durable `BackgroundTasks` placeholder | Durable queue and independently scalable workers behind `enqueue_job` |
 | Database | Stub client descriptor; no connections, queries, or migrations | Supabase/Postgres client, migrations, geographic partitioning/indexes, access policies |
 | Geographic scope | `country`/`region` record fields and JSON country configs | Data residency and partition strategy by country/region; add configs without a code registry |
-| Auth/jurisdiction | Dev header only; authority query filter | Verified identity/roles and server-enforced jurisdiction |
+| Auth/jurisdiction | Supabase signup, verified JWT roles, profile lookup; dev header only in dev | Apply B's migration and verify project settings; agency jurisdiction remains unimplemented |
 | Agents | Fixed outputs, bounded LangGraph paths, local traces | Inject model clients in workers, persist traces and evaluate outputs; retain code-enforced rules |
 | Geospatial tools | Fictional routes, grid cells, and scores | Real routing, deterministic scoring, clustering and ~1 km privacy coarsening behind current functions |
 | Localisation | English plus marked Sinhala/Tamil placeholders | Reviewed translations with continued key/template parity checks |
@@ -208,4 +233,4 @@ On macOS/Linux use `.venv/bin/python -m pytest -q`.
 
 Step 6 verification: **105 passed**, with four dependency warnings (Starlette/AnyIO deprecation, a LangGraph serializer default warning, and two Pydantic/FastAPI alias metadata warnings). Tests confirm the `from`/`to` input aliases and generated schema work despite those warnings. All direct dependency pins were checked and Supabase, NumPy, and scikit-learn imports succeeded. A live Uvicorn server returned 200 for `/health` and `/docs`, then shut down cleanly.
 
-The five test files cover endpoint contracts, dev-only auth, required action reasons, reference-only deferred jobs, stateless placeholders, country extension, locale parity/fallback, agent ownership/isolation, trace append behavior, the three-report threshold, the fixed coarsening interface, all 32 rule combinations, actual parallel graph execution, one-revision limits, and route-template fallback. They do not validate real feature accuracy because those implementations are intentionally absent.
+The tests cover endpoint contracts, NIC format eligibility, signup validation/privacy/compensation, signed JWT verification, dev-only auth, required action reasons, reference-only deferred jobs, stateless placeholders, country extension, locale parity/fallback, agent ownership/isolation, trace append behavior, the three-report threshold, the fixed coarsening interface, all 32 rule combinations, actual parallel graph execution, one-revision limits, and route-template fallback. Supabase is mocked; migration execution and real project settings require separate integration verification.

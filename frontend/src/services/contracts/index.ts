@@ -13,7 +13,6 @@ export type {
   EmergencyContact,
   LogInInput,
   RegistrationInput,
-  SignUpInput,
   User,
 } from './account';
 export type {

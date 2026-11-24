@@ -2,19 +2,17 @@ import { useQueryClient } from '@tanstack/react-query';
 import { type PropsWithChildren, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { services } from '../../services';
-import type { LogInInput, RegistrationInput, SignUpInput, User } from '../../services/contracts';
+import type { LogInInput, RegistrationInput, User } from '../../services/contracts';
 import { ApiError } from '../../services/api/ApiError';
 import { toAuthError } from '../../services/auth/errors';
 import { queryKeys } from '../../services/queryKeys';
-import { AuthContext, type AuthMode } from './authContext';
+import { AuthContext } from './authContext';
 
 // The auth service owns the session; context mirrors only the user and safe UI state.
 // Revisions prevent stale restoration/actions from replacing newer SDK events.
 export function AuthProvider({ children }: PropsWithChildren) {
   const queryClient = useQueryClient();
   const [state, setState] = useState<{ status: 'loading' | 'ready'; user: User | null; error: ApiError | null }>({ status: 'loading', user: null, error: null });
-  const [guest, setGuest] = useState(false);
-  const [preferredMode, setPreferredMode] = useState<AuthMode>('login');
   const revision = useRef(0);
   const mounted = useRef(false);
   const currentUser = useRef<User | null>(null);
@@ -26,7 +24,6 @@ export function AuthProvider({ children }: PropsWithChildren) {
       queryClient.removeQueries({ queryKey: queryKeys.contacts });
     }
     currentUser.current = user;
-    setGuest(false);
     setState({ status: 'ready', user, error: error ? toAuthError(error) : null });
   }, [queryClient]);
 
@@ -56,16 +53,12 @@ export function AuthProvider({ children }: PropsWithChildren) {
     return user;
   }, [applyUser]);
 
-  const signUp = useCallback(async (input: SignUpInput | RegistrationInput) => {
-    const request = ++revision.current;
-    const user = await services.auth.signUp(input);
+  const signUp = useCallback(async (input: RegistrationInput) => {
+    revision.current++;
+    await services.auth.signUp(input);
     if (!mounted.current) throw new ApiError('cancelled', 'Authentication was interrupted.');
-    if (user) {
-      if (revision.current === request) applyUser(user);
-      else if (currentUser.current?.id !== user.id) throw new ApiError('cancelled', 'The session changed during signup.');
-    }
-    return user;
-  }, [applyUser]);
+    return null;
+  }, []);
 
   const logOut = useCallback(async () => {
     const request = ++revision.current;
@@ -73,18 +66,15 @@ export function AuthProvider({ children }: PropsWithChildren) {
     if (mounted.current && revision.current === request) applyUser(null);
   }, [applyUser]);
 
-  const continueAsGuest = useCallback(() => { setGuest(true); }, []);
-  const requestLogin = useCallback((mode: AuthMode = 'login') => {
-    setPreferredMode(mode);
-    setGuest(false);
+  const requestLogin = useCallback(() => {
     if (currentUser.current) {
       void logOut().catch((error) => { if (mounted.current) applyUser(null, toAuthError(error)); });
     }
   }, [applyUser, logOut]);
 
   const value = useMemo(
-    () => ({ ...state, guest, preferredMode, logIn, signUp, logOut, continueAsGuest, requestLogin }),
-    [state, guest, preferredMode, logIn, signUp, logOut, continueAsGuest, requestLogin],
+    () => ({ ...state, logIn, signUp, logOut, requestLogin }),
+    [state, logIn, signUp, logOut, requestLogin],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

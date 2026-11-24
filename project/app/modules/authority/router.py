@@ -12,7 +12,7 @@ from app.modules.authority.schemas import (
 
 CountryQuery = Annotated[str, Query(pattern=r"^[a-z]{2}$")]
 RegionQuery = Annotated[str, Query(min_length=1)]
-router = APIRouter(prefix="/authority", tags=["authority"], dependencies=[Depends(require_role("authority"))])
+router = APIRouter(prefix="/authority", tags=["authority"], dependencies=[Depends(require_role("officer"))])
 
 
 @router.get("/cases", response_model=CasesResponse)

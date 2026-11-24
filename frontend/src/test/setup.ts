@@ -1,9 +1,9 @@
 // Deterministic public settings only. No local .env files are read by tests.
 process.env.EXPO_PUBLIC_DATA_MODE = 'mock';
-process.env.EXPO_PUBLIC_AUTH_MODE = 'demo';
 process.env.EXPO_PUBLIC_SUPABASE_URL = '';
 process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY = '';
 process.env.EXPO_PUBLIC_API_BASE_URL = '';
+process.env.EXPO_PUBLIC_API_PREFIX = '';
 process.env.EXPO_PUBLIC_APP_URL = '';
 
 jest.mock('react-native-safe-area-context', () =>
@@ -48,7 +48,7 @@ jest.mock('expo-location', () => ({
   watchPositionAsync: jest.fn(async () => ({ remove: jest.fn() })),
 }));
 
-// Secure storage is native. An in-memory stand-in keeps the demo account tests deterministic, and every test
+// Secure storage is native. An in-memory stand-in keeps the test account fixtures deterministic, and every test
 // starts with nothing stored.
 const mockSecureStore = new Map<string, string>();
 jest.mock('expo-secure-store', () => ({
@@ -57,3 +57,10 @@ jest.mock('expo-secure-store', () => ({
   deleteItemAsync: jest.fn(async (key: string) => { mockSecureStore.delete(key); }),
 }));
 beforeEach(() => { mockSecureStore.clear(); });
+
+// Test-only auth injection. Production always selects Supabase.
+jest.mock('../services', () => {
+  const actual = jest.requireActual('../services');
+  const { testServices } = jest.requireActual('./fakes/services');
+  return { ...actual, services: testServices };
+});

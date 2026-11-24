@@ -2,7 +2,9 @@ import { z } from 'zod';
 
 const configSchema = z.object({
   dataMode: z.enum(['mock', 'api']).default('mock'),
-  authMode: z.enum(['demo', 'supabase']).default('demo'),
+  apiPrefix: z.string().trim().default('').transform((value) => value.replace(/\/+$/, ''))
+    .refine((value) => value === '' || /^\/[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*$/.test(value),
+      'Use an empty prefix or an absolute API path'),
   supabaseUrl: z.string().trim().optional(),
   supabasePublishableKey: z.string().trim().optional(),
   apiBaseUrl: z.string().url().refine((value) => {
@@ -20,18 +22,18 @@ export type AppEnvironment = z.infer<typeof configSchema>;
 // Accept only explicitly public configuration. Do not pass process.env wholesale.
 export function parseEnvironment(values: {
   dataMode?: string;
-  authMode?: string;
   supabaseUrl?: string;
   supabasePublishableKey?: string;
   apiBaseUrl?: string;
+  apiPrefix?: string;
   publicAppUrl?: string;
 }): AppEnvironment {
   const result = configSchema.safeParse({
     dataMode: values.dataMode?.trim() || undefined,
-    authMode: values.authMode?.trim() || undefined,
     supabaseUrl: values.supabaseUrl?.trim() || undefined,
     supabasePublishableKey: values.supabasePublishableKey?.trim() || undefined,
     apiBaseUrl: values.apiBaseUrl?.trim() || undefined,
+    apiPrefix: values.apiPrefix?.trim() || undefined,
     publicAppUrl: values.publicAppUrl?.trim() || undefined,
   });
   if (!result.success) {
@@ -44,9 +46,9 @@ export function parseEnvironment(values: {
 // Direct references are required for Expo's public-variable replacement.
 export const env = parseEnvironment({
   dataMode: process.env.EXPO_PUBLIC_DATA_MODE,
-  authMode: process.env.EXPO_PUBLIC_AUTH_MODE,
   supabaseUrl: process.env.EXPO_PUBLIC_SUPABASE_URL,
   supabasePublishableKey: process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
   apiBaseUrl: process.env.EXPO_PUBLIC_API_BASE_URL,
+  apiPrefix: process.env.EXPO_PUBLIC_API_PREFIX,
   publicAppUrl: process.env.EXPO_PUBLIC_APP_URL,
 });

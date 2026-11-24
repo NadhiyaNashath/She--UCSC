@@ -9,7 +9,6 @@ import { createApiClient } from '../api/client';
 
 // Retrieve on demand at the service boundary; never cache tokens in React state or URLs.
 export async function getSupabaseAccessToken(expectedUserId?: string): Promise<string> {
-  if (env.authMode !== 'supabase') throw new ApiError('unauthorized', 'Log in with a real account to continue.', 401);
   try {
     const { data, error } = await getSupabaseClient().auth.getSession();
     assertStorageHealthy();

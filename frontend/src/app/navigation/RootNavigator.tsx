@@ -37,11 +37,11 @@ function LoadingScreen() {
 }
 
 export function RootNavigator() {
-  const { status, user, guest } = useAuth();
+  const { status, user } = useAuth();
   if (status === 'loading') return <LoadingScreen />;
 
-  // Signed out and not browsing as a guest: the first thing to see is login / sign up. Either way ends on Home.
-  const signedOut = !user && !guest;
+  // Signed-out users can only reach Auth. A successful login opens Home.
+  const signedOut = !user;
   return (
     <NavigationContainer theme={navigationTheme}>
       {user ? <KeepContactsWarm /> : null}

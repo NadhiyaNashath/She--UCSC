@@ -19,7 +19,7 @@ export function SosScreen() {
   const { t } = useTranslation('emergency');
   const { t: tc } = useTranslation();
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
-  const { requestLogin, user } = useAuth();
+  const { user } = useAuth();
   const sos = useSosContacts();
   const close = () => { navigation.goBack(); };
 
@@ -44,35 +44,24 @@ export function SosScreen() {
         </>
       ) : null}
 
-      {sos.state === 'loggedOut' || sos.state === 'noContacts' ? (
+      {sos.state === 'noContacts' ? (
         <>
           <View style={styles.center}>
             <Icon source="account-heart-outline" size={72} color={tokens.colors.textOnDark} />
             <Text variant="headlineMedium" style={styles.title} accessibilityRole="header">{t('none.title')}</Text>
             <Text variant="bodyLarge" style={styles.body}>
-              {sos.state === 'loggedOut' ? t('none.loggedOut') : t('none.noContacts')}
+              {t('none.noContacts')}
             </Text>
           </View>
           <View style={styles.actions}>
-            {sos.state === 'loggedOut' ? (
-              <>
-                <AppButton mode="contained" buttonColor={tokens.colors.surface} textColor={tokens.colors.sos} onPress={() => { requestLogin('login'); }}>
-                  {t('none.login')}
-                </AppButton>
-                <AppButton mode="outlined" textColor={tokens.colors.textOnDark} style={styles.outlined} onPress={() => { requestLogin('signup'); }}>
-                  {t('none.signup')}
-                </AppButton>
-              </>
-            ) : (
-              <AppButton
-                mode="contained"
-                buttonColor={tokens.colors.surface}
-                textColor={tokens.colors.sos}
-                onPress={() => { navigation.navigate('MainTabs', { screen: 'Account' }); }}
-              >
-                {t('none.add')}
-              </AppButton>
-            )}
+            <AppButton
+              mode="contained"
+              buttonColor={tokens.colors.surface}
+              textColor={tokens.colors.sos}
+              onPress={() => { navigation.navigate('MainTabs', { screen: 'Account' }); }}
+            >
+              {t('none.add')}
+            </AppButton>
             <AppButton mode="text" labelStyle={styles.onRed} onPress={close}>{t('close')}</AppButton>
           </View>
         </>

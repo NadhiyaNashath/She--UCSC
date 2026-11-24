@@ -1,5 +1,6 @@
 import type { z } from 'zod';
 
+import { env } from '../../config/env';
 import { ApiError, httpError, normalizeApiError } from './ApiError';
 
 type RequestOptions = Omit<RequestInit, 'body'> & {
@@ -8,14 +9,10 @@ type RequestOptions = Omit<RequestInit, 'body'> & {
   timeoutMs?: number;
 } & ({ json: unknown; body?: never } | { json?: never; body?: RequestInit['body'] });
 
-const API_PREFIX = '/api/v1';
-
 function requestUrl(baseUrl: string, path: string) {
-  // Keep existing fully-prefixed callers compatible with origin or prefixed base URLs.
-  const base = baseUrl.trim().replace(/\/+$/, '').replace(/(?:\/api\/v1)+$/, '');
-  let relative = path;
-  while (/^\/api\/v1(?=\/|\?|$)/.test(relative)) relative = relative.slice(API_PREFIX.length);
-  return `${base}${API_PREFIX}${relative}`;
+  // Preserve caller paths and deployment base paths; no implicit version prefix.
+  const base = baseUrl.trim().replace(/\/+$/, '');
+  return `${base}${env.apiPrefix}${path}`;
 }
 
 export function createApiClient(baseUrl?: string, timeoutMs = 30_000) {
