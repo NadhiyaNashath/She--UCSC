@@ -10,9 +10,23 @@ Use Python 3.11 or later; verification used Python 3.12 on Windows. From the rep
 cd project
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-Copy-Item .env.example .env
-.\.venv\Scripts\python.exe -m uvicorn main:app --reload
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
+
+Configure the required settings in `.env` before startup (see Configuration below). For subsequent starts, run this from `project/`:
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn main:app --reload --host 0.0.0.0 --port 8000
+```
+
+| Part | Why it is used |
+| --- | --- |
+| `.\.venv\Scripts\python.exe` | Uses the backend's installed dependencies without requiring virtual-environment activation. |
+| `-m uvicorn` | Runs Uvicorn with that same Python interpreter. |
+| `main:app` | Imports the FastAPI object `app` from `main.py`. Run from `project/` so Python resolves this module and its imports. |
+| `--reload` | Automatically restarts on code changes during development. Omit it for production. |
+| `--host 0.0.0.0` | Listens on all interfaces so Expo Go on a physical phone can connect over the LAN; the loopback default is reachable only from this computer. |
+| `--port 8000` | Explicitly fixes the API port to match the frontend configuration; 8000 is also Uvicorn's default. |
 
 If the `py` launcher is unavailable, substitute the executable path of your installed Python. The pre-existing `project/venv` points to an unavailable Python executable in the inspected workspace; it was left untouched. The commands above create a separate environment.
 
@@ -22,11 +36,14 @@ On macOS/Linux:
 cd project
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
-cp .env.example .env
-.venv/bin/python -m uvicorn main:app --reload
+[ -f .env ] || cp .env.example .env
+# Configure .env before starting.
+.venv/bin/python -m uvicorn main:app --reload --host 0.0.0.0 --port 8000
 ```
 
 Open [health](http://127.0.0.1:8000/health), [Swagger docs](http://127.0.0.1:8000/docs), or [Sri Lanka config](http://127.0.0.1:8000/config/country/lk). The existing `/` greeting and `/health` status remain available. Health checks process liveness only and do not test external dependencies.
+
+These links work on the backend computer. A physical phone must use `http://<computer-LAN-IP>:8000` as `EXPO_PUBLIC_API_BASE_URL` in `frontend/.env`, on the same network as the computer. Restart Expo after changing its environment settings. `localhost` on the phone means the phone itself, and `0.0.0.0` is only a listening address. If needed, allow the backend through Windows Firewall on the private network. Keep `EXPO_PUBLIC_API_PREFIX` empty for this backend; routes have no automatic `/api/v1` prefix.
 
 ## Configuration
 
