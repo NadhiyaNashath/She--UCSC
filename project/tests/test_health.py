@@ -63,7 +63,9 @@ def test_preserved_health_root_and_docs(client: TestClient) -> None:
     specification = client.get("/openapi.json").json()
     assert "/auth/signup" in specification["paths"]
     assert "/auth/me" in specification["paths"]
-    assert sum(len(operations) for operations in specification["paths"].values()) == len(ENDPOINTS) + 2
+    assert set(specification["paths"]["/emergency-contacts"]) == {"get", "post"}
+    # Two auth operations and two contact operations sit outside the stub list.
+    assert sum(len(operations) for operations in specification["paths"].values()) == len(ENDPOINTS) + 4
     route_input = specification["components"]["schemas"]["RoutesRequest"]["properties"]
     assert {"from", "to", "mode"} <= route_input.keys()
 

@@ -11,6 +11,7 @@ from app.core.countries import CountryRecord, get_country
 from app.core.logging import RequestIdMiddleware, configure_logging
 from app.modules.authority.router import router as authority_router
 from app.modules.auth.router import router as auth_router
+from app.modules.emergency_contacts.router import router as emergency_contacts_router
 from app.modules.hotspots.router import router as hotspots_router
 from app.modules.journeys.router import router as journeys_router
 from app.modules.reports.router import router as reports_router
@@ -66,7 +67,7 @@ def create_app() -> FastAPI:
     application.add_api_route("/", root, methods=["GET"], response_model=RootResponse)
     application.add_api_route("/health", health_check, methods=["GET"], response_model=HealthResponse)
     application.add_api_route("/config/country/{code}", country_config, methods=["GET"], response_model=CountryResponse)
-    for router in (auth_router, journeys_router, hotspots_router, sos_router, reports_router, authority_router):
+    for router in (auth_router, emergency_contacts_router, journeys_router, hotspots_router, sos_router, reports_router, authority_router):
         application.include_router(router)
     return application
 
