@@ -1,0 +1,81 @@
+{
+  "skipToContent": "Skip to content",
+  "mainNav": "Main navigation",
+  "emergencyNav": "Emergency",
+  "landing": {
+    "subtitle": "Report an incident in minutes, and see where others have reported them across Sri Lanka.",
+    "ctaReport": "Report an incident",
+    "ctaMap": "Explore the safety map",
+    "problemTitle": "The problem",
+    "problemBody": "It is hard to tell whether an unfamiliar road, public place or transport stop is safe. Information about incidents is scattered across social media, personal networks and informal chats, so recurring patterns stay hidden.",
+    "stepsTitle": "How it works",
+    "steps": {
+      "report": {
+        "title": "Report",
+        "body": "Write or speak what you experienced or saw. Time, place and extra details are optional."
+      },
+      "analyse": {
+        "title": "AI reads it",
+        "body": "A category, an estimate of seriousness and key details are suggested, always kept apart from your own words."
+      },
+      "check": {
+        "title": "Integrity check",
+        "body": "Reports may be checked for duplicates or unusual patterns. That is a signal, not a judgement about you."
+      },
+      "map": {
+        "title": "Area summaries",
+        "body": "Only privacy-protected area summaries reach the map, never your description or exact location."
+      }
+    },
+    "honestTitle": "Honest by design",
+    "honest": {
+      "estimate": {
+        "title": "AI gives estimates",
+        "body": "Categories and seriousness are suggestions, not verified facts. Unknown never means low."
+      },
+      "notSafe": {
+        "title": "Few reports is not safe",
+        "body": "Many reports can reflect more people or more reporting. Few reports can mean few people reported, not that an area is safe."
+      },
+      "privacy": {
+        "title": "Your words stay private",
+        "body": "The public view shows approximate areas and report counts only. Location is used only if you choose to share it."
+      },
+      "sos": {
+        "title": "SOS calls someone you trust",
+        "body": "SOS calls your emergency contact from your own phone. SafeStep does not alert anyone for you."
+      }
+    },
+    "audienceTitle": "Who it is for",
+    "audience": {
+      "travellers": "Girls and women who travel alone",
+      "planners": "Anyone who wants to know what has been reported before visiting a place",
+      "contributors": "Community members who want to contribute incident reports"
+    },
+    "finalTitle": "What you know can help the next person.",
+    "finalBody": "Reporting takes about two minutes and every question after the first is optional.",
+    "titleLead": "Know what has been reported",
+    "titleEmphasis": "before you go.",
+    "stamp": "Estimate · not a verdict"
+  },
+  "footer": {
+    "disclaimer": "SafeStep cannot guarantee that any place or route is safe. It shows reported incidents and estimates only.",
+    "demo": "This is a demo: AI results and map data are synthetic samples.",
+    "backendMap": "Map areas come from the backend. Other features may still use demo data."
+  },
+  "sos": {
+    "desktopHint": "On a computer? A call can only start on a phone, so dial {{number}} from your phone."
+  },
+  "map": {
+    "slotTitle": "Interactive map",
+    "slotBody": "The map is being built separately and will appear here. Area details are available in the list.",
+    "slotCount": "{{count}} areas ready to display"
+  },
+  "notFound": {
+    "title": "Page not found",
+    "body": "The page you are looking for does not exist.",
+    "home": "Back to home"
+  },
+  "safetyTabShort": "Safety map",
+  "footerNav": "Footer navigation"
+}
