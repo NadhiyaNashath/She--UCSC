@@ -1,6 +1,8 @@
 import { Route, Routes } from 'react-router-dom'
 
-import { OfficerLoginPlaceholder } from '../features/authority/OfficerLoginPlaceholder'
+import { LoginPage } from '../features/account/LoginPage'
+import { RequireOfficer } from '../features/account/RequireOfficer'
+import { ConsolePage } from '../features/authority/ConsolePage'
 import { LandingPage } from '../features/landing/LandingPage'
 import { NotFoundPage } from '../features/landing/NotFoundPage'
 import { AppShell } from '../shared/layouts/AppShell'
@@ -13,8 +15,10 @@ export function AppRoutes() {
       <Routes>
         <Route element={<AppShell />}>
           <Route index element={<LandingPage />} />
-          {/* Placeholder until officer sign-in is built; see webfrontend/README.md. */}
-          <Route path="/login" element={<OfficerLoginPlaceholder />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route element={<RequireOfficer />}>
+            <Route path="/console" element={<ConsolePage />} />
+          </Route>
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Routes>

@@ -1,5 +1,35 @@
 {
   "nav": {
-    "login": "Log in"
+    "login": "Log in",
+    "console": "Console"
+  },
+  "auth": {
+    "email": "Email",
+    "password": "Password",
+    "loginSubmit": "Log in",
+    "errors": {
+      "email": "Please enter a valid email address.",
+      "passwordRequired": "Please enter your password.",
+      "credentials": "Incorrect email or password.",
+      "network": "We couldn't connect. Check your connection and try again.",
+      "generic": "Something went wrong. Please try again.",
+      "rateLimit": "Too many attempts. Please wait a few minutes and try again.",
+      "role": "This account is not an officer account. Travellers use the SafeStep mobile app.",
+      "profile": "Your officer account is not set up yet. Ask your administrator to finish it.",
+      "expired": "Your session has ended. Please log in again.",
+      "configuration": "Log in is not configured. Check the Supabase and backend settings in webfrontend/.env."
+    },
+    "officerLoginTitle": "Officer log in",
+    "officerLoginSubtitle": "For authority reviewers. Use the account your administrator created for you.",
+    "noSignup": "There is no public sign-up for officers. Ask your administrator for an account."
+  },
+  "account": {
+    "logout": "Log out",
+    "loggingOut": "Logging out…",
+    "signedInAs": "Signed in as {{email}}"
+  },
+  "console": {
+    "title": "Authority console",
+    "comingSoon": "The case queue, hotspot map and action log are being built."
   }
 }

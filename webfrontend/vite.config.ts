@@ -11,5 +11,11 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     css: false,
+    // Fixed fictional values: a test run must never use local credentials or reach a real project.
+    env: {
+      VITE_SUPABASE_URL: 'https://fictional-project.supabase.co',
+      VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_fictional',
+      VITE_API_BASE_URL: 'http://api.test',
+    },
   },
 })

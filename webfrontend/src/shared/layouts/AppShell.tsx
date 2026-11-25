@@ -1,6 +1,9 @@
-import { UserRound } from 'lucide-react'
+import { LayoutDashboard, LogOut, UserRound } from 'lucide-react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, Outlet } from 'react-router-dom'
+import { Link, Outlet, useNavigate } from 'react-router-dom'
+
+import { useAuth } from '../../features/account/authContext'
 
 import { BrandLogo } from '../components/Brand'
 import { LanguageSwitcher } from '../components/LanguageSwitcher'
@@ -21,11 +24,35 @@ const headerLink = 'inline-flex min-h-12 shrink-0 items-center gap-2 whitespace-
 
 function AccountControls() {
   const { t } = useTranslation('account')
+  const { status, officer, logOut } = useAuth()
+  const navigate = useNavigate()
+  const [leaving, setLeaving] = useState(false)
+
+  if (status === 'loading') return null
+  if (!officer) {
+    return (
+      <Link to="/login" className={headerLink}>
+        <UserRound className="hidden size-5 sm:block" aria-hidden />
+        <span>{t('nav.login')}</span>
+      </Link>
+    )
+  }
+  const leave = async () => {
+    setLeaving(true)
+    try { await logOut() } finally { setLeaving(false) }
+    void navigate('/', { replace: true })
+  }
   return (
-    <Link to="/login" className={headerLink}>
-      <UserRound className="hidden size-5 sm:block" aria-hidden />
-      <span>{t('nav.login')}</span>
-    </Link>
+    <>
+      <Link to="/console" className={headerLink}>
+        <LayoutDashboard className="hidden size-5 sm:block" aria-hidden />
+        <span>{t('nav.console')}</span>
+      </Link>
+      <button type="button" onClick={() => { void leave() }} disabled={leaving} className={`${headerLink} border-transparent`}>
+        <LogOut className="hidden size-5 sm:block" aria-hidden />
+        <span>{leaving ? t('account.loggingOut') : t('account.logout')}</span>
+      </button>
+    </>
   )
 }
 
