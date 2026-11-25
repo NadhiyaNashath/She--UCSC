@@ -57,7 +57,9 @@ def build_report_graph(
         if case.report is not None:
             if (case.report.country, case.report.region) != (case.country, case.region):
                 raise ValueError("Report geographic scope mismatch")
-            report = {**case.report.model_dump(), "redacted_text": redact(case.report.redacted_text)}
+            # Regex identifiers only; this does not clear names/addresses for a
+            # real provider. Full report/provider enablement remains gated.
+            report = {**case.report.model_dump(), "redacted_text": redact(case.report.redacted_text).text}
             case = _replace(case, report=report)
         return {"case": case, "report_revisions": 0, "processed_messages": len(state.get("messages", []))}
 

@@ -34,7 +34,16 @@ class Settings(BaseSettings):
     supabase_secret_key: SecretStr | None = None
     signup_rate_limit_per_hour: int = Field(default=5, ge=1)
     nic_hash_pepper: SecretStr | None = None
+    report_owner_pepper: SecretStr | None = Field(default=None, repr=False)
     database_url: SecretStr | None = None
+    groq_api_key: SecretStr | None = Field(default=None, repr=False)
+    # Existing documented project model (frontend README + reporting contract).
+    groq_translation_model: str = "openai/gpt-oss-20b"
+    groq_transcription_timeout_seconds: float = Field(default=20, gt=0, le=120, allow_inf_nan=False)
+    groq_translation_timeout_seconds: float = Field(default=15, gt=0, le=30, allow_inf_nan=False)
+    # UNVERIFIED GUESSES: review heuristics, not calibrated correctness scores.
+    groq_review_avg_logprob: float = Field(default=-0.5, le=0, allow_inf_nan=False)
+    groq_review_no_speech_prob: float = Field(default=0.6, ge=0, le=1, allow_inf_nan=False)
     countries_dir: Path = SHARED_DIR / "countries"
     locales_dir: Path = SHARED_DIR / "locales"
 
@@ -58,10 +67,24 @@ class Settings(BaseSettings):
             raise RuntimeError("NIC_HASH_PEPPER must be configured with at least 32 characters")
         return value
 
+    def get_report_owner_pepper(self) -> str:
+        """Private ownership secret; no fallback and no silent reuse of NIC pepper."""
+        import hmac
+
+        value = self.report_owner_pepper.get_secret_value() if self.report_owner_pepper else ""
+        if len(value) < 32:
+            raise RuntimeError("REPORT_OWNER_PEPPER must be configured with at least 32 characters")
+        if self.nic_hash_pepper and hmac.compare_digest(
+            value.encode(), self.nic_hash_pepper.get_secret_value().encode()
+        ):
+            raise RuntimeError("REPORT_OWNER_PEPPER must be distinct from NIC_HASH_PEPPER")
+        return value
+
     def validate_startup(self) -> None:
         """Only explicit APP_ENV=test may start without the hashing secret."""
         if self.app_env != "test":
             self.get_nic_hash_pepper()
+            self.get_report_owner_pepper()
 
 
 def get_settings() -> Settings:

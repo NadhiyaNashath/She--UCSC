@@ -68,7 +68,7 @@ def configure_logging(level: str) -> None:
 
 
 class RequestIdMiddleware:
-    """Log metadata only. Never read bodies, including /auth/signup inputs.
+    """Log metadata only. Never read bodies or query strings on any route.
 
     Body capture/tracing must honor exclude_body_logging if later introduced.
     """
@@ -82,8 +82,10 @@ class RequestIdMiddleware:
             return
         request_id = str(uuid4())
         scope.setdefault("state", {})["request_id"] = request_id
-        if scope.get("path", "").rstrip("/") == "/auth/signup":
+        path = scope.get("path", "").rstrip("/")
+        if path == "/auth/signup" or path == "/reports" or path.startswith("/reports/"):
             scope["state"]["exclude_body_logging"] = True
+            scope["state"]["exclude_query_logging"] = True
         started = perf_counter()
         status = 500
 

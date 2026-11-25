@@ -43,6 +43,14 @@ Status reflects the code in this repository.
 | Accessibility: large touch targets, status never by colour alone, screen-reader labels | Implemented |
 | Live journey sharing | Web platform only |
 
+## Approved reporting replacement (plan only)
+
+The existing reporting flow/adapters below predate the approved contract. [Mobile reporting contract mirror](docs/reporting-contract-mobile.md) maps the new Zod schemas, ten API operations, keep/change/remove/add analysis, existing files and build order. No reporting code changes are delivered by these documentation steps. The new design replaces direct legacy submission with synchronous prepare -> redacted-source/English review -> idempotent create, then optional additions/follow-ups and owner consent/withdraw/delete actions. Text sends no language; voice sends a changeable si/ta/en hint. Stored language is separate from interface locale.
+
+Groq Whisper whisper-large-v3 and Groq-hosted faithful translation are the sole Phase 1 providers. Real voice/model-bound text requires project-owner confirmation of Groq organization/feature Zero Data Retention for audio and text inference; until confirmed use fictional voices and already-redacted fictional text only. Edit/confirm before redaction/translation, compare redacted source beside English labelled Machine translated, and preserve placeholders/hedges. Sinhala/Tamil and mixed-language quality remains unverified. The demo recorder does not establish memory-only PCM support: verify the native/Expo Go path before enabling real voice; never fall back to disk recording. Capture at most 55 seconds/10 MB in memory, upload once, backend wraps WAV in memory, no audio files/logs/retries.
+
+Server reports hold only redacted source/English and coarse context, no user ID/hash. Ownership HMAC and current-consent identity links stay in separate private backend tables, never officer ownership joins. Coordinates are transient prepare input only, never create fields or durable mobile data. No report text/coordinates in logs or validation errors; the mandatory future backend app-wide safe-validation gate comes before endpoint enablement. Native drafts currently remain in memory; planned offline drafts may contain her own unredacted text only encrypted and account-bound, cleared on confirmed submit/logout/Start over, no audio/raw coordinates/backups/sync. An unlocked signed-in phone can expose the draft. Provider credentials/REPORT_OWNER_PEPPER are backend-only and never EXPO_PUBLIC variables. The Android Google Maps build key is unrelated to speech/translation and remains necessary for the existing map configuration.
+
 ## AI usage
 
 The mobile app does not run AI models on the device. AI features are provided by the [backend](https://github.com/GitReset-SafeAI/backend), and the app shows their results.
@@ -50,7 +58,7 @@ The mobile app does not run AI models on the device. AI features are provided by
 | Feature | Where the AI runs | In this app |
 | --- | --- | --- |
 | Incident classification, severity and translation | Backend: `openai/gpt-oss-20b` (open-weight) via Groq | **Not connected yet.** The result screen uses keyword-based mock results, labelled as demo |
-| Voice transcription | Backend: OpenAI Whisper `whisper-large-v3` via Groq | **Not connected yet.** Demo transcript |
+| Voice transcription | Planned backend: Groq Whisper `whisper-large-v3` | **Not connected yet.** Demo transcript |
 | Reported-area (hotspot) detection | Backend: DBSCAN clustering of AI-analysed reports | **Connected** in API mode |
 | Safer-route comparison | Backend: proximity of each route to reported areas | **Connected** in API mode |
 
@@ -192,3 +200,6 @@ Nadhiya Nashath, Sathya Abeytunge, Anuki Wanniarachchi, Ravindi Fernando.
 ## License
 
 Released under the [MIT License](LICENSE).
+
+
+Approved reporting-design clarification: district-only reports are non-point reports and count only in district totals; never plot them at an administrative reference, cluster them or score route exposure from them. Only eligible coarse_point reports supply spatial input. District config references are not incident locations; four decimals imply no accuracy. Manual map spot-checking is required before district map display (Colombo/Jaffna cautions are in the backend provenance document). Current frontend/schema implementation still needs alignment; no code changes accompany this documentation note.

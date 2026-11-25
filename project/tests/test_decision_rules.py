@@ -71,10 +71,14 @@ class ScriptedRoute(Agent):
 
 def test_report_parallel_fanout_redaction_and_merge(case: CaseRecord) -> None:
     barrier = Barrier(2)
+    # Deliberately fictional identifier; inspect only a boolean on failure.
+    phone = "077" + "0" * 7
+    case.report.redacted_text = phone
 
     class ParallelIncident(IncidentAnalysisAgent):
         def run(self, case_record: CaseRecord) -> AgentMessage:
-            assert "fictional raw text" not in case_record.report.redacted_text
+            if phone in case_record.report.redacted_text or "[PHONE_1]" not in case_record.report.redacted_text:
+                raise AssertionError("graph_redaction_boundary_failed")
             barrier.wait(timeout=5)
             return super().run(case_record)
 

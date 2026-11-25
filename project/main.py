@@ -4,11 +4,13 @@ from contextlib import asynccontextmanager
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import get_settings
 from app.core.countries import CountryRecord, get_country
 from app.core.logging import RequestIdMiddleware, configure_logging
+from app.core.validation import request_validation_error_handler
 from app.modules.authority.router import router as authority_router
 from app.modules.auth.router import router as auth_router
 from app.modules.hotspots.router import router as hotspots_router
@@ -57,6 +59,7 @@ def create_app() -> FastAPI:
     settings = get_settings()
     configure_logging(settings.log_level)
     application = FastAPI(title="SafeStep", description="Backend API for SafeStep", version="0.1.0", lifespan=lifespan)
+    application.add_exception_handler(RequestValidationError, request_validation_error_handler)
     application.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins,
                                allow_credentials=False,
                                allow_methods=["GET", "POST"],

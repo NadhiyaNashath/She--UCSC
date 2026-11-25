@@ -1,6 +1,7 @@
 """Owner D: discover and validate country JSON without country-specific code."""
 
 import re
+from typing import Literal
 
 from pydantic import Field, model_validator
 
@@ -32,6 +33,14 @@ class MapRegion(SharedModel):
     default_zoom: int = Field(ge=0, le=22)
 
 
+class DistrictRecord(SharedModel):
+    """Public district centre from reviewed configuration, not device GPS."""
+
+    centre: Coordinates = Field(repr=False)
+    names: dict[Literal["en", "si", "ta"], str] = Field(default_factory=dict)
+    names_need_native_review: bool = True
+
+
 class CountryRecord(SharedModel):
     """Real country configuration, independent of fictional feature stubs."""
 
@@ -43,6 +52,7 @@ class CountryRecord(SharedModel):
     map_region: MapRegion
     routing_region: str = Field(min_length=1)
     enabled_travel_modes: list[TravelMode] = Field(min_length=1)
+    districts: dict[str, DistrictRecord] = Field(default_factory=dict)
 
     @model_validator(mode="after")
     def validate_languages(self) -> "CountryRecord":
@@ -51,6 +61,8 @@ class CountryRecord(SharedModel):
             raise ValueError("default_language must be enabled")
         if any(re.fullmatch(r"[a-z]{2}", lang) is None for lang in self.enabled_languages):
             raise ValueError("Language codes must be two lowercase letters")
+        if any(not 1 <= len(key) <= 64 or key != key.strip() or "\x00" in key for key in self.districts):
+            raise ValueError("Invalid district configuration")
         return self
 
 

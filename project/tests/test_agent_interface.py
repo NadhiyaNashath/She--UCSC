@@ -99,16 +99,14 @@ def test_registry_is_local_and_llm_is_offline() -> None:
         Agent()  # type: ignore[abstract]
 
 
-def test_privacy_tool_placeholders_discard_inputs() -> None:
-    assert "fictional input" not in redact("fictional input")
-    assert "STUB" in redact("fictional input")
-    # This tests the stub contract, not a real 1 km geographic transformation.
+def test_regex_redaction_and_geographic_tool_interfaces() -> None:
+    result = redact("")
+    assert not result.text and not result.replacements
     assert LOCATION_GRID_KM == 1.0
-    assert coarsen(6.123456, 81.654321) == (7.87, 80.77)
-    assert coarsen(-30, -40) == (7.87, 80.77)
-    with pytest.raises(ValidationError):
+    assert len(coarsen(0, 0)) == 2
+    with pytest.raises(ValueError, match="^invalid_coordinates$"):
         coarsen(91, 0)
-    with pytest.raises(ValidationError):
+    with pytest.raises(ValueError, match="^invalid_coordinates$"):
         coarsen(float("nan"), 0)
     assert score_route_exposure([], []).stub
 

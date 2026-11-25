@@ -2,8 +2,8 @@
 
 This document is the shared context for everyone working in `project/`. Read it before writing code. It explains what the system is, how it is organised, who owns what, and the rules that must not be broken.
 
-- **Status:** Phase 1 prototype. The structure, interfaces and stubs exist. Real features are being built on top of them.
-- **Stack:** Python, FastAPI, LangGraph, Supabase (Postgres with PostGIS, Auth, row-level security), OSRM, Groq (open-weight LLMs and Whisper).
+- **Status:** Phase 1 prototype. Auth is implemented; reporting contract/shared schemas and the isolated classifier tool exist, while new reporting endpoints, provider adapters, database tables and mobile integration remain planned. Documentation requirements below must not be read as implemented controls.
+- **Stack:** Python, FastAPI, LangGraph, Supabase (Postgres with PostGIS, Auth, row-level security), OSRM, Groq (Whisper whisper-large-v3 speech-to-text and Groq-hosted text translation/analysis).
 
 ---
 
@@ -52,7 +52,7 @@ SafeStep also provides live location sharing with an emergency contact and an SO
  +----------+----------+----------------+---------------+
 ```
 
-The API modules and agents read and write Supabase directly. Journeys also calls OSRM. SOS calls the places source. Reports and Incident Analysis call Groq. Each module touches only the services it needs.
+The API modules and agents read and write Supabase directly. Journeys also calls OSRM. SOS calls the places source. The approved reporting design uses Groq Whisper for transcription and the existing Groq-hosted language model for faithful English translation; there is no Phase 1 fallback provider. Reports/provider integration is not implemented yet. Each module touches only the services it needs.
 
 ---
 
@@ -61,7 +61,7 @@ The API modules and agents read and write Supabase directly. Journeys also calls
 1. **Modular monolith.** One FastAPI app, one deployment, independent modules. Modules talk only through defined interfaces, so any module can later become its own service without a rewrite.
 2. **Stateless API.** Nothing is held in memory between requests. State lives in the database, so the API scales by adding instances.
 3. **Agents never run inside a user request.** They run as background jobs through `enqueue_job(name, payload)`. Today that wraps FastAPI background tasks. Later it can wrap a real queue without changing callers.
-4. **Deterministic work is plain code, not agents.** Redaction, location coarsening, DBSCAN clustering and route-exposure scoring are tool functions. Agents are used only where judgement is needed.
+4. **Deterministic work is plain code, not agents.** Regex redaction, location coarsening, DBSCAN clustering and route-exposure scoring are tool functions. Bounded transcription, language classification and translation are also narrow tools, although model output is not deterministic. Full agents stay background-only.
 5. **Safety rules live in code, not prompts.** See section 8.
 6. **Country behaviour is configuration, not code.** Languages, emergency numbers, map region and routing region come from a country record.
 7. **Shared contracts keep four people independent.** Build against `app/shared/schemas`, fixture case records and stub outputs. Do not wait for another person's module.
@@ -96,14 +96,14 @@ project/
         (each module: router.py, service.py, schemas.py)
     agents/
       base.py                  Agent base class, LLM client interface, tool registry
-      incident_analysis/       agent.py, prompts.py
+      incident_analysis/       agent.py, prompts.py, language_classifier.py
       integrity/               agent.py, prompts.py
       route_risk/              agent.py, prompts.py
       orchestrator/            graphs.py, rules.py, trace.py
     db/
       migrations/              tables, RLS policies, identity vault
     shared/
-      schemas/                 case_record.py, agent_message.py, trace_entry.py, common.py
+      schemas/                 case_record.py, agent_message.py, trace_entry.py, common.py, reporting.py
       countries/               lk.json (one file per country)
       locales/                 en.json, si.json, ta.json
   tests/
@@ -130,7 +130,7 @@ project/
 | **A** | `modules/journeys`, `modules/hotspots`, `agents/route_risk`, mobile journey and live sharing |
 | **B** | `modules/sos`, `agents/integrity`, `db/migrations` (all tables, RLS, identity vault), mobile SOS |
 | **C** | `modules/authority`, `agents/orchestrator`, authority web console, `eval/` (datasets, baseline, benchmark) |
-| **D** | `core/`, `modules/reports`, `agents/incident_analysis`, `agents/base.py`, `shared/`, authentication (including the NIC check), redaction and Whisper, mobile app shell and reporting |
+| **D** | `core/`, `modules/reports`, `agents/incident_analysis`, `agents/base.py`, `shared/`, authentication (including the NIC check), redaction, Groq Whisper and Groq translation, mobile app shell and reporting |
 
 Changes to anything in `app/shared/` need agreement from all four owners, because every module depends on it. Open a short pull request, tag everyone, and avoid breaking changes.
 
@@ -146,7 +146,7 @@ Changes to anything in `app/shared/` need agreement from all four owners, becaus
 | Integrity and Anomaly | B | Detects identifying details, finds semantic duplicates across languages, assesses evidence quality, detects spam and manipulation, analyses patterns over time and place, audits route advice | Similarity and anomaly checks, location coarsening, area report-count lookup |
 | Route Risk | A | Weighs time cost against reported exposure for the user's mode and situation, explains uncertainty, recommends an option | OSRM routing, route-exposure scorer, hotspot data |
 
-**Deterministic tools (not agents):** speech-to-text (Whisper), regex redaction, location coarsening, text-similarity and anomaly checks, DBSCAN hotspot clustering (minimum 3 reports), OSRM route generation, route-exposure scorer.
+**Tools, not full agent runs:** Groq Whisper whisper-large-v3 transcription; regex redaction; Incident Analysis-owned script-first language classification; Groq-hosted faithful translation; location coarsening; text-similarity/anomaly checks; DBSCAN (minimum 3 reports); OSRM and route-exposure scoring. Model-backed tools are bounded but not mathematically deterministic. Only the narrow classifier tool may run inside prepare, never IncidentAnalysisAgent.run or an orchestration graph.
 
 ### 6.2 The agent interface
 
@@ -162,7 +162,7 @@ An agent reads the fields it needs from the case record and writes **only to its
 
 Each report or journey has one **CaseRecord**: a schema-validated JSON object stored in the database. It is the single place where agents hand work to each other. The orchestrator reads specific fields and routes the record.
 
-Every message between components is appended to a **trace log** with sender, receiver, content, timestamp and `latency_ms`. A recorded case can be replayed through any single agent for testing.
+Trace entries may retain only fixed event/reason codes, sender/receiver, reference IDs, scope, timestamp and latency_ms. Never store report narratives (even redacted), audio, raw coordinates, private owner hashes, account/vault links or provider bodies in traces. The current scaffold content-based trace/CaseRecord interfaces need an implementation review before real reporting is enabled; do not treat them as approved content archives. Use fictional fixtures for replay; report deletion must purge report-scoped derived copies.
 
 Example messages:
 
@@ -177,12 +177,19 @@ Example messages:
 ### 6.4 Report graph
 
 ```
-user report
+text, or memory-only voice -> Groq Whisper -> edit and confirm
    |
- redact (regex tool)
+ prepare ingress: immediately coarsen transient coordinates
    |
+ confirmed text -> regex redact -> classify language -> Groq translate
+   |                  synchronous tools, total about 30 seconds
+ ready private preparation -> user reviews redacted source + English
+   |
+ create transaction: consume once, record owner/consent privately
+   |
+ reference-only background work
    +--> Incident Analysis ---+
-   |                         |   (run in parallel)
+   |                         |   (full agents in background)
    +--> Integrity checks ----+
                              |
               evidence-quality assessment (Integrity)
@@ -193,7 +200,7 @@ user report
 ```
 
 - Integrity may send work back to Incident Analysis **at most once**.
-- Accepted reports join aggregated map data. DBSCAN groups them into hotspots of at least 3 reports with coarsened centres.
+- Only eligible, non-withdrawn reports join aggregated map data. DBSCAN groups them into hotspots of at least 3 reports with coarsened centres.
 - High-severity and disputed cases are **escalated to a human authority reviewer**. This is a decision rule, not an agent choice.
 
 ### 6.5 Route graph
@@ -230,7 +237,8 @@ The database is owned by B. This is the intended set of tables. Every table carr
 | Config | `countries`, `regions` |
 | Journeys | `journeys`, `route_options`, `journey_points` |
 | Sharing and SOS | `share_sessions`, `share_points`, `sos_events`, `sos_actions` |
-| Reports | `reports`, `report_messages`, `report_analysis`, `report_consents` |
+| Reports (planned contract) | `reports` (no user ID/hash), immutable `report_additions`, bounded `report_followups`, `report_analysis`, versioned `report_consents`; legacy report_messages replacement needs B review |
+| Private reporting state (planned) | `report_owners` (HMAC only), short-lived `report_preparations`, content-free draft/operation state, idempotency keys and durable creation bindings |
 | Identity | `reporter_identities` (restricted vault); `nic_registry` (private auth-only duplicate prevention, never joined to domain data) |
 | Evidence | `hotspots`, `hotspot_reports` (membership only) |
 | Review | `cases`, `authority_actions` |
@@ -239,7 +247,7 @@ The database is owned by B. This is the intended set of tables. Every table carr
 Key rules:
 
 - A report **never stores reporter identity**. Identity lives only in the vault and is linked only if the user consented.
-- Authority users reach only data in their agency's region, enforced by row-level security.
+- Authority users reach only authorized agency/jurisdiction data. Reporting tables are backend-only with RLS, no client policies and explicit revoked client privileges. A global service-role connection bypasses RLS and must enforce officer jurisdiction in reviewed backend queries; it does not supply per-officer RLS automatically.
 - Hotspots are stored on grid cells (H3 or geohash) with `country` and `region`, so map queries stay fast as data grows.
 
 ---
@@ -247,8 +255,8 @@ Key rules:
 ## 8. Rules that must hold (enforced in code)
 
 1. **Minimum 3 reports per hotspot.** Areas below this show "not enough data".
-2. **Location coarsening** (about 1 km) before any location reaches the map or an authority.
-3. **Redaction first.** Names, phone numbers, emails and ID numbers are removed before any model sees the text.
+2. **Immediate report location coarsening** (about 1 km) inside prepare ingress before anything downstream receives coordinates. Only district/coarse location may reach tools, storage, maps or authority. Raw coordinates never enter logs, exceptions or validation responses. Build Step 2 implements spherical-bands-v1 as the report privacy grid; the prepare ingress boundary and B/A storage/hotspot grid-version integration remain pending.
+3. **Redaction first for text models.** Regex-redact confirmed text before classification/translation or background agents. The narrow exception is the Groq speech recognizer receiving transient audio to obtain the editable transcript; audio is never a text-model/agent input. User confirms/edits before redaction and translation.
 4. **One-round cap** on each agent loop.
 5. **Wording:** advice says "lowest reported exposure". It never says "safe". "Unknown" is never shown as "low".
 6. **AI output is labelled as an estimate** and shown separately from the user's own words.
@@ -257,7 +265,14 @@ Key rules:
 9. **No secrets in the repository.** Use `.env` locally and `.env.example` for names only.
 10. **Fictional data only** in tests, samples and demos.
 
-These rules have tests in `tests/`. Do not weaken or skip them.
+11. **Report ownership stays private.** reports never contains user_id or owner_hash. report_owners stores only the report association and HMAC owner_hash; it is never joined into officer queries or agents. Only a separate, current-consent reporter_identities link can resolve account name/email at view time. Revocation deletes that link; record every versioned consent choice, locale and timestamp.
+12. **No server storage of unredacted report text, audio or raw coordinates.** Persist only redacted source and English. No request/response bodies, exception locals or provider bodies in diagnostics. An encrypted account-bound phone draft may hold her own unredacted text, never audio/raw coordinates; clear on successful submit/logout/Start over, no backup/sync. An unlocked signed-in phone can expose that draft.
+13. **Provider release gate.** The project owner must confirm Groq organization/feature Zero Data Retention for transcription and text inference before real voice/model-bound text. Until confirmed use fictional voices and already-redacted fictional model-bound text only. A configured key is not ZDR confirmation. GROQ_API_KEY is backend-only; no fallback provider in Phase 1.
+14. **Safe validation before route enablement.** Build Step 3 registers an app-wide RequestValidationError handler returning only declared field names and allowlisted error types; unknown identifiers become fixed fallbacks. Actual 422/log leak tests cover the existing report stubs. Signup preserves its pre-existing generic private validation response. Future prepare/create/addition routes must add their specific leak tests before enablement. hide_input_in_errors alone does not sanitize structured errors; proxy/APM/independent server logging still needs deployment review.
+15. **Create once, append later.** Create returns 201 from one transaction consuming a ready preparation; owner/draft/preparation constraints and idempotency prevent duplicate reports. Later tap answers and at most two skippable follow-up rounds are timestamped additions, not edits. The two reporter rounds do not increase the separate one-round agent-loop cap.
+16. **Withdrawal/deletion remove exposure evidence.** Immediately hide withdrawn/deleted report membership and stale aggregates, recompute and suppress hotspots below three. Delete report-owned content/links/derived copies; allow only bounded content-free retry tombstones. No late job may resurrect content.
+
+Existing scaffold rules have tests in tests/. New reporting runtime controls require the release tests in [reporting-contract.md](docs/reporting-contract.md) before enablement; current tests do not prove a handler, provider, database policy or native recorder is implemented. Do not weaken or skip the requirements.
 
 ---
 
@@ -288,7 +303,7 @@ These rules have tests in `tests/`. Do not weaken or skip them.
 
 - Interface languages: the mobile app, the authority console and the tracking page use the same locale approach. Sri Lanka ships **Sinhala (`si`), Tamil (`ta`) and English (`en`)**.
 - Locale files live in `app/shared/locales/`. `tests/test_locales_parity.py` fails if a key exists in one language but not the others. Untranslated placeholders use the marker `TODO_TRANSLATE`, which the test allows during development.
-- Reports can be written in any language. The interface language and the report language are independent.
+- Report/interface languages are independent. Text sends no language: classify redacted content script-first, then at most one 5-second fixed-prompt/no-tools/no-retry model call for Latin script only. Error/timeout yields unknown/detected without blocking prepare. Voice sends si/ta/en from a changeable interface-derived default; this does not itself set stored language. Store si/ta/en/si_en/ta_en/unknown and detected/user provenance.
 - Agent output (route advice, follow-up questions, case summaries) is generated in the viewer's language and checked by the Integrity agent. The fixed-template fallback is translated per language.
 - Keep one approved phrase per language for "lowest reported exposure" and "not enough data", and have the audit check for it.
 - Authority users pick a language in their profile.
@@ -323,7 +338,7 @@ Map behaviour:
 
 ## 12. API surface (Phase 1 stubs)
 
-Stubs return fixed data labelled `"stub": true`, validated by Pydantic response models. Replace the body, keep the contract.
+Feature stubs return fixed data labelled `"stub": true`, validated by Pydantic response models. The table below describes the current routes, not the newly approved reporting API. Reporting integration must adopt [the reporting contract](docs/reporting-contract.md); do not preserve its incompatible legacy payloads merely to keep a stub signature. Routes have no automatic /api/v1 prefix.
 
 | Area | Endpoints |
 |---|---|
@@ -373,7 +388,7 @@ The first service to split out later is the agents (as a worker service), then j
 | A | Place search, OSRM routing, exposure scoring, live journey, share sessions, tracking page, DBSCAN clustering, Route Risk agent |
 | B | Database migrations and RLS, identity vault, SOS trigger, police lookup, location coarsening, similarity and anomaly checks, Integrity agent |
 | C | Authority API and console, LangGraph report and route graphs, trace log, evaluation and baseline |
-| D | Auth (Supabase, NIC eligibility check), report intake, follow-up questions, consent, redaction, Whisper, Incident Analysis agent, shared schemas |
+| D | Auth (Supabase, NIC eligibility check), report intake, follow-up questions, consent, redaction, Groq Whisper/translation, Incident Analysis agent, shared schemas |
 
 ---
 
@@ -388,3 +403,36 @@ The first service to split out later is the agents (as a worker service), then j
 - Gesture-triggered SOS works while the app is open. Background triggering needs native work and is future work.
 - Report text may reach the model provider. Redaction reduces but does not eliminate this.
 - SOS notification to an authority is opt-in and notification only. Nothing is dispatched, and users are always told to call the national emergency number for real emergencies.
+
+
+## 16. Reporting contract, provider and environment alignment
+
+Authoritative design: [API/privacy contract](docs/reporting-contract.md), [database requirements for B](docs/reporting-tables.md), [mobile mirror plan](../frontend/docs/reporting-contract-mobile.md). Shared schemas and the injected classifier tool are implemented in isolation; no new reporting route, provider adapter, migration or mobile integration is enabled by these docs.
+
+Voice uses Groq Whisper whisper-large-v3 audio transcription, verbose_json with segment avg_logprob/no_speech_prob and needs_review (guessed -0.5/0.6 thresholds, unverified). Capture mono LINEAR16 PCM in memory on the phone, at most 55 seconds and 10,000,000 bytes, upload once, wrap as WAV in backend memory, never write audio to disk or retry its upload. The existing demo/installed audio package does not establish native memory-only recording support. Always edit/confirm the transient transcript; trying another recognition language needs a new recording.
+
+Prepare is synchronous: confirmed text -> regex redaction -> language classification -> faithful Groq-hosted English translation, under one approximately 30-second deadline, with a direct PREPARE_TIMEOUT error and no background prepare polling. Translate the redacted source without summarizing/softening, preserve placeholders/hedges and explicit detected-language context (especially romanised input). Show redacted source beside English labelled Machine translated; unknown remains unknown. Full analysis/integrity/follow-up agents run after submission in the background.
+
+The names-only project/.env.example lists GROQ_API_KEY and REPORT_OWNER_PEPPER. No Google Cloud speech/translation project or credential-path settings are used. REPORT_OWNER_PEPPER must follow NIC_HASH_PEPPER rules (distinct backend-only stable secret, at least 32 characters, no fallback, required outside explicit tests); rotation/account deletion need a private lifecycle plan. **Task 3 implements Groq settings and unwired adapters; REPORT_OWNER_PEPPER runtime/startup validation and route integration remain future work.** Adding names to the template does not implement them or confirm ZDR.
+
+Known limitations: Sinhala/Tamil and mixed-speech transcription quality, romanised classification and faithful translation quality are unverified. Edit/confirm and side-by-side review are safeguards, not proof of accuracy; segment scores are not calibrated correctness probabilities. Regex redaction can miss identifying text. An unlocked signed-in phone can expose its encrypted draft. Timezone syntax is validated but existence/country membership, districts and grid version/storage integration need implementation; the pure spherical-bands-v1 privacy tool is implemented (contract section 18). Exact retention/backup purge, native memory-only audio, ZDR, transactional policies and stale-cache suppression require implementation verification. See contract section 16 for mandatory pre-enablement work.
+
+
+Build Step 3 implements the global safe-validation handler/shared diagnostic models and current-report-route leak tests (contract section 19). English spoken digits (zero/oh, one-nine, double/triple, plus-nine-four/nine-four prefixes and grouped speech) must be implemented/tested before voice transcription is enabled. Sinhala/Tamil words remain unsupported pending fluent review. The future comparison screen must clearly display redacted source, ask her to check for missed names/numbers, and state that redaction reduces but never guarantees removal. No frontend or district data is changed by this build step.
+
+
+Build Step 4 populates 25 public Sri Lankan ADM2 reference centres in country config (sources/limitations: docs/sri-lanka-district-centres.md); existing en/si/ta labels remain marked for native review. Reference points are not certified geometric centroids or reporter coordinates. Report payloads, including text/transcripts/coordinates/report language/personal data, belong only in request bodies, never URLs. Registered report routes may declare no query parameters and only opaque ID path parameters; a regression test checks routes and dependencies. The earlier planned cursor/limit query transport is withdrawn; future body-based pagination needs agreement before implementation. Production access logs must be disabled/filtered and independent proxy/header/body/monitoring capture reviewed. No endpoint, persistence or frontend work is enabled by these config/docs changes.
+
+
+Documentation clarification: prepared/stored reports use location_kind=district or coarse_point (null/absent only without location). District-only reports contribute solely to district-level totals; never map them as points, feed them to hotspot clustering/route exposure, or turn a configured administrative district reference point into a report location. Only eligible coarse_point reports supply spatial evidence and count toward the spatial three-report minimum. District reference points are administrative references, not incident locations; four-decimal representation does not imply accuracy. Manual map spot-checking is required before any district map display, and even reviewed references cannot be used as district-report incident points. Task 1 aligns shared schema discriminators; storage/consumer enforcement remains future work.
+
+Authority owner C's pagination handoff: keep the complete no-query rule for reports routes. Authority list routes may optionally declare only limit (bounded page size) and cursor (opaque/non-sensitive). Require a registered-route inspection test, including dependencies, that fails on any other query parameter. Current authority stubs still declare country/region and need later alignment; this documents the requirement without changing routes/tests. Jurisdiction must come from verified authorization. See reporting contract section 21 and the table requirements.
+
+
+Task 1 schema alignment: report outputs now use only coarse_point for the coarse location tag and require a matching server-owned location_kind when location exists. No-location outputs allow omitted/null kind. Updated tests/examples cover district/point/no-location and reject the obsolete tag; no routes or persistence are enabled. Authority country/region query parameters remain unchanged for C's later alignment.
+
+
+Task 2 implements bounded English spoken-digit phone redaction in the existing pure redact tool: expanded 9/10-digit maximal runs, complete 94/0094 international forms, zero/oh/o, one-nine and double/triple, with whitespace/comma/hyphen grouping and um/uh/erm fillers. Complete spoken/numeric equivalents reuse PHONE_n; metadata contains type/count only. Short ordinary digit phrases survive. Sentence-split numbers, cardinal tens/hundreds, unsupported interruptions/mixed word-numeral forms and Sinhala/Tamil words remain limitations; long unrelated numeric-word sequences can be false positives. See reporting contract section 23 for exact rules and tested borderline results. No voice route, provider adapter, frontend, migration, persistence or dependency is added; Task 3 waits for approval.
+
+
+Task 3 implementation status: unwired async GroqTranscriber/GroqTranslator tools live in app/modules/reports/provider_tools.py. Settings now include GROQ_API_KEY, the existing documented openai/gpt-oss-20b model default, bounded timeouts and explicitly unverified review thresholds. PCM-to-WAV stays in memory; model requests use fixed endpoints, no tools/retries/redirects, safe fixed errors and metadata-only logs. Exact placeholder occurrence counts are preserved, including repeats. All provider tests mock HTTP; no route/worker integration or live inference was performed. Owner-confirmed Groq ZDR must cover transcription and text inference before real data. See contract section 25 for provider verification and release limits. Spoken redaction now has the narrow punctuation join and twelve-digit ID rules; old spoken V/X NICs remain unsupported.

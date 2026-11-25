@@ -2,13 +2,332 @@
   "code": "lk",
   "name": "Sri Lanka",
   "default_language": "si",
-  "enabled_languages": ["si", "ta", "en"],
-  "emergency_numbers": {"police": "119"},
+  "enabled_languages": [
+    "si",
+    "ta",
+    "en"
+  ],
+  "emergency_numbers": {
+    "police": "119"
+  },
   "map_region": {
-    "bounding_box": {"south": 5.8, "west": 79.5, "north": 9.9, "east": 82.0},
-    "default_centre": {"lat": 7.8731, "lng": 80.7718},
+    "bounding_box": {
+      "south": 5.8,
+      "west": 79.5,
+      "north": 9.9,
+      "east": 82.0
+    },
+    "default_centre": {
+      "lat": 7.8731,
+      "lng": 80.7718
+    },
     "default_zoom": 7
   },
   "routing_region": "lk",
-  "enabled_travel_modes": ["walk", "drive"]
+  "enabled_travel_modes": [
+    "walk",
+    "drive"
+  ],
+  "districts": {
+    "colombo": {
+      "centre": {
+        "lat": 6.8664,
+        "lng": 80.0166
+      },
+      "names": {
+        "en": "Colombo",
+        "si": "කොළඹ",
+        "ta": "கொழும்பு"
+      },
+      "names_need_native_review": true
+    },
+    "gampaha": {
+      "centre": {
+        "lat": 7.1333,
+        "lng": 80.0
+      },
+      "names": {
+        "en": "Gampaha",
+        "si": "ගම්පහ",
+        "ta": "கம்பஹா"
+      },
+      "names_need_native_review": true
+    },
+    "kalutara": {
+      "centre": {
+        "lat": 6.6031,
+        "lng": 80.1026
+      },
+      "names": {
+        "en": "Kalutara",
+        "si": "කළුතර",
+        "ta": "களுத்துறை"
+      },
+      "names_need_native_review": true
+    },
+    "kandy": {
+      "centre": {
+        "lat": 7.3044,
+        "lng": 80.7073
+      },
+      "names": {
+        "en": "Kandy",
+        "si": "මහනුවර",
+        "ta": "கண்டி"
+      },
+      "names_need_native_review": true
+    },
+    "matale": {
+      "centre": {
+        "lat": 7.6598,
+        "lng": 80.7073
+      },
+      "names": {
+        "en": "Matale",
+        "si": "මාතලේ",
+        "ta": "மாத்தளை"
+      },
+      "names_need_native_review": true
+    },
+    "nuwara_eliya": {
+      "centre": {
+        "lat": 6.9785,
+        "lng": 80.7133
+      },
+      "names": {
+        "en": "Nuwara Eliya",
+        "si": "නුවරඑළිය",
+        "ta": "நுவரெலியா"
+      },
+      "names_need_native_review": true
+    },
+    "galle": {
+      "centre": {
+        "lat": 6.25,
+        "lng": 80.25
+      },
+      "names": {
+        "en": "Galle",
+        "si": "ගාල්ල",
+        "ta": "காலி"
+      },
+      "names_need_native_review": true
+    },
+    "matara": {
+      "centre": {
+        "lat": 6.1329,
+        "lng": 80.528
+      },
+      "names": {
+        "en": "Matara",
+        "si": "මාතර",
+        "ta": "மாத்தறை"
+      },
+      "names_need_native_review": true
+    },
+    "hambantota": {
+      "centre": {
+        "lat": 6.2544,
+        "lng": 81.1111
+      },
+      "names": {
+        "en": "Hambantota",
+        "si": "හම්බන්තොට",
+        "ta": "அம்பாந்தோட்டை"
+      },
+      "names_need_native_review": true
+    },
+    "jaffna": {
+      "centre": {
+        "lat": 9.75,
+        "lng": 80.0833
+      },
+      "names": {
+        "en": "Jaffna",
+        "si": "යාපනය",
+        "ta": "யாழ்ப்பாணம்"
+      },
+      "names_need_native_review": true
+    },
+    "kilinochchi": {
+      "centre": {
+        "lat": 9.3949,
+        "lng": 80.4089
+      },
+      "names": {
+        "en": "Kilinochchi",
+        "si": "කිලිනොච්චිය",
+        "ta": "கிளிநொச்சி"
+      },
+      "names_need_native_review": true
+    },
+    "mannar": {
+      "centre": {
+        "lat": 8.8667,
+        "lng": 80.0833
+      },
+      "names": {
+        "en": "Mannar",
+        "si": "මන්නාරම",
+        "ta": "மன்னார்"
+      },
+      "names_need_native_review": true
+    },
+    "vavuniya": {
+      "centre": {
+        "lat": 8.8613,
+        "lng": 80.4758
+      },
+      "names": {
+        "en": "Vavuniya",
+        "si": "වවුනියාව",
+        "ta": "வவுனியா"
+      },
+      "names_need_native_review": true
+    },
+    "mullaitivu": {
+      "centre": {
+        "lat": 9.25,
+        "lng": 80.5499
+      },
+      "names": {
+        "en": "Mullaitivu",
+        "si": "මුලතිව්",
+        "ta": "முல்லைத்தீவு"
+      },
+      "names_need_native_review": true
+    },
+    "batticaloa": {
+      "centre": {
+        "lat": 7.75,
+        "lng": 81.4997
+      },
+      "names": {
+        "en": "Batticaloa",
+        "si": "මඩකලපුව",
+        "ta": "மட்டக்களப்பு"
+      },
+      "names_need_native_review": true
+    },
+    "ampara": {
+      "centre": {
+        "lat": 7.0833,
+        "lng": 81.75
+      },
+      "names": {
+        "en": "Ampara",
+        "si": "අම්පාර",
+        "ta": "அம்பாறை"
+      },
+      "names_need_native_review": true
+    },
+    "trincomalee": {
+      "centre": {
+        "lat": 8.5833,
+        "lng": 81.0833
+      },
+      "names": {
+        "en": "Trincomalee",
+        "si": "ත්‍රිකුණාමලය",
+        "ta": "திருகோணமலை"
+      },
+      "names_need_native_review": true
+    },
+    "kurunegala": {
+      "centre": {
+        "lat": 7.75,
+        "lng": 80.25
+      },
+      "names": {
+        "en": "Kurunegala",
+        "si": "කුරුණෑගල",
+        "ta": "குருநாகல்"
+      },
+      "names_need_native_review": true
+    },
+    "puttalam": {
+      "centre": {
+        "lat": 8.0454,
+        "lng": 79.9319
+      },
+      "names": {
+        "en": "Puttalam",
+        "si": "පුත්තලම",
+        "ta": "புத்தளம்"
+      },
+      "names_need_native_review": true
+    },
+    "anuradhapura": {
+      "centre": {
+        "lat": 8.3333,
+        "lng": 80.5
+      },
+      "names": {
+        "en": "Anuradhapura",
+        "si": "අනුරාධපුරය",
+        "ta": "அனுராதபுரம்"
+      },
+      "names_need_native_review": true
+    },
+    "polonnaruwa": {
+      "centre": {
+        "lat": 8.0,
+        "lng": 81.0
+      },
+      "names": {
+        "en": "Polonnaruwa",
+        "si": "පොළොන්නරුව",
+        "ta": "பொலன்னறுவை"
+      },
+      "names_need_native_review": true
+    },
+    "badulla": {
+      "centre": {
+        "lat": 6.9847,
+        "lng": 81.0564
+      },
+      "names": {
+        "en": "Badulla",
+        "si": "බදුල්ල",
+        "ta": "பதுளை"
+      },
+      "names_need_native_review": true
+    },
+    "monaragala": {
+      "centre": {
+        "lat": 6.6667,
+        "lng": 81.3333
+      },
+      "names": {
+        "en": "Monaragala",
+        "si": "මොණරාගල",
+        "ta": "மொனராகலை"
+      },
+      "names_need_native_review": true
+    },
+    "ratnapura": {
+      "centre": {
+        "lat": 6.5831,
+        "lng": 80.5833
+      },
+      "names": {
+        "en": "Ratnapura",
+        "si": "රත්නපුර",
+        "ta": "இரத்தினபுரி"
+      },
+      "names_need_native_review": true
+    },
+    "kegalle": {
+      "centre": {
+        "lat": 7.1167,
+        "lng": 80.3333
+      },
+      "names": {
+        "en": "Kegalle",
+        "si": "කෑගල්ල",
+        "ta": "கேகாலை"
+      },
+      "names_need_native_review": true
+    }
+  }
 }
