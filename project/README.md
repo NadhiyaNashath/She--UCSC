@@ -181,10 +181,33 @@ Use Swagger for complete Pydantic request and response models. Report intake, co
 | Core | `GET /`, `GET /health`, `GET /config/country/{code}` |
 | Journeys | `POST /journeys/search-places`, `POST /journeys/routes`, `POST /journeys/start`, `POST /journeys/{id}/location`, `POST /journeys/{id}/stop` |
 | Sharing | `POST /share-sessions`, `GET /track/{token}` |
-| SOS | `POST /sos/trigger`, `GET /sos/nearby-police`, `GET /sos/emergency-numbers` |
+| SOS | `GET /sos/call-target/{contact_id}`, `POST /sos/trigger`, `GET /sos/nearby-police`, `GET /sos/emergency-numbers` |
 | Reports (current legacy stubs) | `POST /reports`, `POST /reports/{id}/followup`, `POST /reports/{id}/consent`; incompatible with the planned reporting contract below |
 | Hotspots | `GET /hotspots` |
 | Authority | `GET /authority/cases`, `GET /authority/cases/{id}`, `POST /authority/cases/{id}/actions`, `GET /authority/hotspots`, `GET /authority/actions` |
+
+### SOS emergency-contact calls
+
+`GET /sos/call-target/{contact_id}` requires a valid Supabase bearer session.
+It reads the selected contact from `emergency_contacts` using the user's token,
+RLS, and an explicit owner filter, and returns `{contact_id, name, phone}` with
+`Cache-Control: no-store`. Missing or unowned contacts return 404; unavailable
+storage returns a sanitized 503. No arbitrary phone number or location is accepted.
+
+The existing Home and SOS Call buttons resolve this target, then open the
+device's `tel:` handler. The phone controls confirmation and call placement;
+the backend does not place calls or claim anyone was alerted. This follows
+SafeStep's saved-contact/device-dialer behavior, with a fresh owner-checked
+lookup before opening the dialer. Leaving the screen or changing accounts
+cancels a pending call lookup. The existing manual-dial message handles failures.
+
+Use frontend API mode and the same Supabase project as the contact feature.
+Migration `006_emergency_contacts.sql` must already be applied; no additional migration or call provider
+is needed. To test on a phone: sign in, save a contact, open SOS, select a contact,
+and press Call. Verify the phone shows the saved number. Opening SOS alone must
+not open the dialer or request location. SMS and location-sharing backend routes
+are not implemented here; their existing frontend controls remain unchanged.
+The other SOS endpoints listed above retain their placeholder behavior.
 
 Route input uses `from` and `to` coordinate objects and `mode: "walk"` or `"drive"`. Output fields include `time_minutes`, `distance_km`, `exposure_count`, `recommended`, and `reasoning`. Zero exposure is fictional and conveys no measurement. Tracking returns a fixed placeholder even for unknown tokens; it never exposes a live location. SOS trigger does not send alerts or dispatch anyone. Emergency numbers come from country configuration; police `119` is the explicitly required Sri Lanka configuration value.
 
