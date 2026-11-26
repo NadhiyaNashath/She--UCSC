@@ -77,7 +77,7 @@ function receipt(): ReportReceipt {
     input_method: 'text',
     subject: 'me',
     country: 'lk',
-    region: 'lk',
+    region: 'western',
     redacted_source_text: REDACTED_TEXT,
     english_text: ENGLISH_TEXT,
     language: 'si',
@@ -102,6 +102,9 @@ function DraftProbe() {
     <>
       <AppButton mode="text" onPress={() => { updateDraft({ confirmedText: 'Changed while preparing.' }); }}>
         Change test draft
+      </AppButton>
+      <AppButton mode="text" onPress={() => { updateDraft({ inputMethod: 'voice' }); }}>
+        Set test voice input
       </AppButton>
     </>
   );
@@ -136,7 +139,7 @@ function reviewTestTree(navigationRef: ReturnType<typeof createNavigationContain
   );
 }
 
-async function enterReview(waitUntilReady = true) {
+async function enterReview(waitUntilReady = true, inputMethod: 'text' | 'voice' = 'text') {
   const navigationRef = createNavigationContainerRef<ReportStackParamList>();
   const view = await render(reviewTestTree(navigationRef));
   await screen.findByLabelText('What happened?');
@@ -147,6 +150,7 @@ async function enterReview(waitUntilReady = true) {
   await screen.findByText('When and where?');
   await fireEvent.press(screen.getByRole('button', { name: 'Next' }));
   await screen.findByText('Consent title');
+  if (inputMethod === 'voice') await fireEvent.press(screen.getByText('Set test voice input'));
   await fireEvent.press(screen.getByRole('button', { name: 'Next' }));
   await screen.findByText('Review and submit');
   if (waitUntilReady) await screen.findByText(REDACTED_TEXT);
@@ -186,6 +190,7 @@ describe('Review and submit report screen', () => {
     expect(screen.queryByText(RAW_TEXT)).toBeNull();
     expect(screen.getByText('Your name will not be shared.')).toBeTruthy();
     expect(prepare).toHaveBeenCalledTimes(1);
+    expect(prepare.mock.calls[0][0]).toMatchObject({ country: 'lk', region: 'western' });
     expect(prepare.mock.calls[0][0].confirmed_text).toBe(RAW_TEXT);
     view.unmount();
   });
@@ -273,6 +278,57 @@ describe('Review and submit report screen', () => {
     expect(screen.queryByText(error.message)).toBeNull();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Edit my text' })).toBeTruthy();
+    view.unmount();
+  });
+
+  it('blocks voice preparation consistently when no transcription ID is available', async () => {
+    const prepare = jest.spyOn(testServices.reports, 'prepareReport');
+    const { view } = await enterReview(false, 'voice');
+
+    expect(await screen.findByText('Voice preparation is not available yet. Please use text input to continue.')).toBeTruthy();
+    expect(prepare).not.toHaveBeenCalled();
+    view.unmount();
+  });
+
+  it('shows safe field and error-type diagnostics inline for a 422 response', async () => {
+    jest.spyOn(testServices.reports, 'prepareReport').mockRejectedValue(new ApiError(
+      'validation',
+      'Check the submitted information.',
+      422,
+      undefined,
+      undefined,
+      false,
+      [{ field: 'confirmed_text', type: 'string_too_long' }],
+    ));
+    const { view } = await enterReview(false);
+
+    expect(await screen.findByText('Validation details (HTTP 422): confirmed_text: string_too_long')).toBeTruthy();
+    view.unmount();
+  });
+
+  it('shows the safe backend error code when a 422 uses the reporting error envelope', async () => {
+    jest.spyOn(testServices.reports, 'prepareReport').mockRejectedValue(
+      new ApiError('validation', 'private server response', 422, {
+        code: 'VALIDATION_FAILED',
+        message_key: 'reporting.errors.validation',
+        retryable: false,
+      }),
+    );
+    const { view } = await enterReview(false);
+
+    expect(await screen.findByText('Server validation code: VALIDATION_FAILED')).toBeTruthy();
+    expect(screen.queryByText('private server response')).toBeNull();
+    view.unmount();
+  });
+
+  it('shows a plain 422 message when neither safe fields nor a code are present', async () => {
+    jest.spyOn(testServices.reports, 'prepareReport').mockRejectedValue(
+      new ApiError('validation', 'private server response', 422),
+    );
+    const { view } = await enterReview(false);
+
+    expect(await screen.findByText('The server rejected this request (HTTP 422); no field details were returned.')).toBeTruthy();
+    expect(screen.queryByText('private server response')).toBeNull();
     view.unmount();
   });
 
@@ -387,6 +443,7 @@ describe('Review and submit report screen', () => {
       resolveCreate({ mode: 'demo', label: 'DEMO ONLY', data: receipt() });
     });
 
+    expect(create.mock.calls[0][0]).toMatchObject({ country: 'lk', region: 'western' });
     expect(await screen.findByText('DEMO ONLY: this was a sample report. No real report was sent or saved.')).toBeTruthy();
     expect(screen.getByText('Reference code: SS-2026-0001')).toBeTruthy();
     expect(screen.queryByText(RAW_TEXT)).toBeNull();

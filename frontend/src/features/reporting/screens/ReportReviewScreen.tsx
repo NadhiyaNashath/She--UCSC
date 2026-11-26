@@ -6,7 +6,7 @@ import { StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Card, Text } from 'react-native-paper';
 
 import type { ReportStackParamList } from '../../../app/navigation/navigation.types';
-import { ApiError } from '../../../services/api/ApiError';
+import { ApiError, type ApiValidationIssue } from '../../../services/api/ApiError';
 import { services } from '../../../services';
 import type { CreateReportRequest, PreparationResponse, PrepareReportRequest, ReportReceipt } from '../../../services/contracts/reporting';
 import { AppButton } from '../../../shared/components/AppButton';
@@ -25,13 +25,19 @@ import { useReportingDraft } from '../reportDraft';
 
 type Props = NativeStackScreenProps<ReportStackParamList, 'ReportReview'>;
 const REPORT_COUNTRY = 'lk';
-const REPORT_REGION = 'lk';
+const REPORT_REGION = 'western';
 const REPORT_TIME_ZONE = 'Asia/Colombo';
 
 type PreparationState =
   | { phase: 'preparing' }
   | { phase: 'ready'; demo: boolean }
-  | { phase: 'error'; messageKey: string };
+  | {
+    phase: 'error';
+    messageKey: string;
+    validationStatus?: 422;
+    validationIssues?: readonly ApiValidationIssue[];
+    validationCode?: string;
+  };
 
 function prepareErrorKey(error: unknown): string {
   if (!(error instanceof ApiError)) return 'review.prepareFailed';
@@ -187,6 +193,10 @@ export function ReportReviewScreen({ navigation }: Props) {
       setPreparation({ phase: 'error', messageKey: 'review.prepareValidation' });
       return;
     }
+    if (snapshot.inputMethod === 'voice') {
+      setPreparation({ phase: 'error', messageKey: 'review.voiceUnavailable' });
+      return;
+    }
 
     prepareController.current?.abort();
     const controller = new AbortController();
@@ -216,7 +226,16 @@ export function ReportReviewScreen({ navigation }: Props) {
       setPreparation({ phase: 'ready', demo: result.mode === 'demo' });
     } catch (error) {
       if (!isCurrentAttempt()) return;
-      setPreparation({ phase: 'error', messageKey: prepareErrorKey(error) });
+      const isValidationResponse = error instanceof ApiError && error.status === 422;
+      const validationIssues = isValidationResponse ? error.validationIssues : undefined;
+      const validationCode = isValidationResponse ? error.reportError?.code : undefined;
+      setPreparation({
+        phase: 'error',
+        messageKey: prepareErrorKey(error),
+        ...(isValidationResponse ? { validationStatus: 422 as const } : {}),
+        ...(validationIssues?.length ? { validationIssues } : {}),
+        ...(validationCode ? { validationCode } : {}),
+      });
     }
   }, [getCurrentDraft, setPreparedResult, updateDraft, user?.id]);
 
@@ -239,6 +258,10 @@ export function ReportReviewScreen({ navigation }: Props) {
   useFocusEffect(useCallback(() => {
     const currentDraft = draftRef.current;
     if (completed.current) return undefined;
+    if (currentDraft.inputMethod === 'voice') {
+      setPreparation({ phase: 'error', messageKey: 'review.voiceUnavailable' });
+      return undefined;
+    }
     if (currentDraft.createAttemptStatus === 'pending') return undefined;
     if (currentDraft.createAttemptStatus === 'uncertain') {
       if (getUsablePreparedResult(currentDraft)) setPreparation({ phase: 'ready', demo: Boolean(currentDraft.preparedResult?.demo) });
@@ -267,6 +290,7 @@ export function ReportReviewScreen({ navigation }: Props) {
     draft.timePeriod,
     draft.date,
     draft.clockTime,
+    draft.inputMethod,
     draft.consentChoice,
     draft.consentNoticeVersion,
     draft.consentNoticeLocale,
@@ -438,6 +462,19 @@ export function ReportReviewScreen({ navigation }: Props) {
       {preparation.phase === 'error' ? (
         <View style={styles.errorActions}>
           <InfoNote tone="error" icon="alert-circle-outline" text={t(preparation.messageKey)} />
+          {preparation.validationStatus === 422 ? (
+            <View style={styles.validationDiagnostics}>
+              <Text variant="bodyMedium">
+                {preparation.validationIssues?.length
+                  ? t('review.validationDetails', {
+                    details: preparation.validationIssues.map(({ field, type }) => `${field}: ${type}`).join(', '),
+                  })
+                  : preparation.validationCode
+                    ? t('review.validationCode', { code: preparation.validationCode })
+                    : t('review.validationRejected')}
+              </Text>
+            </View>
+          ) : null}
           <AppButton mode="outlined" onPress={() => { void prepare(); }}>{t('review.prepareRetry')}</AppButton>
           <AppButton mode="text" onPress={() => { navigation.navigate('ReportDescribe'); }}>
             {t('review.editText')}
@@ -523,6 +560,7 @@ const styles = StyleSheet.create({
   preparing: { flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.md, paddingVertical: tokens.spacing.lg },
   statusText: { flex: 1, color: tokens.colors.textSecondary },
   errorActions: { gap: tokens.spacing.md },
+  validationDiagnostics: { gap: tokens.spacing.xs, padding: tokens.spacing.sm, backgroundColor: tokens.colors.mintSoft },
   card: {
     borderColor: tokens.colors.border,
     backgroundColor: tokens.colors.surface,

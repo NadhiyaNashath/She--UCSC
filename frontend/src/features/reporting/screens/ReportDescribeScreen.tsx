@@ -35,6 +35,7 @@ export function ReportDescribeScreen({ navigation }: Props) {
   const onNext = () => {
     setAttempted(true);
     if (!hasText) return;
+    updateDraft({ inputMethod: 'text' });
     navigation.navigate('ReportWho');
   };
 
@@ -61,7 +62,7 @@ export function ReportDescribeScreen({ navigation }: Props) {
           mode="outlined"
           multiline
           value={draft.confirmedText}
-          onChangeText={(text) => { updateDraft({ confirmedText: limitCodePoints(text) }); }}
+          onChangeText={(text) => { updateDraft({ confirmedText: limitCodePoints(text), inputMethod: 'text' }); }}
           placeholder={t('describe.placeholder')}
           accessibilityLabel={t('describe.a11yLabel')}
           error={showEmptyError}
