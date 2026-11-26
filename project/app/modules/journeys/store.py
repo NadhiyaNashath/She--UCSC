@@ -288,7 +288,11 @@ memory_store = MemoryJourneyStore()
 
 
 def get_store() -> JourneyStore:
+    from app.modules.journeys.config import get_journey_settings
+
     settings = get_settings()
+    if get_journey_settings().journey_store == "memory" and settings.app_env in ("dev", "test"):
+        return memory_store
     if settings.supabase_url and settings.supabase_secret_key:
         try:
             return SupabaseJourneyStore()

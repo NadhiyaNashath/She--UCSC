@@ -109,7 +109,7 @@ Interface decisions kept from before: the time filter defaults to the current pe
 
 ## 7. Configuration
 
-Names are in `.env.example`: `OSRM_BASE_URL`, `OSRM_FOOT_PROFILE_AVAILABLE`, `OSRM_TIMEOUT_SECONDS`, `PHOTON_BASE_URL`, `PHOTON_TIMEOUT_SECONDS`, `TRACKING_PAGE_BASE_URL` (public origin for links; empty uses the request origin, fine on a LAN), `SHARE_DEFAULT_MINUTES`, `SHARE_MAX_MINUTES`, `JOURNEY_MAX_HOURS`, `ROUTE_ADVICE_LLM_ENABLED`, `ROUTE_ADVICE_MODEL`, `ROUTE_AUDIT_LLM_ENABLED`, `HOTSPOT_AREA_NAMES_ENABLED`.
+Names are in `.env.example`: `OSRM_BASE_URL`, `OSRM_FOOT_PROFILE_AVAILABLE`, `OSRM_TIMEOUT_SECONDS`, `PHOTON_BASE_URL`, `PHOTON_TIMEOUT_SECONDS`, `TRACKING_PAGE_BASE_URL` (public origin for links; empty uses the request origin, fine on a LAN), `JOURNEY_STORE` (`memory` keeps journeys in-process in dev even with Supabase configured, until migration 007 is applied), `SHARE_DEFAULT_MINUTES`, `SHARE_MAX_MINUTES`, `JOURNEY_MAX_HOURS`, `ROUTE_ADVICE_LLM_ENABLED`, `ROUTE_ADVICE_MODEL`, `ROUTE_AUDIT_LLM_ENABLED`, `HOTSPOT_AREA_NAMES_ENABLED`.
 
 ## 8. Known limits
 

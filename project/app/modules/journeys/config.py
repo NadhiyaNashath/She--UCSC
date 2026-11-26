@@ -1,6 +1,7 @@
 """Owner A: journeys-module settings. Names are listed in .env.example; values never are."""
 
 from functools import lru_cache
+from typing import Literal
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -22,6 +23,10 @@ class JourneySettings(BaseSettings):
     # Public origin the emergency contact opens, e.g. https://api.example.lk.
     # Empty means "the origin this request came in on" (fine for a LAN demo).
     tracking_page_base_url: str = ""
+    # "memory" keeps journeys, shares and route advice in-process even when
+    # Supabase is configured, so the rest of the app (signup, contacts) can use
+    # Supabase before the journeys tables exist. Honoured only in APP_ENV=dev|test.
+    journey_store: Literal["auto", "memory"] = "auto"
     share_default_minutes: int = Field(default=30, ge=5, le=240)
     share_max_minutes: int = Field(default=240, ge=5, le=720)
     # A journey nobody stopped is ended automatically after this long.

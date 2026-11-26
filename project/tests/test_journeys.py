@@ -436,3 +436,21 @@ def test_production_without_database_fails_closed(client, monkeypatch) -> None:
         assert client.get("/track/" + "z" * 43).status_code == 503
     finally:
         client.app.dependency_overrides.clear()
+
+
+def test_dev_can_keep_journeys_in_memory_while_supabase_is_configured(monkeypatch) -> None:
+    from app.modules.journeys import store
+    from app.modules.journeys.config import get_journey_settings
+
+    def configured():  # noqa: ANN202
+        from app.core.config import get_settings
+        return get_settings().model_copy(update={"supabase_url": "https://example.invalid",
+                                                 "supabase_secret_key": "fictional"})
+
+    monkeypatch.setattr(store, "get_settings", configured)
+    monkeypatch.setattr(store, "SupabaseJourneyStore", lambda: "supabase")
+    monkeypatch.setenv("JOURNEY_STORE", "memory")
+    for env, expected in (("dev", store.memory_store), ("production", "supabase")):
+        monkeypatch.setenv("APP_ENV", env)
+        get_journey_settings.cache_clear()
+        assert store.get_store() is expected or store.get_store() == expected
