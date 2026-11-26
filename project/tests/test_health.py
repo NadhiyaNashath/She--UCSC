@@ -64,7 +64,10 @@ def test_preserved_health_root_and_docs(client: TestClient) -> None:
     assert "/auth/me" in specification["paths"]
     assert "/reports/prepare" in specification["paths"]
     assert "/reports/transcribe" in specification["paths"]
-    assert sum(len(operations) for operations in specification["paths"].values()) == len(ENDPOINTS) + 10
+    assert set(specification["paths"]["/emergency-contacts"]) == {"get", "post"}
+    assert set(specification["paths"]["/sos/call-target/{contact_id}"]) == {"get"}
+    # Auth, reporting, contacts, and SOS call-target operations are not stubs.
+    assert sum(len(operations) for operations in specification["paths"].values()) == len(ENDPOINTS) + 13
     route_input = specification["components"]["schemas"]["RoutesRequest"]["properties"]
     assert {"from", "to", "mode"} <= route_input.keys()
 

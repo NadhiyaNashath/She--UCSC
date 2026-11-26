@@ -1,13 +1,29 @@
-"""Owner B: SOS APIs; every action is explicitly a non-dispatching stub."""
+"""SOS call targets plus the existing non-dispatching placeholder APIs."""
 
 from typing import Annotated
+from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Query
+import httpx
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
+
+from app.core.auth import CurrentUser, get_current_user
+from app.core.db import get_user_rest_client
 
 from app.modules.sos import service
-from app.modules.sos.schemas import EmergencyNumbersResponse, NearbyPoliceResponse, SosEvent, TriggerRequest
+from app.modules.sos.schemas import EmergencyNumbersResponse, NearbyPoliceResponse, SosCallTarget, SosEvent, TriggerRequest
 
 router = APIRouter(prefix="/sos", tags=["sos"])
+
+
+@router.get("/call-target/{contact_id}", response_model=SosCallTarget)
+async def call_target(
+    contact_id: UUID,
+    user: Annotated[CurrentUser, Depends(get_current_user)],
+    client: Annotated[httpx.AsyncClient, Depends(get_user_rest_client)],
+    response: Response,
+) -> SosCallTarget:
+    response.headers["Cache-Control"] = "no-store"
+    return await service.get_call_target(client, user.id, contact_id)
 
 
 @router.post("/trigger", response_model=SosEvent)
