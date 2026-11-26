@@ -14,6 +14,7 @@ from app.core.validation import request_validation_error_handler
 from app.modules.authority.router import router as authority_router
 from app.modules.auth.router import router as auth_router
 from app.modules.hotspots.router import router as hotspots_router
+from app.modules.hotspots.service import hotspot_areas
 from app.modules.journeys.router import router as journeys_router
 from app.modules.reports.router import router as reports_router
 from app.modules.sos.router import router as sos_router
@@ -71,6 +72,9 @@ def create_app() -> FastAPI:
     application.add_api_route("/config/country/{code}", country_config, methods=["GET"], response_model=CountryResponse)
     for router in (auth_router, journeys_router, hotspots_router, sos_router, reports_router, authority_router):
         application.include_router(router)
+    # Owner A: journeys scores routes against published hotspot areas through the
+    # shared HotspotSource contract, so neither module imports the other.
+    application.state.hotspot_source = hotspot_areas
     return application
 
 

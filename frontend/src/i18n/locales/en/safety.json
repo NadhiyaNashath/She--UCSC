@@ -23,8 +23,12 @@
     "confidence": {
       "high": "The AI read these reports clearly",
       "moderate": "The AI was moderately sure of these reports",
-      "low": "The AI was unsure of these reports, so this area counts for less"
-    }
+      "low": "The AI was unsure of these reports, so this area counts for less",
+      "unknown": "These reports have not been analysed yet"
+    },
+    "syntheticData": "Demo data: these areas are invented for testing. They are not real reports.",
+    "listTitle": "Reported areas",
+    "gridNote": "Reports are located only to about 1 km, so areas are drawn large."
   },
   "planner": {
     "title": "Plan a journey",
@@ -33,17 +37,18 @@
     "useMyLocation": "Use my location",
     "swap": "Swap",
     "compare": "Compare routes",
-    "locationDenied": "Location permission was declined. You can still set your start point by tapping the map.",
-    "locationUnavailable": "Your location could not be determined. You can set your start point by tapping the map.",
+    "locationDenied": "Location permission was declined. You can still search for your start point.",
+    "locationUnavailable": "Your location could not be determined. You can search for your start point instead.",
     "searchPlaceholder": "Search for a place",
     "searching": "Searching places",
-    "noResults": "No matching place found. You can also tap the map.",
+    "noResults": "No matching place found. Try another name or area.",
     "clearField": "Clear {{field}}",
     "myLocation": "My location",
     "hint": "Tap a marked area on the map to see what was reported there.",
-    "walking": "Walk",
-    "driving": "Drive",
-    "subtitle": "Where are you going?"
+    "subtitle": "Where are you going?",
+    "walk": "Walk",
+    "drive": "Drive",
+    "searchUnavailable": "Place search is unavailable right now. Try again, or use your location."
   },
   "evidence": {
     "insufficient": "Not enough reports to show a pattern",
@@ -97,7 +102,27 @@
     "clearRoute": "Avoids everything reported",
     "clearRouteNote": "This route enters no reported area. It is offered however long it takes, so check the extra time before choosing it.",
     "originInArea": "Your starting point is inside a reported area, so no route can avoid it.",
-    "destinationInArea": "Your destination is inside a reported area, so no route can avoid it."
+    "destinationInArea": "Your destination is inside a reported area, so no route can avoid it.",
+    "nothingToAvoidTitle": "No reported areas on these routes",
+    "nothingToAvoidDescription": "None of these routes pass an area with reported incidents, so there is nothing to detour around. This is not a promise that any of them is safe.",
+    "noClearRouteTitle": "No route avoids every reported area",
+    "noClearRouteDescription": "Every option here passes at least one. A way around them was looked for and none was found, so the least-exposed option is marked below.",
+    "noHotspotData": "Reported areas could not be loaded, so these routes are compared on time only.",
+    "reasonsTitle": "Why these routes",
+    "reasons": {
+      "recommended_lower_exposure": "The suggested route passes fewer reported areas, for a little extra time.",
+      "fastest_already_clear": "The fastest route passes no reported area you could avoid, so there is no reason to travel further.",
+      "no_better_route": "No route lowered reported exposure enough to be worth the extra time.",
+      "clear_route_available": "A longer route that avoids every reported area it can is also shown.",
+      "no_reported_areas_nearby": "Not enough data: no reported areas are published near this journey. That says nothing about actual conditions."
+    },
+    "advice": {
+      "title": "Route advice (AI estimate)",
+      "pending": "The route agent is preparing advice…",
+      "unavailable": "Route advice is not available right now. The comparison above still applies.",
+      "agent": "Drafted by the route agent and checked by the integrity agent. It is an estimate, not a guarantee.",
+      "template": "The AI draft did not pass its check, so this advice is built directly from the route data."
+    }
   },
   "timePeriod": {
     "label": "Time of day",
@@ -107,8 +132,41 @@
     "evening": "Evening",
     "night": "Night",
     "late_night": "Late night",
-    "not_sure": "Time not given",
     "nowLabel": "{{period}} (now)",
-    "defaultedToNow": "Showing {{period}}, the current time. Choose another period to compare."
+    "defaultedToNow": "Showing {{period}}, the current time. Choose another period to compare.",
+    "unknown": "Time not given"
+  },
+  "journey": {
+    "subtitle": "Follow your position as you go, and let someone watch if you want.",
+    "start": "Start journey",
+    "stop": "End journey",
+    "walkingLabel": "On the way",
+    "arrivedLabel": "Journey",
+    "arrived": "Arrived",
+    "locating": "Finding you…",
+    "remaining": "{{distance}} m to go",
+    "youAreHere": "You are here",
+    "inAreaTitle": "You are in a reported area",
+    "inArea": "Incidents have been reported around here. This is not a warning about now, and it does not mean something will happen.",
+    "inAreaNamed": "Incidents have been reported around {{area}}. This is not a warning about now, and it does not mean something will happen.",
+    "shareTitle": "Follow my journey",
+    "sharingOn": "Sharing is on",
+    "shareFailed": "The journey could not be shared. You can still walk it; nothing was sent.",
+    "privacyNote": "Your location stays on this device unless you share it, and sharing stops the moment the journey ends.",
+    "locationDenied": "Location permission was declined, so the journey cannot follow you.",
+    "locationUnavailable": "Your location could not be determined, so the journey cannot follow you.",
+    "title": "Travel this route",
+    "chooseRouteFirst": "Compare routes and choose one first.",
+    "remainingTime": "{{minutes}} min to go",
+    "share": "Share with an emergency contact",
+    "sendTo": "Send link to {{name}}",
+    "shareOther": "Share another way",
+    "noContact": "Add an emergency contact in Account to send the link by text message.",
+    "shareMessage": "I'm sharing my journey to {{destination}} on SafeStep. You can follow it here until {{time}}: {{url}}",
+    "sharingUntil": "Your contact can follow until {{time}}.",
+    "stopSharing": "Stop sharing",
+    "shareNeedsBackend": "Sharing needs a connection to the SafeStep server. Your journey still works on this phone.",
+    "startFailed": "The journey could not be started. Check your connection and try again.",
+    "shareExpiry": "The link stops working when you end the journey or stop sharing, or after 30 minutes."
   }
 }

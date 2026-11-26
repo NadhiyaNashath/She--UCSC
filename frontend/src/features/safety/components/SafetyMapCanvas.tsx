@@ -6,7 +6,7 @@ import { mapsConfig } from '../../../config/maps';
 import type { Coordinate, Hotspot, Route } from '../../../services/contracts';
 import { tokens } from '../../../shared/theme/tokens';
 import { hotspotFill, hotspotMarkerColor } from '../constants/issueTypes';
-import { HotspotCountLabel, RouteDurationLabel } from './MapLabels';
+import { HotspotCountLabel, LivePositionDot, RouteDurationLabel } from './MapLabels';
 
 interface SafetyMapCanvasProps {
   hotspots: Hotspot[];
@@ -20,6 +20,10 @@ interface SafetyMapCanvasProps {
   routeLabel: (route: Route) => string;
   onHotspotPress: (hotspot: Hotspot) => void;
   onRoutePress: (routeId: string) => void;
+  // The traveller's own position during a live journey. Never stored here.
+  livePosition?: Coordinate | null;
+  liveAccuracyMeters?: number | null;
+  liveLabel?: string;
 }
 
 export function SafetyMapCanvas({
@@ -34,6 +38,9 @@ export function SafetyMapCanvas({
   routeLabel,
   onHotspotPress,
   onRoutePress,
+  livePosition = null,
+  liveAccuracyMeters = null,
+  liveLabel,
 }: SafetyMapCanvasProps) {
   const mapRef = useRef<MapView | null>(null);
   // A marker with custom contents must redraw while it mounts, then stop:
@@ -48,6 +55,24 @@ export function SafetyMapCanvas({
     const timer = setTimeout(() => setSettledSignature(labelSignature), 1200);
     return () => clearTimeout(timer);
   }, [labelSignature]);
+
+  // Open framed on the reported areas rather than a fixed centre that leaves
+  // most of them off screen. Once only: after that the viewer is in charge.
+  const framedAreas = useRef(false);
+  useEffect(() => {
+    if (framedAreas.current || hotspots.length === 0 || routes.length > 0) return;
+    framedAreas.current = true;
+    mapRef.current?.fitToCoordinates?.(hotspots.map((hotspot) => hotspot.center), {
+      edgePadding: { top: 48, right: 48, bottom: 48, left: 48 },
+      animated: false,
+    });
+  }, [hotspots, routes.length]);
+
+  // Keep the moving dot in view during a live journey.
+  useEffect(() => {
+    if (!livePosition) return;
+    mapRef.current?.animateCamera?.({ center: livePosition }, { duration: 600 });
+  }, [livePosition]);
 
   // Frame the journey once routes arrive, the way a map app zooms to fit.
   useEffect(() => {
@@ -134,6 +159,29 @@ export function SafetyMapCanvas({
             </Marker>
           );
         })}
+
+        {/* The accuracy ring is drawn, so a wide fix is never read as a precise one. */}
+        {livePosition && liveAccuracyMeters ? (
+          <Circle
+            center={livePosition}
+            radius={liveAccuracyMeters}
+            fillColor={`${tokens.colors.map.route}22`}
+            strokeColor={`${tokens.colors.map.route}66`}
+            strokeWidth={1}
+          />
+        ) : null}
+        {livePosition ? (
+          <Marker
+            testID="live-position"
+            coordinate={livePosition}
+            title={liveLabel}
+            anchor={{ x: 0.5, y: 0.5 }}
+            tracksViewChanges={false}
+            zIndex={10}
+          >
+            <LivePositionDot />
+          </Marker>
+        ) : null}
 
         {origin ? <Marker coordinate={origin} title={originLabel} pinColor={tokens.colors.map.origin} /> : null}
         {destination ? (

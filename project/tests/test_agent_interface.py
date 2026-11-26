@@ -108,7 +108,7 @@ def test_regex_redaction_and_geographic_tool_interfaces() -> None:
         coarsen(91, 0)
     with pytest.raises(ValueError, match="^invalid_coordinates$"):
         coarsen(float("nan"), 0)
-    assert score_route_exposure([], []).stub
+    assert score_route_exposure([], []).exposure_count == 0
 
 
 @pytest.mark.parametrize("count", [0, 1, 2])

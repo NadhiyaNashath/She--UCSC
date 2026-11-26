@@ -17,7 +17,7 @@ export function HotspotDetailCard({ hotspot, windowDays }: HotspotDetailCardProp
 
   return (
     <SectionCard
-      title={t('map.areaTitle')}
+      title={hotspot.areaName ?? t('map.areaTitle')}
       subtitle={t('map.reportCount', { count: hotspot.reportCount, days: windowDays })}
       icon="map-marker-alert-outline"
       testID="area-card"

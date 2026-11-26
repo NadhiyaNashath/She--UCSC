@@ -2,6 +2,7 @@ import type { HotspotsRequest } from './contracts';
 
 // Map panning must not create an unbounded number of cache entries.
 function boundsKey({ bounds }: HotspotsRequest) {
+  if (!bounds) return 'country';
   return [
     bounds.southWest.latitude.toFixed(2),
     bounds.southWest.longitude.toFixed(2),
@@ -15,4 +16,5 @@ export const queryKeys = {
   contacts: ['contacts'] as const,
   hotspots: (request: HotspotsRequest) =>
     ['hotspots', boundsKey(request), request.timePeriod, request.windowDays ?? 'default'] as const,
+  routeAdvice: (caseId: string) => ['route-advice', caseId] as const,
 };

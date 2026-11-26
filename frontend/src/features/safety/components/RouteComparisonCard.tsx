@@ -6,6 +6,14 @@ import type { Route, RouteComparisonResult } from '../../../services/contracts';
 import { SectionCard } from '../../../shared/components/SectionCard';
 import { tokens } from '../../../shared/theme/tokens';
 import { routeIssues } from '../constants/issueTypes';
+import { useRouteAdvice } from '../hooks/useRouteAdvice';
+
+// Codes with their own sentence here. Endpoint and geometry codes already have
+// dedicated notices below, so they are not repeated as reasons.
+const REASONS = [
+  'recommended_lower_exposure', 'fastest_already_clear', 'no_better_route',
+  'clear_route_available', 'no_reported_areas_nearby',
+] as const;
 
 interface RouteComparisonCardProps {
   comparison: RouteComparisonResult;
@@ -24,13 +32,26 @@ export function RouteComparisonCard({
 }: RouteComparisonCardProps) {
   const { t } = useTranslation('safety');
 
+  // No recommendation arrives for three different reasons, and they need
+  // different answers: nothing was reported on these routes; every route
+  // passes one and no way round was found; or a detour was not worth the time.
+  const quickest = comparison.routes.reduce(
+    (best, route) => (route.durationSeconds < best.durationSeconds ? route : best), comparison.routes[0]);
+  const nothingToAvoid = quickest.hotspotsPassed === 0 || comparison.reasonCodes.includes('fastest_already_clear');
+  const notice = nothingToAvoid ? 'nothingToAvoid' : comparison.clearRouteId === null ? 'noClearRoute' : 'noAlternative';
+  const reasons = REASONS.filter((code) => comparison.reasonCodes.includes(code));
+
   return (
     <SectionCard
       title={t('routes.title')}
       subtitle={t(`planner.${comparison.travelMode}`)}
-      icon={comparison.travelMode === 'driving' ? 'car' : 'walk'}
+      icon={comparison.travelMode === 'drive' ? 'car' : 'walk'}
       testID="routes-card"
     >
+        {comparison.hotspotDataAvailable ? null : (
+          <Text variant="bodyMedium" style={styles.muted}>{t('routes.noHotspotData')}</Text>
+        )}
+
         {/* An area around an endpoint cannot be routed away from, so say so
             rather than leaving every route looking unavoidably exposed. */}
         {comparison.originInReportedArea ? (
@@ -40,13 +61,13 @@ export function RouteComparisonCard({
           <Text variant="bodyMedium" style={styles.muted}>{t('routes.destinationInArea')}</Text>
         ) : null}
 
-        {comparison.recommendedRouteId === null ? (
+        {comparison.recommendedRouteId === null && comparison.hotspotDataAvailable ? (
           <View style={styles.notice}>
             <Icon source="information-outline" size={20} color={tokens.colors.status.info} />
             <View style={styles.noticeText}>
-              <Text variant="labelLarge">{t('routes.noAlternativeTitle')}</Text>
+              <Text variant="labelLarge">{t(`routes.${notice}Title`)}</Text>
               <Text variant="bodyMedium" style={styles.muted}>
-                {t('routes.noAlternativeDescription')}
+                {t(`routes.${notice}Description`)}
               </Text>
             </View>
           </View>
@@ -72,11 +93,25 @@ export function RouteComparisonCard({
           />
         ))}
 
-        {/* Say plainly when the geometry is not real walking directions. */}
+        {/* The reasoning, built from tool output and shown in her language. */}
+        {reasons.length > 0 ? (
+          <View style={styles.reasons} testID="route-reasons">
+            <Text variant="labelLarge">{t('routes.reasonsTitle')}</Text>
+            {reasons.map((code) => (
+              <View key={code} style={styles.reasonRow}>
+                <Icon source="circle-small" size={20} color={tokens.colors.textSecondary} />
+                <Text variant="bodyMedium" style={styles.reasonText}>{t(`routes.reasons.${code}`)}</Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
+
+        <RouteAdvicePanel caseId={comparison.advice.caseId} initialStatus={comparison.advice.status} />
+
         {/* The routing service has no pedestrian profile, so a walking path
             follows the road network. Said plainly. */}
         {comparison.usesStreetNetwork && !comparison.pedestrianProfileAvailable
-        && comparison.travelMode === 'walking' ? (
+        && comparison.travelMode === 'walk' ? (
           <Text variant="bodyMedium" style={styles.disclaimer}>
             {t('routes.roadNetworkWalking')}
           </Text>
@@ -92,6 +127,36 @@ export function RouteComparisonCard({
           {t('routes.disclaimer')}
         </Text>
     </SectionCard>
+  );
+}
+
+// AI output is labelled as an estimate and kept apart from the tool reasoning.
+// It is English: the agent and its audit work in English (see backend docs).
+function RouteAdvicePanel({ caseId, initialStatus }: { caseId: string; initialStatus: 'pending' | 'unavailable' }) {
+  const { t } = useTranslation('safety');
+  const { query, timedOut } = useRouteAdvice(caseId, initialStatus);
+  const advice = query.data;
+  const unavailable = initialStatus === 'unavailable' || query.isError || timedOut || advice?.status === 'unavailable';
+
+  return (
+    <View style={styles.advice} testID="route-advice">
+      <View style={styles.reasonRow}>
+        <Icon source="robot-outline" size={20} color={tokens.colors.primaryDark} />
+        <Text variant="labelLarge">{t('routes.advice.title')}</Text>
+      </View>
+      {unavailable ? (
+        <Text variant="bodyMedium" style={styles.muted}>{t('routes.advice.unavailable')}</Text>
+      ) : advice?.status === 'ready' && advice.advice ? (
+        <>
+          <Text variant="bodyMedium">{advice.advice}</Text>
+          <Text variant="bodySmall" style={styles.muted}>
+            {t(advice.source === 'route_risk_agent' ? 'routes.advice.agent' : 'routes.advice.template')}
+          </Text>
+        </>
+      ) : (
+        <Text variant="bodyMedium" style={styles.muted}>{t('routes.advice.pending')}</Text>
+      )}
+    </View>
   );
 }
 
@@ -184,5 +249,12 @@ const styles = StyleSheet.create({
   muted: { color: tokens.colors.textSecondary },
   notice: { flexDirection: 'row', gap: tokens.spacing.sm, alignItems: 'flex-start' },
   noticeText: { flex: 1, gap: tokens.spacing.xs },
+  reasons: { gap: tokens.spacing.xs },
+  reasonRow: { flexDirection: 'row', alignItems: 'flex-start', gap: tokens.spacing.xs },
+  reasonText: { flex: 1 },
+  advice: {
+    gap: tokens.spacing.xs, padding: tokens.spacing.md, borderRadius: tokens.radii.sm,
+    borderWidth: 1, borderColor: tokens.colors.border, borderStyle: 'dashed',
+  },
   disclaimer: { color: tokens.colors.textSecondary },
 });

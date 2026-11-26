@@ -16,7 +16,7 @@ interface TimePeriodSelectorProps {
 // Her reported_time vocabulary has six values plus "any", too many for
 // segmented buttons, so these scroll horizontally like a filter row.
 const periods: TimePeriodFilter[] = [
-  'all', 'morning', 'afternoon', 'evening', 'night', 'late_night', 'not_sure',
+  'all', 'morning', 'afternoon', 'evening', 'night', 'late_night', 'unknown',
 ];
 
 export function TimePeriodSelector({ value, currentPeriod, onChange }: TimePeriodSelectorProps) {

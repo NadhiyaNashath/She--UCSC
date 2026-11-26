@@ -27,6 +27,10 @@ export function MapEvidenceNotice({ result }: MapEvidenceNoticeProps) {
       testID="evidence-card"
     >
       <View style={styles.content}>
+        {/* Keep the status honest: fixture data is never passed off as real. */}
+        {result.dataSource === 'synthetic' ? (
+          <Text variant="labelLarge" style={styles.demo}>{t('map.syntheticData')}</Text>
+        ) : null}
         <Text variant="bodyMedium" style={styles.muted}>
           {t(isEmpty ? 'map.emptyDescription' : 'map.legendDescription')}
         </Text>
@@ -36,6 +40,7 @@ export function MapEvidenceNotice({ result }: MapEvidenceNoticeProps) {
             {t('map.suppressed', { count: result.suppressedAreaCount })}
           </Text>
         ) : null}
+        <Text variant="bodyMedium" style={styles.muted}>{t('map.gridNote')}</Text>
         <Text variant="bodyMedium" style={styles.muted}>{t('map.disclaimer')}</Text>
       </View>
     </SectionCard>
@@ -45,4 +50,5 @@ export function MapEvidenceNotice({ result }: MapEvidenceNoticeProps) {
 const styles = StyleSheet.create({
   content: { gap: tokens.spacing.xs },
   muted: { color: tokens.colors.textSecondary },
+  demo: { color: tokens.colors.coralDeep },
 });

@@ -15,7 +15,9 @@ import { SectionCard } from '../../../shared/components/SectionCard';
 import { useCurrentLocation } from '../../../shared/hooks/useCurrentLocation';
 import { ScreenContainer } from '../../../shared/layouts/ScreenContainer';
 import { tokens } from '../../../shared/theme/tokens';
+import { useContacts } from '../../account/hooks/useContacts';
 import { HotspotDetailCard } from '../components/HotspotDetailCard';
+import { JourneyPanel } from '../components/JourneyPanel';
 import {
   JourneyPlanner,
   type PlannerPoint,
@@ -23,17 +25,13 @@ import {
 } from '../components/JourneyPlanner';
 import { MapEvidenceNotice } from '../components/MapEvidenceNotice';
 import { RouteComparisonCard } from '../components/RouteComparisonCard';
+import { SafetyAreaList } from '../components/SafetyAreaList';
 import { SafetyMapCanvas } from '../components/SafetyMapCanvas';
 import { TimePeriodSelector } from '../components/TimePeriodSelector';
 import { useHotspots } from '../hooks/useHotspots';
+import { useLiveJourney } from '../hooks/useLiveJourney';
 import { currentTimePeriod } from '../utils/currentTimePeriod';
 import { useRouteComparison } from '../hooks/useRouteComparison';
-
-// Western Sri Lanka overview. Not a user's or an incident's location.
-const defaultBounds: HotspotsRequest['bounds'] = {
-  southWest: { latitude: 6.78, longitude: 79.8 },
-  northEast: { latitude: 7.0, longitude: 79.95 },
-};
 
 export function SafetyMapScreen() {
   const { t } = useTranslation('safety');
@@ -44,12 +42,11 @@ export function SafetyMapScreen() {
   const [destination, setDestination] = useState<PlannerPoint | null>(null);
   const [selectedHotspot, setSelectedHotspot] = useState<Hotspot | null>(null);
   const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
-  const [travelMode, setTravelMode] = useState<TravelMode>('walking');
+  const [travelMode, setTravelMode] = useState<TravelMode>('walk');
 
-  const request = useMemo<HotspotsRequest>(
-    () => ({ bounds: defaultBounds, timePeriod }),
-    [timePeriod],
-  );
+  // The whole country, always: areas are clustered from every report in the
+  // requested box, so a small or zoomed box would make areas shrink or vanish.
+  const request = useMemo<HotspotsRequest>(() => ({ timePeriod }), [timePeriod]);
   const hotspotsQuery = useHotspots(request);
   const comparison = useRouteComparison();
   const location = useCurrentLocation();
@@ -101,6 +98,15 @@ export function SafetyMapScreen() {
   const currentPeriod = useMemo(() => currentTimePeriod(), []);
   const hotspots = hotspotsQuery.data?.hotspots ?? [];
   const routes = comparison.data?.routes ?? [];
+  const selectedRoute = routes.find((route) => route.id === selectedRouteId) ?? null;
+  const journeyDestination = useMemo(
+    () => (destination ? { label: destination.label, coordinate: destination.coordinate } : null),
+    [destination],
+  );
+  const journey = useLiveJourney(selectedRoute, journeyDestination, comparison.data?.travelMode ?? travelMode,
+    hotspots);
+  const contacts = useContacts();
+  const primaryContact = contacts.data?.[0] ?? null;
 
   return (
     <ScreenContainer>
@@ -157,7 +163,14 @@ export function SafetyMapScreen() {
         }
         onHotspotPress={setSelectedHotspot}
         onRoutePress={setSelectedRouteId}
+        livePosition={journey.position}
+        liveAccuracyMeters={journey.accuracyMeters}
+        liveLabel={t('journey.youAreHere')}
       />
+
+      {hotspotsQuery.data?.dataSource === 'synthetic' ? (
+        <Text variant="bodySmall" style={styles.demo}>{t('map.syntheticData')}</Text>
+      ) : null}
 
       {comparison.isError ? (
         <Card mode="outlined" style={styles.errorCard}>
@@ -175,12 +188,28 @@ export function SafetyMapScreen() {
         />
       ) : null}
 
+      {comparison.data || journey.active ? (
+        <JourneyPanel
+          journey={journey}
+          canStart={selectedRoute !== null && destination !== null}
+          destinationLabel={journey.destinationLabel || destination?.label || ''}
+          contact={primaryContact}
+        />
+      ) : null}
+
       {selectedHotspot ? (
         <HotspotDetailCard
           hotspot={selectedHotspot}
           windowDays={hotspotsQuery.data?.windowDays ?? 30}
         />
       ) : null}
+
+      <SafetyAreaList
+        hotspots={hotspots}
+        windowDays={hotspotsQuery.data?.windowDays ?? 30}
+        selectedId={selectedHotspot?.id ?? null}
+        onSelect={setSelectedHotspot}
+      />
 
       <TimePeriodSelector
         value={timePeriod}
@@ -218,4 +247,5 @@ const styles = StyleSheet.create({
   muted: { color: tokens.colors.textSecondary },
   card: { borderColor: tokens.colors.border, borderRadius: tokens.radii.lg, ...tokens.shadows.card },
   errorCard: { borderColor: tokens.colors.status.error },
+  demo: { color: tokens.colors.coralDeep },
 });

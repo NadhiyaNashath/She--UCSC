@@ -90,8 +90,8 @@ export function JourneyPlanner({
           onValueChange={(mode) => onSelectTravelMode(mode as TravelMode)}
           density="small"
           buttons={[
-            { value: 'walking', label: t('planner.walking'), icon: 'walk' },
-            { value: 'driving', label: t('planner.driving'), icon: 'car' },
+            { value: 'walk', label: t('planner.walk'), icon: 'walk' },
+            { value: 'drive', label: t('planner.drive'), icon: 'car' },
           ]}
         />
 

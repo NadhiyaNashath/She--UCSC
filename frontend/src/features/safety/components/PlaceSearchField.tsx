@@ -33,6 +33,11 @@ export function PlaceSearchField({
   const [suggestions, setSuggestions] = useState<PlaceSuggestion[]>([]);
   const [searching, setSearching] = useState(false);
   const [open, setOpen] = useState(false);
+  // Distinct from an honest empty result: the search itself could not be
+  // reached, so the message should not imply the place does not exist.
+  const [searchFailed, setSearchFailed] = useState(false);
+  const { i18n } = useTranslation();
+  const lang = (['en', 'si', 'ta'] as const).find((code) => i18n.language.startsWith(code)) ?? 'en';
 
   const searchable = open && query.trim().length >= 2;
   // Derived rather than cleared in the effect, so a short query simply shows
@@ -44,12 +49,12 @@ export function PlaceSearchField({
     let active = true;
     // Debounced so typing does not fire a lookup per keystroke.
     const timer = setTimeout(async () => {
-      if (active) setSearching(true);
+      if (active) { setSearching(true); setSearchFailed(false); }
       try {
-        const results = await services.places.searchPlaces({ query, limit: 6 });
+        const results = await services.places.searchPlaces({ query, limit: 6, lang });
         if (active) setSuggestions(results);
       } catch {
-        if (active) setSuggestions([]);
+        if (active) { setSuggestions([]); setSearchFailed(true); }
       } finally {
         if (active) setSearching(false);
       }
@@ -59,7 +64,7 @@ export function PlaceSearchField({
       active = false;
       clearTimeout(timer);
     };
-  }, [searchable, query]);
+  }, [searchable, query, lang]);
 
   const handleSelect = (place: PlaceSuggestion) => {
     setQuery('');
@@ -97,7 +102,7 @@ export function PlaceSearchField({
             <ActivityIndicator style={styles.spinner} accessibilityLabel={t('planner.searching')} />
           ) : null}
           {!searching && visible.length === 0 ? (
-            <List.Item title={t('planner.noResults')} titleNumberOfLines={2} />
+            <List.Item title={t(searchFailed ? 'planner.searchUnavailable' : 'planner.noResults')} titleNumberOfLines={3} />
           ) : null}
           {visible.map((place, index) => (
             <View key={place.id}>

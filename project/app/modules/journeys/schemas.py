@@ -1,30 +1,49 @@
-"""Owner A: journey, route, place, and sharing API contracts."""
+"""Owner A: journey planner, live journey, share-session and tracking contracts.
 
-from typing import Literal
+Coordinates are always ``{"lat": .., "lng": ..}`` (shared Coordinates). OSRM's
+lng,lat order and GeoJSON arrays never cross this API.
+"""
+
+from datetime import datetime
+from typing import Annotated, Literal
 
 from pydantic import Field
 
-from app.shared.schemas.common import Coordinates, CountryRegion, StubResponse, TravelMode
+from app.modules.journeys.reasoning import ReasonCode
+from app.shared.schemas.common import Coordinates, CountryRegion, SharedModel, TravelMode
+from app.shared.schemas.hotspots import EvidenceLevel, TimePeriodFilter
+
+Language = Literal["en", "si", "ta"]
+RouteRole = Literal["fastest", "lower-exposure", "alternative", "avoids-all"]
+Label = Annotated[str, Field(max_length=80)]
 
 
 class JourneyScope(CountryRegion):
-    """Development defaults; all future journey tables retain geographic scope."""
+    """Every journey record keeps its geographic scope."""
 
     country: str = Field(default="lk", pattern=r"^[a-z]{2}$")
-    region: str = "stub-region"
+    region: str = Field(default="lk", min_length=1, max_length=64)
 
+
+# --- planner -----------------------------------------------------------------------------------
 
 class SearchPlacesRequest(JourneyScope):
     query: str = Field(min_length=1, max_length=200)
+    limit: int = Field(default=6, ge=1, le=8)
+    lang: Language = "en"
 
 
-class Place(JourneyScope, StubResponse):
-    id: str = "stub-place"
-    name: str = "STUB: Fictional Place"
-    location: Coordinates = Field(default_factory=lambda: Coordinates(lat=7.87, lng=80.77))
+class Place(SharedModel):
+    """A public place name. Carries no report data."""
+
+    id: str
+    name: str
+    # Area line under the name, as in a familiar map app.
+    context: str
+    location: Coordinates
 
 
-class SearchPlacesResponse(StubResponse):
+class SearchPlacesResponse(SharedModel):
     places: list[Place]
 
 
@@ -32,52 +51,140 @@ class RoutesRequest(JourneyScope):
     origin: Coordinates = Field(alias="from")
     destination: Coordinates = Field(alias="to")
     mode: TravelMode
+    # The app defaults this to the period the traveller is in now.
+    time_period: TimePeriodFilter = "all"
+    # How much longer the traveller will accept for lower reported exposure.
+    # Omitted: max(5 minutes, 30% of the fastest route).
+    max_extra_minutes: int | None = Field(default=None, ge=0, le=120)
 
 
-class RouteOption(JourneyScope, StubResponse):
+class RouteOption(SharedModel):
     id: str
+    role: RouteRole
     time_minutes: float = Field(ge=0)
     distance_km: float = Field(ge=0)
+    # Relative to the fastest route; 0 for the fastest route itself.
+    extra_minutes: float = Field(ge=0)
+    # Number of reported areas the route enters (the number worth saying aloud).
     exposure_count: int = Field(ge=0)
+    # Relative proximity to reported areas, 0-100. Not a safety score.
+    exposure_score: float = Field(ge=0, le=100)
     recommended: bool
     reasoning: str
+    geometry: list[Coordinates] = Field(min_length=2)
+    incident_categories: list[str] = Field(max_length=3)
+    safety_concerns: list[str] = Field(max_length=3)
 
 
-class RoutesResponse(StubResponse):
-    routes: list[RouteOption]
+class AdviceTicket(SharedModel):
+    """Route Risk advice runs in the background; poll /journeys/routes/{case_id}/advice."""
+
+    case_id: str
+    status: Literal["pending", "unavailable"]
 
 
-class ExposureScore(StubResponse):
-    """Tool output only; zero is fictional and does not indicate measured exposure."""
+class RoutesResponse(JourneyScope):
+    mode: TravelMode
+    time_period: TimePeriodFilter
+    routes: list[RouteOption] = Field(min_length=1, max_length=4)
+    # Null when no route lowers exposure enough for the detour: a valid answer.
+    recommended_route_id: str | None
+    # Always set: the least-exposed option compared, even when not recommended.
+    lowest_exposure_route_id: str | None
+    # A route entering no avoidable reported area, offered however long it is.
+    clear_route_id: str | None
+    origin_in_reported_area: bool
+    destination_in_reported_area: bool
+    evidence_level: EvidenceLevel
+    # False: OSRM was unreachable and the geometry is approximate lines.
+    uses_street_network: bool
+    pedestrian_profile_available: bool
+    # Hotspot data could not be read: routes are compared on time alone, and say so.
+    hotspot_data_available: bool
+    reason_codes: list[ReasonCode]
+    # Deterministic English explanation from tool output; the app renders
+    # reason_codes in the viewer's language.
+    reasoning: str
+    advice: AdviceTicket
+
+
+class RouteAdviceResponse(SharedModel):
+    case_id: str
+    status: Literal["pending", "ready", "unavailable"]
+    # English. AI output, always labelled as an estimate (rule 8.6).
+    advice: str | None = None
+    # route_risk_agent: drafted by Route Risk and passed the Integrity audit.
+    # template: the audit did not pass, so the fixed tool-output template is used.
+    source: Literal["route_risk_agent", "template"] | None = None
+    estimate: Literal[True] = True
+
+
+class ExposureScore(SharedModel):
+    """Tool output of score_route_exposure."""
 
     exposure_count: int = Field(default=0, ge=0)
-    reasoning: str = "STUB: lowest reported exposure; not enough data. No scoring performed."
+    exposure_score: float = Field(default=0, ge=0, le=100)
 
+
+# --- live journey and sharing ------------------------------------------------------------------
 
 class StartJourneyRequest(JourneyScope):
-    route_id: str = Field(min_length=1)
+    route_id: str = Field(min_length=1, max_length=64)
+    mode: TravelMode
+    destination: Coordinates
+    destination_label: Label = ""
+    # The chosen route, so a contact sees the path and not only a moving dot.
+    geometry: list[Coordinates] = Field(min_length=2, max_length=2000)
+    eta_minutes: float = Field(ge=0, le=1440)
 
 
-class LocationRequest(JourneyScope):
+class LocationRequest(SharedModel):
     location: Coordinates
+    # Reported GPS accuracy, shown to the contact so a wide fix is not read as precise.
+    accuracy_m: float | None = Field(default=None, ge=0, le=10_000)
 
 
-class JourneyResponse(JourneyScope, StubResponse):
+class JourneyResponse(JourneyScope):
     id: str
-    status: Literal["stub_started", "stub_location_received", "stub_stopped"]
-    message: str = "STUB: acknowledgement only; no journey or location is stored."
+    status: Literal["active", "arrived", "stopped"]
+    started_at: datetime
+    expires_at: datetime
+    # True only while a share session is live. Positions are stored only then.
+    sharing: bool
+    share_expires_at: datetime | None = None
 
 
-class ShareSessionRequest(JourneyScope):
-    journey_id: str = Field(min_length=1)
+class ShareSessionRequest(SharedModel):
+    journey_id: str = Field(min_length=1, max_length=64)
+    # Default 30 minutes; bounded so a kept link cannot watch indefinitely.
+    expires_minutes: int | None = Field(default=None, ge=5, le=720)
 
 
-class ShareSessionResponse(JourneyScope, StubResponse):
-    token: str = "stub-token-not-valid-for-access"
-    message: str = "STUB: no share session is created."
+class ShareSessionResponse(SharedModel):
+    """Returned once, to the traveller. The raw token is never stored server side."""
+
+    id: str
+    journey_id: str
+    token: str
+    tracking_url: str
+    expires_at: datetime
 
 
-class TrackingResponse(JourneyScope, StubResponse):
-    journey_id: str = "stub-journey"
-    status: Literal["stub_tracking_unavailable"] = "stub_tracking_unavailable"
-    message: str = "STUB: fixed fictional response; no token lookup or live location."
+class ShareStopResponse(SharedModel):
+    id: str
+    status: Literal["stopped"] = "stopped"
+
+
+class TrackingResponse(SharedModel):
+    """What an emergency contact holding the link may see. No account, no report."""
+
+    status: Literal["active", "arrived"]
+    mode: TravelMode
+    destination: Coordinates
+    destination_label: str
+    geometry: list[Coordinates]
+    eta_minutes: float
+    position: Coordinates | None
+    accuracy_m: float | None
+    updated_at: datetime | None
+    expires_at: datetime

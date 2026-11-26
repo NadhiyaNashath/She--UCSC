@@ -1,4 +1,5 @@
-import type { AppServices, HotspotsRequest, HotspotsResult } from '../contracts';
+import { ApiError } from '../api/ApiError';
+import type { AppServices, HotspotsRequest, HotspotsResult, JourneyService, JourneySession } from '../contracts';
 import { sampleTranscript } from './fixtures/analysis';
 import { searchDemoPlaces } from './fixtures/places';
 import { demoHotspots } from './fixtures/safetyMap';
@@ -6,6 +7,7 @@ import { demoStatus } from './fixtures/status';
 import { buildSyntheticComparison } from './fixtures/syntheticRoutes';
 
 function withinBounds({ bounds }: HotspotsRequest, hotspot: HotspotsResult['hotspots'][number]) {
+  if (!bounds) return true;
   const { southWest, northEast } = bounds;
   return (
     hotspot.center.latitude >= southWest.latitude &&
@@ -21,6 +23,37 @@ function matchesTimePeriod(
 ) {
   return timePeriod === 'all' || hotspot.peakTimePeriod === null || hotspot.peakTimePeriod === timePeriod;
 }
+
+// Local only: lets the moving dot work offline. Nothing leaves the device, so
+// sharing needs the backend and says so rather than faking a link.
+const mockJourneyStore = new Map<string, JourneySession>();
+const mockJourneys: JourneyService = {
+  async start() {
+    const now = new Date();
+    const session: JourneySession = {
+      id: `mock-journey-${now.getTime().toString(36)}`, status: 'active', startedAt: now.toISOString(),
+      expiresAt: new Date(now.getTime() + 6 * 3_600_000).toISOString(), sharing: false, shareExpiresAt: null,
+    };
+    mockJourneyStore.set(session.id, session);
+    return session;
+  },
+  async updateLocation(journeyId) {
+    const session = mockJourneyStore.get(journeyId);
+    if (!session) throw new ApiError('not-found', 'Journey not found.', 404);
+    return session;
+  },
+  async stop(journeyId) {
+    const session = mockJourneyStore.get(journeyId);
+    if (!session) throw new ApiError('not-found', 'Journey not found.', 404);
+    const stopped = { ...session, status: 'stopped' as const, sharing: false, shareExpiresAt: null };
+    mockJourneyStore.delete(journeyId);
+    return stopped;
+  },
+  async share() {
+    throw new ApiError('not-implemented', 'Sharing a journey needs the backend (API data mode).');
+  },
+  async stopSharing() { /* nothing was shared */ },
+};
 
 // Simulated latency makes loading and processing states visible in demos. Tests skip it.
 const mockLatencyMs = process.env.NODE_ENV === 'test' ? 0 : 1200;
@@ -72,5 +105,10 @@ export const mockDataServices: Omit<AppServices, 'auth' | 'contacts'> = {
         request.travelMode,
       );
     },
+    async getRouteAdvice(caseId) {
+      // Route Risk runs on the backend only; the app shows the tool reasoning instead.
+      return { caseId, status: 'unavailable', advice: null, source: null };
+    },
   },
+  journeys: mockJourneys,
 };

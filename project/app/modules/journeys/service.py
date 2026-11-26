@@ -1,45 +1,320 @@
-"""Owner A: stateless journey and share-session placeholders; no routing calls."""
+"""Owner A: journey planner, live journey and location sharing.
 
+Synchronous work here is deterministic tools only (place search, OSRM routes,
+exposure scoring, the fixed reasoning template). The Route Risk agent and its
+Integrity audit never run inside a request: they are scheduled as a background
+job and the app polls for the result.
+"""
+
+import hashlib
+import secrets
+import uuid
+from datetime import UTC, datetime, timedelta
+
+from fastapi import BackgroundTasks, HTTPException, status
+
+from app.core.auth import CurrentUser
+from app.core.countries import get_country
+from app.modules.journeys import places, routing
+from app.modules.journeys.config import get_journey_settings
+from app.modules.journeys.reasoning import explain
 from app.modules.journeys.schemas import (
-    ExposureScore, JourneyResponse, LocationRequest, RoutesRequest, RoutesResponse, RouteOption,
-    SearchPlacesRequest, SearchPlacesResponse, Place, ShareSessionRequest,
-    ShareSessionResponse, StartJourneyRequest, TrackingResponse,
+    AdviceTicket, ExposureScore, JourneyResponse, LocationRequest, Place, RouteAdviceResponse, RouteOption,
+    RoutesRequest, RoutesResponse, SearchPlacesRequest, SearchPlacesResponse, ShareSessionRequest,
+    ShareSessionResponse, ShareStopResponse, StartJourneyRequest, TrackingResponse,
 )
+from app.modules.journeys.store import (
+    AdviceRecord, JourneyRecord, ShareRecord, StoreUnavailable, get_store,
+)
+from app.shared.schemas.case_record import RouteToolOutput
 from app.shared.schemas.common import Coordinates
+from app.shared.schemas.hotspots import EvidenceLevel, HotspotArea, HotspotQuery, HotspotSource
+
+# A journey ending this close to its destination is marked arrived.
+ARRIVAL_RADIUS_M = 75.0
+# Areas are looked for this far around the journey's bounding box (degrees).
+HOTSPOT_MARGIN_DEG = 0.03
+ADVICE_TTL = timedelta(hours=1)
+
+_NOT_FOUND = "Journey not found"
+_NOT_SHARED = "This journey is not being shared"
 
 
-def score_route_exposure(route: list[Coordinates], hotspots: list[Coordinates]) -> ExposureScore:
-    """STUB: fixed tool result; no geometry, exposure calculation, or routing runs."""
-    return ExposureScore()
+def _now() -> datetime:
+    return datetime.now(UTC)
 
 
-def search_places(payload: SearchPlacesRequest) -> SearchPlacesResponse:
-    return SearchPlacesResponse(places=[Place(country=payload.country, region=payload.region)])
+def _point(c: Coordinates) -> tuple[float, float]:
+    return (c.lat, c.lng)
 
 
-def routes(payload: RoutesRequest) -> RoutesResponse:
-    return RoutesResponse(routes=[RouteOption(
-        id="stub-route", country=payload.country, region=payload.region,
-        time_minutes=12, distance_km=1, exposure_count=0, recommended=True,
-        reasoning="STUB: lowest reported exposure among fictional options; not enough data.",
-    )])
+def _coords(points: list[tuple[float, float]]) -> list[Coordinates]:
+    return [Coordinates(lat=round(lat, 6), lng=round(lng, 6)) for lat, lng in points]
 
 
-def start(payload: StartJourneyRequest) -> JourneyResponse:
-    return JourneyResponse(id="stub-journey", country=payload.country, region=payload.region, status="stub_started")
+def _unavailable() -> HTTPException:
+    return HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Journey service is unavailable")
 
 
-def location(journey_id: str, payload: LocationRequest) -> JourneyResponse:
-    return JourneyResponse(id=journey_id, country=payload.country, region=payload.region, status="stub_location_received")
+# --- tools --------------------------------------------------------------------------------------
+
+def score_route_exposure(route: list[Coordinates], hotspots: list[HotspotArea]) -> ExposureScore:
+    """Deterministic tool: exposure of one route against published areas."""
+    score, passed = routing.score_route([_point(c) for c in route], hotspots)
+    return ExposureScore(exposure_count=len(passed), exposure_score=score)
 
 
-def stop(journey_id: str) -> JourneyResponse:
-    return JourneyResponse(id=journey_id, status="stub_stopped")
+# --- planner ------------------------------------------------------------------------------------
+
+async def search_places(payload: SearchPlacesRequest) -> SearchPlacesResponse:
+    try:
+        country = get_country(payload.country)
+    except KeyError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Country not configured") from None
+    try:
+        found = await places.search_places(payload.query, payload.limit, country, payload.lang)
+    except places.PlaceLookupError:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Place search is unavailable") from None
+    return SearchPlacesResponse(places=[Place.model_validate(p) for p in found])
 
 
-def share(payload: ShareSessionRequest) -> ShareSessionResponse:
-    return ShareSessionResponse(country=payload.country, region=payload.region)
+async def _areas(payload: RoutesRequest, source: HotspotSource | None) -> list[HotspotArea] | None:
+    """Published areas around the journey, or None when they cannot be read."""
+    if source is None:
+        return None
+    lats, lngs = (payload.origin.lat, payload.destination.lat), (payload.origin.lng, payload.destination.lng)
+    query = HotspotQuery(
+        country=payload.country, region=None,
+        south=max(-90, min(lats) - HOTSPOT_MARGIN_DEG), north=min(90, max(lats) + HOTSPOT_MARGIN_DEG),
+        west=max(-180, min(lngs) - HOTSPOT_MARGIN_DEG), east=min(180, max(lngs) + HOTSPOT_MARGIN_DEG),
+        time_period=payload.time_period,
+    )
+    try:
+        return await source(query)
+    except Exception:  # noqa: BLE001 - the planner still works on time alone, and says so
+        return None
+
+
+def _evidence(areas: list[HotspotArea]) -> EvidenceLevel:
+    if not areas:
+        return "insufficient"
+    return "moderate" if any(a.report_count >= 6 and a.weight >= 0.6 for a in areas) else "limited"
+
+
+async def plan_routes(payload: RoutesRequest, source: HotspotSource | None,
+                      background_tasks: BackgroundTasks) -> RoutesResponse:
+    if payload.mode not in get_country(payload.country).enabled_travel_modes:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Travel mode not enabled for this country")
+    start, end = _point(payload.origin), _point(payload.destination)
+    found = await _areas(payload, source)
+    areas = found or []
+
+    # An area around the start or destination cannot be routed away from, so it
+    # is excluded from what a route is expected to avoid, and stated instead.
+    at_origin, at_destination = routing.areas_containing(start, areas), routing.areas_containing(end, areas)
+    unavoidable = {a.id for a in at_origin + at_destination}
+    avoidable = [a for a in areas if a.id not in unavoidable]
+
+    candidates = await routing.fetch_candidates(start, end, payload.mode)
+    street_network = bool(candidates)
+    if not candidates:
+        candidates = routing.fallback_candidates(start, end)
+    # Every candidate runs through an area: ask the street network for one that
+    # goes round. It may be much longer; that is the traveller's call.
+    if street_network and avoidable and all(routing.score_route(g, avoidable)[1] for g, _ in candidates):
+        detour = await routing.find_clear_route(start, end, candidates, avoidable, payload.mode)
+        if detour is not None:
+            candidates = [*candidates, detour]
+
+    comparison = routing.compare_routes(
+        candidates, areas, payload.mode, avoidable=avoidable, street_network=street_network,
+        max_extra_seconds=None if payload.max_extra_minutes is None else payload.max_extra_minutes * 60,
+    )
+    pedestrian = get_journey_settings().osrm_foot_profile_available
+    evidence = _evidence(areas)
+    codes, summary, per_route = explain(
+        comparison, evidence=evidence, any_areas=bool(areas), origin_in_area=bool(at_origin),
+        destination_in_area=bool(at_destination), street_network=street_network,
+        walking_on_roads=payload.mode == "walk" and not pedestrian,
+    )
+    tools = [RouteToolOutput(
+        country=payload.country, region=payload.region, route_id=r.id, time_minutes=round(r.duration_s / 60, 1),
+        distance_km=round(r.distance_m / 1000, 2), exposure_count=r.hotspots_passed,
+    ) for r in comparison.routes]
+
+    return RoutesResponse(
+        country=payload.country, region=payload.region, mode=payload.mode, time_period=payload.time_period,
+        routes=[RouteOption(
+            id=r.id, role=r.role, time_minutes=round(r.duration_s / 60, 1), distance_km=round(r.distance_m / 1000, 2),
+            extra_minutes=round(r.extra_duration_s / 60, 1), exposure_count=r.hotspots_passed,
+            exposure_score=r.exposure_score, recommended=r.id == comparison.recommended_id,
+            reasoning=per_route[r.id], geometry=_coords(r.geometry),
+            incident_categories=r.incident_categories, safety_concerns=r.safety_concerns,
+        ) for r in comparison.routes],
+        recommended_route_id=comparison.recommended_id, lowest_exposure_route_id=comparison.lowest_exposure_id,
+        clear_route_id=comparison.clear_id, origin_in_reported_area=bool(at_origin),
+        destination_in_reported_area=bool(at_destination), evidence_level=evidence,
+        uses_street_network=street_network, pedestrian_profile_available=pedestrian,
+        hotspot_data_available=found is not None, reason_codes=codes, reasoning=summary,
+        advice=_schedule_advice(payload, tools, summary, background_tasks),
+    )
+
+
+def _schedule_advice(payload: RoutesRequest, tools: list[RouteToolOutput], summary: str,
+                     background_tasks: BackgroundTasks) -> AdviceTicket:
+    """Queue the Route Risk -> Integrity graph. Never runs inside this request."""
+    from app.modules.journeys.jobs import run_route_advice
+
+    case_id = str(uuid.uuid4())
+    now = _now()
+    try:
+        get_store().put_advice(AdviceRecord(
+            case_id=case_id, country=payload.country, region=payload.region, status="pending",
+            created_at=now, expires_at=now + ADVICE_TTL, route_tools=[t.model_dump() for t in tools],
+            summary=summary,
+        ))
+    except StoreUnavailable:
+        return AdviceTicket(case_id=case_id, status="unavailable")
+    # TODO(owner D): move onto core.db.enqueue_job once it dispatches named jobs;
+    # it currently accepts only the report_analysis stub.
+    background_tasks.add_task(run_route_advice, case_id)
+    return AdviceTicket(case_id=case_id, status="pending")
+
+
+def route_advice(case_id: str) -> RouteAdviceResponse:
+    try:
+        record = get_store().get_advice(case_id)
+    except StoreUnavailable:
+        raise _unavailable() from None
+    if record is None or record.expires_at <= _now():
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Route advice not found")
+    return RouteAdviceResponse(case_id=case_id, status=record.status, advice=record.advice, source=record.source)
+
+
+# --- live journey -------------------------------------------------------------------------------
+
+def _owned(journey_id: str, user: CurrentUser) -> JourneyRecord:
+    try:
+        journey = get_store().get_journey(journey_id)
+    except StoreUnavailable:
+        raise _unavailable() from None
+    # Missing and not-yours answer the same way.
+    if journey is None or journey.user_id != str(user.id):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, _NOT_FOUND)
+    return journey
+
+
+def _is_live(journey: JourneyRecord, now: datetime) -> bool:
+    return journey.status != "stopped" and journey.expires_at > now
+
+
+def _journey_response(journey: JourneyRecord, share: ShareRecord | None) -> JourneyResponse:
+    return JourneyResponse(
+        id=journey.id, country=journey.country, region=journey.region, status=journey.status,
+        started_at=journey.started_at, expires_at=journey.expires_at, sharing=share is not None,
+        share_expires_at=share.expires_at if share else None,
+    )
+
+
+def start(payload: StartJourneyRequest, user: CurrentUser) -> JourneyResponse:
+    now = _now()
+    journey = JourneyRecord(
+        id=str(uuid.uuid4()), user_id=str(user.id), country=payload.country, region=payload.region,
+        mode=payload.mode, status="active", destination=_point(payload.destination),
+        destination_label=payload.destination_label.strip(), geometry=[_point(c) for c in payload.geometry],
+        eta_minutes=payload.eta_minutes, started_at=now,
+        expires_at=now + timedelta(hours=get_journey_settings().journey_max_hours),
+    )
+    try:
+        get_store().create_journey(journey)
+    except StoreUnavailable:
+        raise _unavailable() from None
+    return _journey_response(journey, None)
+
+
+def location(journey_id: str, payload: LocationRequest, user: CurrentUser) -> JourneyResponse:
+    """Update the shared position. Stored only while a share is live; never logged."""
+    journey, now = _owned(journey_id, user), _now()
+    if not _is_live(journey, now):
+        raise HTTPException(status.HTTP_409_CONFLICT, "Journey has ended")
+    store = get_store()
+    share = store.active_share(journey.id, now)
+    if share is not None:
+        store.set_share_position(share.id, _point(payload.location), payload.accuracy_m, now)
+    if journey.status == "active" and routing.haversine_m(_point(payload.location),
+                                                          journey.destination) <= ARRIVAL_RADIUS_M:
+        store.set_journey_status(journey.id, "arrived", None)
+        journey = store.get_journey(journey.id) or journey
+    return _journey_response(journey, share)
+
+
+def stop(journey_id: str, user: CurrentUser) -> JourneyResponse:
+    """End the journey. Sharing stops and the shared position is deleted, now."""
+    journey, now = _owned(journey_id, user), _now()
+    store = get_store()
+    store.revoke_shares(journey.id, now)
+    if journey.status != "stopped":
+        store.set_journey_status(journey.id, "stopped", now)
+    return _journey_response(store.get_journey(journey.id) or journey, None)
+
+
+# --- sharing ------------------------------------------------------------------------------------
+
+def _hash(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def create_share(payload: ShareSessionRequest, user: CurrentUser, request_base_url: str) -> ShareSessionResponse:
+    journey, now = _owned(payload.journey_id, user), _now()
+    if not _is_live(journey, now):
+        raise HTTPException(status.HTTP_409_CONFLICT, "Journey has ended")
+    settings = get_journey_settings()
+    minutes = min(payload.expires_minutes or settings.share_default_minutes, settings.share_max_minutes)
+    store = get_store()
+    # One live link per journey: a new one replaces (and kills) the old one.
+    store.revoke_shares(journey.id, now)
+    token = secrets.token_urlsafe(32)
+    share = ShareRecord(
+        id=str(uuid.uuid4()), journey_id=journey.id, token_hash=_hash(token), country=journey.country,
+        region=journey.region, created_at=now, expires_at=min(now + timedelta(minutes=minutes), journey.expires_at),
+    )
+    store.create_share(share)
+    base = (settings.tracking_page_base_url or request_base_url).rstrip("/")
+    return ShareSessionResponse(id=share.id, journey_id=journey.id, token=token,
+                                tracking_url=f"{base}/t/{token}", expires_at=share.expires_at)
+
+
+def stop_share(share_id: str, user: CurrentUser) -> ShareStopResponse:
+    try:
+        share = get_store().get_share(share_id)
+    except StoreUnavailable:
+        raise _unavailable() from None
+    if share is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, _NOT_SHARED)
+    _owned(share.journey_id, user)
+    get_store().revoke_shares(share.journey_id, _now(), share_id=share.id)
+    return ShareStopResponse(id=share.id)
 
 
 def track(token: str) -> TrackingResponse:
-    return TrackingResponse()
+    """Public view for the link holder. Expired, stopped and unknown look identical."""
+    if not 20 <= len(token) <= 128:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, _NOT_SHARED)
+    now = _now()
+    try:
+        store = get_store()
+        share = store.get_share_by_hash(_hash(token))
+        journey = store.get_journey(share.journey_id) if share else None
+    except StoreUnavailable:
+        raise _unavailable() from None
+    if (share is None or journey is None or share.revoked_at is not None or share.expires_at <= now
+            or not _is_live(journey, now)):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, _NOT_SHARED)
+    return TrackingResponse(
+        status="arrived" if journey.status == "arrived" else "active", mode=journey.mode,
+        destination=Coordinates(lat=journey.destination[0], lng=journey.destination[1]),
+        destination_label=journey.destination_label, geometry=_coords(journey.geometry),
+        eta_minutes=journey.eta_minutes,
+        position=Coordinates(lat=share.position[0], lng=share.position[1]) if share.position else None,
+        accuracy_m=share.accuracy_m, updated_at=share.position_at, expires_at=share.expires_at,
+    )

@@ -1,0 +1,245 @@
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { Linking, Share } from 'react-native';
+
+import { SafetyMapScreen } from '../features/safety';
+import i18n from '../i18n';
+import { ApiError } from '../services/api/ApiError';
+import type { ShareSession } from '../services/contracts';
+import { placeSuggestionSchema } from '../services/contracts/places';
+import { routeAdviceSchema, routeComparisonResultSchema } from '../services/contracts/safetyMap';
+import { demoHotspots } from '../services/mocks/fixtures/safetyMap';
+import { testServices } from './fakes/services';
+import { renderWithProviders } from './renderWithProviders';
+
+type Fix = { coords: { latitude: number; longitude: number; accuracy: number } };
+const Location = jest.requireMock('expo-location') as {
+  requestForegroundPermissionsAsync: jest.Mock;
+  watchPositionAsync: jest.Mock;
+};
+
+let emit: ((fix: Fix) => void) | null = null;
+const remove = jest.fn();
+
+function grantLocation() {
+  Location.requestForegroundPermissionsAsync.mockResolvedValue({ granted: true });
+  Location.watchPositionAsync.mockImplementation(async (_options: unknown, callback: (fix: Fix) => void) => {
+    emit = callback;
+    return { remove };
+  });
+}
+
+async function at(latitude: number, longitude: number) {
+  await act(async () => { emit?.({ coords: { latitude, longitude, accuracy: 15 } }); });
+}
+
+async function pick(testID: string, query: string, name: string) {
+  await fireEvent(screen.getByTestId(testID), 'focus');
+  await fireEvent.changeText(screen.getByTestId(testID), query);
+  await fireEvent.press(await screen.findByText(name, {}, { timeout: 3000 }));
+}
+
+// The map defaults to the current time of day; tests must not depend on the clock.
+async function anyTime() {
+  await fireEvent.press(screen.getByText('Any time'));
+}
+
+async function planAndStart() {
+  const rendered = await renderWithProviders(<SafetyMapScreen />);
+  await screen.findByText('What these areas mean');
+  await anyTime();
+  await pick('planner-origin', 'Kollupitiya Railway', 'Kollupitiya Railway Station');
+  await pick('planner-destination', 'Fort', 'Colombo Fort Railway Station');
+  await fireEvent.press(screen.getByText('Compare routes'));
+  await screen.findByText('Fastest route');
+  await fireEvent.press(screen.getByText('Start journey'));
+  await screen.findByTestId('journey-live-card');
+  return rendered;
+}
+
+const share: ShareSession = {
+  id: 'share-1', journeyId: 'j', trackingUrl: 'https://track.example.invalid/t/fictional-token',
+  expiresAt: new Date(Date.now() + 30 * 60_000).toISOString(),
+};
+
+describe('live journey', () => {
+  beforeEach(async () => {
+    await i18n.changeLanguage('en');
+    emit = null;
+    grantLocation();
+  });
+  afterEach(() => { jest.restoreAllMocks(); Location.requestForegroundPermissionsAsync.mockResolvedValue({ granted: false }); });
+
+  it('follows the traveller with a moving dot and time left, then ends', async () => {
+    const { queryClient } = await planAndStart();
+    expect(screen.getByText('Finding you…')).toBeTruthy();
+
+    await at(6.915, 79.849);
+    expect(screen.getByTestId('live-position').props.coordinate).toEqual({ latitude: 6.915, longitude: 79.849 });
+    expect(screen.getByText(/min to go$/)).toBeTruthy();
+    await at(6.92, 79.8495);
+    expect(screen.getByTestId('live-position').props.coordinate).toEqual({ latitude: 6.92, longitude: 79.8495 });
+
+    await fireEvent.press(screen.getByText('End journey'));
+    await waitFor(() => expect(screen.queryByTestId('live-position')).toBeNull());
+    expect(remove).toHaveBeenCalled();
+    expect(screen.getByText('Start journey')).toBeTruthy();
+    queryClient.clear();
+  });
+
+  it('says when the traveller is inside a reported area, without calling it a warning about now', async () => {
+    const { queryClient } = await planAndStart();
+    const fort = demoHotspots.hotspots.find((hotspot) => hotspot.areaName === 'Fort, Colombo')!;
+    await at(fort.center.latitude, fort.center.longitude);
+    expect(screen.getByText('You are in a reported area')).toBeTruthy();
+    expect(screen.getByText(/around Fort, Colombo\. This is not a warning about now/)).toBeTruthy();
+    queryClient.clear();
+  });
+
+  it('keeps the position on the phone until sharing starts, then sends it to the backend', async () => {
+    // The server answers that sharing is live (the offline mock cannot share).
+    const update = jest.spyOn(testServices.journeys, 'updateLocation').mockImplementation(async (id) => ({
+      id, status: 'active', startedAt: '', expiresAt: '', sharing: true, shareExpiresAt: share.expiresAt,
+    }));
+    jest.spyOn(testServices.journeys, 'share').mockResolvedValue(share);
+    const sms = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    const { queryClient } = await planAndStart();
+
+    await at(6.915, 79.849);
+    expect(update).not.toHaveBeenCalled();
+
+    await fireEvent.press(screen.getByText('Send link to Amma'));
+    await screen.findByTestId('sharing-on');
+    // One tap: the SMS draft opens to her emergency contact with the tokenised link.
+    expect(sms).toHaveBeenCalledWith(expect.stringMatching(/^sms:\+94771234567[?&]body=/));
+    expect(decodeURIComponent(sms.mock.calls[0][0])).toContain(share.trackingUrl);
+    // The contact sees a dot straight away.
+    await waitFor(() => expect(update).toHaveBeenCalledWith(expect.any(String),
+      { latitude: 6.915, longitude: 79.849 }, 15, expect.objectContaining({ userId: expect.any(String) })));
+    expect(screen.getByText('Sharing is on')).toBeTruthy();
+    queryClient.clear();
+  });
+
+  it('stops sharing on request without ending the journey', async () => {
+    jest.spyOn(testServices.journeys, 'share').mockResolvedValue(share);
+    const stopSharing = jest.spyOn(testServices.journeys, 'stopSharing');
+    jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    const shareSheet = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction', activityType: undefined });
+    const { queryClient } = await planAndStart();
+
+    await fireEvent.press(screen.getByText('Send link to Amma'));
+    await screen.findByTestId('sharing-on');
+    await fireEvent.press(screen.getByText('Share another way'));
+    expect(shareSheet.mock.calls[0][0].message).toContain(share.trackingUrl);
+
+    await fireEvent.press(screen.getByText('Stop sharing'));
+    await waitFor(() => expect(screen.queryByTestId('sharing-on')).toBeNull());
+    expect(stopSharing).toHaveBeenCalledWith('share-1', expect.anything());
+    expect(screen.getByTestId('journey-live-card')).toBeTruthy();
+    queryClient.clear();
+  });
+
+  it('explains that sharing needs the server in offline demo mode', async () => {
+    const { queryClient } = await planAndStart();
+    await fireEvent.press(screen.getByText('Send link to Amma'));
+    expect(await screen.findByText(/Sharing needs a connection to the SafeStep server/)).toBeTruthy();
+    queryClient.clear();
+  });
+
+  it('does not start when location is declined', async () => {
+    Location.requestForegroundPermissionsAsync.mockResolvedValue({ granted: false });
+    const start = jest.spyOn(testServices.journeys, 'start');
+    const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
+    await screen.findByText('What these areas mean');
+    await pick('planner-origin', 'Kollupitiya Railway', 'Kollupitiya Railway Station');
+    await pick('planner-destination', 'Fort', 'Colombo Fort Railway Station');
+    await fireEvent.press(screen.getByText('Compare routes'));
+    await screen.findByText('Fastest route');
+    await fireEvent.press(screen.getByText('Start journey'));
+    expect(await screen.findByText(/so the journey cannot follow you/)).toBeTruthy();
+    expect(start).not.toHaveBeenCalled();
+    queryClient.clear();
+  });
+
+  it('reports a backend failure to start honestly', async () => {
+    jest.spyOn(testServices.journeys, 'start').mockRejectedValue(new ApiError('network', 'offline'));
+    const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
+    await screen.findByText('What these areas mean');
+    await pick('planner-origin', 'Kollupitiya Railway', 'Kollupitiya Railway Station');
+    await pick('planner-destination', 'Fort', 'Colombo Fort Railway Station');
+    await fireEvent.press(screen.getByText('Compare routes'));
+    await screen.findByText('Fastest route');
+    await fireEvent.press(screen.getByText('Start journey'));
+    expect(await screen.findByText(/The journey could not be started/)).toBeTruthy();
+    queryClient.clear();
+  });
+});
+
+describe('route reasoning and AI advice', () => {
+  beforeEach(async () => { await i18n.changeLanguage('en'); });
+
+  it('shows why, and labels AI advice as an estimate apart from the reasoning', async () => {
+    jest.spyOn(testServices.safetyMap, 'getRouteAdvice').mockResolvedValue({
+      caseId: 'c', status: 'ready', source: 'route_risk_agent',
+      advice: 'Route 2 has the lowest reported exposure for 3 more minutes.',
+    });
+    const compare = testServices.safetyMap.compareRoutes.bind(testServices.safetyMap);
+    jest.spyOn(testServices.safetyMap, 'compareRoutes').mockImplementation(async (request) => ({
+      ...(await compare(request)), advice: { caseId: 'c', status: 'pending' as const },
+    }));
+    const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
+    await screen.findByText('What these areas mean');
+    await pick('planner-origin', 'Kollupitiya Railway', 'Kollupitiya Railway Station');
+    await pick('planner-destination', 'Fort', 'Colombo Fort Railway Station');
+    await fireEvent.press(screen.getByText('Compare routes'));
+
+    expect(await screen.findByText('Why these routes')).toBeTruthy();
+    expect(await screen.findByText('Route 2 has the lowest reported exposure for 3 more minutes.')).toBeTruthy();
+    expect(screen.getByText('Route advice (AI estimate)')).toBeTruthy();
+    expect(screen.getByText(/checked by the integrity agent/)).toBeTruthy();
+    queryClient.clear();
+    jest.restoreAllMocks();
+  });
+});
+
+describe('reported areas list', () => {
+  beforeEach(async () => { await i18n.changeLanguage('en'); });
+
+  it('offers every area as text and opens its detail', async () => {
+    const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
+    await screen.findByText('What these areas mean');
+    await anyTime();
+    await fireEvent.press(await screen.findByLabelText('Reported areas'));
+    await fireEvent.press(await screen.findByLabelText(/^Nugegoda\. 5 reports/));
+    expect(await screen.findByTestId('area-card')).toBeTruthy();
+    // Demo data is labelled as such, never passed off as real reports.
+    expect(screen.getByText(/Demo data: these areas are invented/)).toBeTruthy();
+    queryClient.clear();
+  });
+});
+
+describe('backend wire contract', () => {
+  it('maps the journeys API response into the app model', () => {
+    const result = routeComparisonResultSchema.parse({
+      country: 'lk', region: 'lk', mode: 'walk', time_period: 'night',
+      routes: [{
+        id: 'route-1', role: 'fastest', time_minutes: 12.5, distance_km: 1.01, extra_minutes: 0, exposure_count: 1,
+        exposure_score: 22.3, recommended: false, reasoning: 'Route 1: the fastest option, passes 1 reported area.',
+        geometry: [{ lat: 6.9, lng: 79.85 }, { lat: 6.91, lng: 79.85 }], incident_categories: [], safety_concerns: [],
+      }],
+      recommended_route_id: null, lowest_exposure_route_id: 'route-1', clear_route_id: null,
+      origin_in_reported_area: true, destination_in_reported_area: false, evidence_level: 'limited',
+      uses_street_network: true, pedestrian_profile_available: false, hotspot_data_available: true,
+      reason_codes: ['fastest_already_clear', 'origin_in_reported_area'], reasoning: 'x',
+      advice: { case_id: 'abc', status: 'pending' },
+    });
+    expect(result.routes[0]).toMatchObject({
+      durationSeconds: 750, distanceMeters: 1010, hotspotsPassed: 1,
+      geometry: [{ latitude: 6.9, longitude: 79.85 }, { latitude: 6.91, longitude: 79.85 }],
+    });
+    expect(result.advice).toEqual({ caseId: 'abc', status: 'pending' });
+    expect(placeSuggestionSchema.parse({ id: 'p', name: 'Fort', context: 'Colombo', location: { lat: 6.93, lng: 79.85 } })
+      .coordinate).toEqual({ latitude: 6.93, longitude: 79.85 });
+    expect(routeAdviceSchema.safeParse({ case_id: 'c', status: 'ready', advice: 'x', source: 'template',
+      estimate: false }).success).toBe(false);
+  });
+});

@@ -36,7 +36,7 @@ describe('safety map screen', () => {
     await fireEvent.press(screen.getByText('Compare routes'));
 
     expect(await screen.findByText('Fastest route')).toBeTruthy();
-    await waitFor(() => expect(screen.getByText('Another route')).toBeTruthy());
+    await waitFor(() => expect(screen.getAllByText('Another route').length).toBeGreaterThan(0));
     // Each route is explained, not only ranked.
     expect(screen.getAllByText(/Passes|min/).length).toBeGreaterThan(0);
     expect(screen.getByText(/No route is guaranteed to be safe/)).toBeTruthy();

@@ -1,0 +1,130 @@
+"""Owner A: read eligible, coarsened report locations for clustering.
+
+Two sources, one shape:
+
+* Supabase ``public.hotspot_eligible_reports`` (migration 004). The view owns
+  eligibility (received, not withdrawn, coarse_point only), so this code cannot
+  widen it by accident. District-only reports are never in it and are never
+  turned into points here.
+* A committed **fictional** fixture, only when ``APP_ENV`` is ``dev`` or
+  ``test`` and Supabase is not configured, so the map is demonstrable offline.
+
+Production without Supabase fails closed (MapDataError -> 503); it never serves
+fixture data as if it were real.
+"""
+
+import json
+from datetime import UTC, datetime, timedelta
+from functools import lru_cache
+from pathlib import Path
+
+from app.core.config import get_settings
+from app.modules.hotspots.clustering import EligibleReport
+from app.shared.schemas.hotspots import HotspotQuery
+
+FIXTURE = Path(__file__).resolve().parent / "fixtures" / "synthetic_eligible_reports.json"
+TIME_PERIODS = {"morning", "afternoon", "evening", "night", "late_night", "unknown"}
+MAX_ROWS = 5_000
+
+
+class MapDataError(RuntimeError):
+    """Eligible reports could not be read. Carries no query values."""
+
+
+def _matches_period(period: str, wanted: str) -> bool:
+    # An unknown time is not evidence the incident happened at another time,
+    # so unknown-time reports are kept under every filter.
+    return wanted == "all" or period in (wanted, "unknown")
+
+
+def _in_box(lat: float, lng: float, query: HotspotQuery) -> bool:
+    return query.south <= lat <= query.north and query.west <= lng <= query.east
+
+
+@lru_cache
+def _fixture_rows() -> tuple[dict, ...]:
+    try:
+        payload = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise MapDataError("synthetic_fixture_unreadable") from exc
+    return tuple(payload.get("reports", []))
+
+
+def _fixture_reports(query: HotspotQuery) -> list[EligibleReport]:
+    reports = []
+    for row in _fixture_rows():
+        try:
+            report = EligibleReport(
+                latitude=float(row["centroid_latitude"]),
+                longitude=float(row["centroid_longitude"]),
+                time_period=row["time_period"] if row["time_period"] in TIME_PERIODS else "unknown",
+                age_days=int(row["days_ago"]),
+                incident_category=row.get("incident_category"),
+                safety_concern=row.get("safety_concern"),
+                severity=row.get("severity"),
+                confidence=row.get("confidence"),
+            )
+        except (KeyError, TypeError, ValueError):
+            continue
+        if row.get("country") != query.country or (query.region and row.get("region") != query.region):
+            continue
+        if report.age_days > query.window_days or not _in_box(report.latitude, report.longitude, query):
+            continue
+        if _matches_period(report.time_period, query.time_period):
+            reports.append(report)
+    return reports
+
+
+def _supabase_reports(query: HotspotQuery) -> list[EligibleReport]:
+    from app.core.db import get_admin_client
+
+    since = datetime.now(UTC) - timedelta(days=query.window_days)
+    try:
+        request = (
+            get_admin_client().table("hotspot_eligible_reports")
+            .select("centroid_latitude,centroid_longitude,time_period,received_at")
+            .eq("country", query.country)
+            .gte("centroid_latitude", query.south).lte("centroid_latitude", query.north)
+            .gte("centroid_longitude", query.west).lte("centroid_longitude", query.east)
+            .gte("received_at", since.isoformat())
+            .limit(MAX_ROWS)
+        )
+        if query.region:
+            request = request.eq("region", query.region)
+        rows = request.execute().data
+    except Exception:  # noqa: BLE001 - provider errors must not leak details
+        raise MapDataError("eligible_reports_unavailable") from None
+    if not isinstance(rows, list):
+        raise MapDataError("eligible_reports_unavailable")
+
+    now = datetime.now(UTC)
+    reports = []
+    for row in rows:
+        try:
+            received = datetime.fromisoformat(str(row["received_at"]).replace("Z", "+00:00"))
+            period = row.get("time_period") or "unknown"
+            report = EligibleReport(
+                latitude=float(row["centroid_latitude"]),
+                longitude=float(row["centroid_longitude"]),
+                time_period=period if period in TIME_PERIODS else "unknown",
+                age_days=max(0, (now - received).days),
+            )
+        except (KeyError, TypeError, ValueError):
+            continue  # a malformed row is skipped rather than failing the map
+        if _matches_period(report.time_period, query.time_period):
+            reports.append(report)
+    return reports
+
+
+def uses_synthetic_data() -> bool:
+    settings = get_settings()
+    return not (settings.supabase_url and settings.supabase_secret_key)
+
+
+def fetch_eligible(query: HotspotQuery) -> list[EligibleReport]:
+    """Blocking read; call from a worker thread in async code."""
+    if not uses_synthetic_data():
+        return _supabase_reports(query)
+    if get_settings().app_env in ("dev", "test"):
+        return _fixture_reports(query)
+    raise MapDataError("eligible_reports_not_configured")

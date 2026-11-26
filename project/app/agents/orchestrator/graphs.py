@@ -16,8 +16,7 @@ from app.agents.integrity.agent import IntegrityAgent
 from app.agents.route_risk.agent import RouteRiskAgent
 from app.agents.orchestrator.rules import can_revise, decide_report, valid_route_wording
 from app.agents.orchestrator.trace import apply_message, run_agent
-from app.modules.journeys.schemas import RoutesRequest
-from app.modules.journeys.service import routes, score_route_exposure
+from app.modules.journeys.service import score_route_exposure
 from app.modules.reports.service import redact
 from app.shared.schemas.agent_message import AgentMessage
 from app.shared.schemas.case_record import CaseRecord, RouteToolOutput
@@ -127,17 +126,17 @@ def build_route_graph(
 
     def tools_node(state: WorkflowState) -> WorkflowState:
         case = CaseRecord.model_validate_json(state["case"].model_dump_json())
-        # Fixed fictional tool inputs; real route geometry is not built yet.
-        point = {"lat": 7.87, "lng": 80.77}
-        options = routes(RoutesRequest.model_validate({
-            "from": point, "to": point, "mode": "walk", "country": case.country, "region": case.region,
-        }))
-        score = score_route_exposure([], [])
-        outputs = [RouteToolOutput(
-            country=case.country, region=case.region, route_id=option.id,
-            time_minutes=option.time_minutes, distance_km=option.distance_km,
-            exposure_count=score.exposure_count,
-        ).model_dump() for option in options.routes]
+        if case.route_tools:
+            # Owner A: the journeys module ran OSRM + exposure scoring before
+            # enqueueing; the graph uses that tool output as-is.
+            outputs = [option.model_dump() for option in case.route_tools]
+        else:
+            # Fixed fictional tool output for cases built without a journey request.
+            score = score_route_exposure([], [])
+            outputs = [RouteToolOutput(
+                country=case.country, region=case.region, route_id="stub-route",
+                time_minutes=12, distance_km=1, exposure_count=score.exposure_count,
+            ).model_dump()]
         return {"case": _replace(case, route_tools=outputs, final_route_advice=None),
                 "route_revisions": 0, "processed_messages": len(state.get("messages", []))}
 

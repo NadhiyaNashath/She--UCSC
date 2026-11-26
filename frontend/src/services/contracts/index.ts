@@ -1,5 +1,6 @@
 import type { AuthService, ContactService } from './account';
 import type { ReportService } from './incident';
+import type { JourneyService } from './journeys';
 import type { PlacesService } from './places';
 import type { SafetyMapService } from './safetyMap';
 import type { StatusService } from './status';
@@ -38,6 +39,7 @@ export type {
   HotspotsRequest,
   HotspotsResult,
   Route,
+  RouteAdvice,
   RouteComparisonRequest,
   RouteComparisonResult,
   RouteRole,
@@ -46,11 +48,19 @@ export type {
   TimePeriodFilter,
   TravelMode,
 } from './safetyMap';
+export type {
+  JourneyContext,
+  JourneyService,
+  JourneySession,
+  ShareSession,
+  StartJourneyRequest,
+} from './journeys';
 
 export interface AppServices {
   status: StatusService;
   safetyMap: SafetyMapService;
   places: PlacesService;
+  journeys: JourneyService;
   reports: ReportService;
   auth: AuthService;
   contacts: ContactService;
