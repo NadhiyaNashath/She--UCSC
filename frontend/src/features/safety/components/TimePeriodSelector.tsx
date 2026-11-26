@@ -4,6 +4,7 @@ import { Chip, Text } from 'react-native-paper';
 
 import type { TimePeriodFilter } from '../../../services/contracts';
 import { tokens } from '../../../shared/theme/tokens';
+import { palette } from '../constants/palette';
 
 interface TimePeriodSelectorProps {
   value: TimePeriodFilter;
@@ -23,10 +24,12 @@ export function TimePeriodSelector({ value, currentPeriod, onChange }: TimePerio
   const { t } = useTranslation('safety');
   return (
     <View style={styles.container}>
-      <Text variant="labelLarge" style={styles.label}>{t('timePeriod.label')}</Text>
-      <Text variant="bodySmall" style={styles.hint}>
-        {t('timePeriod.defaultedToNow', { period: t(`timePeriod.${currentPeriod}`) })}
-      </Text>
+      <View>
+        <Text variant="labelLarge" style={styles.label}>{t('timePeriod.label')}</Text>
+        <Text variant="bodySmall" style={styles.hint}>
+          {t('timePeriod.defaultedToNow', { period: t(`timePeriod.${currentPeriod}`) })}
+        </Text>
+      </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
         {periods.map((period) => (
           <Chip
@@ -35,7 +38,10 @@ export function TimePeriodSelector({ value, currentPeriod, onChange }: TimePerio
             showSelectedCheck={false}
             onPress={() => onChange(period)}
             accessibilityState={{ selected: value === period }}
-            style={value === period ? styles.selected : undefined}
+            icon={period === currentPeriod ? 'clock-outline' : undefined}
+            selectedColor={value === period ? palette.onNavy : palette.navy}
+            style={[styles.chip, value === period && styles.selected]}
+            textStyle={value === period ? styles.selectedText : undefined}
           >
             {period === currentPeriod
               ? t('timePeriod.nowLabel', { period: t(`timePeriod.${period}`) })
@@ -49,8 +55,10 @@ export function TimePeriodSelector({ value, currentPeriod, onChange }: TimePerio
 
 const styles = StyleSheet.create({
   container: { gap: tokens.spacing.sm },
-  label: { color: tokens.colors.textPrimary },
-  hint: { color: tokens.colors.textSecondary },
+  label: { color: palette.navy, fontWeight: '700' },
+  hint: { color: palette.muted },
   row: { gap: tokens.spacing.xs, paddingRight: tokens.spacing.md },
-  selected: { backgroundColor: tokens.colors.lightTint },
+  chip: { backgroundColor: palette.navySoft, borderRadius: tokens.radii.pill },
+  selected: { backgroundColor: palette.navy },
+  selectedText: { color: palette.onNavy, fontWeight: '600' },
 });

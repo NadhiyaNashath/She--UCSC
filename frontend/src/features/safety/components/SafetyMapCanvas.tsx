@@ -194,11 +194,10 @@ export function SafetyMapCanvas({
 
 const styles = StyleSheet.create({
   container: {
-    height: 360,
+    height: 380,
     borderRadius: tokens.radii.md,
     overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: tokens.colors.border,
+    backgroundColor: tokens.colors.mintSoft,
   },
   map: { flex: 1 },
 });

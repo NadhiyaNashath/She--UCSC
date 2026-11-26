@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
-import { ActivityIndicator, Card, Icon, Text } from 'react-native-paper';
+import { ActivityIndicator, Icon, Text } from 'react-native-paper';
 
 import type {
   AdviceLanguage,
@@ -25,12 +25,16 @@ import {
   type PlannerTarget,
 } from '../components/JourneyPlanner';
 import { MapEvidenceNotice } from '../components/MapEvidenceNotice';
+import { MapLegend } from '../components/MapLegend';
 import { RouteComparisonCard } from '../components/RouteComparisonCard';
 import { SafetyAreaList } from '../components/SafetyAreaList';
 import { SafetyMapCanvas } from '../components/SafetyMapCanvas';
+import { SafetyMapHeader } from '../components/SafetyMapHeader';
+import { Panel } from '../components/SafetyUi';
 import { TimePeriodSelector } from '../components/TimePeriodSelector';
 import { useHotspots } from '../hooks/useHotspots';
 import { useLiveJourney } from '../hooks/useLiveJourney';
+import { palette } from '../constants/palette';
 import { currentTimePeriod } from '../utils/currentTimePeriod';
 import { useRouteComparison } from '../hooks/useRouteComparison';
 
@@ -117,18 +121,77 @@ export function SafetyMapScreen() {
   const contacts = useContacts();
   const primaryContact = contacts.data?.[0] ?? null;
 
+  const windowDays = hotspotsQuery.data?.windowDays ?? 30;
+  const journeyPanel = comparison.data || journey.active ? (
+    <JourneyPanel
+      journey={journey}
+      canStart={selectedRoute !== null && destination !== null}
+      destinationLabel={journey.destinationLabel || destination?.label || ''}
+      contact={primaryContact}
+    />
+  ) : null;
+
   return (
     <ScreenContainer>
-      <View style={styles.brand}>
-        <Icon source="map-marker-radius-outline" size={32} color={tokens.colors.primary} />
-        <View style={styles.brandText}>
-          <Text variant="titleLarge" style={styles.heading} accessibilityRole="header">
-            {t('title')}
-          </Text>
-          <Text variant="bodyMedium" style={styles.muted}>{t('map.title')}</Text>
+      <SafetyMapHeader
+        areaCount={hotspotsQuery.data ? hotspots.length : null}
+        synthetic={hotspotsQuery.data?.dataSource === 'synthetic'}
+      />
+
+      {/* While travelling, the live card leads: it is what matters right now. */}
+      {journey.active ? journeyPanel : null}
+
+      <Panel title={t('map.sectionTitle')} subtitle={t('map.title')} icon="map-outline" iconTone="coral"
+        testID="map-panel">
+        <TimePeriodSelector value={timePeriod} currentPeriod={currentPeriod} onChange={setTimePeriod} />
+
+        {hotspotsQuery.isError ? (
+          <View style={styles.errorBox}>
+            <Icon source="cloud-alert" size={20} color={tokens.colors.status.error} />
+            <Text variant="bodyMedium" style={styles.flex}>{t('map.loadFailed')}</Text>
+          </View>
+        ) : null}
+
+        <View>
+          <SafetyMapCanvas
+            hotspots={hotspots}
+            routes={routes}
+            selectedRouteId={selectedRouteId}
+            origin={origin?.coordinate ?? null}
+            destination={destination?.coordinate ?? null}
+            originLabel={origin?.label ?? t('planner.start')}
+            destinationLabel={destination?.label ?? t('planner.end')}
+            hotspotLabel={(hotspot) => t('map.reportCount', { count: hotspot.reportCount, days: windowDays })}
+            routeLabel={(route) =>
+              `${t(`routes.role.${route.role}`)} · ${t('routes.hotspotsPassed', { count: route.hotspotsPassed })}`
+            }
+            onHotspotPress={setSelectedHotspot}
+            onRoutePress={setSelectedRouteId}
+            livePosition={journey.position}
+            liveAccuracyMeters={journey.accuracyMeters}
+            liveLabel={t('journey.youAreHere')}
+          />
+          {hotspotsQuery.isPending ? (
+            <View style={styles.mapLoading}>
+              <ActivityIndicator color={palette.navy} accessibilityLabel={t('map.loading')} />
+            </View>
+          ) : null}
         </View>
-      </View>
-      <LanguageSwitcher />
+
+        <MapLegend showRoutes={routes.length > 0} showLive={journey.position !== null} />
+
+        {hotspotsQuery.data?.dataSource === 'synthetic' ? (
+          <View style={styles.demo}>
+            <Icon source="flask-outline" size={18} color={palette.coralDeep} />
+            <Text variant="bodySmall" style={styles.flex}>{t('map.syntheticData')}</Text>
+          </View>
+        ) : null}
+      </Panel>
+
+      {selectedHotspot ? (
+        <HotspotDetailCard hotspot={selectedHotspot} windowDays={windowDays}
+          onClose={() => setSelectedHotspot(null)} />
+      ) : null}
 
       <JourneyPlanner
         origin={origin}
@@ -153,42 +216,11 @@ export function SafetyMapScreen() {
         <Text variant="bodyMedium" style={styles.muted}>{t('planner.locationUnavailable')}</Text>
       ) : null}
 
-      <SafetyMapCanvas
-        hotspots={hotspots}
-        routes={routes}
-        selectedRouteId={selectedRouteId}
-        origin={origin?.coordinate ?? null}
-        destination={destination?.coordinate ?? null}
-        originLabel={origin?.label ?? t('planner.start')}
-        destinationLabel={destination?.label ?? t('planner.end')}
-        hotspotLabel={(hotspot) =>
-          t('map.reportCount', {
-            count: hotspot.reportCount,
-            days: hotspotsQuery.data?.windowDays ?? 30,
-          })
-        }
-        routeLabel={(route) =>
-          `${t(`routes.role.${route.role}`)} · ${t('routes.hotspotsPassed', {
-            count: route.hotspotsPassed,
-          })}`
-        }
-        onHotspotPress={setSelectedHotspot}
-        onRoutePress={setSelectedRouteId}
-        livePosition={journey.position}
-        liveAccuracyMeters={journey.accuracyMeters}
-        liveLabel={t('journey.youAreHere')}
-      />
-
-      {hotspotsQuery.data?.dataSource === 'synthetic' ? (
-        <Text variant="bodySmall" style={styles.demo}>{t('map.syntheticData')}</Text>
-      ) : null}
-
       {comparison.isError ? (
-        <Card mode="outlined" style={styles.errorCard}>
-          <Card.Content>
-            <Text variant="bodyLarge">{t('routes.loadFailed')}</Text>
-          </Card.Content>
-        </Card>
+        <View style={styles.errorBox}>
+          <Icon source="alert-circle-outline" size={20} color={tokens.colors.status.error} />
+          <Text variant="bodyMedium" style={styles.flex}>{t('routes.loadFailed')}</Text>
+        </View>
       ) : null}
 
       {comparison.data ? (
@@ -199,64 +231,47 @@ export function SafetyMapScreen() {
         />
       ) : null}
 
-      {comparison.data || journey.active ? (
-        <JourneyPanel
-          journey={journey}
-          canStart={selectedRoute !== null && destination !== null}
-          destinationLabel={journey.destinationLabel || destination?.label || ''}
-          contact={primaryContact}
-        />
-      ) : null}
+      {journey.active ? null : journeyPanel}
 
-      {selectedHotspot ? (
-        <HotspotDetailCard
-          hotspot={selectedHotspot}
-          windowDays={hotspotsQuery.data?.windowDays ?? 30}
-        />
-      ) : null}
+      {/* Background, folded: what the areas mean, every area as text, and the limits. */}
+      <View style={styles.aboutHeader}>
+        <Icon source="information-outline" size={20} color={palette.navy} />
+        <Text variant="titleMedium" style={styles.aboutTitle} accessibilityRole="header">{t('map.aboutTitle')}</Text>
+      </View>
+
+      {hotspotsQuery.data ? <MapEvidenceNotice result={hotspotsQuery.data} /> : null}
 
       <SafetyAreaList
         hotspots={hotspots}
-        windowDays={hotspotsQuery.data?.windowDays ?? 30}
+        windowDays={windowDays}
         selectedId={selectedHotspot?.id ?? null}
         onSelect={setSelectedHotspot}
       />
 
-      <TimePeriodSelector
-        value={timePeriod}
-        currentPeriod={currentPeriod}
-        onChange={setTimePeriod}
-      />
-
-      {hotspotsQuery.isPending ? (
-        <ActivityIndicator accessibilityLabel={t('map.loading')} />
-      ) : null}
-
-      {hotspotsQuery.isError ? (
-        <Card mode="outlined" style={styles.errorCard}>
-          <Card.Content>
-            <Text variant="bodyLarge">{t('map.loadFailed')}</Text>
-          </Card.Content>
-        </Card>
-      ) : null}
-
-      {hotspotsQuery.data ? <MapEvidenceNotice result={hotspotsQuery.data} /> : null}
-
-      {/* Folded by default; the heading carries the caveat on its own. The
-          route card states its own limits where a route is actually chosen. */}
       <SectionCard title={t('estimateTitle')} icon="shield-alert-outline" defaultOpen={false}>
         <Text variant="bodyLarge">{t('estimateDescription')}</Text>
       </SectionCard>
+
+      <LanguageSwitcher />
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  brand: { flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.md },
-  brandText: { flex: 1, gap: tokens.spacing.xs },
-  heading: { color: tokens.colors.primaryDark },
   muted: { color: tokens.colors.textSecondary },
-  card: { borderColor: tokens.colors.border, borderRadius: tokens.radii.lg, ...tokens.shadows.card },
-  errorCard: { borderColor: tokens.colors.status.error },
-  demo: { color: tokens.colors.coralDeep },
+  flex: { flex: 1, color: tokens.colors.textPrimary },
+  errorBox: {
+    flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.sm, padding: tokens.spacing.md,
+    borderRadius: tokens.radii.md, backgroundColor: tokens.colors.status.errorContainer,
+  },
+  mapLoading: {
+    position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: 'rgba(254,252,247,0.6)', borderRadius: tokens.radii.md,
+  },
+  demo: {
+    flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.sm, padding: tokens.spacing.sm,
+    borderRadius: tokens.radii.sm, backgroundColor: palette.coralSoft,
+  },
+  aboutHeader: { flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.sm, marginTop: tokens.spacing.sm },
+  aboutTitle: { color: palette.navy, fontWeight: '700' },
 });

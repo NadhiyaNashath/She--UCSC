@@ -28,7 +28,20 @@
     },
     "syntheticData": "Demo data: these areas are invented for testing. They are not real reports.",
     "listTitle": "Reported areas",
-    "gridNote": "Reports are located only to about 1 km, so areas are drawn large."
+    "gridNote": "Reports are located only to about 1 km, so areas are drawn large.",
+    "heroSubtitle": "See where incidents were reported, compare routes, and share your trip with someone you trust.",
+    "areaCount_one": "{{count}} reported area",
+    "areaCount_other": "{{count}} reported areas",
+    "demoBadge": "Demo data",
+    "sectionTitle": "Reported areas map",
+    "legend": {
+      "area": "Reported area",
+      "selectedRoute": "Your route",
+      "otherRoute": "Other routes",
+      "you": "You"
+    },
+    "aboutTitle": "About this information",
+    "closeArea": "Close area details"
   },
   "planner": {
     "title": "Plan a journey",
@@ -126,8 +139,14 @@
       "pending": "The route agent is preparing advice…",
       "unavailable": "Route advice is not available right now. The comparison above still applies.",
       "agent": "Drafted by the route agent and checked by the integrity agent. It is an estimate, not a guarantee.",
-      "template": "The AI draft did not pass its check, so this advice is built directly from the route data."
-    }
+      "template": "The AI draft did not pass its check, so this advice is built directly from the route data.",
+      "evidence": {
+        "insufficient": "Evidence: not enough reports",
+        "limited": "Evidence: a small number of reports",
+        "sufficient": "Evidence: repeated reports"
+      }
+    },
+    "distance": "{{km}} km"
   },
   "timePeriod": {
     "label": "Time of day",
@@ -172,6 +191,7 @@
     "stopSharing": "Stop sharing",
     "shareNeedsBackend": "Sharing needs a connection to the SafeStep server. Your journey still works on this phone.",
     "startFailed": "The journey could not be started. Check your connection and try again.",
-    "shareExpiry": "The link stops working when you end the journey or stop sharing, or after 30 minutes."
+    "shareExpiry": "The link stops working when you end the journey or stop sharing, or after 30 minutes.",
+    "liveBadge": "Live"
   }
 }
