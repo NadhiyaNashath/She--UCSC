@@ -33,6 +33,20 @@ def safe_upstream_error_fields(error: Exception) -> tuple[str, str, str]:
     return name, status, code
 
 
+class PrivateShareAccessFilter(logging.Filter):
+    """Keep bearer tracking links out of Uvicorn's otherwise automatic URL logs."""
+
+    pattern = re.compile(r"(/(?:emergency-location-shares|track/emergency)/)[^\s\"]+")
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if isinstance(record.args, tuple):
+            record.args = tuple(self.pattern.sub(r"\1[redacted]", value) if isinstance(value, str) else value
+                                for value in record.args)
+        if isinstance(record.msg, str):
+            record.msg = self.pattern.sub(r"\1[redacted]", record.msg)
+        return True
+
+
 class JsonFormatter(logging.Formatter):
     """Serialize metadata only; never log request bodies, tokens, or identities."""
 
@@ -53,6 +67,9 @@ def configure_logging(level: str) -> None:
     logger = logging.getLogger("safestep")
     logger.setLevel(level)
     logger.propagate = False
+    access_logger = logging.getLogger("uvicorn.access")
+    if not any(isinstance(item, PrivateShareAccessFilter) for item in access_logger.filters):
+        access_logger.addFilter(PrivateShareAccessFilter())
     # An embedded test runner or host may close its capture stream between apps.
     # Replace only our own stale handlers, preserving other host-owned handlers.
     for handler in tuple(logger.handlers):
