@@ -2,11 +2,12 @@ import { type NavigationProp, useNavigation } from '@react-navigation/native';
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Icon, Text } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { RootStackParamList } from '../../../app/navigation/navigation.types';
+import { ApiError } from '../../../services/api/ApiError';
 import type { EmergencyContact } from '../../../services/contracts';
 import { AppButton } from '../../../shared/components/AppButton';
 import { tokens } from '../../../shared/theme/tokens';
@@ -14,6 +15,7 @@ import { useAuth } from '../../account/authContext';
 import { formatPhone } from '../../account/phone';
 import { useSosContacts } from '../hooks/useSosContacts';
 import { useEmergencyLocation } from '../hooks/useEmergencyLocation';
+import { useEmergencyCall } from '../hooks/useEmergencyCall';
 
 export function SosScreen() {
   const { t } = useTranslation('emergency');
@@ -85,13 +87,16 @@ function SosFlow({ userId, primary, contacts, onClose }: SosFlowProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [callError, setCallError] = useState(false);
   const tracking = useEmergencyLocation(userId);
+  const callContact = useEmergencyCall(userId);
   const selected = contacts.find((contact) => contact.id === selectedId) ?? primary;
 
   const call = async () => {
     setMenuOpen(false);
     setCallError(false);
-    try { await Linking.openURL(`tel:${selected.phone}`); }
-    catch { setCallError(true); }
+    try { await callContact(selected.id); }
+    catch (error) {
+      if (!(error instanceof ApiError && error.kind === 'cancelled')) setCallError(true);
+    }
   };
 
   return (

@@ -11,6 +11,14 @@ import { testServices } from './fakes/services';
 import { renderWithProviders } from './renderWithProviders';
 
 jest.mock('../services/auth/supabaseClient', () => ({ getSupabaseClient: jest.fn() }));
+jest.mock('../services/api/sos', () => ({
+  getSosCallTarget: jest.fn(async (id: string) => {
+    const { testServices: fakes } = jest.requireActual('./fakes/services');
+    const contact = (await fakes.contacts.list()).find((item: { id: string }) => item.id === id);
+    if (!contact) throw new Error('Missing test contact');
+    return { contact_id: contact.id, name: contact.name, phone: contact.phone };
+  }),
+}));
 
 jest.setTimeout(20_000);
 
@@ -37,6 +45,10 @@ describe('SOS flow', () => {
     await i18n.changeLanguage('en');
     jest.clearAllMocks();
     openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    jest.mocked(getSupabaseClient).mockReturnValue({ auth: { getSession: async () => ({
+      data: { session: { user: await testServices.auth.getSession(), access_token: 'test-access',
+        refresh_token: 'test-refresh', expires_at: Date.now() / 1000 + 3600 } }, error: null,
+    }) } } as unknown as ReturnType<typeof getSupabaseClient>);
   });
   afterEach(() => {
     Object.assign(env, originalEnv);
@@ -60,7 +72,7 @@ describe('SOS flow', () => {
     const { queryClient } = await renderWithProviders(<RootNavigator />);
     await fireEvent.press(screen.getByLabelText('SOS. Emergency help'));
     await fireEvent.press(await screen.findByText('Call'));
-    expect(openURL).toHaveBeenCalledWith('tel:+94771234567');
+    await waitFor(() => { expect(openURL).toHaveBeenCalledWith('tel:+94771234567'); });
     queryClient.clear();
   });
 
@@ -75,7 +87,7 @@ describe('SOS flow', () => {
     await fireEvent.press(await screen.findByLabelText('Emergency contact'));
     await fireEvent.press(await screen.findByText(`Kasun \u2014 ${formatPhone('+94112345678')}`));
     await fireEvent.press(screen.getByText('Call'));
-    expect(openURL).toHaveBeenCalledWith('tel:+94112345678');
+    await waitFor(() => { expect(openURL).toHaveBeenCalledWith('tel:+94112345678'); });
     queryClient.clear();
   });
 
@@ -166,7 +178,7 @@ describe('SOS flow', () => {
     expect(fetch).not.toHaveBeenCalled();
     expect(openURL).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByText('Call'));
-    expect(openURL).toHaveBeenCalledWith('tel:+94771234567');
+    await waitFor(() => { expect(openURL).toHaveBeenCalledWith('tel:+94771234567'); });
     queryClient.clear();
   });
 

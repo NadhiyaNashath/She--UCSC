@@ -1,19 +1,16 @@
 """Authenticated add/list endpoints for the existing contact form."""
 
-from collections.abc import AsyncIterator
 from typing import Annotated
-from urllib.parse import urlsplit
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.routing import APIRoute
-from fastapi.security import HTTPAuthorizationCredentials
 
-from app.core.auth import CurrentUser, bearer, get_current_user, unauthorized
-from app.core.config import Settings, get_settings
+from app.core.auth import CurrentUser, get_current_user
+from app.core.db import get_user_rest_client
 from app.modules.emergency_contacts.schemas import ContactInput, EmergencyContact
-from app.modules.emergency_contacts.service import EmergencyContactService, UNAVAILABLE
+from app.modules.emergency_contacts.service import EmergencyContactService
 
 
 class PrivateContactRoute(APIRoute):
@@ -40,33 +37,11 @@ router = APIRouter(prefix="/emergency-contacts", tags=["emergency contacts"],
                    route_class=PrivateContactRoute)
 
 
-async def get_contact_service(
+def get_contact_service(
     user: Annotated[CurrentUser, Depends(get_current_user)],
-    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
-    settings: Annotated[Settings, Depends(get_settings)],
-) -> AsyncIterator[EmergencyContactService]:
-    # Contacts require a real bearer session, including in development.
-    if credentials is None:
-        raise unauthorized()
-    origin = (settings.supabase_url or "").rstrip("/")
-    key = settings.supabase_publishable_key
-    try:
-        parsed = urlsplit(origin)
-        _ = parsed.port
-        valid = (parsed.scheme == "https" and parsed.hostname
-                 and not any((parsed.username, parsed.password, parsed.path,
-                              parsed.query, parsed.fragment)))
-    except ValueError:
-        valid = False
-    if not valid or key is None or not key.get_secret_value().strip():
-        raise HTTPException(503, UNAVAILABLE)
-    async with httpx.AsyncClient(
-        base_url=f"{origin}/rest/v1/",
-        headers={"apikey": key.get_secret_value(),
-                 "Authorization": f"Bearer {credentials.credentials}"},
-        timeout=10.0, trust_env=False, follow_redirects=False,
-    ) as client:
-        yield EmergencyContactService(client, user.id)
+    client: Annotated[httpx.AsyncClient, Depends(get_user_rest_client)],
+) -> EmergencyContactService:
+    return EmergencyContactService(client, user.id)
 
 
 Service = Annotated[EmergencyContactService, Depends(get_contact_service)]

@@ -16,6 +16,7 @@ OTHER = "22222222-2222-4222-8222-222222222222"
 CONTACT = "33333333-3333-4333-8333-333333333333"
 INPUT = {"name": "Test contact", "phone": "+94771234567", "relationship": "family"}
 PATH = "/emergency-contacts"
+CALL_PATH = f"/sos/call-target/{CONTACT}"
 
 
 @pytest.fixture
@@ -40,7 +41,7 @@ def contacts_api(monkeypatch):
         assert kwargs["timeout"] == 10.0
         return original(**kwargs, transport=httpx.MockTransport(handle))
 
-    monkeypatch.setattr("app.modules.emergency_contacts.router.httpx.AsyncClient", client)
+    monkeypatch.setattr("app.core.db.httpx.AsyncClient", client)
     settings = Settings(_env_file=None, app_env="test", supabase_url="https://example.invalid",
                         supabase_publishable_key="sb_publishable_test")
     app = create_app()
@@ -60,6 +61,70 @@ def test_list_matches_frontend_and_is_private(contacts_api):
     assert calls[0].url.path == "/rest/v1/emergency_contacts"
     assert calls[0].url.params["user_id"] == f"eq.{OWNER}"
     assert calls[0].url.params["order"] == "slot.asc"
+
+
+def test_sos_resolves_saved_call_target_without_writes_or_location(contacts_api):
+    api, calls, _, _ = contacts_api
+    response = api.get(CALL_PATH)
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    assert response.json() == {"contact_id": CONTACT, "name": INPUT["name"], "phone": INPUT["phone"]}
+    assert len(calls) == 1
+    request = calls[0]
+    assert request.method == "GET"
+    assert request.url.path == "/rest/v1/emergency_contacts"
+    assert request.url.params["id"] == f"eq.{CONTACT}"
+    assert request.url.params["user_id"] == f"eq.{OWNER}"
+    assert request.content == b""
+
+
+def test_sos_missing_or_unowned_target_is_not_found(contacts_api):
+    api, _, state, _ = contacts_api
+    state["rows"] = []  # RLS hides a different user's contact just like a missing row.
+    response = api.get(CALL_PATH)
+    assert response.status_code == 404
+    assert response.headers["cache-control"] == "no-store"
+
+
+@pytest.mark.parametrize("changes", [
+    {"user_id": OTHER}, {"id": OTHER}, {"phone": "tel:119"}, {"phone": "0771234567"},
+    {"phone": "+94771234567;123"}, {"name": ""},
+])
+def test_sos_rejects_malformed_or_different_contact(contacts_api, changes):
+    api, _, state, _ = contacts_api
+    state["rows"][0].update(changes)
+    response = api.get(CALL_PATH)
+    assert response.status_code == 503
+    assert INPUT["phone"] not in response.text
+    assert response.headers["cache-control"] == "no-store"
+
+
+@pytest.mark.parametrize("status", [302, 401, 403, 500])
+def test_sos_storage_failure_is_sanitized_without_retry(contacts_api, status):
+    api, calls, state, _ = contacts_api
+    state.update(status=status, rows={"message": "private-provider-detail"})
+    response = api.get(CALL_PATH)
+    assert response.status_code == 503
+    assert "private-provider-detail" not in response.text
+    assert len(calls) == 1
+
+
+def test_sos_timeout_never_claims_call_was_placed(contacts_api):
+    api, _, state, _ = contacts_api
+    state["timeout"] = True
+    assert api.get(CALL_PATH).status_code == 503
+
+
+def test_sos_requires_bearer_and_valid_contact_identifier(contacts_api, monkeypatch):
+    api, calls, _, _ = contacts_api
+    assert api.get("/sos/call-target/not-a-uuid").status_code == 422
+    assert calls == []
+    del api.app.dependency_overrides[get_current_user]
+    api.headers.pop("Authorization")
+    assert api.get(CALL_PATH).status_code == 401
+    monkeypatch.setenv("APP_ENV", "dev")
+    assert api.get(CALL_PATH, headers={"X-Dev-Role": "traveller"}).status_code == 401
+    assert calls == []
 
 
 def test_add_uses_atomic_allocation_and_session_owner(contacts_api):
