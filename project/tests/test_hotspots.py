@@ -133,3 +133,19 @@ def test_area_names_are_district_level_and_best_effort(monkeypatch: pytest.Monke
     monkeypatch.setattr(area_names, "transport", httpx.MockTransport(lambda r: httpx.Response(500)))
     area_names._cache.clear()
     assert asyncio.run(area_names.area_names([(6.91, 79.85)])) == [None]
+
+
+def test_dev_can_keep_synthetic_areas_while_supabase_is_configured(monkeypatch) -> None:
+    from app.modules.hotspots import repository
+
+    def configured():  # noqa: ANN202
+        from app.core.config import get_settings
+        return get_settings().model_copy(update={"supabase_url": "https://example.invalid",
+                                                 "supabase_secret_key": "fictional"})
+
+    monkeypatch.setattr(repository, "get_settings", configured)
+    monkeypatch.setenv("HOTSPOT_SOURCE", "synthetic")
+    monkeypatch.setenv("APP_ENV", "dev")
+    assert repository.uses_synthetic_data()
+    monkeypatch.setenv("APP_ENV", "production")
+    assert not repository.uses_synthetic_data()

@@ -17,8 +17,11 @@ import json
 from datetime import UTC, datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
-from app.core.config import get_settings
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from app.core.config import PROJECT_DIR, get_settings
 from app.modules.hotspots.clustering import EligibleReport
 from app.shared.schemas.hotspots import HotspotQuery
 
@@ -116,8 +119,20 @@ def _supabase_reports(query: HotspotQuery) -> list[EligibleReport]:
     return reports
 
 
+class HotspotSourceSettings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=PROJECT_DIR / ".env", extra="ignore", env_ignore_empty=True)
+
+    # "synthetic" keeps the labelled fictional areas even when Supabase is
+    # configured, so a developer can use Supabase for the rest of the app while
+    # there are too few real reports to form an area. Honoured only in
+    # APP_ENV=dev|test, so production never shows fixture data.
+    hotspot_source: Literal["auto", "synthetic"] = "auto"
+
+
 def uses_synthetic_data() -> bool:
     settings = get_settings()
+    if HotspotSourceSettings().hotspot_source == "synthetic" and settings.app_env in ("dev", "test"):
+        return True
     return not (settings.supabase_url and settings.supabase_secret_key)
 
 
