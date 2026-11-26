@@ -3,10 +3,12 @@ import type { NavigatorScreenParams } from '@react-navigation/native';
 // Routes carry no report content or location. Sensitive data stays in memory, never in params.
 export type ReportStackParamList = {
   ReportDescribe: undefined;
+  ReportWho: undefined;
   ReportWhen: undefined;
+  ReportConsent: undefined;
   ReportDetails: undefined;
   ReportReview: undefined;
-  ReportSubmitted: undefined;
+  ReportSubmitted: { demo?: boolean } | undefined;
 };
 
 export type MainTabParamList = {

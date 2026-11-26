@@ -1,6 +1,7 @@
 """Owner D: SafeStep app factory, middleware, health, configuration, and routers."""
 
-from contextlib import asynccontextmanager
+import asyncio
+from contextlib import asynccontextmanager, suppress
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException
@@ -16,6 +17,7 @@ from app.modules.auth.router import router as auth_router
 from app.modules.hotspots.router import router as hotspots_router
 from app.modules.journeys.router import router as journeys_router
 from app.modules.reports.router import router as reports_router
+from app.modules.reports.cleanup import report_purge_loop
 from app.modules.sos.router import router as sos_router
 from app.shared.schemas.common import StubResponse
 
@@ -50,8 +52,18 @@ def country_config(code: str) -> CountryResponse:
 
 @asynccontextmanager
 async def lifespan(application: FastAPI):
-    get_settings().validate_startup()
-    yield
+    settings = get_settings()
+    settings.validate_startup()
+    stop = asyncio.Event()
+    task = asyncio.create_task(report_purge_loop(stop)) if settings.report_purge_enabled else None
+    try:
+        yield
+    finally:
+        if task is not None:
+            stop.set()
+            task.cancel()
+            with suppress(asyncio.CancelledError):
+                await task
 
 
 def create_app() -> FastAPI:

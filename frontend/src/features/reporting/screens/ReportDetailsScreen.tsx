@@ -13,6 +13,7 @@ import { useReportDraft } from '../reportDraft';
 
 type Props = NativeStackScreenProps<ReportStackParamList, 'ReportDetails'>;
 
+/** @deprecated Details moved out of the pre-submit reporting flow. */
 export function ReportDetailsScreen({ navigation }: Props) {
   const { t } = useTranslation('reporting');
   const { t: tc } = useTranslation();

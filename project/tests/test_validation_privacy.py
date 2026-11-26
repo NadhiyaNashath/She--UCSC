@@ -16,7 +16,9 @@ from app.modules.auth.schemas import ELIGIBILITY_ERROR
 from app.shared.schemas.validation import ValidationErrorResponse
 from main import create_app
 
-PATHS = ("/reports", "/reports/fixture/followup", "/reports/fixture/consent")
+# POST /reports is now the authenticated create route and has dedicated create
+# privacy tests. These two legacy stub routes remain useful validation probes.
+PATHS = ("/reports/fixture/followup", "/reports/fixture/consent")
 
 
 def _check(condition):
@@ -48,6 +50,7 @@ def private_client(monkeypatch, caplog):
     monkeypatch.setattr(logging.getLogger("safestep"), "handlers", [handler, caplog.handler])
     app = create_app()
     with TestClient(app) as client:
+        client.headers.update({"X-Dev-Role": "traveller"})
         yield client, output, app
 
 
@@ -70,7 +73,7 @@ def _no_leaks(response, output, caplog):
     _check(all(not forbidden.intersection(issue) for issue in response.json()["detail"]))
 
 
-@pytest.mark.parametrize("route_index", range(3))
+@pytest.mark.parametrize("route_index", range(len(PATHS)))
 @pytest.mark.parametrize("case_index", range(7))
 def test_existing_report_route_422_and_all_captured_logs_are_private(private_client, caplog, route_index, case_index):
     client, output, _ = private_client
@@ -96,7 +99,7 @@ def test_existing_report_route_422_and_all_captured_logs_are_private(private_cli
     _no_leaks(response, output, caplog)
 
 
-@pytest.mark.parametrize("route_index", range(3))
+@pytest.mark.parametrize("route_index", range(len(PATHS)))
 def test_malformed_json_never_echoes_decoder_input_or_context(private_client, caplog, route_index):
     client, output, _ = private_client
     broken = json.dumps(_payload())[:-1] + ",}"
@@ -144,7 +147,7 @@ async def test_unknown_paths_error_types_and_exception_messages_are_not_forwarde
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("route_index", range(3))
+@pytest.mark.parametrize("route_index", range(len(PATHS)))
 async def test_report_logging_middleware_never_reads_body_or_query(private_client, caplog, route_index):
     _, output, _ = private_client
     received = 0
@@ -181,14 +184,14 @@ async def test_report_logging_middleware_never_reads_body_or_query(private_clien
     _check(events[0]["job_name"] is None)
 
 
-@pytest.mark.parametrize("route_index", range(3))
+@pytest.mark.parametrize("route_index", range(len(PATHS)))
 def test_report_success_status_and_stub_behavior_unchanged(private_client, route_index):
     client, _, _ = private_client
-    payload = {"country": "lk", "region": "fixture-region", "consent": False}
-    if route_index != 2:
+    payload = {"country": "lk", "region": "fixture-region"}
+    if route_index == 0:
         payload["text"] = "[REDACTED] Fixture."
-    if route_index == 1:
-        payload.pop("consent")
+    else:
+        payload["consent"] = False
     response = client.post(PATHS[route_index], json=payload)
     _check(response.status_code == 200 and response.json()["stub"] is True)
 
@@ -197,6 +200,6 @@ def test_unknown_extra_key_is_fixed_request_field(private_client, caplog):
     client, output, _ = private_client
     body = {"country": "lk", "region": "fixture-region", "text": "[REDACTED] Fixture."}
     body[_sentinels()[0]] = _payload()
-    response = client.post("/reports", json=body)
+    response = client.post("/reports/fixture/followup", json=body)
     _no_leaks(response, output, caplog)
     _check(response.json() == {"detail": [{"field": "request", "type": "extra_forbidden"}]})

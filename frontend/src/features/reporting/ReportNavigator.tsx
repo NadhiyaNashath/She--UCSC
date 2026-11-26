@@ -5,16 +5,16 @@ import type { ReportStackParamList } from '../../app/navigation/navigation.types
 import { tokens } from '../../shared/theme/tokens';
 import { SosPill } from '../emergency';
 import { ReportDescribeScreen } from './screens/ReportDescribeScreen';
-import { ReportDetailsScreen } from './screens/ReportDetailsScreen';
+import { ReportConsentScreen } from './screens/ReportConsentScreen';
 import { ReportReviewScreen } from './screens/ReportReviewScreen';
 import { ReportSubmittedScreen } from './screens/ReportSubmittedScreen';
 import { ReportWhenScreen } from './screens/ReportWhenScreen';
+import { ReportWhoScreen } from './screens/ReportWhoScreen';
 
 const Stack = createNativeStackNavigator<ReportStackParamList>();
 const renderSos = () => <SosPill />;
 
-// Describe -> When/where -> Details -> Review -> Submitted. The draft lives above the stack so it
-// survives switching tabs mid-report, and is cleared on Done or Start over.
+// The draft lives above the stack so it survives navigation and is cleared on Done or Start over.
 export function ReportNavigator() {
   const { t } = useTranslation('reporting');
   return (
@@ -31,8 +31,9 @@ export function ReportNavigator() {
         }}
       >
         <Stack.Screen name="ReportDescribe" component={ReportDescribeScreen} />
+        <Stack.Screen name="ReportWho" component={ReportWhoScreen} />
         <Stack.Screen name="ReportWhen" component={ReportWhenScreen} />
-        <Stack.Screen name="ReportDetails" component={ReportDetailsScreen} />
+        <Stack.Screen name="ReportConsent" component={ReportConsentScreen} />
         <Stack.Screen name="ReportReview" component={ReportReviewScreen} />
         <Stack.Screen
           name="ReportSubmitted"

@@ -1,3 +1,5 @@
+import { reportErrorEnvelopeSchema, type ReportError } from '../contracts/reporting';
+
 export type ApiErrorKind =
   | 'network'
   | 'timeout'
@@ -22,6 +24,9 @@ export class ApiError extends Error {
     public readonly kind: ApiErrorKind,
     message: string,
     public readonly status?: number,
+    public readonly reportError?: ReportError,
+    public readonly retryAfterSeconds?: number,
+    public readonly outcomeUncertain = false,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -51,7 +56,13 @@ function backendMessage(body: unknown): string | undefined {
   return [...new Set(messages)].join(' ') || undefined;
 }
 
-export function httpError(status: number, body?: unknown): ApiError {
+function retryAfterSeconds(value: string | null | undefined): number | undefined {
+  if (!value || !/^\d{1,4}$/.test(value)) return undefined;
+  const seconds = Number(value);
+  return seconds >= 1 && seconds <= 3600 ? seconds : undefined;
+}
+
+export function httpError(status: number, body?: unknown, retryAfterHeader?: string | null): ApiError {
   const kind: ApiErrorKind = status === 401 ? 'unauthorized'
     : status === 403 ? 'forbidden'
       : status === 404 ? 'not-found'
@@ -71,8 +82,11 @@ export function httpError(status: number, body?: unknown): ApiError {
                 : status === 429 ? 'Too many requests. Please try again later.'
                   : status >= 500 ? 'The service is temporarily unavailable. Please try again later.'
                     : 'The request could not be completed.';
+  const parsedReportError = reportErrorEnvelopeSchema.safeParse(body);
+  const reportError = parsedReportError.success ? parsedReportError.data.error : undefined;
+  const retryAfter = reportError?.retry_after_seconds ?? retryAfterSeconds(retryAfterHeader);
   // Server-side diagnostics are never user-facing, even if they happen to be short strings.
-  return new ApiError(kind, status >= 500 ? fallback : backendMessage(body) ?? fallback, status);
+  return new ApiError(kind, status >= 500 ? fallback : backendMessage(body) ?? fallback, status, reportError, retryAfter);
 }
 
 export function normalizeApiError(error: unknown): ApiError {

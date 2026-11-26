@@ -1,24 +1,128 @@
+import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
-import { Card, Text } from 'react-native-paper';
+import { ActivityIndicator, Card, Text } from 'react-native-paper';
 
 import type { ReportStackParamList } from '../../../app/navigation/navigation.types';
+import { ApiError } from '../../../services/api/ApiError';
+import { services } from '../../../services';
+import type { CreateReportRequest, PreparationResponse, PrepareReportRequest, ReportReceipt } from '../../../services/contracts/reporting';
 import { AppButton } from '../../../shared/components/AppButton';
 import { InfoNote } from '../../../shared/components/InfoNote';
 import { StepLayout } from '../../../shared/layouts/StepLayout';
 import { tokens } from '../../../shared/theme/tokens';
-import { reportSubmissionSchema } from '../../../services/contracts/incident';
-import { ApiError } from '../../../services/api/ApiError';
 import { useAuth } from '../../account/authContext';
-import { useSubmitReport } from '../hooks/useSubmitReport';
-import { toSubmission, useReportDraft } from '../reportDraft';
-import { reportErrorKey } from '../reportErrors';
+import {
+  getUsablePreparedResult,
+  createDeviceUuid,
+  ReportDraftError,
+  type ReportingDraft,
+  type ReportingReceiptSummary,
+} from '../reportDraftState';
+import { useReportingDraft } from '../reportDraft';
 
 type Props = NativeStackScreenProps<ReportStackParamList, 'ReportReview'>;
+const REPORT_COUNTRY = 'lk';
+const REPORT_REGION = 'lk';
+const REPORT_TIME_ZONE = 'Asia/Colombo';
 
-function SummarySection({ title, editLabel, onEdit, disabled, children }: {
+type PreparationState =
+  | { phase: 'preparing' }
+  | { phase: 'ready'; demo: boolean }
+  | { phase: 'error'; messageKey: string };
+
+function prepareErrorKey(error: unknown): string {
+  if (!(error instanceof ApiError)) return 'review.prepareFailed';
+  const code = error.reportError?.code;
+  if (error.kind === 'network' || error.kind === 'timeout' || code === 'PREPARE_TIMEOUT' || code === 'PROCESSING_TIMEOUT') {
+    return 'review.prepareConnection';
+  }
+  if (error.kind === 'rate-limit' || code === 'RATE_LIMITED') return 'review.prepareRateLimited';
+  if (error.kind === 'validation' || (error.status !== undefined && error.status >= 400 && error.status < 500)) {
+    return 'review.prepareValidation';
+  }
+  return 'review.prepareFailed';
+}
+
+function createErrorKey(error: unknown): string {
+  if (!(error instanceof ApiError)) return 'review.submitUncertain';
+  if (error.outcomeUncertain || error.kind === 'network' || error.kind === 'timeout'
+    || error.kind === 'invalid-response' || error.kind === 'server' || (error.status ?? 0) >= 500) {
+    return 'review.submitUncertain';
+  }
+  if (error.kind === 'rate-limit') return 'review.submitRateLimited';
+  if (error.kind === 'validation') return 'review.submitValidation';
+  if (error.kind === 'unauthorized' || error.kind === 'forbidden') return 'review.submitUnauthorized';
+  return 'review.submitFailed';
+}
+
+function isUncertainCreateError(error: unknown): boolean {
+  if (!(error instanceof ApiError)) return true;
+  return error.outcomeUncertain || error.kind === 'network' || error.kind === 'timeout'
+    || error.kind === 'invalid-response' || error.kind === 'server' || (error.status ?? 0) >= 500;
+}
+
+function buildPrepareRequest(draft: ReportingDraft, operationId: string): PrepareReportRequest {
+  const location = draft.location?.kind === 'district'
+    ? { kind: 'district' as const, district_id: draft.location.districtId }
+    : draft.location?.kind === 'approximate'
+      ? { kind: 'coordinates' as const, latitude: draft.location.latitude, longitude: draft.location.longitude }
+      : undefined;
+  return {
+    country: REPORT_COUNTRY,
+    region: REPORT_REGION,
+    draft_id: draft.draftId,
+    operation_id: operationId,
+    source_revision: draft.sourceRevision,
+    input_method: draft.inputMethod,
+    confirmed_text: draft.confirmedText,
+    ...(location ? { location } : {}),
+  };
+}
+
+function buildCreateRequest(draft: ReportingDraft, preparationId: string): CreateReportRequest {
+  if (!draft.subject || !draft.consentNoticeVersion || !draft.consentNoticeLocale || !draft.consentNotice) {
+    throw new ApiError('validation', 'The report choices are incomplete.');
+  }
+  return {
+    country: REPORT_COUNTRY,
+    region: REPORT_REGION,
+    preparation_id: preparationId,
+    source_revision: draft.sourceRevision,
+    subject: draft.subject,
+    time: {
+      period: draft.timePeriod,
+      ...(draft.date ? { date: draft.date } : {}),
+      ...(draft.clockTime ? { clock_time: draft.clockTime, timezone: REPORT_TIME_ZONE } : {}),
+    },
+    consent_notice_version: draft.consentNoticeVersion,
+    notice_locale: draft.consentNoticeLocale,
+    identity_sharing: draft.consentChoice,
+  };
+}
+
+function receiptSummary(
+  receipt: ReportReceipt,
+  draft: ReportingDraft,
+  demo: boolean,
+): ReportingReceiptSummary {
+  if (!draft.consentNotice) throw new ApiError('validation', 'The consent notice is unavailable.');
+  return {
+    reportId: receipt.report_id,
+    referenceCode: receipt.reference_code,
+    receivedAt: receipt.received_at,
+    status: receipt.status,
+    consentChoice: receipt.consent.choice,
+    consentNoticeVersion: receipt.consent.consent_notice_version,
+    consentNoticeLocale: receipt.consent.notice_locale,
+    consentNotice: draft.consentNotice,
+    demo,
+  };
+}
+
+function ReviewSection({ title, editLabel, onEdit, disabled, children }: {
   title: string;
   editLabel: string;
   onEdit: () => void;
@@ -30,9 +134,19 @@ function SummarySection({ title, editLabel, onEdit, disabled, children }: {
       <Card.Content style={styles.cardContent}>
         <View style={styles.cardHeader}>
           <Text variant="titleMedium" style={styles.cardTitle} accessibilityRole="header">{title}</Text>
-          <AppButton mode="text" compact disabled={disabled} accessibilityLabel={`${editLabel}: ${title}`} onPress={onEdit}>{editLabel}</AppButton>
+          <AppButton
+            mode="text"
+            compact
+            disabled={disabled}
+            accessibilityLabel={`${editLabel}: ${title}`}
+            onPress={onEdit}
+          >
+            {editLabel}
+          </AppButton>
         </View>
-        {children.map((line) => <Text key={line} variant="bodyLarge" style={styles.line}>{line}</Text>)}
+        {children.map((line, index) => (
+          <Text key={`${index}-${line}`} variant="bodyLarge" style={styles.line}>{line}</Text>
+        ))}
       </Card.Content>
     </Card>
   );
@@ -41,97 +155,383 @@ function SummarySection({ title, editLabel, onEdit, disabled, children }: {
 export function ReportReviewScreen({ navigation }: Props) {
   const { t } = useTranslation('reporting');
   const { t: tc } = useTranslation();
-  const { draft, setReceipt } = useReportDraft();
-  const { user, requestLogin } = useAuth();
-  const locked = useRef(false);
-  const submit = useSubmitReport();
-  const parsed = reportSubmissionSchema.safeParse(toSubmission(draft));
-  const notProvided = t('review.notProvided');
+  const { user } = useAuth();
+  const {
+    draft,
+    getCurrentDraft,
+    updateDraft,
+    setPreparedResult,
+    beginCreateAttempt,
+    markCreateOutcomeUncertain,
+    markCreateOutcomeRuledOut,
+    completeSuccessfulSubmit,
+  } = useReportingDraft();
+  const [preparation, setPreparation] = useState<PreparationState>({ phase: 'preparing' });
+  const [submitErrorKey, setSubmitErrorKey] = useState<string | undefined>(undefined);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [expiryTick, setExpiryTick] = useState(0);
+  const draftRef = useRef(draft);
+  const ownerRef = useRef(user?.id);
+  const prepareSequence = useRef(0);
+  const prepareController = useRef<AbortController | undefined>(undefined);
+  const submitLatch = useRef(false);
+  const completed = useRef(false);
 
-  const whenWhere = [
-    draft.incidentDate,
-    draft.clockTime ? `${draft.clockTime} (UTC+05:30)` : undefined,
-    draft.timePeriod ? t(`when.options.${draft.timePeriod}`) : undefined,
-    draft.location
-      ? (draft.location.source === 'device' || !draft.location.districtId
-        ? t('when.selectedCurrent')
-        : t('when.selectedDistrict', { district: t(`districts.${draft.location.districtId}`) }))
-      : undefined,
-  ].filter((line): line is string => Boolean(line));
+  useLayoutEffect(() => { draftRef.current = draft; }, [draft]);
+  useLayoutEffect(() => { ownerRef.current = user?.id; }, [user?.id]);
 
-  const extra = [
-    draft.lighting ? `${t('details.lighting')}: ${t(`details.lightingOptions.${draft.lighting}`)}` : undefined,
-  ].filter((line): line is string => Boolean(line));
+  const prepare = useCallback(async () => {
+    const snapshot = getCurrentDraft();
+    const ownerId = user?.id;
+    if (!ownerId || !snapshot || !snapshot.confirmedText.trim()) {
+      setPreparation({ phase: 'error', messageKey: 'review.prepareValidation' });
+      return;
+    }
 
-  const onSubmit = () => {
-    if (!user) { requestLogin(); return; }
-    if (!parsed.success || draft.transcriptPending || locked.current) return;
-    locked.current = true;
-    submit.mutate(parsed.data, {
-      onSuccess: (receipt) => {
-        setReceipt(receipt);
-        // Reset the stack so Back can never return to the form and submit the same report twice.
-        navigation.reset({ index: 0, routes: [{ name: 'ReportSubmitted' }] });
-      },
-      onError: () => { locked.current = false; },
-    });
+    prepareController.current?.abort();
+    const controller = new AbortController();
+    prepareController.current = controller;
+    const sequence = ++prepareSequence.current;
+    const operationId = createDeviceUuid();
+    setPreparation({ phase: 'preparing' });
+    setSubmitErrorKey(undefined);
+    updateDraft({ operationId });
+
+    const request = buildPrepareRequest(snapshot, operationId);
+    const isCurrentAttempt = () => (
+      !controller.signal.aborted
+      && sequence === prepareSequence.current
+      && ownerRef.current === ownerId
+      && draftRef.current.draftId === snapshot.draftId
+      && draftRef.current.sourceRevision === snapshot.sourceRevision
+    );
+
+    try {
+      const result = await services.reports.prepareReport(request, {
+        userId: ownerId,
+        signal: controller.signal,
+      });
+      if (!isCurrentAttempt()) return;
+      setPreparedResult(result.data, undefined, result.mode === 'demo');
+      setPreparation({ phase: 'ready', demo: result.mode === 'demo' });
+    } catch (error) {
+      if (!isCurrentAttempt()) return;
+      setPreparation({ phase: 'error', messageKey: prepareErrorKey(error) });
+    }
+  }, [getCurrentDraft, setPreparedResult, updateDraft, user?.id]);
+
+  const cancelPreparation = useCallback(() => {
+    prepareSequence.current += 1;
+    prepareController.current?.abort();
+    prepareController.current = undefined;
+    navigation.goBack();
+  }, [navigation]);
+
+  useEffect(() => {
+    const expiresAt = draft.preparedResult?.expiresAt;
+    if (!expiresAt) return undefined;
+    const expiry = Date.parse(expiresAt);
+    const delay = Number.isFinite(expiry) ? Math.max(0, expiry - Date.now()) : 0;
+    const timer = setTimeout(() => { setExpiryTick((tick) => tick + 1); }, delay + 1);
+    return () => { clearTimeout(timer); };
+  }, [draft.preparedResult?.expiresAt]);
+
+  useFocusEffect(useCallback(() => {
+    const currentDraft = draftRef.current;
+    if (completed.current) return undefined;
+    if (currentDraft.createAttemptStatus === 'pending') return undefined;
+    if (currentDraft.createAttemptStatus === 'uncertain') {
+      if (getUsablePreparedResult(currentDraft)) setPreparation({ phase: 'ready', demo: Boolean(currentDraft.preparedResult?.demo) });
+      else void prepare();
+      return () => {
+        prepareSequence.current += 1;
+        prepareController.current?.abort();
+        prepareController.current = undefined;
+      };
+    }
+    if (getUsablePreparedResult(currentDraft)) {
+      setPreparation((current) => current.phase === 'ready'
+        ? current
+        : { phase: 'ready', demo: Boolean(currentDraft.preparedResult?.demo) });
+      return undefined;
+    }
+    void prepare();
+    return () => {
+      prepareSequence.current += 1;
+      prepareController.current?.abort();
+      prepareController.current = undefined;
+    };
+  }, [
+    draft.sourceRevision,
+    draft.subject,
+    draft.timePeriod,
+    draft.date,
+    draft.clockTime,
+    draft.consentChoice,
+    draft.consentNoticeVersion,
+    draft.consentNoticeLocale,
+    draft.draftId,
+    expiryTick,
+    prepare,
+    user?.id,
+  ]));
+
+  const prepared = getUsablePreparedResult(draft);
+  const ready = preparation.phase === 'ready' && Boolean(prepared);
+  const showPreparing = preparation.phase === 'preparing' || (!prepared && preparation.phase !== 'error');
+  const cannotSubmit = !ready || isSubmitting || !draft.subject
+    || !draft.consentNoticeVersion || !draft.consentNoticeLocale;
+  const editDisabled = isSubmitting || draft.createAttemptStatus === 'uncertain' || draft.createAttemptStatus === 'pending';
+  const submitAfterPrepare = useRef(false);
+  const expiredRedactedText = useRef<string | undefined>(undefined);
+
+  const handleSubmit = async () => {
+    if (submitLatch.current || isSubmitting) return;
+    const snapshot = getCurrentDraft();
+    if (!snapshot) {
+      setSubmitErrorKey('review.submitUnauthorized');
+      return;
+    }
+    const usablePrepared = getUsablePreparedResult(snapshot);
+    if (!usablePrepared) {
+      submitAfterPrepare.current = true;
+      expiredRedactedText.current = snapshot.preparedResult?.redactedText;
+      void prepare();
+      return;
+    }
+    if (!snapshot.subject || !snapshot.consentNoticeVersion || !snapshot.consentNoticeLocale) {
+      setSubmitErrorKey('review.submitValidation');
+      return;
+    }
+
+    const ownerId = user?.id;
+    if (!ownerId) {
+      setSubmitErrorKey('review.submitUnauthorized');
+      return;
+    }
+
+    let request: CreateReportRequest;
+    try {
+      request = buildCreateRequest(snapshot, usablePrepared.preparationId);
+    } catch (error) {
+      if (!(error instanceof ApiError)) throw error;
+      setSubmitErrorKey('review.submitValidation');
+      return;
+    }
+
+    submitLatch.current = true;
+    setIsSubmitting(true);
+    setSubmitErrorKey(undefined);
+
+    let idempotencyKey: string;
+    try {
+      idempotencyKey = beginCreateAttempt();
+    } catch (error) {
+      submitLatch.current = false;
+      setIsSubmitting(false);
+      if (!(error instanceof ReportDraftError)) throw error;
+      if (error.code === 'draft_not_owned') setSubmitErrorKey('review.submitUnauthorized');
+      else if (error.code === 'prepared_result_expired' || error.code === 'prepared_result_required') {
+        submitAfterPrepare.current = true;
+        expiredRedactedText.current = snapshot.preparedResult?.redactedText;
+        void prepare();
+      } else setSubmitErrorKey('review.submitValidation');
+      return;
+    }
+
+    try {
+      const result = await services.reports.createReport(request, idempotencyKey, { userId: ownerId });
+      if (ownerRef.current !== ownerId || draftRef.current.draftId !== snapshot.draftId) return;
+
+      completed.current = true;
+      completeSuccessfulSubmit(idempotencyKey, receiptSummary(result.data, snapshot, result.mode === 'demo'));
+      navigation.reset({
+        index: 0,
+        routes: [{
+          name: 'ReportSubmitted',
+          params: result.mode === 'demo' ? { demo: true } : undefined,
+        }],
+      });
+    } catch (error) {
+      if (ownerRef.current !== ownerId || draftRef.current.draftId !== snapshot.draftId) return;
+      if (idempotencyKey) {
+        if (isUncertainCreateError(error)) markCreateOutcomeUncertain(idempotencyKey);
+        else markCreateOutcomeRuledOut(idempotencyKey);
+      }
+      setSubmitErrorKey(createErrorKey(error));
+    } finally {
+      submitLatch.current = false;
+      setIsSubmitting(false);
+    }
   };
+
+  useEffect(() => {
+    if (!submitAfterPrepare.current || preparation.phase !== 'ready' || !prepared) return;
+    if (expiredRedactedText.current !== prepared.redactedText) {
+      submitAfterPrepare.current = false;
+      expiredRedactedText.current = undefined;
+      return;
+    }
+    submitAfterPrepare.current = false;
+    expiredRedactedText.current = undefined;
+    void handleSubmit();
+  }, [preparation, prepared]);
+
+  const notProvided = t('review.notProvided');
+  const who = draft.subject === 'me' ? t('who.me')
+    : draft.subject === 'someone_else' ? t('who.someoneElse') : notProvided;
+  const time = [
+    t(`when.options.${draft.timePeriod}`),
+    draft.date ? t('review.dateLine', { date: draft.date }) : undefined,
+    draft.clockTime ? t('review.clockLine', { time: draft.clockTime }) : undefined,
+  ].filter((line): line is string => Boolean(line));
+  const where = draft.location?.kind === 'district'
+    ? t('when.selectedDistrict', { district: t(`districts.${draft.location.districtId}`) })
+    : draft.location?.kind === 'approximate' || draft.location?.kind === 'coarse_point'
+      ? t('review.approximateArea')
+      : t('review.notShared');
+  const consentLabel = draft.consentNotice
+    ? draft.consentChoice === 'anonymous'
+      ? draft.consentNotice.option_anonymous_label
+      : draft.consentNotice.option_share_label
+    : notProvided;
+  const consentMeaning = draft.consentNotice
+    ? draft.consentChoice === 'anonymous'
+      ? draft.consentNotice.option_anonymous_text
+      : draft.consentNotice.option_share_text
+    : t('review.consentUnavailable');
 
   return (
     <StepLayout
+      step={{ current: 5, total: 5 }}
       title={t('review.title')}
       subtitle={t('review.subtitle')}
       footer={(
         <>
-          <AppButton mode="outlined" style={styles.flex} disabled={submit.isPending} onPress={() => { navigation.goBack(); }}>
-            {tc('back')}
+          <AppButton
+            mode="outlined"
+            style={styles.flex}
+            disabled={isSubmitting}
+            onPress={showPreparing ? cancelPreparation : () => { navigation.goBack(); }}
+          >
+            {showPreparing ? t('review.cancelPreparation') : tc('back')}
           </AppButton>
           <AppButton
             mode="contained"
             style={styles.flex}
-            loading={submit.isPending}
-            disabled={submit.isPending || !parsed.success || draft.transcriptPending}
-            onPress={onSubmit}
+            loading={isSubmitting}
+            disabled={cannotSubmit}
+            onPress={() => { void handleSubmit(); }}
           >
             {t('review.submit')}
           </AppButton>
         </>
       )}
     >
-      {!parsed.success ? <InfoNote tone="error" icon="alert-circle-outline" text={t('review.invalid')} /> : null}
-      {submit.isError ? (
-        <InfoNote tone="error" icon="alert-circle-outline" text={t(reportErrorKey(submit.error))} />
-      ) : null}
-      {submit.error instanceof ApiError && submit.error.status === 401 ? (
-        <AppButton mode="outlined" onPress={() => { requestLogin(); }}>{t('auth.login')}</AppButton>
-      ) : null}
-      {submit.isPending ? (
-        <View accessibilityLiveRegion="polite"><InfoNote icon="timer-sand" text={t('review.submitting')} /></View>
+      {showPreparing ? (
+        <View accessibilityLiveRegion="polite" style={styles.preparing}>
+          <ActivityIndicator color={tokens.colors.navy} />
+          <Text variant="bodyLarge" style={styles.statusText}>{t('review.preparing')}</Text>
+        </View>
       ) : null}
 
-      <SummarySection title={t('review.what')} disabled={submit.isPending} editLabel={tc('edit')} onEdit={() => { navigation.navigate('ReportDescribe'); }}>
-        {[draft.description.trim() || notProvided]}
-      </SummarySection>
-      <SummarySection title={t('review.whenWhere')} disabled={submit.isPending} editLabel={tc('edit')} onEdit={() => { navigation.navigate('ReportWhen'); }}>
-        {whenWhere.length ? whenWhere : [notProvided]}
-      </SummarySection>
-      <SummarySection title={t('review.extra')} disabled={submit.isPending} editLabel={tc('edit')} onEdit={() => { navigation.navigate('ReportDetails'); }}>
-        {extra.length ? extra : [notProvided]}
-      </SummarySection>
+      {preparation.phase === 'error' ? (
+        <View style={styles.errorActions}>
+          <InfoNote tone="error" icon="alert-circle-outline" text={t(preparation.messageKey)} />
+          <AppButton mode="outlined" onPress={() => { void prepare(); }}>{t('review.prepareRetry')}</AppButton>
+          <AppButton mode="text" onPress={() => { navigation.navigate('ReportDescribe'); }}>
+            {t('review.editText')}
+          </AppButton>
+        </View>
+      ) : null}
 
-      <View style={styles.notes}>
-        <InfoNote icon="lock-outline" text={t('review.privacy')} />
-      </View>
+      {ready && prepared ? (
+        <View style={styles.content}>
+          {(preparation.demo || prepared.demo) ? <InfoNote icon="information-outline" text={t('review.demoOnly')} /> : null}
+
+          <Card mode="outlined" style={styles.card}>
+            <Card.Content style={styles.cardContent}>
+              <Text variant="titleMedium" style={styles.cardTitle} accessibilityRole="header">
+                {t('review.redactedTitle')}
+              </Text>
+              <Text selectable variant="bodyLarge" style={styles.line}>{prepared.redactedText}</Text>
+            </Card.Content>
+          </Card>
+          <InfoNote text={t('review.checkPrompt')} />
+          <AppButton
+            mode="outlined"
+            disabled={editDisabled}
+            onPress={() => { navigation.navigate('ReportDescribe'); }}
+          >
+            {t('review.editText')}
+          </AppButton>
+
+          {prepared.translationStatus === 'translated' ? (
+            <Card mode="outlined" style={styles.card}>
+              <Card.Content style={styles.cardContent}>
+                <Text variant="labelLarge" style={styles.translationLabel}>{t('review.machineTranslated')}</Text>
+                <Text selectable variant="bodyLarge" style={styles.line}>{prepared.englishText}</Text>
+              </Card.Content>
+            </Card>
+          ) : null}
+
+          <ReviewSection
+            title={t('review.who')}
+            editLabel={tc('edit')}
+            disabled={editDisabled}
+            onEdit={() => { navigation.navigate('ReportWho'); }}
+          >
+            {[who]}
+          </ReviewSection>
+          <ReviewSection
+            title={t('review.time')}
+            editLabel={tc('edit')}
+            disabled={editDisabled}
+            onEdit={() => { navigation.navigate('ReportWhen'); }}
+          >
+            {time.length ? time : [notProvided]}
+          </ReviewSection>
+          <ReviewSection
+            title={t('review.place')}
+            editLabel={tc('edit')}
+            disabled={editDisabled}
+            onEdit={() => { navigation.navigate('ReportWhen'); }}
+          >
+            {[where]}
+          </ReviewSection>
+          <ReviewSection
+            title={t('review.consent')}
+            editLabel={tc('edit')}
+            disabled={editDisabled}
+            onEdit={() => { navigation.navigate('ReportConsent'); }}
+          >
+            {[consentLabel, consentMeaning]}
+          </ReviewSection>
+        </View>
+      ) : null}
+
+      {submitErrorKey ? (
+        <InfoNote tone="error" icon="alert-circle-outline" text={t(submitErrorKey)} />
+      ) : null}
     </StepLayout>
   );
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  card: { borderColor: tokens.colors.border, backgroundColor: tokens.colors.surface, borderRadius: tokens.radii.lg, ...tokens.shadows.card },
-  cardContent: { gap: tokens.spacing.xs },
-  cardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  cardTitle: { flex: 1, color: tokens.colors.navy },
+  content: { gap: tokens.spacing.md },
+  preparing: { flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.md, paddingVertical: tokens.spacing.lg },
+  statusText: { flex: 1, color: tokens.colors.textSecondary },
+  errorActions: { gap: tokens.spacing.md },
+  card: {
+    borderColor: tokens.colors.border,
+    backgroundColor: tokens.colors.surface,
+    borderRadius: tokens.radii.lg,
+    ...tokens.shadows.card,
+  },
+  cardContent: { gap: tokens.spacing.sm },
+  cardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: tokens.spacing.sm },
+  cardTitle: { color: tokens.colors.navy },
   line: { color: tokens.colors.textPrimary },
-  notes: { gap: tokens.spacing.sm },
+  translationLabel: { color: tokens.colors.textSecondary },
 });

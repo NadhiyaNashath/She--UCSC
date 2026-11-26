@@ -257,6 +257,9 @@ class ReportRepository:
             "p_redacted_source": text.redacted_source_text, "p_english_text": text.english_text,
             "p_language": text.language, "p_language_source": text.language_source,
             "p_translation_status": text.translation_status,
+            # The deployed function permits 60 seconds through 24 hours. The
+            # prepare contract deliberately selects a shorter 30-minute ready
+            # lifetime rather than inheriting its 24-hour SQL default.
             **{f"p_{key}": value for key, value in flat.items()}, "p_ttl_seconds": 1800,
         })
 
@@ -312,19 +315,19 @@ class ReportRepository:
         question_set_id = stored.get("question_set_id")
         kind = kinds[type(payload)]
         if kind == "followup_answers":
-            stored.pop("question_set_id")  # 004 permits this only as the FK column.
+            stored.pop("question_set_id", None)  # 004 permits it only as the FK column.
         if len(json.dumps(stored, ensure_ascii=False).encode("utf-8")) > 8192:
             raise ReportRepositoryError("repository_invalid_input")
         args = self._scope(scope)
         if kind != "tap_details":
-            self._check_followup(scope, report_id, payload)
+            question_set_id = self._check_followup(scope, report_id, payload, question_set_id)
         return self._rpc("add_report_addition", {
             **args, "p_report_id": _uuid(report_id), "p_idempotency_key": _uuid(idempotency_key),
             "p_payload_digest": _canonical_digest({"kind": kind, "payload": payload.model_dump(mode="json", exclude_none=True)}),
             "p_kind": kind, "p_question_set_id": question_set_id, "p_payload": stored,
         })
 
-    def _check_followup(self, scope, report_id, payload):
+    def _check_followup(self, scope, report_id, payload, question_set_id):
         """Validate issued question membership before SQL; SQL locks round/state.
 
         Answered/skipped sets retain questions so an idempotent retry can still
@@ -337,11 +340,14 @@ class ReportRepository:
             ).eq("country", scope.country).eq("region", scope.region).limit(1).execute().data
             if not owner:
                 raise ReportRepositoryError("report_not_found")
-            sets = db.table("report_followups").select("round,questions").eq(
-                "id", str(payload.question_set_id)
-            ).eq("report_id", str(report_id)).eq("country", scope.country).eq(
+            sets_query = db.table("report_followups").select("id,round,questions").eq(
+                "report_id", str(report_id)
+            ).eq("country", scope.country).eq(
                 "region", scope.region
-            ).limit(1).execute().data
+            ).eq("round", payload.round)
+            if question_set_id is not None:
+                sets_query = sets_query.eq("id", str(question_set_id))
+            sets = sets_query.limit(1).execute().data
             if not sets:
                 raise ReportRepositoryError("question_set_not_found")
             issued = sets[0]
@@ -368,6 +374,7 @@ class ReportRepository:
                         total_english += len(answer.english_text)
                 if max(total_source, total_english) > 2000:
                     raise ReportRepositoryError("repository_invalid_input")
+            return issued["id"]
         except ReportRepositoryError:
             raise
         except Exception:
@@ -458,6 +465,24 @@ class ReportRepository:
             raise
         except Exception:
             raise ReportRepositoryError("repository_unavailable") from None
+
+    def get_owned_report_scope(self, report_id: UUID) -> ReportScope:
+        """Resolve immutable scope only through the private owner mapping."""
+        rid = _uuid(report_id)
+        try:
+            rows = self._db().table("report_owners").select("country,region").eq(
+                "report_id", rid).eq("owner_hash", self._owner).limit(1).execute().data
+            if not rows:
+                raise ReportRepositoryError("report_not_found")
+            return ReportScope.model_validate(rows[0])
+        except ReportRepositoryError:
+            raise
+        except Exception:
+            raise ReportRepositoryError("repository_unavailable") from None
+
+    def get_owned_report_receipt(self, report_id: UUID) -> ReportReceipt:
+        scope = self.get_owned_report_scope(report_id)
+        return self.get_report_receipt(scope, report_id)
 
 
 def _nest_location(row: dict) -> None:
