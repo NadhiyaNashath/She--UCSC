@@ -30,6 +30,9 @@ class JourneySettings(BaseSettings):
     # otherwise it drafts deterministically from the tool output.
     route_advice_llm_enabled: bool = False
     route_advice_model: str = "openai/gpt-oss-20b"
+    # Integrity adds a model faithfulness check after its deterministic route
+    # audit only when explicitly enabled. It can reject, never approve.
+    route_audit_llm_enabled: bool = False
 
 
 @lru_cache

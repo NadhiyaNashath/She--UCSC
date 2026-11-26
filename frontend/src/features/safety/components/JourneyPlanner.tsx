@@ -9,6 +9,8 @@ import { PlaceSearchField } from './PlaceSearchField';
 
 export type PlannerTarget = 'origin' | 'destination';
 
+export const EXTRA_CHOICES = [5, 10, 20] as const;
+
 export interface PlannerPoint {
   label: string;
   coordinate: { latitude: number; longitude: number };
@@ -21,6 +23,10 @@ interface JourneyPlannerProps {
   isComparing: boolean;
   travelMode: TravelMode;
   onSelectTravelMode: (mode: TravelMode) => void;
+  // The most extra minutes the traveller accepts for fewer reported areas;
+  // null leaves it to the default allowance.
+  maxExtraMinutes: number | null;
+  onSelectMaxExtraMinutes: (minutes: number | null) => void;
   onSelectPlace: (target: PlannerTarget, place: PlaceSuggestion) => void;
   onClearPoint: (target: PlannerTarget) => void;
   onUseCurrentLocation: () => void;
@@ -35,6 +41,8 @@ export function JourneyPlanner({
   isComparing,
   travelMode,
   onSelectTravelMode,
+  maxExtraMinutes,
+  onSelectMaxExtraMinutes,
   onSelectPlace,
   onClearPoint,
   onUseCurrentLocation,
@@ -95,6 +103,23 @@ export function JourneyPlanner({
           ]}
         />
 
+        <View style={styles.extra}>
+          <Text variant="labelLarge" nativeID="planner-extra-label">{t('planner.extraTitle')}</Text>
+          <SegmentedButtons
+            value={maxExtraMinutes === null ? 'auto' : String(maxExtraMinutes)}
+            onValueChange={(value) => onSelectMaxExtraMinutes(value === 'auto' ? null : Number(value))}
+            density="small"
+            buttons={[
+              { value: 'auto', label: t('planner.extraAuto'), accessibilityLabel: t('planner.extraAutoLabel') },
+              ...EXTRA_CHOICES.map((minutes) => ({
+                value: String(minutes),
+                label: t('planner.extraMinutes', { minutes }),
+                accessibilityLabel: t('planner.extraMinutesLabel', { minutes }),
+              })),
+            ]}
+          />
+        </View>
+
         <Text variant="bodySmall" style={styles.hint}>{t('planner.hint')}</Text>
 
         <Button
@@ -118,5 +143,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
+  extra: { gap: tokens.spacing.xs },
   hint: { color: tokens.colors.textSecondary },
 });

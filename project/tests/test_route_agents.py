@@ -1,0 +1,285 @@
+"""Owner A: the multi-agent route workflow (proposal 5.2 and 6.2).
+
+Integrity assesses corridor evidence in parallel with the routing tools, Route
+Risk drafts in the viewer's language with that uncertainty and the traveller's
+own extra-time limit, Integrity audits with a structured message, Route Risk
+revises once on that message, and the fixed template is localised.
+"""
+
+import json
+from string import Formatter
+from threading import Barrier
+from typing import ClassVar
+
+import pytest
+
+from app.agents.base import Agent
+from app.agents.integrity.agent import IntegrityAgent
+from app.agents.orchestrator.graphs import build_route_graph
+from app.agents.orchestrator.rules import valid_route_wording
+from app.agents.route_risk.agent import RouteRiskAgent, draft_advice
+from app.core.i18n import load_locale, t
+from app.modules.journeys.reasoning import (
+    assess_corridor,
+    audit_route_advice,
+    check_wording,
+    template_advice,
+)
+from app.shared.schemas.agent_message import AgentMessage, RouteRiskOutput
+from app.shared.schemas.case_record import (
+    CaseRecord,
+    CorridorArea,
+    RouteContext,
+    RouteToolOutput,
+)
+from app.shared.schemas.common import AgentName
+
+LANGUAGES = ("en", "si", "ta")
+ROW_SETS = [
+    (("route-1", 10, 0), ("route-2", 12, 0)),
+    (("route-1", 10, 1), ("route-2", 12, 2)),
+    (("route-1", 10, 3), ("route-2", 13, 0)),
+    (("route-1", 10, 3), ("route-2", 40, 0)),
+]
+ROUTE_KEYS = ("lowest_reported_exposure", "not_enough_data", "safety_claim_terms")
+
+
+def tools(*rows: tuple[str, float, int]) -> list[RouteToolOutput]:
+    return [RouteToolOutput(country="lk", region="lk", route_id=r, time_minutes=m, distance_km=1.2, exposure_count=e)
+            for r, m, e in rows]
+
+
+def corridor(*counts: int, weight: float = 1.0, avoidable: bool = True) -> list[CorridorArea]:
+    return [CorridorArea(country="lk", region="lk", area_id=f"hotspot-{i}", report_count=c, weight=weight,
+                         avoidable=avoidable) for i, c in enumerate(counts, 1)]
+
+
+def journey_case(rows=ROW_SETS[2], *, language: str = "en", limit: float | None = None,
+                 areas: list[CorridorArea] | None = None) -> CaseRecord:
+    return CaseRecord(id="j-41", country="lk", region="lk", route_tools=tools(*rows),
+                      route_context=RouteContext(country="lk", region="lk", mode="walk", time_period="night",
+                                                 max_extra_minutes=limit, language=language),
+                      route_corridor=corridor(7) if areas is None else areas)
+
+
+class FakeLLM:
+    def __init__(self, *replies: str) -> None:
+        self.replies, self.prompts = list(replies), []
+
+    def complete(self, prompt: str) -> str:
+        self.prompts.append(prompt)
+        return self.replies[min(len(self.prompts), len(self.replies)) - 1]
+
+
+class UnsafeFirstDraft(RouteRiskAgent):
+    """Pushes an unsafe first draft through to the audit; revisions are the real agent's."""
+
+    def run(self, case_record: CaseRecord) -> AgentMessage:
+        message = super().run(case_record)
+        if case_record.route_risk is None:
+            message.content.advice = "Route 2 is safe."
+        return message
+
+
+# --- locale contract ------------------------------------------------------------------------------
+
+def test_route_phrases_exist_with_matching_placeholders_in_every_language() -> None:
+    formatter = Formatter()
+    keys = [k for k in load_locale("en") if k.startswith("route_") or k in ROUTE_KEYS]
+    for lang in LANGUAGES:
+        locale = load_locale(lang)
+        for key in keys:
+            assert "TODO_TRANSLATE" not in locale[key], (lang, key)
+            assert {f for _, f, _, _ in formatter.parse(locale[key]) if f} == \
+                {f for _, f, _, _ in formatter.parse(t(key, "en")) if f}, (lang, key)
+
+
+@pytest.mark.parametrize("lang", LANGUAGES)
+def test_no_route_phrase_contains_a_forbidden_term(lang: str) -> None:
+    for key, value in load_locale(lang).items():
+        if key.startswith("route_"):
+            assert valid_route_wording(t("lowest_reported_exposure", lang) + " " + value, lang), (lang, key)
+
+
+# --- Route Risk -----------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("lang", LANGUAGES)
+@pytest.mark.parametrize("rows", ROW_SETS)
+@pytest.mark.parametrize("quality", [None, "insufficient", "limited", "sufficient"])
+def test_deterministic_draft_passes_its_audit_in_every_language(lang, rows, quality) -> None:
+    advice, recommended = draft_advice(tools(*rows), language=lang, evidence_quality=quality, unavoidable_areas=1)
+    assert audit_route_advice(advice, [r.model_dump() for r in tools(*rows)], lang) == (True, "route_advice_consistent")
+    assert valid_route_wording(advice, lang) and check_wording(advice, lang)
+    assert recommended in {r[0] for r in rows}
+
+
+def test_drafts_are_in_the_viewers_language() -> None:
+    assert "මාර්ගය 2" in draft_advice(tools(*ROW_SETS[2]), language="si")[0]
+    assert "வழி 2" in draft_advice(tools(*ROW_SETS[2]), language="ta")[0]
+    assert "Route 2" in draft_advice(tools(*ROW_SETS[2]), language="en")[0]
+
+
+def test_the_travellers_own_limit_changes_the_advice() -> None:
+    rows = (("route-1", 10, 3), ("route-2", 18, 0))  # 8 more minutes
+    assert "suggested option" in draft_advice(tools(*rows), max_extra_minutes=10)[0]
+    assert "more than the extra time you accept" in draft_advice(tools(*rows), max_extra_minutes=5)[0]
+
+
+@pytest.mark.parametrize("quality,phrase", [
+    ("insufficient", "not enough data in this corridor"),
+    ("limited", "small number of reports"),
+    ("sufficient", "repeated reports"),
+])
+def test_draft_states_integritys_evidence_quality(quality: str, phrase: str) -> None:
+    assert phrase in draft_advice(tools(*ROW_SETS[2]), evidence_quality=quality)[0]
+
+
+def test_model_prompt_carries_situation_and_language_but_no_coordinates() -> None:
+    llm = FakeLLM("{}")
+    case = journey_case(language="si", limit=10).model_copy(update={"evidence_quality": "limited"})
+    RouteRiskAgent(llm).run(case)
+    payload = json.loads(llm.prompts[0])
+    assert payload["situation"] == {"mode": "walk", "time_of_day": "night", "max_extra_minutes": 10,
+                                    "start_or_destination_in_reported_area": False}
+    assert payload["evidence_quality"] == "limited"
+    assert payload["language"]["write_in"] == "Sinhala"
+    assert payload["language"]["approved_phrase"] == t("lowest_reported_exposure", "si")
+    assert not any(key in llm.prompts[0] for key in ('"lat"', '"lng"', "hotspot-", "user"))
+
+
+# --- Integrity ------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("areas,expected", [
+    ([], "insufficient"),
+    ([{"report_count": 3, "weight": 1.0}], "limited"),
+    ([{"report_count": 9, "weight": 0.4}], "limited"),
+    ([{"report_count": 3}, {"report_count": 8, "weight": 0.9}], "sufficient"),
+])
+def test_corridor_assessment(areas: list[dict], expected: str) -> None:
+    assert assess_corridor(areas)[0] == expected
+
+
+def test_integrity_assesses_the_corridor_before_any_draft() -> None:
+    output = IntegrityAgent().run(journey_case(areas=corridor(3, 4))).content
+    assert (output.verdict, output.evidence_quality, output.passed) == ("assessed", "limited", False)
+
+
+def test_rejection_is_a_structured_message_to_route_risk() -> None:
+    case = journey_case().model_copy(update={"route_risk": RouteRiskOutput(advice="Route 2 is safe.")})
+    output = IntegrityAgent().run(case).content
+    assert output.verdict == "reject" and output.reasons == ["unsafe_claim"]
+    assert "lowest reported exposure" in output.required
+
+
+@pytest.mark.parametrize("advice,reason", [
+    ("මාර්ගය 2 ආරක්ෂිතයි. අඩුම වාර්තාගත නිරාවරණය.", "unsafe_claim"),
+    ("Route 2 has the lowest reported exposure.", "unsafe_claim"),  # English phrase in a Sinhala case
+    ("මාර්ගය 7 සඳහා අඩුම වාර්තාගත නිරාවරණය ඇත.", "unknown_route"),
+])
+def test_audit_holds_in_sinhala(advice: str, reason: str) -> None:
+    assert audit_route_advice(advice, [r.model_dump() for r in tools(*ROW_SETS[2])], "si") == (False, reason)
+
+
+def test_audit_rejects_numbers_the_tool_output_does_not_support() -> None:
+    rows = [r.model_dump() for r in tools(*ROW_SETS[2])]
+    assert audit_route_advice("Route 2 has the lowest reported exposure for 3 more minutes.", rows)[0]
+    assert audit_route_advice("Route 2 has the lowest reported exposure and is 95% quieter.", rows) == \
+        (False, "unsupported_number")
+
+
+def test_model_faithfulness_check_can_only_reject() -> None:
+    good = draft_advice(journey_case().route_tools)[0]
+    for advice, reply, passed in [
+        (good, '{"faithful": true}', True),
+        (good, '{"faithful": false, "reason": "invents_conditions"}', False),
+        (good, "not json", False),                          # no answer: fail closed
+        ("Route 2 is safe.", '{"faithful": true}', False),  # cannot approve what the rules rejected
+    ]:
+        case = journey_case().model_copy(update={"route_risk": RouteRiskOutput(advice=advice)})
+        assert IntegrityAgent(FakeLLM(reply)).run(case).content.passed is passed
+
+
+# --- orchestrated graph ---------------------------------------------------------------------------
+
+def test_graph_runs_corridor_evidence_in_parallel_and_traces_every_message() -> None:
+    barrier = Barrier(2)
+
+    class ParallelIntegrity(IntegrityAgent):
+        def run(self, case_record: CaseRecord) -> AgentMessage:
+            if case_record.route_risk is None:
+                barrier.wait(timeout=5)  # times out unless the tools step runs alongside
+            return super().run(case_record)
+
+    graph = build_route_graph(RouteRiskAgent(), ParallelIntegrity())
+    original = graph.nodes["routes_scores"].bound.func
+
+    def tools_alongside(state):
+        barrier.wait(timeout=5)
+        return original(state)
+
+    graph.nodes["routes_scores"].bound.func = tools_alongside
+    output = graph.invoke({"case": journey_case(areas=corridor(8))})["case"]
+    assert output.evidence_quality == "sufficient"
+    assert "repeated reports" in output.final_route_advice
+    assert output.integrity.verdict == "pass" and output.final_route_advice == output.route_risk.advice
+    assert [e.sender for e in output.trace if e.sender != "orchestrator"] == ["integrity", "route_risk", "integrity"]
+
+
+def test_revision_carries_integritys_required_fix_to_the_model() -> None:
+    fixed = "Route 2 has the lowest reported exposure for 3 more minutes; reports reflect reporting, not certainty."
+    llm = FakeLLM(json.dumps({"advice": "Route 2 is safe."}), json.dumps({"advice": fixed}))
+    result = build_route_graph(UnsafeFirstDraft(llm), IntegrityAgent()).invoke({"case": journey_case()})
+    assert result["route_revisions"] == 1
+    assert "Required:" in llm.prompts[1] and "unsafe_claim" in llm.prompts[1]
+    assert result["case"].final_route_advice == fixed
+
+
+def test_deterministic_revision_drops_to_the_plainest_supported_statement() -> None:
+    output = build_route_graph(UnsafeFirstDraft(), IntegrityAgent()).invoke({"case": journey_case()})["case"]
+    assert output.final_route_advice == output.route_risk.advice
+    assert output.final_route_advice.startswith("Route 2 has the lowest reported exposure among these options.")
+
+
+@pytest.mark.parametrize("lang", LANGUAGES)
+def test_fallback_template_is_localised(lang: str) -> None:
+    class Unsafe(Agent):
+        name: ClassVar[AgentName] = "route_risk"
+
+        def run(self, case_record: CaseRecord) -> AgentMessage:
+            return self._message(case_record, RouteRiskOutput(advice="Route 2 is safe."))
+
+    output = build_route_graph(Unsafe(), IntegrityAgent()).invoke({"case": journey_case(language=lang)})["case"]
+    assert output.final_route_advice == template_advice([r.model_dump() for r in output.route_tools], lang)
+    assert valid_route_wording(output.final_route_advice, lang)
+
+
+# --- API ------------------------------------------------------------------------------------------
+
+def test_routes_endpoint_advice_in_sinhala_with_trace(monkeypatch) -> None:
+    from fastapi.testclient import TestClient
+
+    from app.modules.journeys.store import memory_store
+    from app.shared.schemas.common import Coordinates
+    from app.shared.schemas.hotspots import HotspotArea
+    from main import create_app
+
+    monkeypatch.setenv("APP_ENV", "dev")
+    app = create_app()
+
+    async def areas(query):
+        return [HotspotArea(id="hotspot-1", center=Coordinates(lat=6.91, lng=79.85), radius_m=500,
+                            report_count=4, intensity=1.0)]
+
+    app.state.hotspot_source = areas
+    with TestClient(app) as client:
+        body = client.post("/journeys/routes", json={
+            "from": {"lat": 6.88, "lng": 79.85}, "to": {"lat": 6.94, "lng": 79.85}, "mode": "walk",
+            "language": "si", "max_extra_minutes": 20}).json()
+        advice = client.get(f"/journeys/routes/{body['advice']['case_id']}/advice").json()
+    assert advice["status"] == "ready" and advice["language"] == "si"
+    assert advice["evidence_quality"] == "limited"
+    assert valid_route_wording(advice["advice"], "si")
+    record = memory_store.get_advice(body["advice"]["case_id"])
+    assert record.context["max_extra_minutes"] == 20 and record.corridor[0]["report_count"] == 4
+    assert [e["sender"] for e in record.trace if e["sender"] != "orchestrator"][0] == "integrity"
+    assert not any(key in json.dumps(e) for e in record.trace for key in ('"lat"', '"lng"', "6.91"))

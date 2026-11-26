@@ -74,6 +74,14 @@ class AdviceRecord:
     summary: str = ""
     advice: str | None = None
     source: Literal["route_risk_agent", "template"] | None = None
+    # Graph input the job needs beyond the tool output: the traveller's
+    # situation and the area report-count lookup (aggregates, no coordinates).
+    context: dict = field(default_factory=dict)
+    corridor: list[dict] = field(default_factory=list)
+    evidence_quality: str | None = None
+    # Every agent message of the route graph (sender, receiver, content, time,
+    # latency), kept with the advice for the trace viewer and evaluation.
+    trace: list[dict] = field(default_factory=list)
 
 
 class JourneyStore(Protocol):
@@ -170,10 +178,10 @@ class SupabaseJourneyStore:
 
         self._db = get_admin_client()
 
-    def _run(self, request):  # noqa: ANN001 - postgrest builder
+    def _run(self, request):
         try:
             return request.execute().data
-        except Exception:  # noqa: BLE001
+        except Exception:
             raise StoreUnavailable("journey_store_unavailable") from None
 
     def create_journey(self, r: JourneyRecord) -> None:
@@ -256,6 +264,8 @@ class SupabaseJourneyStore:
         self._run(self._db.table("route_advice").upsert({
             "case_id": r.case_id, "country": r.country, "region": r.region, "status": r.status,
             "route_tools": r.route_tools, "summary": r.summary, "advice": r.advice, "source": r.source,
+            "context": r.context, "corridor": r.corridor, "evidence_quality": r.evidence_quality,
+            "trace": r.trace,
             "created_at": r.created_at.isoformat(), "expires_at": r.expires_at.isoformat(),
         }, on_conflict="case_id"))
 
@@ -268,7 +278,9 @@ class SupabaseJourneyStore:
             case_id=str(row["case_id"]), country=row["country"], region=row["region"], status=row["status"],
             created_at=_ts(row["created_at"]), expires_at=_ts(row["expires_at"]),
             route_tools=row.get("route_tools") or [], summary=row.get("summary") or "",
-            advice=row.get("advice"), source=row.get("source"),
+            advice=row.get("advice"), source=row.get("source"), context=row.get("context") or {},
+            corridor=row.get("corridor") or [], evidence_quality=row.get("evidence_quality"),
+            trace=row.get("trace") or [],
         )
 
 
@@ -280,7 +292,7 @@ def get_store() -> JourneyStore:
     if settings.supabase_url and settings.supabase_secret_key:
         try:
             return SupabaseJourneyStore()
-        except Exception:  # noqa: BLE001
+        except Exception:
             raise StoreUnavailable("journey_store_unavailable") from None
     if settings.app_env in ("dev", "test"):
         return memory_store

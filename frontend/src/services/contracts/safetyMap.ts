@@ -212,7 +212,10 @@ export interface RouteComparisonRequest {
   timePeriod: TimePeriodFilter;
   travelMode: TravelMode;
   maxExtraMinutes?: number;
+  language?: AdviceLanguage;
 }
+
+export type AdviceLanguage = 'en' | 'si' | 'ta';
 
 // Route Risk advice, drafted in the background and audited by Integrity.
 export const routeAdviceSchema = z
@@ -222,12 +225,18 @@ export const routeAdviceSchema = z
     advice: z.string().nullable(),
     source: z.enum(['route_risk_agent', 'template']).nullable(),
     estimate: z.literal(true),
+    // In the language the routes were requested in.
+    language: z.enum(['en', 'si', 'ta']).default('en'),
+    // Integrity's assessment of the reported areas near the journey.
+    evidence_quality: z.enum(['insufficient', 'limited', 'sufficient']).nullable().default(null),
   })
   .transform((advice) => ({
     caseId: advice.case_id,
     status: advice.status,
     advice: advice.advice,
     source: advice.source,
+    language: advice.language,
+    evidenceQuality: advice.evidence_quality,
   }));
 
 export type RouteAdvice = z.infer<typeof routeAdviceSchema>;

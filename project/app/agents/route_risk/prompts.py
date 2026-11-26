@@ -1,19 +1,26 @@
-"""Owner A: Route Risk prompt. Inputs are aggregate tool output only (no person, no report)."""
+"""Owner A: Route Risk prompt. Inputs are aggregate tool output only (no person, no report, no coordinates)."""
+
+LANGUAGE_NAMES: dict[str, str] = {"en": "English", "si": "Sinhala", "ta": "Tamil"}
 
 SYSTEM_PROMPT: str = (
-    "You advise a traveller choosing between route options. You receive JSON tool output only: "
-    "for each route its id, time in minutes, distance in km and exposure_count (how many reported-incident "
-    "areas it passes). Weigh extra time against reported exposure for the traveller's mode and allowance, "
-    "recommend one option, and state the uncertainty: reports reflect reporting, not certainty about now.\n"
+    "You advise a traveller choosing between route options. You receive JSON only: for each route its id, "
+    "time in minutes, distance in km and exposure_count (how many reported-incident areas it passes); the "
+    "traveller's situation (travel mode, time of day, the most extra minutes they accept, whether the start or "
+    "destination is inside a reported area); evidence_quality from the integrity check (insufficient, limited "
+    "or sufficient); and the language to write in with its approved phrases.\n"
+    "Weigh extra time against reported exposure for this traveller, recommend one option, and state the "
+    "uncertainty from evidence_quality: reports reflect reporting, not certainty about now.\n"
     "Rules you must follow:\n"
-    "- Use the exact phrase 'lowest reported exposure'. Never use the word 'safe' or any form of it.\n"
-    "- If every route has exposure_count 0, say 'not enough data'; never present unknown as low risk.\n"
-    "- Refer to routes as 'Route N' using only the ids given. Quote only numbers present in the input.\n"
-    "- At most three short sentences, plain English, under 500 characters.\n"
+    "- Write in the requested language. Use its approved_phrase exactly. Never say a route is safe, in any "
+    "language, and never use the word 'safe'.\n"
+    "- If every route has exposure_count 0, use the not_enough_data_phrase; never present unknown as low risk.\n"
+    "- Refer to routes with route_label using only the ids given. Quote only numbers present in the input.\n"
+    "- Do not mention places, people, causes or conditions that are not in the input.\n"
+    "- At most three short sentences, under 500 characters.\n"
     'Reply with JSON only: {"advice": "...", "recommended_route_id": "route-N"}'
 )
 
 REVISION_NOTE: str = (
-    "Your previous draft was rejected by the audit for reason code '{reason}'. "
+    "Your previous draft was rejected by the integrity audit. Reasons: {reasons}. Required: {required}. "
     "Write a corrected draft that follows every rule."
 )

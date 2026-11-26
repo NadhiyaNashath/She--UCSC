@@ -73,6 +73,7 @@ export const apiServices: Omit<AppServices, 'auth'> = {
           mode: request.travelMode,
           time_period: request.timePeriod,
           ...(request.maxExtraMinutes === undefined ? {} : { max_extra_minutes: request.maxExtraMinutes }),
+          ...(request.language === undefined ? {} : { language: request.language }),
         },
       });
     },

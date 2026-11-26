@@ -179,7 +179,7 @@ describe('route reasoning and AI advice', () => {
 
   it('shows why, and labels AI advice as an estimate apart from the reasoning', async () => {
     jest.spyOn(testServices.safetyMap, 'getRouteAdvice').mockResolvedValue({
-      caseId: 'c', status: 'ready', source: 'route_risk_agent',
+      caseId: 'c', status: 'ready', source: 'route_risk_agent', language: 'en', evidenceQuality: 'limited',
       advice: 'Route 2 has the lowest reported exposure for 3 more minutes.',
     });
     const compare = testServices.safetyMap.compareRoutes.bind(testServices.safetyMap);
@@ -196,6 +196,24 @@ describe('route reasoning and AI advice', () => {
     expect(await screen.findByText('Route 2 has the lowest reported exposure for 3 more minutes.')).toBeTruthy();
     expect(screen.getByText('Route advice (AI estimate)')).toBeTruthy();
     expect(screen.getByText(/checked by the integrity agent/)).toBeTruthy();
+    queryClient.clear();
+    jest.restoreAllMocks();
+  });
+
+  it('sends the extra time the traveller accepts with the comparison', async () => {
+    const spy = jest.spyOn(testServices.safetyMap, 'compareRoutes');
+    const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
+    await screen.findByText('What these areas mean');
+    await pick('planner-origin', 'Kollupitiya Railway', 'Kollupitiya Railway Station');
+    await pick('planner-destination', 'Fort', 'Colombo Fort Railway Station');
+    await fireEvent.press(screen.getByText('Compare routes'));
+    await waitFor(() => { expect(spy).toHaveBeenCalledTimes(1); });
+    expect(spy.mock.calls[0][0]).not.toHaveProperty('maxExtraMinutes');
+
+    await fireEvent.press(screen.getByLabelText('Up to 10 extra minutes'));
+    await fireEvent.press(screen.getByText('Compare routes'));
+    await waitFor(() => { expect(spy).toHaveBeenCalledTimes(2); });
+    expect(spy.mock.calls[1][0]).toMatchObject({ maxExtraMinutes: 10, language: 'en' });
     queryClient.clear();
     jest.restoreAllMocks();
   });

@@ -131,7 +131,8 @@ export function RouteComparisonCard({
 }
 
 // AI output is labelled as an estimate and kept apart from the tool reasoning.
-// It is English: the agent and its audit work in English (see backend docs).
+// It arrives in the language on screen: Route Risk drafts in it and Integrity
+// audits it there, falling back to a localised template.
 function RouteAdvicePanel({ caseId, initialStatus }: { caseId: string; initialStatus: 'pending' | 'unavailable' }) {
   const { t } = useTranslation('safety');
   const { query, timedOut } = useRouteAdvice(caseId, initialStatus);

@@ -56,6 +56,9 @@ class RoutesRequest(JourneyScope):
     # How much longer the traveller will accept for lower reported exposure.
     # Omitted: max(5 minutes, 30% of the fastest route).
     max_extra_minutes: int | None = Field(default=None, ge=0, le=120)
+    # The viewer's language: Route Risk drafts and Integrity audits in it.
+    # Must be one of the country's enabled languages.
+    language: Language = "en"
 
 
 class RouteOption(SharedModel):
@@ -111,8 +114,12 @@ class RoutesResponse(JourneyScope):
 class RouteAdviceResponse(SharedModel):
     case_id: str
     status: Literal["pending", "ready", "unavailable"]
-    # English. AI output, always labelled as an estimate (rule 8.6).
+    # In the language the routes were requested in. AI output, always
+    # labelled as an estimate (rule 8.6).
     advice: str | None = None
+    language: Language = "en"
+    # Integrity's assessment of the reported areas near the journey.
+    evidence_quality: Literal["insufficient", "limited", "sufficient"] | None = None
     # route_risk_agent: drafted by Route Risk and passed the Integrity audit.
     # template: the audit did not pass, so the fixed tool-output template is used.
     source: Literal["route_risk_agent", "template"] | None = None

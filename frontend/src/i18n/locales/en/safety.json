@@ -48,7 +48,12 @@
     "subtitle": "Where are you going?",
     "walk": "Walk",
     "drive": "Drive",
-    "searchUnavailable": "Place search is unavailable right now. Try again, or use your location."
+    "searchUnavailable": "Place search is unavailable right now. Try again, or use your location.",
+    "extraTitle": "Extra time I will accept for fewer reported areas",
+    "extraAuto": "Default",
+    "extraAutoLabel": "Default extra time: the larger of 5 minutes or 30% of the fastest route",
+    "extraMinutes": "+{{minutes}} min",
+    "extraMinutesLabel": "Up to {{minutes}} extra minutes"
   },
   "evidence": {
     "insufficient": "Not enough reports to show a pattern",

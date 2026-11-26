@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Card, Icon, Text } from 'react-native-paper';
 
 import type {
+  AdviceLanguage,
   Hotspot,
   HotspotsRequest,
   PlaceSuggestion,
@@ -33,8 +34,12 @@ import { useLiveJourney } from '../hooks/useLiveJourney';
 import { currentTimePeriod } from '../utils/currentTimePeriod';
 import { useRouteComparison } from '../hooks/useRouteComparison';
 
+function adviceLanguage(language: string): AdviceLanguage {
+  return (['si', 'ta', 'en'] as const).find((code) => language.startsWith(code)) ?? 'en';
+}
+
 export function SafetyMapScreen() {
-  const { t } = useTranslation('safety');
+  const { t, i18n } = useTranslation('safety');
   // Defaults to the period you are actually travelling in; every other
   // period, and "any time", stay one tap away.
   const [timePeriod, setTimePeriod] = useState<TimePeriodFilter>(() => currentTimePeriod());
@@ -43,6 +48,7 @@ export function SafetyMapScreen() {
   const [selectedHotspot, setSelectedHotspot] = useState<Hotspot | null>(null);
   const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
   const [travelMode, setTravelMode] = useState<TravelMode>('walk');
+  const [maxExtraMinutes, setMaxExtraMinutes] = useState<number | null>(null);
 
   // The whole country, always: areas are clustered from every report in the
   // requested box, so a small or zoomed box would make areas shrink or vanish.
@@ -85,10 +91,13 @@ export function SafetyMapScreen() {
         destination: destination.coordinate,
         timePeriod,
         travelMode,
+        // Route Risk drafts, and Integrity audits, in the language on screen.
+        language: adviceLanguage(i18n.language),
+        ...(maxExtraMinutes === null ? {} : { maxExtraMinutes }),
       },
       { onSuccess: (result) => setSelectedRouteId(result.recommendedRouteId ?? result.routes[0].id) },
     );
-  }, [comparison, destination, origin, timePeriod, travelMode]);
+  }, [comparison, destination, i18n.language, maxExtraMinutes, origin, timePeriod, travelMode]);
 
   const handleSwap = useCallback(() => {
     setOrigin(destination);
@@ -126,6 +135,8 @@ export function SafetyMapScreen() {
         destination={destination}
         travelMode={travelMode}
         onSelectTravelMode={setTravelMode}
+        maxExtraMinutes={maxExtraMinutes}
+        onSelectMaxExtraMinutes={setMaxExtraMinutes}
         isLocating={location.status === 'loading'}
         isComparing={comparison.isPending}
         onSelectPlace={handleSelectPlace}

@@ -26,7 +26,7 @@ from app.modules.journeys.schemas import (
 from app.modules.journeys.store import (
     AdviceRecord, JourneyRecord, ShareRecord, StoreUnavailable, get_store,
 )
-from app.shared.schemas.case_record import RouteToolOutput
+from app.shared.schemas.case_record import CorridorArea, RouteContext, RouteToolOutput
 from app.shared.schemas.common import Coordinates
 from app.shared.schemas.hotspots import EvidenceLevel, HotspotArea, HotspotQuery, HotspotSource
 
@@ -91,7 +91,7 @@ async def _areas(payload: RoutesRequest, source: HotspotSource | None) -> list[H
     )
     try:
         return await source(query)
-    except Exception:  # noqa: BLE001 - the planner still works on time alone, and says so
+    except Exception:
         return None
 
 
@@ -103,8 +103,11 @@ def _evidence(areas: list[HotspotArea]) -> EvidenceLevel:
 
 async def plan_routes(payload: RoutesRequest, source: HotspotSource | None,
                       background_tasks: BackgroundTasks) -> RoutesResponse:
-    if payload.mode not in get_country(payload.country).enabled_travel_modes:
+    country = get_country(payload.country)
+    if payload.mode not in country.enabled_travel_modes:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Travel mode not enabled for this country")
+    if payload.language not in country.enabled_languages:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Language not enabled for this country")
     start, end = _point(payload.origin), _point(payload.destination)
     found = await _areas(payload, source)
     areas = found or []
@@ -156,12 +159,23 @@ async def plan_routes(payload: RoutesRequest, source: HotspotSource | None,
         destination_in_reported_area=bool(at_destination), evidence_level=evidence,
         uses_street_network=street_network, pedestrian_profile_available=pedestrian,
         hotspot_data_available=found is not None, reason_codes=codes, reasoning=summary,
-        advice=_schedule_advice(payload, tools, summary, background_tasks),
+        advice=_schedule_advice(
+            payload, tools, summary, background_tasks,
+            # The traveller's situation and the area report-count lookup for
+            # the route agents. Aggregates only: no coordinates, no identity.
+            context=RouteContext(
+                country=payload.country, region=payload.region, mode=payload.mode, time_period=payload.time_period,
+                max_extra_minutes=payload.max_extra_minutes, language=payload.language,
+                unavoidable_areas=len(unavoidable)),
+            corridor=[CorridorArea(country=payload.country, region=payload.region, area_id=a.id,
+                                   report_count=a.report_count, weight=a.weight, avoidable=a.id not in unavoidable)
+                      for a in areas]),
     )
 
 
 def _schedule_advice(payload: RoutesRequest, tools: list[RouteToolOutput], summary: str,
-                     background_tasks: BackgroundTasks) -> AdviceTicket:
+                     background_tasks: BackgroundTasks, *, context: RouteContext,
+                     corridor: list[CorridorArea]) -> AdviceTicket:
     """Queue the Route Risk -> Integrity graph. Never runs inside this request."""
     from app.modules.journeys.jobs import run_route_advice
 
@@ -171,7 +185,7 @@ def _schedule_advice(payload: RoutesRequest, tools: list[RouteToolOutput], summa
         get_store().put_advice(AdviceRecord(
             case_id=case_id, country=payload.country, region=payload.region, status="pending",
             created_at=now, expires_at=now + ADVICE_TTL, route_tools=[t.model_dump() for t in tools],
-            summary=summary,
+            summary=summary, context=context.model_dump(), corridor=[a.model_dump() for a in corridor],
         ))
     except StoreUnavailable:
         return AdviceTicket(case_id=case_id, status="unavailable")
@@ -188,7 +202,10 @@ def route_advice(case_id: str) -> RouteAdviceResponse:
         raise _unavailable() from None
     if record is None or record.expires_at <= _now():
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Route advice not found")
-    return RouteAdviceResponse(case_id=case_id, status=record.status, advice=record.advice, source=record.source)
+    language = record.context.get("language", "en")
+    return RouteAdviceResponse(case_id=case_id, status=record.status, advice=record.advice, source=record.source,
+                               language=language if language in ("en", "si", "ta") else "en",
+                               evidence_quality=record.evidence_quality)
 
 
 # --- live journey -------------------------------------------------------------------------------

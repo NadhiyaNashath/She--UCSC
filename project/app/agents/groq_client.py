@@ -1,6 +1,7 @@
-"""Owner A: minimal Groq chat client for Route Risk drafts (implements agents.base.LLMClient).
+"""Owner A: minimal Groq chat client for the route graph (implements agents.base.LLMClient).
 
-Background-worker only. Inputs are aggregate route tool output, never report text,
+Used by Route Risk drafts and the Integrity route audit. Background-worker only.
+Inputs are aggregate route tool output and the draft, never report text,
 coordinates or identity. Fixed endpoint, no tools, no retries, no redirects, and
 errors carry no provider body. Enabled only with ROUTE_ADVICE_LLM_ENABLED=true.
 """

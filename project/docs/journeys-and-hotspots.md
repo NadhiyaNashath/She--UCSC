@@ -53,23 +53,29 @@ Withheld places (distinct cells whose reports formed no area) are counted in `su
 
 Timing: drive uses OSRM duration; walk uses distance ÷ 1.35 m/s, because the public OSRM has only the car profile (`pedestrian_profile_available: false` unless `OSRM_FOOT_PROFILE_AVAILABLE=true` on a self-hosted foot profile).
 
-## 4. Route Risk agent and Integrity audit
+## 4. Route agents: Route Risk, audited by Integrity
 
-The route graph (C's `build_route_graph`) runs as a background job (`jobs.run_route_advice`) after the routes response is sent, never inside the request:
+The route graph (`build_route_graph`) runs as a background job (`jobs.run_route_advice`) after the routes response is sent, never inside the request. It follows proposal 6.2:
 
 ```
-route tool output (route_id, time, distance, exposure_count)
-  -> Route Risk drafts advice            app/agents/route_risk/agent.py
-  -> Integrity audits the draft          app/agents/integrity/agent.py (route branch)
-  -> rejected? revise once -> re-audit
-  -> still rejected? fixed template from tool output
+routing tool output (route_id, time, distance, exposure_count)  ||  Integrity: corridor evidence assessment
+  -> Route Risk drafts in the viewer's language, with that uncertainty and the traveller's extra-time limit
+  -> Integrity audits the draft (structured verdict)
+  -> rejected? Route Risk revises once on Integrity's message -> re-audit
+  -> still rejected? fixed template from tool output, in the viewer's language
 ```
 
-- **Route Risk** weighs extra time against reported exposure and recommends an option. It drafts deterministically by default. With `ROUTE_ADVICE_LLM_ENABLED=true` and `GROQ_API_KEY`, a Groq-hosted model drafts from aggregate tool output only (no person, no report, no coordinates), and any model draft that fails the audit checks is replaced by the deterministic draft.
-- **Integrity route audit** (`journeys.reasoning.audit_route_advice`, deterministic) rejects drafts that say "safe" or omit "lowest reported exposure", name a route that was not compared, quote an area count no route has, exceed 600 characters, or present an all-zero comparison without "not enough data". It runs only for route cases (draft present, no report); report audits are unchanged.
-- The app polls `GET /journeys/routes/{case_id}/advice` and shows the result apart from the tool reasoning, labelled **AI estimate**. `source: "template"` means the audit did not pass.
+**Case record (proposal 5.2).** The journeys module adds two orchestrator-owned sections to the case: `route_context` (mode, time of day, `max_extra_minutes`, language, how many areas sit around the start or destination) and `route_corridor` (per nearby area: report count, weight, avoidable). Neither carries coordinates or identity.
 
-Advice is English (the wording rule and audit are English). Per-language advice is future work.
+- **Integrity, corridor assessment** (`reasoning.assess_corridor`, run in parallel with the routing step): insufficient (no published area), limited (few or low-confidence reports) or sufficient (an area of 6+ reports at weight 0.6+). The orchestrator copies it to `case.evidence_quality`.
+- **Route Risk** weighs extra time against reported exposure using the traveller's own limit (default max(5 min, 30 %)), states the evidence quality, and recommends an option. It drafts deterministically by default. With `ROUTE_ADVICE_LLM_ENABLED=true` and `GROQ_API_KEY`, a Groq-hosted model drafts from aggregate input only; a model draft that fails the audit checks is replaced by the deterministic draft.
+- **Integrity, draft audit** (`reasoning.audit_route_advice`, deterministic, in the viewer's language) rejects drafts that claim safety or omit the approved phrase, exceed the length limit, name a route that was not compared, quote a count or number the tool output does not support, or present an all-zero comparison without "not enough data". A rejection is the proposal's structured message: `{"verdict": "reject", "reasons": ["unsafe_claim"], "required": "use 'lowest reported exposure' ..."}`. With `ROUTE_AUDIT_LLM_ENABLED=true`, a model faithfulness check runs after the rules pass; it can only reject, and no answer counts as a rejection.
+- **Revision.** Route Risk reads the message: the model is told the reasons and what is required; the deterministic path drops to the plainest supported statement.
+- **Languages.** Advice is drafted and audited in en, si or ta (`language` on `POST /journeys/routes`; the app sends the language on screen). The approved phrase, the forbidden safety terms and every advice sentence per language are in `app/shared/locales/*.json`. English "safe" is rejected in every language.
+- **Trace.** Every agent message (sender, receiver, content, time, latency) is stored with the advice record (`route_advice.trace`) for the trace viewer and evaluation. It never reaches the traveller.
+- The app polls `GET /journeys/routes/{case_id}/advice` and shows the result apart from the tool reasoning, labelled **AI estimate**, with `evidence_quality`. `source: "template"` means the audit did not pass.
+
+**Other owners' files touched for this (additive; defaults keep their behaviour):** D's `shared/schemas/case_record.py` and `agent_message.py` (new optional fields) and `shared/locales/*.json` (route keys); C's `orchestrator/graphs.py` (route graph only) and `rules.py` (optional language); B's `integrity/agent.py` (route branch only; report audits unchanged) and `prompts.py`.
 
 ## 5. Live journey and sharing
 
@@ -103,7 +109,7 @@ Interface decisions kept from before: the time filter defaults to the current pe
 
 ## 7. Configuration
 
-Names are in `.env.example`: `OSRM_BASE_URL`, `OSRM_FOOT_PROFILE_AVAILABLE`, `OSRM_TIMEOUT_SECONDS`, `PHOTON_BASE_URL`, `PHOTON_TIMEOUT_SECONDS`, `TRACKING_PAGE_BASE_URL` (public origin for links; empty uses the request origin, fine on a LAN), `SHARE_DEFAULT_MINUTES`, `SHARE_MAX_MINUTES`, `JOURNEY_MAX_HOURS`, `ROUTE_ADVICE_LLM_ENABLED`, `ROUTE_ADVICE_MODEL`, `HOTSPOT_AREA_NAMES_ENABLED`.
+Names are in `.env.example`: `OSRM_BASE_URL`, `OSRM_FOOT_PROFILE_AVAILABLE`, `OSRM_TIMEOUT_SECONDS`, `PHOTON_BASE_URL`, `PHOTON_TIMEOUT_SECONDS`, `TRACKING_PAGE_BASE_URL` (public origin for links; empty uses the request origin, fine on a LAN), `SHARE_DEFAULT_MINUTES`, `SHARE_MAX_MINUTES`, `JOURNEY_MAX_HOURS`, `ROUTE_ADVICE_LLM_ENABLED`, `ROUTE_ADVICE_MODEL`, `ROUTE_AUDIT_LLM_ENABLED`, `HOTSPOT_AREA_NAMES_ENABLED`.
 
 ## 8. Known limits
 
@@ -112,5 +118,5 @@ Names are in `.env.example`: `OSRM_BASE_URL`, `OSRM_FOOT_PROFILE_AVAILABLE`, `OS
 3. Hotspots have no categories, severity or confidence until Incident Analysis stores `report_analysis`; Integrity duplicate/anomaly flags are not yet applied to eligibility.
 4. Hotspots are computed on read, not by a job onto grid cells; fine for Phase 1 volumes.
 5. Route advice runs on FastAPI `BackgroundTasks` directly, because `core.db.enqueue_job` only accepts the `report_analysis` stub today.
-6. New Sinhala/Tamil strings (mobile reasons, sharing, tracking page) need fluent review; two tracking-page labels are English-only.
+6. New Sinhala/Tamil strings (mobile reasons, sharing, tracking page, route advice phrases in `shared/locales`) need fluent review; two tracking-page labels are English-only.
 7. Hotspots reflect reporting, not danger. Absence of reports is absence of evidence.

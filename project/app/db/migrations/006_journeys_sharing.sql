@@ -65,6 +65,13 @@ create table public.route_advice (
   summary text not null default '' check (char_length(summary) <= 2000),
   advice text check (char_length(advice) <= 2000),
   source text check (source in ('route_risk_agent','template')),
+  -- Journey situation (mode, time of day, extra-time limit, language) and the
+  -- area report-count lookup. Aggregates only: no coordinates, no identity.
+  context jsonb not null default '{}'::jsonb check (jsonb_typeof(context) = 'object'),
+  corridor jsonb not null default '[]'::jsonb check (jsonb_typeof(corridor) = 'array'),
+  evidence_quality text check (evidence_quality in ('insufficient','limited','sufficient')),
+  -- Route graph trace: one entry per agent message (sender, receiver, content, time, latency).
+  trace jsonb not null default '[]'::jsonb check (jsonb_typeof(trace) = 'array'),
   created_at timestamptz not null default now(),
   expires_at timestamptz not null
 );

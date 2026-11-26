@@ -5,16 +5,20 @@ fixed template used when the Route Risk agent's draft does not pass audit.
 
 Two outputs:
 * ``reason_codes``: stable codes the app renders in the viewer's language;
-* ``summary``: one English sentence (agents and the audit work in English).
+* ``summary``: one English sentence, shown with the comparison.
 
-Wording rule (ARCHITECTURE section 8.5): say "lowest reported exposure", never
-the word "safe", and never present unknown as low. ``check_wording`` enforces
-the same rule the orchestrator applies.
+Wording rule (ARCHITECTURE section 8.5), in every language: say the approved
+"lowest reported exposure" phrase, never claim safety, and never present
+unknown as low. The approved phrase and the forbidden terms per language live
+in the shared locale files (``lowest_reported_exposure``,
+``safety_claim_terms``); ``check_wording`` and the route audit read them.
 """
 
 import re
+from collections.abc import Iterable
 from typing import Literal
 
+from app.core.i18n import t
 from app.modules.journeys.routing import Comparison, ScoredRoute
 from app.shared.schemas.hotspots import EvidenceLevel
 
@@ -33,9 +37,19 @@ ReasonCode = Literal[
 _FORBIDDEN = re.compile(r"\bsafe(ly|r|st|ty)?\b", re.IGNORECASE)
 
 
-def check_wording(text: str) -> bool:
-    """True when advice uses the approved phrase and never claims safety."""
-    return "lowest reported exposure" in text.lower() and _FORBIDDEN.search(text) is None
+def _claim_terms(language: str) -> list[str]:
+    return [term.strip() for term in t("safety_claim_terms", language).split(",") if term.strip()]
+
+
+def check_wording(text: str, language: str = "en") -> bool:
+    """True when advice uses the approved phrase and never claims safety.
+
+    English "safe" is rejected in every language, because model drafts can mix
+    languages. Sinhala and Tamil terms are word stems, matched as substrings.
+    """
+    if t("lowest_reported_exposure", language).lower() not in text.lower() or _FORBIDDEN.search(text):
+        return False
+    return language == "en" or not any(term in text for term in _claim_terms(language))
 
 
 def _minutes(seconds: int) -> int:
@@ -135,36 +149,134 @@ def explain(comparison: Comparison, *, evidence: EvidenceLevel, any_areas: bool,
 
 
 MAX_ADVICE_CHARS = 600
+# Sinhala and Tamil vowel signs are separate code points, so the same sentence
+# is longer in characters; the limit is about reading length, not bytes.
+MAX_ADVICE_CHARS_BY_LANGUAGE = {"si": 900, "ta": 900}
 _ROUTE_REF = re.compile(r"\broute[- ](\d+)\b", re.IGNORECASE)
 _AREA_COUNT = re.compile(r"\b(\d+)\s+reported\s+areas?\b", re.IGNORECASE)
+_NUMBER = re.compile(r"\d+(?:\.\d+)?")
+
+# What Agent 3 must change, per rejection code: the "required" field of the
+# structured Integrity -> Route Risk message (proposal 5.2). English, because
+# it is read by the agent, not shown to the traveller.
+REQUIRED_FIX: dict[str, str] = {
+    "empty_advice": "write one to three short sentences of advice",
+    "too_long": f"keep the advice under {MAX_ADVICE_CHARS} characters",
+    "unsafe_claim": "use 'lowest reported exposure' (in the viewer's language) and never claim a route is safe",
+    "unknown_route": "name only the routes that were compared",
+    "count_mismatch": "quote only reported-area counts from the tool output",
+    "unsupported_number": "quote only numbers present in the tool output",
+    "unknown_shown_as_low": "say 'not enough data' when no route passes a reported area",
+    "unfaithful_claim": "state only what the tool output supports; do not add conditions, places or causes",
+}
 
 
-def audit_route_advice(advice: str, route_tools: list[dict]) -> tuple[bool, str]:
+def label_route(route_id: str, language: str = "en") -> str:
+    """'route-2' -> 'Route 2' / 'මාර්ගය 2' / 'வழி 2'."""
+    return t("route_label", language).format(n=route_id.removeprefix("route-"))
+
+
+def _route_refs(advice: str, language: str) -> list[str]:
+    found = _ROUTE_REF.findall(advice)
+    prefix = t("route_label", language).split("{n}")[0].strip()
+    if language != "en" and prefix:
+        found += re.findall(re.escape(prefix) + r"\s*(\d+)", advice)
+    return found
+
+
+def _number_forms(values: Iterable[float]) -> set[str]:
+    forms: set[str] = set()
+    for value in values:
+        forms |= {f"{float(value):g}", f"{round(float(value), 1):g}", str(round(float(value))),
+                  str(max(1, round(float(value))))}
+    return forms
+
+
+def supported_numbers(route_tools: list[dict], max_extra_minutes: float | None = None) -> set[str]:
+    """Every number a faithful draft could quote: ids, counts, times, differences."""
+    values: list[float] = [len(route_tools)]
+    times = [float(row["time_minutes"]) for row in route_tools if "time_minutes" in row]
+    for row in route_tools:
+        ident = str(row.get("route_id", "")).removeprefix("route-")
+        if ident.isdigit():
+            values.append(int(ident))
+        values.append(int(row.get("exposure_count", 0)))
+        if "distance_km" in row:
+            values.append(float(row["distance_km"]))
+    values += times
+    values += [abs(a - b) for a in times for b in times]
+    if max_extra_minutes is not None:
+        values.append(max_extra_minutes)
+    return _number_forms(values)
+
+
+def audit_route_advice(advice: str, route_tools: list[dict], language: str = "en",
+                       max_extra_minutes: float | None = None) -> tuple[bool, str]:
     """Deterministic checks the Integrity agent applies to a Route Risk draft.
 
     Returns (passed, fixed reason code). Checks that the draft:
-    * uses "lowest reported exposure" and never claims safety;
+    * uses the approved phrase in the viewer's language and never claims safety;
     * is short enough to read on a phone;
     * names only routes that were actually compared;
-    * quotes only reported-area counts that a compared route actually has;
+    * quotes only reported-area counts, and when the tool output carries
+      times, only numbers that the tool output supports;
     * says "not enough data" when no route passes any reported area, so
       unknown is never presented as low.
     """
     if not advice or not advice.strip():
         return False, "empty_advice"
-    if len(advice) > MAX_ADVICE_CHARS:
+    if len(advice) > MAX_ADVICE_CHARS_BY_LANGUAGE.get(language, MAX_ADVICE_CHARS):
         return False, "too_long"
-    if not check_wording(advice):
+    if not check_wording(advice, language):
         return False, "unsafe_claim"
-    ids = {str(t.get("route_id", "")).removeprefix("route-") for t in route_tools}
-    if any(match not in ids for match in _ROUTE_REF.findall(advice)):
+    ids = {str(row.get("route_id", "")).removeprefix("route-") for row in route_tools}
+    if any(match not in ids for match in _route_refs(advice, language)):
         return False, "unknown_route"
-    counts = {int(t.get("exposure_count", 0)) for t in route_tools}
+    counts = {int(row.get("exposure_count", 0)) for row in route_tools}
     if any(int(n) not in counts for n in _AREA_COUNT.findall(advice)):
         return False, "count_mismatch"
-    if route_tools and counts == {0} and "not enough data" not in advice.lower():
+    if any("time_minutes" in row for row in route_tools):
+        allowed = supported_numbers(route_tools, max_extra_minutes)
+        if any(f"{float(n):g}" not in allowed for n in _NUMBER.findall(advice)):
+            return False, "unsupported_number"
+    if route_tools and counts == {0} and t("not_enough_data", language).lower() not in advice.lower():
         return False, "unknown_shown_as_low"
     return True, "route_advice_consistent"
+
+
+EvidenceQuality = Literal["insufficient", "limited", "sufficient"]
+
+
+def assess_corridor(areas: list[dict]) -> tuple[EvidenceQuality, list[str]]:
+    """Evidence quality of the reported areas near a journey (area report-count lookup tool).
+
+    The Integrity agent applies it in parallel with routing (proposal 6.2).
+
+    * no published area: insufficient. Absence of reports is not evidence;
+    * areas formed by few or low-confidence reports: limited;
+    * at least one area of 6+ reports at weight 0.6+: sufficient.
+    Mirrors the evidence level shown with the comparison, so the app and the
+    advice never disagree about how much the data can say.
+    """
+    if not areas:
+        return "insufficient", ["no_reported_areas"]
+    reasons: list[str] = []
+    if any(not area.get("avoidable", True) for area in areas):
+        reasons.append("unavoidable_area")
+    if any(float(area.get("weight", 1.0)) < 0.6 for area in areas):
+        reasons.append("low_confidence_reports")
+    strong = any(int(area.get("report_count", 0)) >= 6 and float(area.get("weight", 1.0)) >= 0.6 for area in areas)
+    return ("sufficient", ["repeated_reports", *reasons]) if strong else ("limited", ["few_reports", *reasons])
+
+
+def template_advice(route_tools: list[dict], language: str = "en") -> str:
+    """The fixed fallback built straight from tool output, in the viewer's language."""
+    if not route_tools:
+        return t("route_advice_no_routes", language)
+    best = min(route_tools, key=lambda row: (int(row.get("exposure_count", 0)), float(row.get("time_minutes", 0)),
+                                             str(row.get("route_id", ""))))
+    return t("route_advice_template", language).format(
+        route_id=str(best.get("route_id", "")).removeprefix("route-"))
 
 
 def _route_reason(route: ScoredRoute, comparison: Comparison) -> str:
