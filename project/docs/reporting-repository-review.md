@@ -43,13 +43,19 @@ Results are internal acknowledgements, not API receipts. Read current rows and r
 
 004 trigger helpers additionally raise append_only, report_immutable and withdrawal_final. PostgreSQL constraints/casts/privileges may raise other errors. Unknown errors must become a fixed repository_unavailable error; never forward SQL details, messages, constraint data, response bodies or tracebacks. A reference-code collision alone is recognized from SQLSTATE 23505 and the exact reports_reference_code_key constraint, and retried once with a newly generated code.
 
-## Conflicts and gaps (not repaired by R1)
+## Source-of-truth resolutions (Step A)
 
-- Preparation TTL defaults to 86400 seconds; latest route requirement is 1800. Repository explicitly sends 1800. Older contract/tables documents still describe a proposed 24-hour lifetime.
-- report_addition_payload_ok rejects question_set_id inside followup_answers JSON, whereas FollowupAnswersPayload requires it. Repository moves it to p_question_set_id; readers must restore it in the API payload. Skipped payloads retain it.
-- Database JSON payload/questions limits are 8192 bytes, not Unicode character limits. Valid 2000-character Unicode answers or multiple question/option labels can exceed them. No schema change made.
-- SQL incident_timezone has a 64-character limit; shared ReportTime permits 128. The repository rejects values over 64 before calling SQL.
-- SQL not_required permits any language when texts match; PreparedText requires English. SQL JSON checks do not recursively enforce answer schemas, tap enums, question/option membership, question safety or uniqueness. SQL whitespace trimming is less strict than Python strip. SQL does not certify redaction or correct coarsening.
+The deployed 004/005 SQL is the source of truth for these five formerly divergent contract/schema items. No 006 draft is needed: each is an application/document alignment, not a database defect.
+
+| Item | Resolution | Files changed |
+| --- | --- | --- |
+| Preparation TTL | Send 005's 86400-second default explicitly. Prepared content lives for 24 hours unless a later migration changes the database default. | repository.py, reporting-contract.md, reporting-tables.md, test_reporting_repository.py |
+| Follow-up answer payload | Stored followup_answers JSON is `{round, answers}`; p_question_set_id is supplied separately after the repository resolves the current issued set by report and round. Stored skips remain `{round, question_set_id}`. | reporting.py, repository.py, reporting-contract.md, reporting-tables.md, tests |
+| JSON payload limits | The strict schemas serialize safe JSON and reject values over PostgreSQL's 8192-byte limit, including Unicode UTF-8 bytes. | reporting.py, reporting-contract.md, reporting-tables.md, tests |
+| Timezone length | ReportTime now has SQL's 1–64-character cap, in addition to IANA syntax/config membership. | reporting.py, reporting-contract.md, reporting-tables.md, tests |
+| not_required semantics | SQL permits identical redacted/English text for any stored language. Schemas/documentation now match; callers still choose this state only when translation was deliberately skipped. | reporting.py, reporting-contract.md, reporting-tables.md, tests |
+
+SQL JSON checks still do not recursively enforce answer schemas, tap enums, question/option membership, question safety or uniqueness. SQL whitespace trimming is less strict than Python strip. SQL does not certify redaction or correct coarsening.
 - Draft scope uniqueness is global per owner/draft, but accept selects state by scope after ON CONFLICT: reusing a draft across scopes can reach a non-fixed database error. Existing-operation replay does not check source revision, lease expiry, current generation or submitted draft state. No lease recovery RPC is supplied. Concurrent mutation retries may race on the idempotency unique constraint; repository does not retry uncertain writes.
 - Some mutation replay lookups precede report locking/lifecycle checks. Callers must reauthorize current owner/resource state before returning content, and must not treat old acknowledgements as current receipts.
 - Withdraw records a withdrawal decision only on the first transition; tables design says each accepted new consent operation records an event. Withdrawal is not itself a consent update. No change made.

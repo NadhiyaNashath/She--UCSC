@@ -69,7 +69,7 @@ export function createApiClient(baseUrl?: string, timeoutMs = 30_000) {
             const text = await response.text();
             if (text.length <= 8192) errorBody = JSON.parse(text);
           } catch { /* Empty, unreadable and non-JSON errors retain their HTTP status. */ }
-          throw httpError(response.status, errorBody);
+          throw httpError(response.status, errorBody, response.headers?.get('Retry-After'));
         }
 
         let body: unknown;

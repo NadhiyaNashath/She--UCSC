@@ -41,6 +41,45 @@ class DistrictRecord(SharedModel):
     names_need_native_review: bool = True
 
 
+class ConsentNoticeLocale(SharedModel):
+    """Versioned, published consent copy returned through country configuration."""
+
+    published: Literal[True]
+    text_needs_native_review: bool
+    title: str = Field(min_length=1)
+    intro: str = Field(min_length=1)
+    option_anonymous_label: str = Field(min_length=1)
+    option_anonymous_text: str = Field(min_length=1)
+    option_share_label: str = Field(min_length=1)
+    option_share_text: str = Field(min_length=1)
+    footer: str = Field(min_length=1)
+
+
+class ReportingCountryConfig(SharedModel):
+    """Server policy only. Region selection is never derived from device GPS."""
+
+    timezones: list[str] = Field(min_length=1)
+    regions: dict[str, str] = Field(min_length=1)
+    district_regions: dict[str, str]
+    consent_notices: dict[str, dict[Literal["en", "si", "ta"], ConsentNoticeLocale]] = Field(min_length=1)
+    district_region_mapping_needs_review: bool = True
+
+    @model_validator(mode="after")
+    def valid_reporting_policy(self) -> "ReportingCountryConfig":
+        if any(re.fullmatch(r"(?:UTC|[A-Za-z_+-]+(?:/[A-Za-z0-9_+-]+)+)", zone) is None for zone in self.timezones):
+            raise ValueError("Invalid reporting timezone")
+        if any(re.fullmatch(r"[a-z][a-z-]{0,63}", region) is None for region in self.regions):
+            raise ValueError("Invalid reporting region")
+        if any(not 1 <= len(version) <= 64 for version in self.consent_notices):
+            raise ValueError("Invalid consent notice version")
+        for locales in self.consent_notices.values():
+            if set(locales) != {"en", "si", "ta"}:
+                raise ValueError("Every consent notice requires en, si and ta")
+            if not locales["si"].text_needs_native_review or not locales["ta"].text_needs_native_review:
+                raise ValueError("Sinhala and Tamil consent notices require native review")
+        return self
+
+
 class CountryRecord(SharedModel):
     """Real country configuration, independent of fictional feature stubs."""
 
@@ -52,6 +91,9 @@ class CountryRecord(SharedModel):
     map_region: MapRegion
     routing_region: str = Field(min_length=1)
     enabled_travel_modes: list[TravelMode] = Field(min_length=1)
+    # Country files without reporting remain valid for unrelated modules. A
+    # reporting route must fail closed if this section is absent.
+    reporting: ReportingCountryConfig | None = None
     districts: dict[str, DistrictRecord] = Field(default_factory=dict)
 
     @model_validator(mode="after")
@@ -63,7 +105,30 @@ class CountryRecord(SharedModel):
             raise ValueError("Language codes must be two lowercase letters")
         if any(not 1 <= len(key) <= 64 or key != key.strip() or "\x00" in key for key in self.districts):
             raise ValueError("Invalid district configuration")
+        if self.reporting is not None:
+            if set(self.reporting.district_regions) != set(self.districts):
+                raise ValueError("Every district requires exactly one reporting region")
+            if any(region not in self.reporting.regions for region in self.reporting.district_regions.values()):
+                raise ValueError("District reporting region is not configured")
         return self
+
+    def district_region(self, district_id: str) -> str:
+        """Configured administrative partition, never a coordinate-derived value."""
+        try:
+            if self.reporting is None:
+                raise KeyError
+            return self.reporting.district_regions[district_id]
+        except KeyError:
+            raise KeyError("Unknown district") from None
+
+    def permits_reporting_scope(self, region: str) -> bool:
+        return self.reporting is not None and region in self.reporting.regions
+
+    def permits_timezone(self, timezone: str) -> bool:
+        return self.reporting is not None and timezone in self.reporting.timezones
+
+    def publishes_consent_notice(self, version: str, locale: Literal["en", "si", "ta"]) -> bool:
+        return self.reporting is not None and version in self.reporting.consent_notices and locale in self.reporting.consent_notices[version]
 
 
 def get_country(code: str) -> CountryRecord:

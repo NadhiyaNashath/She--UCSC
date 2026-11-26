@@ -1,7 +1,7 @@
 """Owner A: persistence for live journeys, share sessions and route advice.
 
 The API is stateless (ARCHITECTURE principle 2), so production state lives in
-Supabase tables proposed in ``db/migrations/006_journeys_sharing.sql`` (owner B
+Supabase tables proposed in ``db/migrations/007_journeys_sharing.sql`` (owner B
 to review and apply). An in-process store exists only for ``APP_ENV=dev|test``
 without Supabase, so the feature can be demonstrated offline; it is lost on
 restart and invisible to other workers. Production without Supabase fails
@@ -171,7 +171,7 @@ def _ts(value: object) -> datetime | None:
 
 
 class SupabaseJourneyStore:
-    """Service-role access to the tables in migration 006. Errors never carry row data."""
+    """Service-role access to the tables in migration 007. Errors never carry row data."""
 
     def __init__(self) -> None:
         from app.core.db import get_admin_client

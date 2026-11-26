@@ -12,7 +12,7 @@ from uuid import UUID
 
 from pydantic import (
     AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, SecretStr,
-    StringConstraints, model_validator,
+    StringConstraints, model_serializer, model_validator,
 )
 
 
@@ -91,6 +91,23 @@ def _zone(value: str) -> str:
     return value
 
 
+def _json_bytes(value: BaseModel | dict | list) -> int:
+    """Match PostgreSQL's 8192-byte JSONB guards, using the wire JSON form."""
+    import json
+
+    def normalize(item):
+        if isinstance(item, BaseModel):
+            return item.model_dump(mode="json", exclude_none=True)
+        if isinstance(item, list):
+            return [normalize(member) for member in item]
+        if isinstance(item, dict):
+            return {key: normalize(member) for key, member in item.items()}
+        return item
+
+    data = normalize(value)
+    return len(json.dumps(data, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode("utf-8"))
+
+
 Id = Annotated[UUID, BeforeValidator(_uuid)]
 UtcTimestamp = Annotated[datetime, BeforeValidator(_utc)]
 ReportDate = Annotated[CalendarDate, BeforeValidator(_date)]
@@ -127,7 +144,7 @@ class ReportTime(ReportingModel):
     period: Literal["morning", "afternoon", "evening", "night", "late_night", "unknown"] = "unknown"
     date: ReportDate | None = None
     clock_time: Annotated[str, StringConstraints(pattern=r"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$")] | None = None
-    timezone: Annotated[str, StringConstraints(min_length=1, max_length=128), AfterValidator(_zone)] | None = None
+    timezone: Annotated[str, StringConstraints(min_length=1, max_length=64), AfterValidator(_zone)] | None = None
 
     @model_validator(mode="after")
     def clock_requires_timezone(self):
@@ -144,8 +161,17 @@ class DistrictLocation(ReportingModel):
 class TransientCoordinates(ReportingModel):
     """Only prepare accepts these; never serialize or persist raw coordinates."""
     kind: Literal["coordinates"]
-    latitude: Latitude = Field(repr=False, exclude=True)
-    longitude: Longitude = Field(repr=False, exclude=True)
+    latitude: Latitude
+    longitude: Longitude
+
+    @model_serializer
+    def _safe_serialization(self) -> dict[str, str]:
+        """Prevent accidental model serialization from emitting raw GPS input."""
+        return {"kind": self.kind}
+
+    def __repr_args__(self):
+        # Defensive only: request logging is separately prohibited.
+        return [("kind", self.kind)]
 
 
 class CoarseLocation(ReportingModel):
@@ -229,9 +255,18 @@ class PrepareReportRequest(ReportScope):
     operation_id: Id
     source_revision: Revision
     input_method: InputMethod
-    confirmed_text: PrivateText = Field(repr=False, exclude=True)
+    # SecretStr masks accidental serialisation. The route also deletes its raw
+    # local reference before provider/database work begins.
+    confirmed_text: PrivateText
     transcription_id: Id | None = None
     location: PrepareLocation | None = None
+
+    @model_serializer(mode="wrap")
+    def _safe_serialization(self, handler):
+        """Keep the raw submission text out of accidental model dumps."""
+        serialized = handler(self)
+        serialized.pop("confirmed_text", None)
+        return serialized
 
     @model_validator(mode="after")
     def voice_context(self):
@@ -251,10 +286,10 @@ class PreparedText(ReportingModel):
 
     @model_validator(mode="after")
     def english_copy(self):
-        if self.translation_status == "not_required" and (
-            self.language != "en" or self.redacted_source_text != self.english_text
-        ):
-            raise ValueError("not_required requires identical English source")
+        # 004 treats not_required as an identical-text state, without requiring
+        # language=en. Keep the deployed SQL's source-of-truth semantics.
+        if self.translation_status == "not_required" and self.redacted_source_text != self.english_text:
+            raise ValueError("not_required requires identical source and English text")
         return self
 
 
@@ -278,6 +313,12 @@ class PreparationResponse(PreparedText, ReportScope):
 class ConsentUpdateRequest(ReportingModel):
     choice: ConsentChoice
     consent_notice_version: ShortText
+    notice_locale: VoiceLanguage
+
+
+class ConsentChangeRequest(ReportingModel):
+    share_identity: bool
+    notice_version: ShortText
     notice_locale: VoiceLanguage
 
 
@@ -345,6 +386,8 @@ class FollowupQuestion(ReportingModel):
             raise ValueError("options required only for single_choice")
         if self.options and len({item.option_id for item in self.options}) != len(self.options):
             raise ValueError("option IDs must be unique")
+        if _json_bytes(self) > 8192:
+            raise ValueError("question exceeds the database JSON byte limit")
         return self
 
 
@@ -371,6 +414,8 @@ class FollowupState(FollowupSummary):
             raise ValueError("only ready exposes an active question set")
         if len({q.question_id for q in self.questions}) != len(self.questions):
             raise ValueError("question IDs must be unique")
+        if _json_bytes(self.questions) > 8192:
+            raise ValueError("question set exceeds the database JSON byte limit")
         return self
 
 
@@ -413,7 +458,6 @@ class StoredChoiceAnswer(ReportingModel):
 
 
 class FollowupAnswersPayload(ReportingModel):
-    question_set_id: Id
     round: Round
     answers: Annotated[list[StoredTextAnswer | StoredChoiceAnswer], Field(min_length=1, max_length=3)]
 
@@ -421,12 +465,20 @@ class FollowupAnswersPayload(ReportingModel):
     def unique_answers(self):
         if len({a.question_id for a in self.answers}) != len(self.answers):
             raise ValueError("question IDs must be unique")
+        if _json_bytes(self) > 8192:
+            raise ValueError("addition exceeds the database JSON byte limit")
         return self
 
 
 class FollowupSkippedPayload(ReportingModel):
     question_set_id: Id
     round: Round
+
+    @model_validator(mode="after")
+    def byte_limit(self):
+        if _json_bytes(self) > 8192:
+            raise ValueError("addition exceeds the database JSON byte limit")
+        return self
 
 
 class AdditionBase(ReportScope):
@@ -483,17 +535,18 @@ class WithdrawalReceipt(ReportingModel):
 
 
 ERROR_GROUPS = {
-    "validation": "MALFORMED_REQUEST VALIDATION_FAILED AUDIO_TOO_LONG AUDIO_INVALID NO_SPEECH TRANSCRIPT_TOO_LONG REDACTED_TEXT_EMPTY TRANSLATION_TOO_LONG COUNTRY_OR_REGION_INVALID DISTRICT_INVALID CONSENT_NOTICE_INVALID ANSWER_INVALID",
+    "validation": "MALFORMED_REQUEST VALIDATION_FAILED AUDIO_TOO_LONG AUDIO_INVALID AUDIO_FORMAT_UNSUPPORTED NO_SPEECH TRANSCRIPT_TOO_LONG REDACTED_TEXT_EMPTY TRANSLATION_TOO_LONG COUNTRY_OR_REGION_INVALID DISTRICT_INVALID CONSENT_NOTICE_INVALID ANSWER_INVALID",
     "unauthorized": "AUTH_REQUIRED SESSION_INVALID",
     "forbidden": "TRAVELLER_REQUIRED",
     "notFound": "RESOURCE_NOT_FOUND",
     "conflict": "IDEMPOTENCY_CONFLICT OPERATION_IN_PROGRESS PREPARATION_STALE PREPARATION_CONSUMED SCOPE_MISMATCH REPORT_ALREADY_CREATED REPORT_WITHDRAWN FOLLOWUP_ROUND_CLOSED QUESTION_SET_STALE CONSENT_NOTICE_CHANGED TRANSCRIPTION_IN_PROGRESS TRANSCRIPTION_ALREADY_USED",
     "expired": "PREPARATION_EXPIRED TRANSCRIPTION_RESULT_UNAVAILABLE",
     "tooLarge": "AUDIO_TOO_LARGE REQUEST_TOO_LARGE",
+    "rateLimited": "TRANSCRIPTION_RATE_LIMITED",
     "audioFormat": "AUDIO_FORMAT_UNSUPPORTED",
     "rateLimit": "RATE_LIMITED",
     "generic": "INTERNAL_ERROR",
-    "processingFailed": "TRANSCRIPTION_FAILED TRANSLATION_FAILED TRANSLATION_INVALID",
+    "processingFailed": "TRANSCRIPTION_FAILED TRANSLATION_FAILED TRANSLATION_INVALID NAME_REDACTION_FAILED NAME_REDACTION_INVALID",
     "unavailable": "PROCESSING_UNAVAILABLE STORAGE_UNAVAILABLE PRIVACY_CONFIGURATION_UNAVAILABLE",
     "tryAgain": "PREPARE_TIMEOUT ADDITION_PROCESSING_TIMEOUT",
     "processingTimeout": "PROCESSING_TIMEOUT",

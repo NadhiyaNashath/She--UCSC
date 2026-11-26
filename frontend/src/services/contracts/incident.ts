@@ -1,7 +1,17 @@
 import { z } from 'zod';
+import type {
+  ConsentChangeRequest,
+  ConsentChangeResponse,
+  ConsentNoticeLocale,
+  CreateReportRequest,
+  PreparationResponse,
+  PrepareReportRequest,
+  ReportReceipt as ReportingReceipt,
+  TapDetailsRequest,
+  TapDetailsResponse,
+} from './reporting';
 
-// Mobile form models are mapped to the FastAPI contract in services/api/reports.ts.
-// AI category/severity models remain separate; submission returns a saved report, not analysis.
+// Legacy screen form models. New report API operations use contracts/reporting.ts.
 
 export const incidentCategories = [
   'verbal_harassment',
@@ -22,25 +32,32 @@ export type SeverityLevel = (typeof severityLevels)[number];
 export const confidenceLevels = ['low', 'medium', 'high'] as const;
 export type ConfidenceLevel = (typeof confidenceLevels)[number];
 
+/** @deprecated Legacy screen period; the report contract uses `unknown`. */
 export const incidentTimes = ['morning', 'afternoon', 'evening', 'night', 'late_night', 'not_sure'] as const;
+/** @deprecated Legacy screen period; the report contract uses `unknown`. */
 export type IncidentTime = (typeof incidentTimes)[number];
 
 export const lightingLevels = ['well_lit', 'dim', 'dark', 'unsure'] as const;
+/** @deprecated Legacy screen choice; use the tap-details contract enums. */
 export type LightingLevel = (typeof lightingLevels)[number];
 
+/** @deprecated Use the reporting wire-contract text bounds. */
 export const DESCRIPTION_MIN_LENGTH = 10;
+/** @deprecated Use the reporting wire-contract text bounds. */
 export const DESCRIPTION_MAX_LENGTH = 1000;
 
 // Explicit { latitude, longitude } at UI boundaries. Always approximate (rounded), never a precise point.
+/** @deprecated Legacy screen input; prepare requests use reporting/prepareLocationSchema. */
 export const approximateLocationSchema = z.object({
   latitude: z.number().min(-90).max(90),
   longitude: z.number().min(-180).max(180),
   source: z.enum(['device', 'district']),
   districtId: z.string().optional(),
 });
+/** @deprecated Legacy screen input; prepare requests use reporting location schemas. */
 export type ApproximateLocation = z.infer<typeof approximateLocationSchema>;
 
-// Optional context stays optional; a date alone cannot be represented by the backend.
+/** @deprecated Legacy screen input requires a date with a clock; use reporting/reportTimeSchema. */
 export const reportTimingSchema = z.object({
   incidentDate: z.string().optional(),
   clockTime: z.string().optional(),
@@ -58,13 +75,14 @@ export const reportTimingSchema = z.object({
   if (date && !time) ctx.addIssue({ code: 'custom', path: ['clockTime'], message: 'A date needs a clock time.' });
   if (time && value.timePeriod) ctx.addIssue({ code: 'custom', path: ['timePeriod'], message: 'Choose a clock time or a time period.' });
 });
-// Keep the existing mobile description limits (a compatible subset of the backend's 1–5000).
+/** @deprecated Legacy screen form; use the reporting request schemas. */
 export const reportSubmissionSchema = reportTimingSchema.safeExtend({
   description: z.string().trim().min(DESCRIPTION_MIN_LENGTH).max(DESCRIPTION_MAX_LENGTH),
   inputMethod: z.enum(['typed', 'voice']),
   location: approximateLocationSchema.optional(),
   lighting: z.enum(lightingLevels).optional(),
 });
+/** @deprecated Legacy screen input; retained until the reporting screens migrate. */
 export type ReportSubmission = z.infer<typeof reportSubmissionSchema>;
 
 export const extractedDetailKinds = ['place', 'vehicle', 'behaviour'] as const;
@@ -83,19 +101,40 @@ export const incidentAnalysisSchema = z.object({
 });
 export type IncidentAnalysis = z.infer<typeof incidentAnalysisSchema>;
 
+/** @deprecated Legacy screen receipt; use reporting/reportReceiptSchema. */
 export const reportReceiptSchema = z.object({
   reportId: z.string(),
   submittedAt: z.iso.datetime({ offset: true }),
   originalText: z.string().min(1),
 });
+/** @deprecated Legacy screen receipt; use the reporting wire receipt. */
 export type ReportReceipt = z.infer<typeof reportReceiptSchema>;
 
+/** @deprecated Legacy demo voice flow. */
 export interface VoiceTranscript {
   text: string;
 }
 
 export interface ReportService {
+  /** @deprecated Retained for old screens; API mode deliberately rejects this legacy submission. */
   submitReport(submission: ReportSubmission, context?: { userId: string }): Promise<ReportReceipt>;
-  // Audio upload mechanics are an open question (see contract decisions); the mock takes no audio.
+  /** @deprecated Audio transcription is not part of the current reporting API step. */
   transcribeVoice(): Promise<VoiceTranscript>;
+  prepareReport(request: PrepareReportRequest, context?: ReportRequestContext): Promise<ReportingServiceResult<PreparationResponse>>;
+  createReport(request: CreateReportRequest, idempotencyKey: string, context?: ReportRequestContext): Promise<ReportingServiceResult<ReportingReceipt>>;
+  getReport(reportId: string, context?: ReportRequestContext): Promise<ReportingServiceResult<ReportingReceipt>>;
+  withdrawReport(reportId: string, idempotencyKey: string, context?: ReportRequestContext): Promise<ReportingServiceResult<ReportingReceipt>>;
+  deleteReport(reportId: string, idempotencyKey: string, context?: ReportRequestContext): Promise<ReportingServiceResult<void>>;
+  updateConsent(reportId: string, request: ConsentChangeRequest, idempotencyKey: string, context?: ReportRequestContext): Promise<ReportingServiceResult<ConsentChangeResponse>>;
+  addTapDetails(reportId: string, request: TapDetailsRequest, idempotencyKey: string, context?: ReportRequestContext): Promise<ReportingServiceResult<TapDetailsResponse>>;
+  getConsentNotice(countryCode: string, version: string, locale: 'en' | 'si' | 'ta', context?: ReportRequestContext): Promise<ReportingServiceResult<ConsentNoticeLocale>>;
 }
+
+export interface ReportRequestContext {
+  userId?: string;
+  signal?: AbortSignal;
+}
+
+export type ReportingServiceResult<T> =
+  | { mode: 'demo'; label: string; data: T }
+  | { mode: 'api'; data: T };

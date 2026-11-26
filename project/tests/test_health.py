@@ -29,7 +29,6 @@ ENDPOINTS: list[tuple[str, str, dict[str, object] | None]] = [
     ("GET", "/", None), ("GET", "/health", None), ("GET", "/config/country/lk", None),
     ("POST", "/sos/trigger", {**SCOPE, "location": POINT}),
     ("GET", "/sos/nearby-police", None), ("GET", "/sos/emergency-numbers", None),
-    ("POST", "/reports", {**SCOPE, "text": "STUB fictional report"}),
     ("POST", "/reports/stub-id/followup", {**SCOPE, "text": "STUB follow-up"}),
     ("POST", "/reports/stub-id/consent", {**SCOPE, "consent": True}),
     ("GET", "/authority/cases", None),
@@ -59,8 +58,13 @@ def test_preserved_health_root_and_docs(client: TestClient) -> None:
     specification = client.get("/openapi.json").json()
     assert "/auth/signup" in specification["paths"]
     assert "/auth/me" in specification["paths"]
+    assert "/reports/prepare" in specification["paths"]
+    assert "/reports/transcribe" in specification["paths"]
+    assert set(specification["paths"]["/emergency-contacts"]) == {"get", "post"}
+    assert set(specification["paths"]["/sos/call-target/{contact_id}"]) == {"get"}
+    # Auth, reporting, contacts, SOS call-target and owner A's live operations are not stubs.
     assert sum(len(operations) for operations in specification["paths"].values()) == (
-        len(ENDPOINTS) + 2 + OWNER_A_LIVE_OPERATIONS)
+        len(ENDPOINTS) + 13 + OWNER_A_LIVE_OPERATIONS)
     route_input = specification["components"]["schemas"]["RoutesRequest"]["properties"]
     assert {"from", "to", "mode"} <= route_input.keys()
 
@@ -86,7 +90,7 @@ def test_authority_action_guard_and_reason(client: TestClient, monkeypatch: pyte
 def test_validation_and_identity_rejection(client: TestClient) -> None:
     assert client.post("/journeys/routes", json={"from": POINT, "to": POINT, "mode": "fly"}).status_code == 422
     for field in ("reporter_id", "nic", "name"):
-        assert client.post("/reports", json={**SCOPE, "text": "STUB", field: "fictional"}).status_code == 422
+        assert client.post("/reports", json={"country": "lk", "region": "western", "preparation_id": "00000000-0000-4000-8000-000000000001", "source_revision": 1, "subject": "me", "consent_notice_version": "v1", "notice_locale": "en", field: "fictional"}, headers={"X-Dev-Role": "traveller"}).status_code == 422
 
 
 def test_request_ids_cors_and_no_report_reflection(client: TestClient) -> None:
@@ -96,8 +100,8 @@ def test_request_ids_cors_and_no_report_reflection(client: TestClient) -> None:
         "Origin": "http://localhost:5173", "Access-Control-Request-Method": "GET",
     })
     assert response.headers["access-control-allow-origin"] == "http://localhost:5173"
-    response = client.post("/reports", json={**SCOPE, "text": "STUB private fictional text"})
-    assert response.json()["job_status"] == "stub_scheduled"
+    response = client.post("/reports", json={"extra": "STUB private fictional text"}, headers={"X-Dev-Role": "traveller"})
+    assert response.status_code == 422
     assert "private fictional text" not in response.text
 
 
@@ -134,7 +138,6 @@ async def test_async_health_and_no_agent_in_requests(monkeypatch: pytest.MonkeyP
     monkeypatch.setenv("APP_ENV", "dev")
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=create_app()), base_url="http://stub") as client:
         assert (await client.get("/health")).status_code == 200
-        assert (await client.post("/reports", json={**SCOPE, "text": "STUB"})).status_code == 200
         assert (await client.post("/journeys/routes", json={"from": POINT, "to": POINT, "mode": "drive"})).status_code == 200
 
 

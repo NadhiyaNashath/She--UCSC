@@ -143,12 +143,26 @@ describe('API boundary', () => {
 
   it('summarizes FastAPI validation issues without echoing input, context or custom messages', async () => {
     jest.spyOn(global, 'fetch').mockResolvedValue(response(JSON.stringify({ detail: [
-      { type: 'missing', loc: ['body', 'password'], msg: 'sensitive custom message', input: 'private input' },
-      { type: 'value_error', ctx: { error: 'private context' } },
+      {
+        field: 'confirmed_text',
+        type: 'string_too_long',
+        msg: 'sensitive custom message',
+        input: 'private input',
+        ctx: { error: 'private context' },
+      },
+      { field: 'request', type: 'extra_forbidden', input: 'private extra value' },
     ] }), 422));
-    await expect(client.request('/test-only', schema)).rejects.toMatchObject({
-      kind: 'validation', status: 422, message: 'A required field is missing. One or more input values are invalid.',
+    const error = await client.request('/test-only', schema).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(ApiError);
+    if (!(error instanceof ApiError)) throw error;
+    expect(error).toMatchObject({
+      kind: 'validation', status: 422, message: 'One or more input values are invalid.',
+      validationIssues: [
+        { field: 'confirmed_text', type: 'string_too_long' },
+        { field: 'request', type: 'extra_forbidden' },
+      ],
     });
+    expect(JSON.stringify(error.validationIssues)).not.toContain('private');
   });
 
   it.each([

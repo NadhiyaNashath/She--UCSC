@@ -12,7 +12,7 @@ How the journey planner, live journey, location sharing, hotspot clustering and 
 | `not_sure` time | `unknown` (same as `reports.time_period`) | One vocabulary |
 | Raw report points, eps 150 m, radius ≥150 m | ~1 km coarsened cell centres, eps 1,100 m, radius ≥500 m | Rule 8.2: only coarse locations reach clustering |
 | Category/severity/confidence from `incident_ai_analyses` | Optional; null until `report_analysis` exists | New reporting tables have no analysis yet |
-| In-process journey store, owner key header | Supabase tables (migration 006, proposed) + signed-in owner; memory store only in dev/test | Stateless API, Supabase auth |
+| In-process journey store, owner key header | Supabase tables (migration 007, proposed) + signed-in owner; memory store only in dev/test | Stateless API, Supabase auth |
 | Share link shows the journey for up to 2 h | Default 30 min, max 240 | Section 12: expires (default 30 minutes) |
 | Web tracking page | Backend-served page at `/t/{token}` | Contacts need no app or account |
 | Deterministic reasoning only | + Route Risk agent draft, audited by Integrity, in the background | Section 6.5 route graph |
@@ -91,7 +91,7 @@ routing tool output (route_id, time, distance, exposure_count)  ||  Integrity: c
 
 Privacy rules held in code: 256-bit tokens stored only as SHA-256; only the latest shared position is kept (one `share_points` row), never a track log; unknown, expired and stopped tokens give the identical 404; `/track` and `/t` send `no-store`, `no-referrer`, `noindex`, and the page has a nonce CSP with no token embedded server side; another traveller's journey answers 404, like a missing one.
 
-**Storage.** `app/db/migrations/006_journeys_sharing.sql` is **proposed for owner B and has not been executed.** `SupabaseJourneyStore` is written against it but is untested against a live database. In `APP_ENV=dev|test` without Supabase, an in-process store is used (lost on restart, single worker only).
+**Storage.** `app/db/migrations/007_journeys_sharing.sql` is **proposed for owner B and has not been executed.** `SupabaseJourneyStore` is written against it but is untested against a live database. In `APP_ENV=dev|test` without Supabase, an in-process store is used (lost on restart, single worker only).
 
 ## 6. Mobile (`frontend/src/features/safety`)
 
@@ -113,7 +113,7 @@ Names are in `.env.example`: `OSRM_BASE_URL`, `OSRM_FOOT_PROFILE_AVAILABLE`, `OS
 
 ## 8. Known limits
 
-1. Migration 006 has never been executed; `SupabaseJourneyStore` and the `hotspot_eligible_reports` read are untested against Supabase.
+1. Migration 007 has never been executed; `SupabaseJourneyStore` and the `hotspot_eligible_reports` read are untested against Supabase.
 2. Public OSRM and Photon are demo services (rate-limited, no foot profile). Production needs a self-hosted Sri Lanka OSRM.
 3. Hotspots have no categories, severity or confidence until Incident Analysis stores `report_analysis`; Integrity duplicate/anomaly flags are not yet applied to eligibility.
 4. Hotspots are computed on read, not by a job onto grid cells; fine for Phase 1 volumes.
