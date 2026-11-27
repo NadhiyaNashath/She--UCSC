@@ -1,8 +1,8 @@
-"""Report duplicate signals only; other integrity checks remain unimplemented."""
+"""Report duplicate and spam-pattern signals; remaining audits are unimplemented."""
 
 from collections.abc import Callable
 from datetime import timedelta
-from typing import ClassVar
+from typing import ClassVar, Literal
 
 from app.agents.base import Agent
 from app.agents.integrity.duplicates import (
@@ -10,55 +10,88 @@ from app.agents.integrity.duplicates import (
     normalize_report_text, report_key,
 )
 from app.agents.integrity.history import load_duplicate_context
+from app.agents.integrity.spam import SpamCheckResult, SpamPolicy, check_spam_patterns
 from app.shared.schemas.agent_message import AgentMessage, IntegrityOutput
 from app.shared.schemas.case_record import CaseRecord, ReportRecord
 from app.shared.schemas.common import AgentName
 
 
 class IntegrityAgent(Agent):
-    """Only propose an integrity result. Duplicate signals never decide acceptance."""
+    """Only propose review signals; tools never decide acceptance or rejection."""
 
     name: ClassVar[AgentName] = "integrity"
 
     def __init__(self, *, history_loader: Callable[[ReportRecord], DuplicateContext | None] | None = load_duplicate_context,
-                 time_window: timedelta = DEFAULT_TIME_WINDOW):
+                 time_window: timedelta = DEFAULT_TIME_WINDOW, spam_policy: SpamPolicy | None = None):
         if not isinstance(time_window, timedelta) or time_window <= timedelta(0):
             raise ValueError("invalid_duplicate_time_window")
         self.history_loader = history_loader
         self.time_window = time_window
+        self.spam_policy = SpamPolicy() if spam_policy is None else SpamPolicy.model_validate(
+            spam_policy.model_dump(warnings=False))
 
-    def check_duplicates(self, case_record: CaseRecord) -> DuplicateCheckResult:
+    def _load_context(self, case_record: CaseRecord) -> tuple[
+        DuplicateContext | None, Literal["not_checked", "unavailable"],
+    ]:
         report = case_record.report
         if report is None or self.history_loader is None:
-            return DuplicateCheckResult(status="not_checked")
+            return None, "not_checked"
         if (report.country, report.region) != (case_record.country, case_record.region):
-            return DuplicateCheckResult(status="unavailable")
+            return None, "unavailable"
         try:
             # The source cannot mutate the CaseRecord, including through this argument.
             context = self.history_loader(report.model_copy(deep=True))
             if context is None:
-                return DuplicateCheckResult(status="not_checked")
+                return None, "not_checked"
             context = DuplicateContext.model_validate(context.model_dump(warnings=False))
             current = context.current
             if (report_key(current.id), current.country, current.region) != (
                 report_key(report.id), report.country, report.region
             ) or normalize_report_text(current.redacted_text) != normalize_report_text(report.redacted_text):
-                return DuplicateCheckResult(status="unavailable")
-            return find_possible_duplicates(context, time_window=self.time_window)
+                return None, "unavailable"
+            return context, "not_checked"
         except Exception:
             # Provider errors may contain report content or credentials. Return
             # a fixed status without logging, exposing or retaining the exception.
+            return None, "unavailable"
+
+    def _duplicates(self, context: DuplicateContext | None, missing_status: str) -> DuplicateCheckResult:
+        if context is None:
+            return DuplicateCheckResult(status=missing_status)
+        try:
+            return find_possible_duplicates(context, time_window=self.time_window)
+        except Exception:
             return DuplicateCheckResult(status="unavailable")
+
+    def _spam(self, context: DuplicateContext | None, missing_status: str) -> SpamCheckResult:
+        if context is None:
+            return SpamCheckResult(status=missing_status)
+        try:
+            return check_spam_patterns(context, policy=self.spam_policy)
+        except Exception:
+            return SpamCheckResult(status="unavailable")
+
+    def check_duplicates(self, case_record: CaseRecord) -> DuplicateCheckResult:
+        return self._duplicates(*self._load_context(case_record))
+
+    def check_spam(self, case_record: CaseRecord) -> SpamCheckResult:
+        return self._spam(*self._load_context(case_record))
 
     def run(self, case_record: CaseRecord) -> AgentMessage:
         if case_record.report is not None and not case_record.route_tools and case_record.route_risk is None:
-            result = self.check_duplicates(case_record)
+            context, missing_status = self._load_context(case_record)
+            result = self._duplicates(context, missing_status)
+            spam = self._spam(context, missing_status)
             reason = "POSSIBLE_DUPLICATE" if result.possible_duplicate else {
                 "checked": "NO_DUPLICATE_IN_CANDIDATES",
                 "not_checked": "DUPLICATE_CHECK_NOT_RUN",
                 "insufficient_text": "DUPLICATE_TEXT_UNAVAILABLE",
                 "unavailable": "DUPLICATE_CHECK_UNAVAILABLE",
             }[result.status]
+            if spam.possible_spam:
+                reason = "POSSIBLE_DUPLICATE_AND_SPAM" if result.possible_duplicate else "POSSIBLE_SPAM"
+            elif context is not None and spam.status == "unavailable":
+                reason = "POSSIBLE_DUPLICATE_SPAM_CHECK_UNAVAILABLE" if result.possible_duplicate else "SPAM_CHECK_UNAVAILABLE"
             return self._message(case_record, IntegrityOutput(
                 passed=False, request_reanalysis=False, reason=reason,
             ))

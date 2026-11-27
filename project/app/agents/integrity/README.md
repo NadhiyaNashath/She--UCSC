@@ -1,8 +1,8 @@
-# Integrity: possible duplicates only
+# Integrity: duplicate and spam-pattern tools
 
-This first implementation checks normalized exact text matches. It does not
-implement spam detection, identifying-detail checks, missing-information checks,
-semantic similarity, translation, route audits, or final acceptance/rejection.
+This implementation checks normalized exact text matches and structural spam
+patterns. It does not implement identifying-detail checks, missing-information
+checks, semantic similarity, translation, route audits, or final acceptance/rejection.
 No other agent, orchestrator rule, shared schema, API, or UI is changed.
 
 ## How it works
@@ -21,7 +21,10 @@ No other agent, orchestrator rule, shared schema, API, or UI is changed.
    Date-only evidence allows neighbouring dates to cover midnight boundaries.
    Missing metadata or different location precision is labelled unavailable;
    it is never invented. Submission time is not used as incident time.
-5. `IntegrityAgent.run()` returns the existing `IntegrityOutput`, using a fixed
+5. `spam.py` checks structural repetition, excessive links, and bursts of matching
+   submissions. Both tools use the same validated history snapshot, so `run()`
+   fetches history only once and performs no additional identity/database lookup.
+6. `IntegrityAgent.run()` returns the existing `IntegrityOutput`, using a fixed
    reason code. `request_reanalysis` remains false: this does not call or change
    Incident Analysis. Overall `passed` stays false because the rest of the
    integrity audit is not implemented. The CaseRecord decision is not changed.
@@ -56,7 +59,85 @@ No match does not establish uniqueness across the whole database. When a search
 has more than 500 eligible candidates, its truncation is explicitly disclosed in
 the local result. Non-UUID scaffold report IDs do not trigger a database lookup.
 The shared scaffold's stub marker stays unchanged for compatibility; the overall
-integrity audit is still incomplete even though this duplicate check runs.
+integrity audit is still incomplete even though these two tools run.
+
+## Spam-pattern tool
+
+The spam tool gathers review signals; it does not decide that a report is false
+or a reporter is abusive. It uses the same already-redacted snapshots as the
+duplicate tool and returns fixed signal codes and counts, never report text,
+links, accounts, or other people's narratives. It uses no language model.
+
+| Signal | Default threshold |
+| --- | --- |
+| `repeated_characters` | A run of at least 24 identical letters/digits; punctuation alone is excluded |
+| `repeated_words` | At least 20 words, with one word accounting for at least 80% of them |
+| `repeated_passages` | A block of 4–12 words with at least two distinct words, repeated at least four consecutive times and covering at least 80% of the report |
+| `excessive_links` | At least five HTTP(S) or `www.` links |
+| `similar_report_burst` | At least five matching submissions, including the current report, within five minutes and in the same known coarse grid/district |
+
+These are adjustable first-version heuristics, not calibrated fraud scores.
+URLs are counted as text; the tool never opens them. Redaction placeholders do
+not manufacture repeated-word evidence. Short reports, urgent punctuation,
+spelling, grammar, and Sinhala/Tamil/mixed-language text are not automatic spam
+signals. Repetition can reflect fear, and bursts can be legitimate independent
+reports of an incident. No signal deletes, rejects, merges or down-ranks reports.
+
+Burst detection uses **submission timestamps**, not incident timestamps. It
+ignores self-matches, repeated IDs, later submissions, withdrawn reports and
+foreign scopes. It requires comparable known coarse locations and does not
+turn district reports into map points. It cannot identify individual senders,
+per-account spam, or coordinated accounts: no identity/ownership data is read.
+For this version, "matching" means normalized exact text, not semantic similarity.
+
+Call `agent.check_spam(case_record)` for a typed `SpamCheckResult`. The result
+contains `signals`, `link_count`, `burst_report_count`, `burst_status`, and the
+history truncation indicator. `possible_spam` is true if a review signal exists.
+
+- `checked`: text checks ran and the available burst history was checked.
+- `partial`: text checks ran, but burst evidence is missing/incomplete/truncated.
+- `not_checked`: current report/history is absent, disabled, or withdrawn.
+- `insufficient_text`: empty, punctuation-only, or placeholder-only text.
+- `unavailable`: source, scope, validation, or tool failure; no clean result is claimed.
+
+A burst count is only a lower bound in the bounded history. A result with no
+signals does not prove honesty or uniqueness. Fixed `run()` reasons add these
+codes while preserving the existing duplicate reason when no spam flag exists:
+
+| Reason | Meaning |
+| --- | --- |
+| `POSSIBLE_SPAM` | At least one structural/burst signal, without a duplicate flag |
+| `POSSIBLE_DUPLICATE_AND_SPAM` | Both tools found review signals |
+| `SPAM_CHECK_UNAVAILABLE` | The spam tool failed after history was loaded |
+| `POSSIBLE_DUPLICATE_SPAM_CHECK_UNAVAILABLE` | Duplicate signal exists but the spam tool failed |
+
+The reason is a review signal only. Overall `passed` stays false while the
+remaining integrity checks are pending, `request_reanalysis` stays false, and
+the orchestrator remains responsible for all final decisions. The shared
+message schema and all other agents are unchanged.
+
+Example without a database:
+
+```python
+from app.agents.integrity.duplicates import DuplicateContext, DuplicateReport
+from app.agents.integrity.spam import SpamPolicy, check_spam_patterns
+
+current = DuplicateReport(
+    id="report-current", country="lk", region="western",
+    redacted_text=" ".join(f"https://example.invalid/evidence-{i}" for i in range(5)),
+)
+result = check_spam_patterns(DuplicateContext(current=current))
+assert result.possible_spam
+assert "excessive_links" in result.signals
+assert result.burst_status == "not_checked"  # No submission time or area supplied.
+
+# To adjust thresholds explicitly:
+policy = SpamPolicy(link_minimum=6)
+```
+
+Pass a policy with `IntegrityAgent(spam_policy=policy)` when assembling the
+background worker. No API, UI, database migration, or other agent change is
+required for this tool.
 
 ## Try the checker without a database
 
@@ -95,4 +176,5 @@ Run the focused tests from `project/`:
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest tests/test_integrity_duplicates.py tests/test_integrity_duplicate_agent.py tests/test_integrity_duplicate_history.py -q
+.\.venv\Scripts\python.exe -m pytest tests/test_integrity_spam.py tests/test_integrity_spam_agent.py -q
 ```
