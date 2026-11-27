@@ -18,7 +18,7 @@ from app.modules.emergency_contacts.router import router as emergency_contacts_r
 from app.modules.hotspots.router import router as hotspots_router
 from app.modules.journeys.router import router as journeys_router
 from app.modules.reports.router import router as reports_router
-from app.modules.reports.cleanup import report_purge_loop
+from app.modules.reports.cleanup import report_analysis_sweep_loop, report_purge_loop
 from app.modules.sos.router import router as sos_router
 from app.shared.schemas.common import StubResponse
 
@@ -56,11 +56,17 @@ async def lifespan(application: FastAPI):
     settings = get_settings()
     settings.validate_startup()
     stop = asyncio.Event()
-    task = asyncio.create_task(report_purge_loop(stop)) if settings.report_purge_enabled else None
+    tasks = (
+        [
+            asyncio.create_task(report_purge_loop(stop)),
+            asyncio.create_task(report_analysis_sweep_loop(stop)),
+        ]
+        if settings.report_purge_enabled else []
+    )
     try:
         yield
     finally:
-        if task is not None:
+        for task in tasks:
             stop.set()
             task.cancel()
             with suppress(asyncio.CancelledError):

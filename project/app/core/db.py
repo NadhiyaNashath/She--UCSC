@@ -1,9 +1,10 @@
-"""Owner D: stub persistence factory and background-job infrastructure boundary."""
+"""Persistence factory and best-effort background-job infrastructure boundary."""
 
 import logging
 from collections.abc import AsyncIterator
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
+from uuid import UUID
 
 import httpx
 from fastapi import BackgroundTasks, Depends, HTTPException
@@ -12,7 +13,7 @@ from fastapi.security import HTTPAuthorizationCredentials
 from app.core.auth import CurrentUser, bearer, get_current_user, unauthorized
 from app.core.config import Settings, get_settings
 
-from app.shared.schemas.common import CountryRegion, StubResponse
+from app.shared.schemas.common import CountryRegion, SharedModel, StubResponse
 
 logger = logging.getLogger("safestep.jobs")
 
@@ -77,31 +78,39 @@ def get_db_client(backend: Literal["supabase", "postgres"] = "supabase") -> Data
 
 
 class JobPayload(CountryRegion):
-    """Reference-only payload; never pass raw reports or identity into jobs."""
+    """Reference-only payload; never pass report content or identity into jobs."""
 
-    record_id: str
+    report_id: UUID
 
 
-class JobReceipt(StubResponse):
-    """Acknowledgement explicitly distinguishes a placeholder from durable queuing."""
+class JobReceipt(SharedModel):
+    """Acknowledgement distinguishes best-effort execution from durable queuing."""
 
     name: Literal["report_analysis"]
-    status: Literal["stub_scheduled"] = "stub_scheduled"
+    status: Literal["best_effort_scheduled"] = "best_effort_scheduled"
 
 
-def _run_stub_job(name: str, payload_json: str) -> None:
-    """Background placeholder; no agents, persistence, or external work yet."""
-    JobPayload.model_validate_json(payload_json)
-    logger.info("STUB: background job completed", extra={"job_name": name})
+async def _run_report_analysis_job(name: str, payload_json: str) -> None:
+    """Run the report worker after the HTTP response, with a reference-only payload."""
+    payload = JobPayload.model_validate_json(payload_json)
+    if name != "report_analysis":
+        raise ValueError("Unsupported background job")
+    try:
+        from app.agents.incident_analysis.job import run_incident_analysis_job
+
+        await run_incident_analysis_job(payload.report_id, payload.country, payload.region)
+    except Exception:
+        # Background failures must not expose diagnostics or affect the response.
+        logger.warning("report_analysis_job_dispatch_failed report_id=%s", str(payload.report_id))
 
 
 def enqueue_job(
     name: Literal["report_analysis"], payload: JobPayload, background_tasks: BackgroundTasks
 ) -> JobReceipt:
-    """Schedule after the response; replace this function with a durable queue later.
+    """Schedule after the response; this is best-effort, not a durable queue.
 
     FastAPI BackgroundTasks is best effort and is lost on process termination.
-    No job payload or result is retained in application memory between requests.
+    The scheduled payload contains only the report reference and jurisdiction.
     """
-    background_tasks.add_task(_run_stub_job, name, payload.model_dump_json())
+    background_tasks.add_task(_run_report_analysis_job, name, payload.model_dump_json())
     return JobReceipt(name=name)

@@ -1,4 +1,4 @@
-"""Backend-only reporting persistence, matching migrations 004/005.
+"""Backend-only reporting persistence, matching migrations 004/005/006.
 
 No routes, providers or background work. Call synchronous methods off the event
 loop. Supplied PreparedText must have passed the complete privacy pipeline;
@@ -7,6 +7,7 @@ Never join private ownership to officer queries, agents, cases or analytics.
 """
 
 from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
 import hashlib
 import hmac
 import json
@@ -35,6 +36,7 @@ FIXED_DATABASE_ERRORS = frozenset({
     "preparation_used", "preparation_expired", "preparation_stale", "report_not_found",
     "report_withdrawn", "identity_user_required", "idempotency_conflict",
     "question_set_not_found", "question_set_closed", "question_set_mismatch",
+    "analysis_superseded",
 })
 
 
@@ -512,3 +514,148 @@ def purge_expired_report_data(*, batch: int = 1000, client=None):
         return result
     except Exception:
         raise ReportRepositoryError("repository_unavailable") from None
+
+
+class AnalysisStartResult(ReportingModel):
+    state: Literal["pending", "completed", "failed"]
+    generation_token: Id
+
+
+class ReportAnalysisInput(ReportingModel):
+    english_text: str = Field(min_length=1, max_length=2000)
+    redacted_source_text: str = Field(min_length=1, max_length=2000)
+    subject: Literal["me", "someone_else"]
+    time_period: Literal["morning", "afternoon", "evening", "night", "late_night", "unknown"]
+
+
+class StaleAnalysisReference(ReportingModel):
+    report_id: Id
+    country: str
+    region: str = Field(min_length=1, max_length=64)
+
+
+class ReportAnalysisRepository:
+    """Service-role access for analysis RPCs and the report's non-identity fields."""
+
+    def __init__(self, *, client=None):
+        self._client = client
+
+    def _db(self):
+        if self._client is None:
+            try:
+                self._client = get_admin_client()
+            except Exception:
+                raise ReportRepositoryError("repository_unavailable") from None
+        return self._client
+
+    def _rpc(self, name: str, args: dict):
+        try:
+            result = self._db().rpc(name, args).execute().data
+            if not isinstance(result, dict):
+                raise ValueError
+            return result
+        except APIError as exc:
+            code = exc.message if exc.code == "P0001" and exc.message in FIXED_DATABASE_ERRORS else "repository_unavailable"
+            raise ReportRepositoryError(code) from None
+        except ReportRepositoryError:
+            raise
+        except Exception:
+            raise ReportRepositoryError("repository_unavailable") from None
+
+    @staticmethod
+    def _scope(report_id: UUID, country: str, region: str) -> dict:
+        try:
+            if not isinstance(report_id, UUID):
+                report_id = UUID(str(report_id))
+            scope = ReportScope.model_validate({"country": country, "region": region})
+        except (TypeError, ValueError, ValidationError):
+            raise ReportRepositoryError("repository_invalid_input") from None
+        return {"p_report_id": str(report_id), "p_country": scope.country, "p_region": scope.region}
+
+    def start_report_analysis(self, report_id: UUID, country: str, region: str) -> AnalysisStartResult:
+        result = self._rpc("start_report_analysis", self._scope(report_id, country, region))
+        try:
+            return AnalysisStartResult.model_validate(result)
+        except ValidationError:
+            raise ReportRepositoryError("repository_unavailable") from None
+
+    def get_report_analysis_input(self, report_id: UUID, country: str, region: str) -> ReportAnalysisInput:
+        scope = self._scope(report_id, country, region)
+        try:
+            rows = self._db().table("reports").select(
+                "status,english_text,redacted_source_text,subject,time_period"
+            ).eq("id", scope["p_report_id"]).eq("country", country).eq("region", region).limit(1).execute().data
+            if not rows:
+                raise ReportRepositoryError("report_not_found")
+            row = rows[0]
+            if row.get("status") != "received":
+                raise ReportRepositoryError("report_withdrawn")
+            return ReportAnalysisInput.model_validate({
+                "english_text": row["english_text"],
+                "redacted_source_text": row["redacted_source_text"],
+                "subject": row["subject"],
+                "time_period": row["time_period"],
+            })
+        except ReportRepositoryError:
+            raise
+        except Exception:
+            raise ReportRepositoryError("repository_unavailable") from None
+
+    def complete_report_analysis(
+        self,
+        report_id: UUID,
+        country: str,
+        region: str,
+        generation_token: UUID,
+        analysis,
+        *,
+        escalate: bool,
+        priority: str | None,
+        reason: str | None,
+        prompt_version: str,
+        model_id: str,
+    ):
+        args = {
+            **self._scope(report_id, country, region),
+            "p_generation_token": str(generation_token),
+            "p_incident_type": analysis.incident_type,
+            "p_severity": analysis.severity,
+            "p_confidence": float(analysis.confidence),
+            "p_red_flags": list(analysis.red_flags),
+            "p_missing_details": list(analysis.missing_details),
+            "p_summary_en": analysis.summary_en,
+            "p_prompt_version": prompt_version,
+            "p_model_id": model_id,
+            "p_escalate": escalate,
+            "p_priority": priority,
+            "p_reason": reason,
+        }
+        return self._rpc("complete_report_analysis", args)
+
+    def fail_report_analysis(
+        self, report_id: UUID, country: str, region: str, generation_token: UUID,
+    ):
+        return self._rpc("fail_report_analysis", {
+            **self._scope(report_id, country, region),
+            "p_generation_token": str(generation_token),
+        })
+
+    def find_stale_pending_analyses(
+        self, *, stale_after_seconds: int = 300, limit: int = 100,
+    ) -> list[StaleAnalysisReference]:
+        if type(stale_after_seconds) is not int or stale_after_seconds < 300 or type(limit) is not int or not 1 <= limit <= 1000:
+            raise ReportRepositoryError("repository_invalid_input")
+        cutoff = (datetime.now(timezone.utc) - timedelta(seconds=stale_after_seconds)).isoformat()
+        try:
+            rows = self._db().table("report_analyses").select(
+                "report_id,country,region"
+            ).eq("state", "pending").lte("created_at", cutoff).order(
+                "created_at"
+            ).limit(limit).execute().data
+            if not isinstance(rows, list):
+                raise ValueError
+            return [StaleAnalysisReference.model_validate(row) for row in rows]
+        except ReportRepositoryError:
+            raise
+        except Exception:
+            raise ReportRepositoryError("repository_unavailable") from None
