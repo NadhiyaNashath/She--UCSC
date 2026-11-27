@@ -51,6 +51,30 @@ async def get_user_rest_client(
         yield client
 
 
+async def get_public_rest_client(
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> AsyncIterator[httpx.AsyncClient]:
+    """Public capability reads use only the publishable key, never the admin key."""
+    # Reuse the same validated origin rules as the authenticated client.
+    origin = (settings.supabase_url or "").rstrip("/")
+    key = settings.supabase_publishable_key
+    try:
+        parsed = urlsplit(origin)
+        _ = parsed.port
+        valid = (parsed.scheme == "https" and parsed.hostname
+                 and not any((parsed.username, parsed.password, parsed.path,
+                              parsed.query, parsed.fragment)))
+    except ValueError:
+        valid = False
+    if not valid or key is None or not key.get_secret_value().strip():
+        raise HTTPException(503, "Location sharing is temporarily unavailable.")
+    async with httpx.AsyncClient(
+        base_url=f"{origin}/rest/v1/", headers={"apikey": key.get_secret_value()},
+        timeout=10.0, trust_env=False, follow_redirects=False,
+    ) as client:
+        yield client
+
+
 def get_admin_client():
     """Backend-only privileged client. Never reuse a user's session here."""
     from supabase import create_client

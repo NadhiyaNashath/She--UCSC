@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <title>SafeStep shared location</title>
+  <style nonce="__NONCE__">
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #fefcf7; color: #17243b; font: 16px/1.5 system-ui, sans-serif; }
+    main { max-width: 720px; margin: 32px auto; padding: 24px; }
+    h1 { font-size: 28px; line-height: 1.2; }
+    .card { background: white; border: 1px solid #d9dde5; border-radius: 16px; padding: 24px; }
+    #status { font-weight: 600; }
+    dt { font-weight: 600; margin-top: 16px; }
+    dd { margin: 4px 0 0; overflow-wrap: anywhere; }
+    iframe { border: 0; width: 100%; height: 320px; border-radius: 12px; margin-top: 16px; }
+    a { display: inline-block; padding: 12px 0; color: #174b8a; font-weight: 600; }
+    .note { color: #586273; font-size: 14px; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+<main>
+  <p><strong>SafeStep</strong></p>
+  <div class="card">
+    <h1>Shared emergency location</h1>
+    <p id="status" role="status" aria-live="polite">Loading shared location…</p>
+    <div id="details" hidden>
+      <dl>
+        <dt>Last received position</dt><dd id="position"></dd>
+        <dt>Reported GPS accuracy</dt><dd id="accuracy"></dd>
+        <dt>Last updated</dt><dd id="updated"></dd>
+        <dt>Sharing expires</dt><dd id="expires"></dd>
+      </dl>
+      <iframe id="map" title="Last received location on OpenStreetMap" loading="lazy"
+              referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin"></iframe>
+      <a id="map-link" target="_blank" rel="noopener noreferrer">Open location in map</a>
+    </div>
+    <p class="note">Updates can pause while the sender uses Messages, locks their phone, or closes the app.
+      This is the last position received, not a guarantee of their current location.</p>
+    <p class="note">Anyone with this link can view it until sharing stops or the link expires. No sign-in is required.</p>
+  </div>
+</main>
+<script nonce="__NONCE__">
+(() => {
+  'use strict';
+  const token = window.location.pathname.split('/').filter(Boolean).pop();
+  const status = document.getElementById('status');
+  const details = document.getElementById('details');
+  const map = document.getElementById('map');
+  const mapLink = document.getElementById('map-link');
+  let last = null;
+  let ended = false;
+  let timer;
+  let controller;
+  let mapPosition = '';
+
+  function end() {
+    ended = true;
+    last = null;
+    clearTimeout(timer);
+    details.hidden = true;
+    map.removeAttribute('src');
+    mapLink.removeAttribute('href');
+    for (const id of ['position', 'accuracy', 'updated', 'expires']) document.getElementById(id).textContent = '';
+    status.textContent = 'Location sharing has ended or this link is unavailable.';
+  }
+
+  function show(view) {
+    const latitude = view.position?.latitude;
+    const longitude = view.position?.longitude;
+    const updated = Date.parse(view.updated_at);
+    const expires = Date.parse(view.expires_at);
+    if (view.share_id !== token || !Number.isFinite(latitude) || latitude < -90 || latitude > 90
+        || !Number.isFinite(longitude) || longitude < -180 || longitude > 180
+        || !Number.isFinite(view.accuracy_m) || view.accuracy_m < 0 || view.accuracy_m > 100000
+        || !Number.isFinite(updated) || !Number.isFinite(expires) || expires <= updated) throw new Error('Invalid response');
+    if (expires <= Date.now()) { end(); return; }
+    last = view;
+    document.getElementById('position').textContent = `${latitude.toFixed(6)}, ${longitude.toFixed(6)}`;
+    document.getElementById('accuracy').textContent = `Approximately ${Math.round(view.accuracy_m)} metres`;
+    document.getElementById('updated').textContent = new Date(updated).toLocaleString();
+    document.getElementById('expires').textContent = new Date(expires).toLocaleString();
+    status.textContent = Date.now() - updated > 30000
+      ? 'Updates paused — showing the last received position.' : 'Location updated recently.';
+    details.hidden = false;
+    const current = `${latitude},${longitude}`;
+    if (current !== mapPosition) {
+      mapPosition = current;
+      const latitudeSpan = Math.max(0.003, view.accuracy_m / 111000);
+      const longitudeSpan = Math.min(180, latitudeSpan / Math.max(0.01, Math.cos(latitude * Math.PI / 180)));
+      const bbox = [Math.max(-180, longitude - longitudeSpan), Math.max(-90, latitude - latitudeSpan),
+        Math.min(180, longitude + longitudeSpan), Math.min(90, latitude + latitudeSpan)].join(',');
+      map.src = `https://www.openstreetmap.org/export/embed.html?${new URLSearchParams({ bbox, layer: 'mapnik', marker: current })}`;
+      mapLink.href = `https://www.openstreetmap.org/?mlat=${latitude}&mlon=${longitude}#map=16/${latitude}/${longitude}`;
+    }
+  }
+
+  async function poll() {
+    if (ended) return;
+    if (last && Date.parse(last.expires_at) <= Date.now()) { end(); return; }
+    try {
+      controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 10000);
+      let response;
+      try {
+        const endpoint = new URL(`../../emergency-location-shares/${encodeURIComponent(token)}`, window.location.href);
+        response = await fetch(endpoint, { cache: 'no-store', credentials: 'omit', redirect: 'error', signal: controller.signal });
+      } finally { clearTimeout(timeout); }
+      if (response.status === 404) { end(); return; }
+      if (!response.ok) throw new Error('Unavailable');
+      show(await response.json());
+    } catch {
+      if (!ended) status.textContent = last
+        ? 'Connection interrupted — showing the last received position.'
+        : 'Unable to load this location. Retrying…';
+    } finally {
+      if (!ended) timer = setTimeout(poll, 5000);
+    }
+  }
+  if (!/^[A-Za-z0-9_-]{43}$/.test(token || '')) { end(); return; }
+  window.addEventListener('pagehide', () => { ended = true; clearTimeout(timer); controller?.abort(); });
+  poll();
+})();
+</script>
+</body>
+</html>
