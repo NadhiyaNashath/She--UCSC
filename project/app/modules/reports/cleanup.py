@@ -4,9 +4,12 @@ import asyncio
 import logging
 from collections.abc import Awaitable, Callable
 
+from app.agents.incident_analysis.job import run_incident_analysis_job
 from app.modules.reports.repository import purge_expired_report_data
+from app.modules.reports.repository import ReportAnalysisRepository
 
 PURGE_INTERVAL_SECONDS = 15 * 60
+ANALYSIS_SWEEP_INTERVAL_SECONDS = 15 * 60
 
 
 async def run_report_purge(purge: Callable[[], object] = purge_expired_report_data, *, logger=None) -> None:
@@ -16,6 +19,43 @@ async def run_report_purge(purge: Callable[[], object] = purge_expired_report_da
     except Exception:
         # Fixed event only: no exception text, content, identifiers or diagnostics.
         (logger if logger is not None else logging.getLogger("safestep")).warning("report_expiry_purge_failed")
+
+
+async def run_stale_analysis_sweep(
+    *,
+    repository: ReportAnalysisRepository | None = None,
+    job_runner: Callable[[object, str, str], Awaitable[object]] = run_incident_analysis_job,
+    logger=None,
+) -> None:
+    """Re-run only pending analyses that have exceeded their five-minute lease window."""
+    log = logger if logger is not None else logging.getLogger("safestep")
+    repo = repository if repository is not None else ReportAnalysisRepository()
+    try:
+        stale = await asyncio.to_thread(repo.find_stale_pending_analyses)
+    except Exception:
+        log.warning("report_analysis_sweep_failed")
+        return
+    for item in stale:
+        try:
+            await job_runner(item.report_id, item.country, item.region)
+        except Exception:
+            log.warning("report_analysis_sweep_job_failed")
+
+
+async def report_analysis_sweep_loop(
+    stop: asyncio.Event,
+    *,
+    interval_seconds: int = ANALYSIS_SWEEP_INTERVAL_SECONDS,
+    sleep: Callable[[float], Awaitable[object]] = asyncio.sleep,
+    repository: ReportAnalysisRepository | None = None,
+    job_runner: Callable[[object, str, str], Awaitable[object]] = run_incident_analysis_job,
+) -> None:
+    """Sweep on startup and every fifteen minutes until lifespan shutdown."""
+    await run_stale_analysis_sweep(repository=repository, job_runner=job_runner)
+    while not stop.is_set():
+        await sleep(interval_seconds)
+        if not stop.is_set():
+            await run_stale_analysis_sweep(repository=repository, job_runner=job_runner)
 
 
 async def report_purge_loop(stop: asyncio.Event, *, interval_seconds: int = PURGE_INTERVAL_SECONDS,

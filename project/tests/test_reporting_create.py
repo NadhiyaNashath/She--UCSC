@@ -44,15 +44,40 @@ class FakeRepository:
 
 def test_create_and_replay_are_owner_authenticated(monkeypatch):
     repository = FakeRepository()
+    enqueued = []
     monkeypatch.setattr(router_module, "build_report_repository", lambda user: repository)
+    monkeypatch.setattr(router_module, "enqueue_job", lambda *args: enqueued.append(args))
     with TestClient(create_app()) as client:
         response = client.post("/reports", json=body(), headers={"X-Dev-Role": "traveller", "Idempotency-Key": KEY})
         assert response.status_code == 201 and response.headers["location"] == f"/reports/{REPORT}"
         assert repository.calls[0][1] == UUID(KEY)
+        assert len(enqueued) == 1
+        assert enqueued[0][0] == "report_analysis"
+        assert str(enqueued[0][1].report_id) == REPORT
+        assert enqueued[0][1].country == "lk" and enqueued[0][1].region == "western"
         repository.created = False
         replay = client.post("/reports", json=body(), headers={"X-Dev-Role": "traveller", "Idempotency-Key": KEY})
         assert replay.status_code == 200
+        assert len(enqueued) == 1
         assert client.post("/reports", json=body(), headers={"Idempotency-Key": KEY}).status_code == 401
+
+
+def test_enqueue_failure_does_not_change_success_or_log_diagnostics(monkeypatch):
+    repository = FakeRepository()
+    messages = []
+
+    class Logger:
+        def warning(self, message, *args):
+            messages.append(message % args)
+
+    monkeypatch.setattr(router_module, "build_report_repository", lambda user: repository)
+    monkeypatch.setattr(router_module, "_ANALYSIS_LOG", Logger())
+    monkeypatch.setattr(router_module, "enqueue_job", lambda *args: (_ for _ in ()).throw(RuntimeError("fictional private diagnostic")))
+    with TestClient(create_app()) as client:
+        response = client.post("/reports", json=body(), headers={"X-Dev-Role": "traveller", "Idempotency-Key": KEY})
+    assert response.status_code == 201
+    assert "report_analysis_enqueue_failed" in " ".join(messages)
+    assert "fictional private diagnostic" not in " ".join(messages)
 
 
 def test_create_failures_never_echo_body_values_or_logs(monkeypatch, caplog):

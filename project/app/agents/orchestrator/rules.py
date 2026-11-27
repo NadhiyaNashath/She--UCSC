@@ -4,6 +4,7 @@ import re
 from types import MappingProxyType
 from typing import Literal, Mapping
 
+from app.agents.incident_analysis.schemas import IncidentAnalysisOutput
 from app.shared.schemas.common import Decision
 
 Severity = Literal["unknown", "low", "medium", "high"]
@@ -15,6 +16,30 @@ DECISION_TABLE: Mapping[str, Decision] = MappingProxyType({
     "validated_evidence": "accept",
     "default": "hold",
 })
+SERIOUS_RED_FLAGS = frozenset({
+    "sexual_violence",
+    "weapon",
+    "injury",
+    "threat_to_life",
+    "minor_involved",
+    "in_danger_now",
+})
+
+
+def escalation_decision(
+    analysis: IncidentAnalysisOutput,
+) -> tuple[bool, Literal["high", "standard"] | None, str | None, Severity]:
+    """Apply deterministic case escalation; model assessments cannot lower severity."""
+    final_severity = analysis.severity
+    if SERIOUS_RED_FLAGS.intersection(analysis.red_flags):
+        return True, "high", "red_flag", "high"
+    if final_severity == "high":
+        return True, "high", "high_severity", final_severity
+    if final_severity == "unknown":
+        return True, "standard", "unknown_severity", final_severity
+    if analysis.confidence < 0.5:
+        return True, "standard", "low_confidence", final_severity
+    return False, None, None, final_severity
 
 
 def decide_report(
