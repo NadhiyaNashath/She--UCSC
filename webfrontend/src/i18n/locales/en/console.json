@@ -117,10 +117,13 @@
     "cell": "Grid cell {{cell}}",
     "cellInDistrict": "{{district}} · grid cell {{cell}}"
   },
+  "countries": { "lk": "Sri Lanka" },
   "map": {
     "title": "Hotspot map",
     "canvasLabel": "Map of reported-activity grid cells in {{country}}",
     "loadingMap": "Loading the map…",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
     "legendTitle": "Reported activity",
     "bands": {
       "fewer": "3–5 reports",
@@ -164,7 +167,6 @@
   },
   "log": {
     "title": "Action log",
-    "intro": "Who did what, when and why. This console offers no way to edit or delete an entry.",
     "tableLabel": "Recorded authority actions",
     "columns": { "when": "When", "who": "Who", "case": "Case", "action": "Action", "why": "Why" },
     "byAt": "{{officer}} · {{time}}",

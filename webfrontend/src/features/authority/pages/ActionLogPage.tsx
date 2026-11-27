@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 
 import { DecisionLabel } from '../components/ActionEntry'
-import { Note, ResourceState, StubNotice } from '../components/Notices'
+import { ResourceState, StubNotice } from '../components/Notices'
 import { useConsole } from '../consoleContext'
 import { useFormat } from '../format'
 import { useResource } from '../hooks/useResource'
@@ -23,7 +23,6 @@ export function ActionLogPage() {
   return (
     <div className="flex flex-col gap-4">
       <h2 className="text-2xl">{t('log.title')}</h2>
-      <Note>{t('log.intro')}</Note>
       <StubNotice show={source.mode === 'api' && actions.data?.stub === true} />
       <ResourceState resource={actions} />
 
@@ -43,18 +42,19 @@ export function ActionLogPage() {
             </thead>
             <tbody role="rowgroup" className="block md:table-row-group">
               {entries.map((entry) => {
+                const text = format.actionText(entry)
                 const cells: Record<(typeof columns)[number], ReactNode> = {
                   when: format.timestamp(entry.recordedAt),
-                  who: entry.officer ?? <span className="text-ink-muted">{t('notProvided')}</span>,
+                  who: text.officer ?? <span className="text-ink-muted">{t('notProvided')}</span>,
                   case: <Link to={`/console/cases/${encodeURIComponent(entry.caseId)}`} className="font-semibold whitespace-nowrap text-navy underline">{entry.caseId}</Link>,
                   action: <DecisionLabel decision={entry.decision} />,
-                  why: <span className="whitespace-pre-wrap">{entry.reason}</span>,
+                  why: <span className="whitespace-pre-wrap">{text.reason}</span>,
                 }
                 return (
                   <tr key={entry.id} role="row" className="block border-t border-line py-2 align-top first:border-t-0 md:table-row md:py-0 md:first:border-t">
                     {columns.map((column) => (
                       <td key={column} role="cell" className="flex gap-3 px-4 py-1 break-words md:table-cell md:max-w-md md:py-3">
-                        <span className="w-16 shrink-0 text-sm text-ink-muted md:hidden" aria-hidden>{t(`log.columns.${column}`)}</span>
+                        <span className="w-24 shrink-0 text-sm text-ink-muted md:hidden" aria-hidden>{t(`log.columns.${column}`)}</span>
                         <span className="min-w-0">{cells[column]}</span>
                       </td>
                     ))}

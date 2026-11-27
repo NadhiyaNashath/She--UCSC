@@ -7,8 +7,10 @@ import enConsole from './locales/en/console.json'
 import enWeb from './locales/en/web.json'
 import siAccount from './locales/si/account.json'
 import siCommon from './locales/si/common.json'
+import siConsole from './locales/si/console.json'
 import taAccount from './locales/ta/account.json'
 import taCommon from './locales/ta/common.json'
+import taConsole from './locales/ta/console.json'
 import siWeb from './locales/si/web.json'
 import taWeb from './locales/ta/web.json'
 
@@ -48,10 +50,9 @@ const i18n = createInstance()
 
 void i18n.use(initReactI18next).init({
   resources: {
-    // The console strings are English only for now; Sinhala and Tamil fall back to English until reviewed.
     en: { account: enAccount, common: enCommon, console: enConsole, web: enWeb },
-    si: { account: siAccount, common: siCommon, web: siWeb },
-    ta: { account: taAccount, common: taCommon, web: taWeb },
+    si: { account: siAccount, common: siCommon, console: siConsole, web: siWeb },
+    ta: { account: taAccount, common: taCommon, console: taConsole, web: taWeb },
   },
   lng: initialLanguage(),
   supportedLngs: [...supportedLanguages],

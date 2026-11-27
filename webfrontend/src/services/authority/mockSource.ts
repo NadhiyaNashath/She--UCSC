@@ -1,6 +1,7 @@
 import { ApiRequestError } from '../api/client'
+import { actionTranslations, caseTranslations } from './fixtureTranslations'
 import { sampleActions, sampleCases, sampleCellDetails, sampleCells, sampleDistrictTotals } from './fixtures'
-import { type AuthoritySource, type CaseStatus, MIN_HOTSPOT_REPORTS, type OfficerDecision, isClosed } from './types'
+import { type AuthorityAction, type AuthoritySource, type CaseStatus, MIN_HOTSPOT_REPORTS, type OfficerDecision, isClosed } from './types'
 
 const statusAfter: Record<OfficerDecision, CaseStatus> = {
   confirm: 'confirmed',
@@ -10,8 +11,9 @@ const statusAfter: Record<OfficerDecision, CaseStatus> = {
 
 // In-memory only. One instance lives as long as the open console, so nothing survives logout or a reload.
 export function createMockSource(officerName: string, now: () => Date = () => new Date()): AuthoritySource {
-  const cases = structuredClone(sampleCases)
-  const actions = structuredClone(sampleActions)
+  const cases = structuredClone(sampleCases).map((item) => ({ ...item, translations: caseTranslations[item.id] }))
+  const actions: AuthorityAction[] = structuredClone(sampleActions)
+    .map((item) => ({ ...item, translations: actionTranslations[item.id] }))
   let sequence = actions.length
 
   const find = (id: string) => {

@@ -94,7 +94,7 @@ export function HotspotMapPage() {
     : { points: districtId && group ? centresOf(group.cells) : [], maxZoom: baseMap.districtZoom }
 
   const trail = [
-    { key: 'country', label: country.data?.name ?? t('map.wholeCountry'), go: () => { open({}) } },
+    { key: 'country', label: format.countryName() ?? t('map.wholeCountry'), go: () => { open({}) } },
     ...(districtId ? [{ key: 'district', label: format.district(districtId), go: () => { open({ district: districtId }) } }] : []),
     // Always the last step, so it is shown as text and never needs to be opened.
     ...(cell ? [{ key: 'cell', label: cellName(cell), go: undefined }] : []),
@@ -147,7 +147,9 @@ export function HotspotMapPage() {
                       const match = cells.find((item) => item.cellId === marker.id)
                       if (match) openCell(match)
                     }}
-                    label={t('map.canvasLabel', { country: country.data.name })}
+                    label={t('map.canvasLabel', { country: format.countryName() })}
+                    zoomInLabel={t('map.zoomIn')}
+                    zoomOutLabel={t('map.zoomOut')}
                   />
                 </Suspense>
               ) : null}

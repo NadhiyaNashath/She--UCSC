@@ -120,11 +120,11 @@ export function CaseDetail({ caseId, onRecorded }: { caseId: string; onRecorded:
               <Sparkles className="size-4" aria-hidden />
               {t('case.estimate')}
             </p>
-            <p className="m-0">{item.summary}</p>
+            <p className="m-0">{format.caseText(item).summary}</p>
           </Section>
 
           <Section title={t('case.evidenceTitle')}>
-            <p className={`m-0 ${item.evidenceNote ? '' : 'text-ink-muted'}`}>{item.evidenceNote ?? t('notProvided')}</p>
+            <p className={`m-0 ${item.evidenceNote ? '' : 'text-ink-muted'}`}>{format.caseText(item).evidenceNote ?? t('notProvided')}</p>
           </Section>
 
           <Section title={t('case.detailsTitle')}>

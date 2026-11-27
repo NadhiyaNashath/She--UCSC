@@ -47,10 +47,12 @@ export interface HotspotMapCanvasProps {
   focus: MapFocus
   onSelect: (marker: Pick<MapMarker, 'kind' | 'id'>) => void
   label: string
+  zoomInLabel: string
+  zoomOutLabel: string
 }
 
 // The one map component: the rest of the console does not depend on Leaflet.
-export default function HotspotMapCanvas({ region, markers, focus, onSelect, label }: HotspotMapCanvasProps) {
+export default function HotspotMapCanvas({ region, markers, focus, onSelect, label, zoomInLabel, zoomOutLabel }: HotspotMapCanvasProps) {
   const container = useRef<HTMLDivElement>(null)
   const map = useRef<L.Map | null>(null)
   const layer = useRef<L.LayerGroup | null>(null)
@@ -59,12 +61,21 @@ export default function HotspotMapCanvas({ region, markers, focus, onSelect, lab
 
   useEffect(() => {
     if (!container.current) return
-    const instance = L.map(container.current, { scrollWheelZoom: false }).fitBounds(countryBounds(region))
+    const instance = L.map(container.current, { scrollWheelZoom: false, zoomControl: false }).fitBounds(countryBounds(region))
+    // Drops Leaflet's optional self-credit (its tooltip is English only). The map data credit stays.
+    instance.attributionControl?.setPrefix(false)
     L.tileLayer(baseMap.tileUrl, { attribution: baseMap.attribution, maxZoom: baseMap.maxZoom }).addTo(instance)
     layer.current = L.layerGroup().addTo(instance)
     map.current = instance
     return () => { instance.remove(); map.current = null; layer.current = null }
   }, [region])
+
+  // Added separately so its tooltips follow a change of language without rebuilding the map.
+  useEffect(() => {
+    if (!map.current) return
+    const control = L.control.zoom({ zoomInTitle: zoomInLabel, zoomOutTitle: zoomOutLabel }).addTo(map.current)
+    return () => { control.remove() }
+  }, [region, zoomInLabel, zoomOutLabel])
 
   useEffect(() => {
     const group = layer.current

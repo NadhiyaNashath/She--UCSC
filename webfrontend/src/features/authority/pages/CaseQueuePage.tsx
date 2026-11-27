@@ -32,7 +32,7 @@ function QueueItem({ item, selected }: { item: AuthorityCase; selected: boolean 
           <StatusBadge status={item.status} />
           <SeverityBadge severity={item.severity} />
         </span>
-        <span>{item.incidentType ? t(`incidentTypes.${item.incidentType}`) : item.summary}</span>
+        <span>{item.incidentType ? t(`incidentTypes.${item.incidentType}`) : format.caseText(item).summary}</span>
         {item.escalationReasons?.length ? (
           <span className="text-sm text-ink-muted">
             {t('queue.escalated', { reasons: item.escalationReasons.map((reason) => t(`escalation.${reason}.short`)).join(', ') })}

@@ -34,6 +34,12 @@ export interface CaseScope {
   region: string
 }
 
+// Generated text in other interface languages. The plain fields are English and are the fallback. The current
+// backend sends none of these.
+export type Translations<Text> = Partial<Record<'si' | 'ta', Text>>
+export interface CaseText { summary: string; evidenceNote?: string }
+export interface ActionText { reason: string; officer?: string }
+
 export interface AuthorityCase extends CaseScope {
   id: string
   status: CaseStatus
@@ -48,6 +54,7 @@ export interface AuthorityCase extends CaseScope {
   receivedAt?: string
   language?: ReportLanguage
   identity?: ReporterIdentity
+  translations?: Translations<CaseText>
 }
 
 export interface AuthorityAction extends CaseScope {
@@ -57,6 +64,8 @@ export interface AuthorityAction extends CaseScope {
   decision?: OfficerDecision
   officer?: string
   recordedAt?: string
+  // Only for generated or sample text. What an officer types is shown exactly as typed.
+  translations?: Translations<ActionText>
 }
 
 export interface HotspotCell extends CaseScope {

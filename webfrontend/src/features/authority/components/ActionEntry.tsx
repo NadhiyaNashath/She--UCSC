@@ -20,13 +20,14 @@ export function DecisionLabel({ decision }: { decision: AuthorityAction['decisio
 export function ActionEntry({ entry }: { entry: AuthorityAction }) {
   const { t } = useTranslation('console')
   const format = useFormat()
+  const text = format.actionText(entry)
   return (
     <li className="flex flex-col gap-1 rounded-md border border-line p-4">
       <DecisionLabel decision={entry.decision} />
       <span className="text-sm text-ink-muted">
-        {t('log.byAt', { officer: entry.officer ?? t('notProvided'), time: format.timestamp(entry.recordedAt) })}
+        {t('log.byAt', { officer: text.officer ?? t('notProvided'), time: format.timestamp(entry.recordedAt) })}
       </span>
-      <span className="whitespace-pre-wrap break-words">{entry.reason}</span>
+      <span className="whitespace-pre-wrap break-words">{text.reason}</span>
     </li>
   )
 }

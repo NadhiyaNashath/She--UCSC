@@ -31,14 +31,14 @@ export function LoginPage() {
   if (status === 'ready' && officer && !pending) return <Navigate to={returnTarget(location.state)} replace />
 
   // A restored session that was rejected (for example a traveller account) is explained once on this page.
-  const shownError = formError ?? (authError ? t(authErrorKey(authError)) : undefined)
+  const errorKey = formError ?? (authError ? authErrorKey(authError) : undefined)
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
     if (pending || submitting.current || configurationError) return
     const next: typeof errors = {}
-    if (!EMAIL.test(email.trim())) next.email = t('auth.errors.email')
-    if (!password) next.password = t('auth.errors.passwordRequired')
+    if (!EMAIL.test(email.trim())) next.email = 'auth.errors.email'
+    if (!password) next.password = 'auth.errors.passwordRequired'
     setErrors(next)
     setFormError(undefined)
     if (next.email || next.password) return
@@ -51,7 +51,7 @@ export function LoginPage() {
       void navigate(returnTarget(location.state), { replace: true })
     } catch (error) {
       setPassword('')
-      setFormError(t(authErrorKey(toAuthError(error))))
+      setFormError(authErrorKey(toAuthError(error)))
       setPending(false)
     } finally {
       submitting.current = false
@@ -73,7 +73,7 @@ export function LoginPage() {
             autoComplete="username"
             value={email}
             onChange={(event) => { setEmail(event.target.value) }}
-            error={errors.email}
+            error={errors.email ? t(errors.email) : undefined}
             disabled={pending}
           />
           <Field
@@ -82,10 +82,10 @@ export function LoginPage() {
             autoComplete="current-password"
             value={password}
             onChange={(event) => { setPassword(event.target.value) }}
-            error={errors.password}
+            error={errors.password ? t(errors.password) : undefined}
             disabled={pending}
           />
-          {shownError ? <p role="alert" className="m-0 rounded-lg bg-danger/10 px-4 py-3 font-medium text-danger">{shownError}</p> : null}
+          {errorKey ? <p role="alert" className="m-0 rounded-lg bg-danger/10 px-4 py-3 font-medium text-danger">{t(errorKey)}</p> : null}
           <Button type="submit" variant="accent" loading={pending} disabled={configurationError}>
             {t('auth.loginSubmit')}
           </Button>

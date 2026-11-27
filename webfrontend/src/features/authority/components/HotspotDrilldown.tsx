@@ -121,7 +121,7 @@ function EscalatedCases({ inArea, emptyText, backToMap }: {
                 <span className="font-semibold">
                   {item.incidentType ? t(`incidentTypes.${item.incidentType}`) : t('notProvided')} · {format.when(item)}
                 </span>
-                <span>{item.summary}</span>
+                <span>{format.caseText(item).summary}</span>
                 <span className="text-sm text-ink-muted">{t('case.estimate')}</span>
                 <Link
                   to={`/console/cases/${encodeURIComponent(item.id)}`}

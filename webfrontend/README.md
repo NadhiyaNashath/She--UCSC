@@ -98,6 +98,19 @@ falls back to sample data. Any other value stops the app at start-up.
 
 Both modes read the map region and district names from `GET /config/country/{code}`, so the backend must be running.
 
+### Languages
+
+The console is in English, Sinhala and Tamil. `src/test/translations.test.tsx` fails if a string is missing in one
+language, if placeholders differ, or if English appears on the console pages it renders in Sinhala or Tamil.
+
+- **Adding a string:** add the key to all three language files. Keep errors in state as keys, not translated text,
+  so they follow the language switcher.
+- **Adding a country:** add its name under `countries` in each `console.json` (otherwise the configured name shows).
+- **Dates:** Chrome has no Sinhala date data, so `dateFormats.ts` writes numeric dates when a browser lacks the
+  language.
+- **Not translated:** the SafeStep name, record and grid cell IDs, people’s names, text an officer typed, the
+  OpenStreetMap credit and the place names drawn on the map tiles.
+
 Code: screens in `src/features/authority/`, data in `src/services/authority/` (`index.ts` picks the source, `types.ts`
 holds the UI models, `apiSource.ts` mirrors the backend schemas). The UI models are **provisional**, not an agreed
 API contract. `apiSource.ts` drops every field it does not list, so unexpected report text, identity or coordinates
@@ -140,9 +153,10 @@ manual SQL above.
 
 - Landing-page copy is still the traveller wording ("Report an incident", "Who it is for"). It has no buttons;
   the header's "Log in" is the only entry point. The text needs an officer-oriented rewrite.
-- Console strings (`src/i18n/locales/en/console.json`) and the officer-specific login strings exist in English
-  only; Sinhala and Tamil fall back to English until translated and reviewed. District names already come from the
-  country record. Case summaries and evidence notes are not generated in the viewer's language yet.
+- **The Sinhala and Tamil console and officer login strings need review by native speakers.** They were
+  machine-written, as were the translations of the sample case text (`src/services/authority/fixtureTranslations.ts`).
+- The backend does not yet generate case summaries and evidence notes in the viewer's language, so in API mode its
+  text appears as sent.
 - ARCHITECTURE section 10 says officers pick a language in their profile; today the header switcher stores it in
   this browser only.
 - The meaning of "confirm" and "dismiss" for map evidence is not defined, so the UI makes no claim about it.
