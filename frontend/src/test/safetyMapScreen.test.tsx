@@ -87,12 +87,29 @@ describe('safety map screen', () => {
     const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
     await screen.findByText('About this information');
 
-    await fireEvent.press(screen.getByText('Use my location'));
+    // The option sits on the start field itself.
+    await fireEvent.press(screen.getByLabelText('Use my location'));
 
     expect(await screen.findByText(/Location permission was declined/)).toBeTruthy();
     // Searching must still work after a denial.
     await searchAndPick('planner-origin', 'Fort', 'Colombo Fort Railway Station');
     expect(await screen.findByDisplayValue('Colombo Fort Railway Station')).toBeTruthy();
+    queryClient.clear();
+  });
+});
+
+describe('current location as the start', () => {
+  beforeEach(async () => { await i18n.changeLanguage('en'); });
+
+  it('offers it on the start field only, and again while the field is focused', async () => {
+    const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
+    await screen.findByText('About this information');
+    expect(screen.getAllByLabelText('Use my location')).toHaveLength(1);
+    await fireEvent(screen.getByTestId('planner-destination'), 'focus');
+    expect(screen.queryByText('Use my location')).toBeNull();
+    await fireEvent(screen.getByTestId('planner-origin'), 'focus');
+    await fireEvent.press(await screen.findByText('Use my location'));
+    expect(await screen.findByText(/Location permission was declined/)).toBeTruthy();
     queryClient.clear();
   });
 });

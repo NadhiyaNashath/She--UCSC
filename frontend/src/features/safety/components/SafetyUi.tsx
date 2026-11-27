@@ -4,7 +4,6 @@ import { Icon, Text, TouchableRipple } from 'react-native-paper';
 
 import { tokens } from '../../../shared/theme/tokens';
 import { displayFont, palette } from '../constants/palette';
-import { Scribble } from './RoadArt';
 
 // Small building blocks for the safety map, so every section reads as one
 // design: a panel with an icon header, coloured pills, and stat rows.
@@ -56,17 +55,6 @@ PropsWithChildren<{
         {right}
       </View>
       {children}
-    </View>
-  );
-}
-
-// A serif section title with the coral underline, like "Plan a journey".
-export function SectionHeading({ title, subtitle }: { title: string; subtitle?: string }) {
-  return (
-    <View style={styles.heading}>
-      <Text variant="headlineSmall" style={styles.headingTitle} accessibilityRole="header">{title}</Text>
-      <Scribble />
-      {subtitle ? <Text variant="bodyMedium" style={styles.muted}>{subtitle}</Text> : null}
     </View>
   );
 }
@@ -133,8 +121,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10, paddingVertical: 4, borderRadius: tokens.radii.pill,
   },
   pillText: { fontWeight: '600' },
-  heading: { gap: 2 },
-  headingTitle: { color: palette.navy, fontFamily: displayFont, fontWeight: '600' },
   // A section sits straight on the screen: spacing and its heading separate it.
   panel: { gap: tokens.spacing.md },
   panelHeader: { flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.sm },

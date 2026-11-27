@@ -4,7 +4,6 @@
   "estimateTitle": "Safety information has limits",
   "estimateDescription": "AI classifications, hotspots, and route indicators will be estimates. No route can be guaranteed safe.",
   "map": {
-    "title": "Reported incident areas",
     "areaTitle": "About this area",
     "areaApproximate": "This area is approximate. It never shows the exact place an incident was reported.",
     "legendTitle": "What these areas mean",
@@ -33,7 +32,6 @@
     "areaCount_one": "{{count}} reported area",
     "areaCount_other": "{{count}} reported areas",
     "demoBadge": "Demo data",
-    "sectionTitle": "Reported areas map",
     "legend": {
       "area": "Reported area",
       "selectedRoute": "Your route",

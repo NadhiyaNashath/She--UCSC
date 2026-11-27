@@ -28,7 +28,7 @@ import { MapLegend } from '../components/MapLegend';
 import { RouteComparisonCard } from '../components/RouteComparisonCard';
 import { SafetyAreaList } from '../components/SafetyAreaList';
 import { SafetyMapCanvas } from '../components/SafetyMapCanvas';
-import { Disclosure, SectionHeading } from '../components/SafetyUi';
+import { Disclosure } from '../components/SafetyUi';
 import { TimePeriodSelector } from '../components/TimePeriodSelector';
 import { useHotspots } from '../hooks/useHotspots';
 import { useJourneyConfig } from '../hooks/useJourneyConfig';
@@ -166,10 +166,13 @@ export function SafetyMapScreen() {
         maxExtraMinutes={maxExtraMinutes}
         onSelectMaxExtraMinutes={setMaxExtraMinutes}
         isLocating={location.status === 'loading'}
+        locationProblem={location.status === 'denied' ? 'planner.locationDenied'
+          : location.status === 'unavailable' ? 'planner.locationUnavailable' : null}
         isComparing={comparison.isPending}
         progress={{
           plan: origin !== null && destination !== null,
-          compare: comparison.data !== undefined,
+          // A comparison left over from places since cleared does not count.
+          compare: origin !== null && destination !== null && comparison.data !== undefined,
           travel: journey.active,
           share: journey.share !== null,
         }}
@@ -181,18 +184,10 @@ export function SafetyMapScreen() {
       />
       </View>
 
-      {location.status === 'denied' ? (
-        <Text variant="bodyMedium" style={styles.muted}>{t('planner.locationDenied')}</Text>
-      ) : null}
-      {location.status === 'unavailable' ? (
-        <Text variant="bodyMedium" style={styles.muted}>{t('planner.locationUnavailable')}</Text>
-      ) : null}
-
       {/* While travelling, the live card comes first after the planner. */}
       {journey.active ? journeyPanel : null}
 
       <View style={styles.mapSection} testID="map-panel">
-        <SectionHeading title={t('map.sectionTitle')} subtitle={t('map.title')} />
         <TimePeriodSelector value={timePeriod} currentPeriod={currentPeriod} onChange={setTimePeriod} />
 
         {hotspotsQuery.isError ? (

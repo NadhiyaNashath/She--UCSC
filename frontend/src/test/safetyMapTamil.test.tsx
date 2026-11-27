@@ -29,7 +29,7 @@ describe('safety map in Tamil', () => {
     await screen.findByText('இந்தத் தகவல் பற்றி');
 
     expect(screen.getByText('பாதைகளை ஒப்பிடு')).toBeTruthy();
-    expect(screen.getByText('எனது இருப்பிடத்தைப் பயன்படுத்து')).toBeTruthy();
+    expect(screen.getByLabelText('எனது இருப்பிடத்தைப் பயன்படுத்து')).toBeTruthy();
     expect(screen.queryByText('Compare routes')).toBeNull();
     queryClient.clear();
   });

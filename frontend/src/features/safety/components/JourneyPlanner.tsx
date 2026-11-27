@@ -26,6 +26,8 @@ interface JourneyPlannerProps {
   origin: PlannerPoint | null;
   destination: PlannerPoint | null;
   isLocating: boolean;
+  // Why the current position could not be used, as a translation key.
+  locationProblem?: 'planner.locationDenied' | 'planner.locationUnavailable' | null;
   isComparing: boolean;
   // How far along the journey the traveller is, shown on the road art.
   progress: JourneyProgress;
@@ -48,6 +50,7 @@ export function JourneyPlanner({
   origin,
   destination,
   isLocating,
+  locationProblem = null,
   isComparing,
   progress,
   travelMode,
@@ -64,8 +67,6 @@ export function JourneyPlanner({
   const { t } = useTranslation('safety');
   // The extra-time allowance is a fine-tune; most trips never need it.
   const [showOptions, setShowOptions] = useState(maxExtraMinutes !== null);
-  const [searchingStart, setSearchingStart] = useState(false);
-  const [searchingEnd, setSearchingEnd] = useState(false);
 
   return (
     // The tab opens on the planner, straight on the screen: a serif headline
@@ -77,8 +78,8 @@ export function JourneyPlanner({
         <Text variant="bodyMedium" style={styles.subtitle}>{t('planner.subtitle')}</Text>
       </View>
       {/* From and To read as one trip, like the steps on the web landing page:
-          a mint stop joined by a navy line to a coral destination. */}
-      <View style={styles.points}>
+          a mint stop joined to the coral destination. */}
+      <View>
         <View style={styles.point}>
           <View style={styles.rail}>
             <View style={[styles.stop, styles.stopStart]}><View style={styles.stopCore} /></View>
@@ -92,26 +93,12 @@ export function JourneyPlanner({
               placeholder={t('planner.searchPlaceholder')}
               onSelect={(place) => onSelectPlace('origin', place)}
               onClear={() => onClearPoint('origin')}
-              onSuggestionsChange={setSearchingStart}
+              onUseCurrentLocation={onUseCurrentLocation}
+              locating={isLocating}
             />
           </View>
         </View>
         <View style={styles.point}>
-          {/* Floats where the two fields meet, so it takes no room of its own;
-              hidden while a suggestion list is open there. */}
-          {searchingStart || searchingEnd ? null : (
-            <IconButton
-              icon="swap-vertical"
-              mode="contained"
-              containerColor={palette.mint}
-              iconColor={palette.navy}
-              size={18}
-              accessibilityLabel={t('planner.swap')}
-              disabled={!origin && !destination}
-              onPress={onSwap}
-              style={styles.swap}
-            />
-          )}
           <View style={styles.rail}>
             <View style={[styles.stop, styles.stopEnd]}>
               <Icon source="map-marker" size={16} color={palette.navy} />
@@ -125,16 +112,26 @@ export function JourneyPlanner({
               placeholder={t('planner.searchPlaceholder')}
               onSelect={(place) => onSelectPlace('destination', place)}
               onClear={() => onClearPoint('destination')}
-              onSuggestionsChange={setSearchingEnd}
+              // As in map apps, the swap control lives inside the input box.
+              trailing={
+                <IconButton
+                  icon="swap-vertical"
+                  iconColor={palette.navy}
+                  size={20}
+                  accessibilityLabel={t('planner.swap')}
+                  disabled={!origin && !destination}
+                  onPress={onSwap}
+                  style={styles.swap}
+                />
+              }
             />
           </View>
         </View>
       </View>
 
-      <Button mode="text" icon="crosshairs-gps" textColor={palette.navy} loading={isLocating}
-        onPress={onUseCurrentLocation} style={styles.locate}>
-        {t('planner.useMyLocation')}
-      </Button>
+      {locationProblem ? (
+        <Text variant="bodyMedium" style={styles.problem}>{t(locationProblem)}</Text>
+      ) : null}
 
       {travelModes.length > 1 ? (
         <ChoiceRow
@@ -190,7 +187,12 @@ const styles = StyleSheet.create({
   title: { color: palette.navy, fontFamily: displayFont, fontWeight: '600', letterSpacing: -0.3 },
   subtitle: { color: palette.muted, marginTop: tokens.spacing.xs },
   road: { marginHorizontal: -tokens.spacing.lg, width: 'auto' },
-  points: { gap: tokens.spacing.sm },
+  trip: {
+    flexDirection: 'row', alignItems: 'flex-start', paddingLeft: tokens.spacing.sm,
+    borderRadius: tokens.radii.md, borderWidth: 1.5, borderColor: palette.mint, backgroundColor: palette.surface,
+    paddingVertical: tokens.spacing.xs,
+  },
+  places: { flex: 1 },
   point: { flexDirection: 'row', alignItems: 'flex-start', gap: tokens.spacing.sm },
   rail: { width: 30, alignItems: 'center', paddingTop: 12 },
   stop: {
@@ -201,13 +203,10 @@ const styles = StyleSheet.create({
   stopEnd: { backgroundColor: palette.coral },
   stopCore: { width: 8, height: 8, borderRadius: 4, backgroundColor: palette.navy },
   // The road between the two stops.
-  connector: { width: 3, height: 34, marginTop: 2, marginBottom: -8, borderRadius: 2, backgroundColor: palette.mint },
+  connector: { width: 3, height: 26, marginTop: 4, marginBottom: -8, borderRadius: 2, backgroundColor: palette.mint },
   field: { flex: 1 },
-  swap: {
-    position: 'absolute', right: 48, top: -18, zIndex: 2, margin: 0, width: 34, height: 34,
-    ...tokens.shadows.card,
-  },
-  locate: { alignSelf: 'flex-start', marginTop: -tokens.spacing.sm },
+  swap: { margin: 0, width: 36, height: 36 },
+  problem: { color: palette.muted },
   compareContent: { height: 52 },
   compareLabel: { fontSize: 16, fontWeight: '700' },
   hint: { color: palette.muted, textAlign: 'center' },
