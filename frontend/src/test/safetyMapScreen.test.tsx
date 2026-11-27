@@ -208,3 +208,25 @@ describe('floating places', () => {
     queryClient.clear();
   });
 });
+
+describe('journey steps on the road', () => {
+  beforeEach(async () => { await i18n.changeLanguage('en'); });
+
+  it('marks each stop of the journey as the traveller reaches it', async () => {
+    const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
+    await screen.findByText('About this information');
+    expect(screen.getByLabelText('1. Plan, next step')).toBeTruthy();
+
+    await searchAndPick('planner-origin', 'Bamba', 'Bambalapitiya Railway Station');
+    await searchAndPick('planner-destination', 'Majestic', 'Majestic City');
+    expect(screen.getByLabelText('1. Plan, done')).toBeTruthy();
+    expect(screen.getByLabelText('2. Compare, next step')).toBeTruthy();
+
+    await fireEvent.press(screen.getByText('Compare routes'));
+    await screen.findByText('Fastest route');
+    expect(screen.getByLabelText('2. Compare, done')).toBeTruthy();
+    expect(screen.getByLabelText('3. Travel, next step')).toBeTruthy();
+    expect(screen.getByLabelText('4. Share')).toBeTruthy();
+    queryClient.clear();
+  });
+});

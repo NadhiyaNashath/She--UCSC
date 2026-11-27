@@ -8,7 +8,7 @@ import { tokens } from '../../../shared/theme/tokens';
 import { displayFont, palette } from '../constants/palette';
 import { ChoiceRow } from './ChoiceRow';
 import { PlaceSearchField } from './PlaceSearchField';
-import { RoadArt, Scribble } from './RoadArt';
+import { RoadArt, Scribble, type JourneyProgress } from './RoadArt';
 import { Disclosure } from './SafetyUi';
 
 export type PlannerTarget = 'origin' | 'destination';
@@ -27,6 +27,8 @@ interface JourneyPlannerProps {
   destination: PlannerPoint | null;
   isLocating: boolean;
   isComparing: boolean;
+  // How far along the journey the traveller is, shown on the road art.
+  progress: JourneyProgress;
   travelMode: TravelMode;
   // The country's enabled modes, in its order. One mode needs no toggle.
   travelModes?: TravelMode[];
@@ -47,6 +49,7 @@ export function JourneyPlanner({
   destination,
   isLocating,
   isComparing,
+  progress,
   travelMode,
   travelModes = ['walk', 'drive'],
   onSelectTravelMode,
@@ -176,7 +179,7 @@ export function JourneyPlanner({
         {t('planner.compare')}
       </Button>
       <Text variant="bodySmall" style={styles.hint}>{t('planner.hint')}</Text>
-      <RoadArt style={styles.road} />
+      <RoadArt done={progress} style={styles.road} />
     </View>
   );
 }

@@ -167,6 +167,12 @@ export function SafetyMapScreen() {
         onSelectMaxExtraMinutes={setMaxExtraMinutes}
         isLocating={location.status === 'loading'}
         isComparing={comparison.isPending}
+        progress={{
+          plan: origin !== null && destination !== null,
+          compare: comparison.data !== undefined,
+          travel: journey.active,
+          share: journey.share !== null,
+        }}
         onSelectPlace={handleSelectPlace}
         onClearPoint={handleClearPoint}
         onUseCurrentLocation={handleUseCurrentLocation}

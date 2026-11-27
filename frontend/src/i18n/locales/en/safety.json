@@ -197,5 +197,13 @@
     "startFailed": "The journey could not be started. Check your connection and try again.",
     "shareExpiry": "The link stops working when you end the journey or stop sharing, or after 30 minutes.",
     "liveBadge": "Live"
+  },
+  "steps": {
+    "plan": "Plan",
+    "compare": "Compare",
+    "travel": "Travel",
+    "share": "Share",
+    "done": "done",
+    "next": "next step"
   }
 }
