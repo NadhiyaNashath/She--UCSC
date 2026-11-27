@@ -6,6 +6,7 @@ import { useAuth } from '../../account/authContext';
 import { createReportSubmitter } from '../submitReport';
 
 // Mutations never retry automatically: a timed-out submission may already have been accepted.
+/** @deprecated Legacy submission path; reporting now uses the typed createReport service. */
 export function useSubmitReport() {
   const { user } = useAuth();
   const owner = useRef(user?.id);

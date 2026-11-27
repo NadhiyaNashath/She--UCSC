@@ -17,13 +17,13 @@ UTC = "2026-11-25T10:00:00Z"
 PREPARE = dict(SCOPE, draft_id=ID, operation_id=ID2, source_revision=1,
                input_method="text", confirmed_text=TEXT)
 CREATE = dict(SCOPE, preparation_id=ID, source_revision=1, subject="me",
-              consent_notice_version="schema-fixture-v1", notice_locale="en")
+              consent_notice_version="v1", notice_locale="en")
 PREPARED_TEXT = dict(redacted_source_text=TEXT, english_text=TEXT, language="en",
                      language_source="detected", translation_status="not_required")
 PREPARED = dict(SCOPE, **PREPARED_TEXT, preparation_id=ID, draft_id=ID2,
                 source_revision=1, status="ready", created_at=UTC,
                 expires_at="2026-11-26T10:00:00Z")
-CONSENT = dict(choice="anonymous", consent_notice_version="schema-fixture-v1",
+CONSENT = dict(choice="anonymous", consent_notice_version="v1",
                notice_locale="en", decided_at=UTC)
 RECEIPT = dict(SCOPE, **PREPARED_TEXT, report_id=ID, reference_code="FIXTURE-001",
                status="received", received_at=UTC, source_revision=1,
@@ -207,10 +207,11 @@ def test_ready_only_preparation_and_utc_expiry():
     for updates in ({"status": "pending"}, {"expires_at": UTC},
                     {"created_at": "2026-11-25T10:00:00"},
                     {"created_at": "2026-11-25T10:00:00+05:30"},
-                    {"language": "unknown"}, {"english_text": "Different fixture"}):
+                    {"english_text": "Different fixture"}):
         with pytest.raises(ValidationError):
             s.PreparationResponse.model_validate(dict(PREPARED, **updates))
     s.PreparationResponse.model_validate(dict(PREPARED, language="unknown", translation_status="translated"))
+    s.PreparationResponse.model_validate(dict(PREPARED, language="unknown", translation_status="not_required"))
 
 
 def test_transcription_segment_review_and_offsets():
@@ -275,7 +276,7 @@ def test_addition_payloads_and_report_detail_are_identity_free():
     base = dict(SCOPE, addition_id=ID2, report_id=ID, created_at=UTC, status="ready")
     additions = [
         dict(base, kind="tap_details", payload={"lighting": "unknown"}),
-        dict(base, kind="followup_answers", payload={"question_set_id": ID, "round": 1,
+        dict(base, kind="followup_answers", payload={"round": 1,
              "answers": [dict(PREPARED_TEXT, question_id=ID)]}),
         dict(base, kind="followup_skipped", payload={"question_set_id": ID, "round": 2}),
     ]
@@ -285,7 +286,36 @@ def test_addition_payloads_and_report_detail_are_identity_free():
     s.ReportDetail(receipt=RECEIPT, additions=additions, followup={"state": "complete", "rounds_used": 2})
     with pytest.raises(ValidationError):
         adapter.validate_python(dict(base, kind="followup_answers", payload={
-            "question_set_id": ID, "round": 1, "answers": [{"question_id": ID, "text": TEXT}]}))
+            "round": 1, "answers": [{"question_id": ID, "text": TEXT}]}))
+
+
+def test_database_source_of_truth_for_identical_not_required_text():
+    s.PreparedText(redacted_source_text=TEXT, english_text=TEXT, language="unknown",
+                   language_source="detected", translation_status="not_required")
+
+
+def test_database_json_byte_caps_are_enforced():
+    # Each Sinhala code point takes three UTF-8 bytes; the cap is bytes, not characters.
+    large = "\u0d85" * 3000
+    with pytest.raises(ValidationError):
+        s.FollowupQuestion.model_validate(dict(QUESTION, prompt=large))
+    with pytest.raises(ValidationError):
+        s.FollowupAnswersPayload.model_validate({"round": 1, "answers": [{
+            "question_id": ID, "redacted_source_text": large[:2000], "english_text": large[:2000],
+            "language": "si", "language_source": "detected", "translation_status": "translated",
+        }]})
+    options = [{"option_id": f"option-{index}", "label": "\u0d85" * 120} for index in range(8)]
+    questions = [dict(QUESTION, question_id=f"00000000-0000-4000-8000-0000000000{index + 1:02d}",
+                      prompt="\u0d85" * 500, answer_type="single_choice", options=options) for index in range(3)]
+    with pytest.raises(ValidationError):
+        s.FollowupState.model_validate({"report_id": ID, "state": "ready", "rounds_used": 0,
+                                        "round": 1, "question_set_id": ID2, "questions": questions})
+
+
+def test_timezone_matches_database_64_character_limit():
+    s.ReportTime(clock_time="12:05", timezone="A/" + "b" * 62)
+    with pytest.raises(ValidationError):
+        s.ReportTime(clock_time="12:05", timezone="A/" + "b" * 63)
 
 
 def test_safe_error_keys_uuid_headers_and_pagination():

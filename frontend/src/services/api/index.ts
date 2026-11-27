@@ -1,4 +1,4 @@
-import type { AppServices, HotspotsRequest } from '../contracts';
+import type { AppServices, HotspotsRequest, ReportingServiceResult } from '../contracts';
 import { z } from 'zod';
 
 import { placeSuggestionSchema } from '../contracts/places';
@@ -11,6 +11,27 @@ import { ApiError } from './ApiError';
 import { createApiClient } from './client';
 import { apiContacts } from './contacts';
 import { submitApiReport } from './reports';
+import {
+  addTapDetails as addTapDetailsRequest,
+  createReport as createReportRequest,
+  deleteReport as deleteReportRequest,
+  getConsentNotice as getConsentNoticeRequest,
+  getReport as getReportRequest,
+  prepareReport as prepareReportRequest,
+  updateConsent as updateConsentRequest,
+  withdrawReport as withdrawReportRequest,
+} from './reporting';
+
+export {
+  addTapDetails,
+  createReport,
+  deleteReport,
+  getConsentNotice,
+  getReport,
+  prepareReport,
+  updateConsent,
+  withdrawReport,
+} from './reporting';
 
 const client = createApiClient(env.apiBaseUrl);
 
@@ -30,10 +51,38 @@ const notAgreed = (what: string) => async (): Promise<never> => {
   throw new ApiError('not-implemented', `The backend ${what} contract has not been agreed.`);
 };
 
+function apiResult<T>(request: Promise<T>): Promise<ReportingServiceResult<T>> {
+  return request.then((data) => ({ mode: 'api', data }));
+}
+
 export const apiServices: Omit<AppServices, 'auth'> = {
   reports: {
     submitReport: submitApiReport,
     transcribeVoice: notAgreed('transcription'),
+    prepareReport(request, context) {
+      return apiResult(prepareReportRequest(request, context?.signal, context?.userId));
+    },
+    createReport(request, idempotencyKey, context) {
+      return apiResult(createReportRequest(request, idempotencyKey, context?.signal, context?.userId));
+    },
+    getReport(reportId, context) {
+      return apiResult(getReportRequest(reportId, context?.signal, context?.userId));
+    },
+    withdrawReport(reportId, idempotencyKey, context) {
+      return apiResult(withdrawReportRequest(reportId, idempotencyKey, context?.signal, context?.userId));
+    },
+    deleteReport(reportId, idempotencyKey, context) {
+      return apiResult(deleteReportRequest(reportId, idempotencyKey, context?.signal, context?.userId));
+    },
+    updateConsent(reportId, request, idempotencyKey, context) {
+      return apiResult(updateConsentRequest(reportId, request, idempotencyKey, context?.signal, context?.userId));
+    },
+    addTapDetails(reportId, request, idempotencyKey, context) {
+      return apiResult(addTapDetailsRequest(reportId, request, idempotencyKey, context?.signal, context?.userId));
+    },
+    getConsentNotice(countryCode, version, locale, context) {
+      return apiResult(getConsentNoticeRequest(countryCode, version, locale, context?.signal));
+    },
   },
   contacts: apiContacts,
   status: {

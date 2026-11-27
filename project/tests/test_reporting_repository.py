@@ -318,14 +318,14 @@ def test_preparation_owner_read_and_expiry(setup, expired):
 def test_followup_storage_shape_and_membership(setup, skipped):
     repository, client = setup
     qid = UUID(int=108)
-    client.results = [[{"report_id": str(R)}], [{"round": 1, "questions": [{
+    client.results = [[{"report_id": str(R)}], [{"id": str(P), "round": 1, "questions": [{
         "question_id": str(qid), "prompt": "Fictional lighting question?", "language": "en",
         "answer_type": "text", "skippable": True,
     }]}], {"addition_id": str(O), "created": True}]
     if skipped:
         payload = FollowupSkippedPayload(question_set_id=P, round=1)
     else:
-        payload = FollowupAnswersPayload.model_validate({"question_set_id": str(P), "round": 1,
+        payload = FollowupAnswersPayload.model_validate({"round": 1,
             "answers": [{"question_id": str(qid), **prepared().model_dump()}]})
     repository.add_report_addition(SCOPE, R, payload, idempotency_key=K)
     args = client.calls[0][1]
@@ -336,11 +336,11 @@ def test_followup_storage_shape_and_membership(setup, skipped):
 
 def test_followup_unknown_question_rejected_before_write(setup):
     repository, client = setup
-    client.results = [[{"report_id": str(R)}], [{"round": 1, "questions": [{
+    client.results = [[{"report_id": str(R)}], [{"id": str(P), "round": 1, "questions": [{
         "question_id": str(UUID(int=108)), "prompt": "Fictional lighting question?", "language": "en",
         "answer_type": "text", "skippable": True,
     }]}]]
-    payload = FollowupAnswersPayload.model_validate({"question_set_id": str(P), "round": 1,
+    payload = FollowupAnswersPayload.model_validate({"round": 1,
         "answers": [{"question_id": str(UUID(int=109)), **prepared().model_dump()}]})
     with pytest.raises(repo.ReportRepositoryError) as caught:
         repository.add_report_addition(SCOPE, R, payload, idempotency_key=K)

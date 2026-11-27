@@ -1,0 +1,190 @@
+import { z } from 'zod';
+
+import { env } from '../../config/env';
+import {
+  consentChangeRequestSchema,
+  consentChangeResponseSchema,
+  countryConsentNoticesSchema,
+  createReportRequestSchema,
+  getReportResponseSchema,
+  prepareReportRequestSchema,
+  preparationResponseSchema,
+  reportReceiptSchema,
+  tapDetailsRequestSchema,
+  tapDetailsResponseSchema,
+  type ConsentChangeRequest,
+  type ConsentChangeResponse,
+  type ConsentNoticeLocale,
+  type CreateReportRequest,
+  type PreparationResponse,
+  type PrepareReportRequest,
+  type ReportReceipt,
+  type TapDetailsRequest,
+  type TapDetailsResponse,
+} from '../contracts/reporting';
+import { ApiError, normalizeApiError } from './ApiError';
+import { createApiClient } from './client';
+import { authenticatedRequest, getSupabaseAccessToken } from '../auth/accessToken';
+
+const uuidSchema = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+const countryCodeSchema = z.string().regex(/^[a-z]{2}$/);
+const noticeVersionSchema = z.string().min(1).max(64);
+const reportIdError = 'A valid report identifier is required.';
+const idempotencyKeyError = 'A valid idempotency key is required.';
+const PREPARE_TIMEOUT_MS = 35_000;
+const CREATE_TIMEOUT_MS = 30_000;
+
+const countryConsentConfigSchema = z.object({
+  reporting: z.object({
+    consent_notices: countryConsentNoticesSchema,
+  }),
+});
+
+function assertUuid(value: string, message: string): string {
+  if (!uuidSchema.safeParse(value).success) throw new ApiError('validation', message);
+  return value;
+}
+
+function parseRequest<T>(schema: z.ZodType<T>, request: unknown, message: string): T {
+  const parsed = schema.safeParse(request);
+  if (!parsed.success) throw new ApiError('validation', message);
+  return parsed.data;
+}
+
+function idempotencyHeaders(key: string): HeadersInit {
+  return { 'Idempotency-Key': assertUuid(key, idempotencyKeyError) };
+}
+
+export async function prepareReport(
+  request: PrepareReportRequest,
+  signal?: AbortSignal,
+  expectedUserId?: string,
+): Promise<PreparationResponse> {
+  const body = parseRequest(prepareReportRequestSchema, request, 'Check the report preparation details.');
+  return authenticatedRequest('/reports/prepare', preparationResponseSchema, {
+    method: 'POST',
+    json: body,
+    signal,
+    timeoutMs: PREPARE_TIMEOUT_MS,
+    expectedUserId,
+  });
+}
+
+export async function createReport(
+  request: CreateReportRequest,
+  idempotencyKey: string,
+  signal?: AbortSignal,
+  expectedUserId?: string,
+): Promise<ReportReceipt> {
+  const body = parseRequest(createReportRequestSchema, request, 'Check the report details before submitting.');
+  const headers = idempotencyHeaders(idempotencyKey);
+  const accessToken = await getSupabaseAccessToken(expectedUserId);
+  try {
+    return await createApiClient(env.apiBaseUrl).request('/reports', getReportResponseSchema, {
+      method: 'POST',
+      json: body,
+      headers,
+      signal,
+      timeoutMs: CREATE_TIMEOUT_MS,
+      accessToken,
+    });
+  } catch (error) {
+    const apiError = normalizeApiError(error);
+    if (apiError.kind === 'network' || apiError.kind === 'timeout' || apiError.kind === 'invalid-response') {
+      throw new ApiError(apiError.kind, 'The report submission could not be confirmed.', apiError.status,
+        apiError.reportError, apiError.retryAfterSeconds, true);
+    }
+    throw apiError;
+  }
+}
+
+export async function getReport(reportId: string, signal?: AbortSignal, expectedUserId?: string): Promise<ReportReceipt> {
+  const id = assertUuid(reportId, reportIdError);
+  return authenticatedRequest(`/reports/${id}`, getReportResponseSchema, { signal, expectedUserId });
+}
+
+export async function withdrawReport(
+  reportId: string,
+  idempotencyKey: string,
+  signal?: AbortSignal,
+  expectedUserId?: string,
+): Promise<ReportReceipt> {
+  const id = assertUuid(reportId, reportIdError);
+  return authenticatedRequest(`/reports/${id}/withdraw`, reportReceiptSchema, {
+    method: 'POST',
+    json: {},
+    headers: idempotencyHeaders(idempotencyKey),
+    signal,
+    expectedUserId,
+  });
+}
+
+export async function deleteReport(
+  reportId: string,
+  idempotencyKey: string,
+  signal?: AbortSignal,
+  expectedUserId?: string,
+): Promise<void> {
+  const id = assertUuid(reportId, reportIdError);
+  return authenticatedRequest(`/reports/${id}`, z.void(), {
+    method: 'DELETE',
+    headers: idempotencyHeaders(idempotencyKey),
+    signal,
+    expectedUserId,
+  });
+}
+
+export async function updateConsent(
+  reportId: string,
+  request: ConsentChangeRequest,
+  idempotencyKey: string,
+  signal?: AbortSignal,
+  expectedUserId?: string,
+): Promise<ConsentChangeResponse> {
+  const id = assertUuid(reportId, reportIdError);
+  const body = parseRequest(consentChangeRequestSchema, request, 'Check the consent selection.');
+  return authenticatedRequest(`/reports/${id}/consent`, consentChangeResponseSchema, {
+    method: 'PATCH',
+    json: body,
+    headers: idempotencyHeaders(idempotencyKey),
+    signal,
+    expectedUserId,
+  });
+}
+
+export async function addTapDetails(
+  reportId: string,
+  request: TapDetailsRequest,
+  idempotencyKey: string,
+  signal?: AbortSignal,
+  expectedUserId?: string,
+): Promise<TapDetailsResponse> {
+  const id = assertUuid(reportId, reportIdError);
+  const body = parseRequest(tapDetailsRequestSchema, request, 'Choose at least one report detail.');
+  return authenticatedRequest(`/reports/${id}/details`, tapDetailsResponseSchema, {
+    method: 'POST',
+    json: body,
+    headers: idempotencyHeaders(idempotencyKey),
+    signal,
+    expectedUserId,
+  });
+}
+
+export async function getConsentNotice(
+  countryCode: string,
+  version: string,
+  locale: 'en' | 'si' | 'ta',
+  signal?: AbortSignal,
+): Promise<ConsentNoticeLocale> {
+  if (!countryCodeSchema.safeParse(countryCode).success || !noticeVersionSchema.safeParse(version).success) {
+    throw new ApiError('validation', 'A valid country and consent notice version are required.');
+  }
+  const config = await createApiClient(env.apiBaseUrl).request(
+    `/config/country/${countryCode}`,
+    countryConsentConfigSchema,
+    { signal },
+  );
+  const notice = config.reporting.consent_notices[version]?.[locale];
+  if (!notice) throw new ApiError('invalid-response', 'The requested consent notice is unavailable.');
+  return notice;
+}

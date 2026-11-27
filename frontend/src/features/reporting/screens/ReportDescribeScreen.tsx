@@ -9,102 +9,91 @@ import { AppButton } from '../../../shared/components/AppButton';
 import { InfoNote } from '../../../shared/components/InfoNote';
 import { StepLayout } from '../../../shared/layouts/StepLayout';
 import { tokens } from '../../../shared/theme/tokens';
-import { DESCRIPTION_MAX_LENGTH, DESCRIPTION_MIN_LENGTH } from '../../../services/contracts/incident';
-import { VoiceInputModal } from '../components/VoiceInputModal';
-import { useReportDraft } from '../reportDraft';
+import { REPORT_TEXT_MAX_CODE_POINTS } from '../../../services/contracts/reporting';
+import { useReportingDraft } from '../reportDraft';
 
 type Props = NativeStackScreenProps<ReportStackParamList, 'ReportDescribe'>;
+const COUNTER_THRESHOLD = REPORT_TEXT_MAX_CODE_POINTS - 50;
+
+function limitCodePoints(value: string): string {
+  const characters = Array.from(value);
+  return characters.length > REPORT_TEXT_MAX_CODE_POINTS
+    ? characters.slice(0, REPORT_TEXT_MAX_CODE_POINTS).join('')
+    : value;
+}
 
 export function ReportDescribeScreen({ navigation }: Props) {
   const { t } = useTranslation('reporting');
   const { t: tc } = useTranslation();
-  const { draft, update, reset } = useReportDraft();
+  const { draft, updateDraft } = useReportingDraft();
   const [attempted, setAttempted] = useState(false);
-  const [voiceOpen, setVoiceOpen] = useState(false);
 
-  const tooShort = draft.description.trim().length < DESCRIPTION_MIN_LENGTH;
-  const showLengthError = attempted && tooShort;
-  const showTranscriptError = attempted && draft.transcriptPending;
+  const characterCount = Array.from(draft.confirmedText).length;
+  const hasText = draft.confirmedText.trim().length > 0;
+  const showEmptyError = attempted && !hasText;
 
   const onNext = () => {
     setAttempted(true);
-    if (tooShort || draft.transcriptPending) return;
-    navigation.navigate('ReportWhen');
-  };
-
-  const onTranscript = (text: string) => {
-    const existing = draft.description.trim();
-    update({
-      description: existing ? `${existing} ${text}` : text,
-      inputMethod: 'voice',
-      transcriptPending: true,
-    });
-    setVoiceOpen(false);
+    if (!hasText) return;
+    updateDraft({ inputMethod: 'text' });
+    navigation.navigate('ReportWho');
   };
 
   return (
     <StepLayout
-      step={{ current: 1, total: 3 }}
+      step={{ current: 1, total: 5 }}
       title={t('describe.title')}
       subtitle={t('describe.subtitle')}
       footer={<AppButton mode="contained" style={styles.flex} onPress={onNext}>{tc('next')}</AppButton>}
     >
+      <View style={styles.emergency}>
+        <Text variant="titleMedium" style={styles.emergencyPrompt}>{t('describe.inDanger')}</Text>
+        <AppButton
+          mode="contained"
+          buttonColor={tokens.colors.sos}
+          onPress={() => { navigation.getParent()?.getParent()?.navigate('Sos'); }}
+        >
+          {t('describe.openSos')}
+        </AppButton>
+      </View>
+
       <View style={styles.field}>
         <TextInput
           mode="outlined"
           multiline
-          value={draft.description}
-          onChangeText={(description) => { update({ description }); }}
+          value={draft.confirmedText}
+          onChangeText={(text) => { updateDraft({ confirmedText: limitCodePoints(text), inputMethod: 'text' }); }}
           placeholder={t('describe.placeholder')}
           accessibilityLabel={t('describe.a11yLabel')}
-          maxLength={DESCRIPTION_MAX_LENGTH}
-          error={showLengthError}
+          error={showEmptyError}
           outlineColor={tokens.colors.textSecondary}
           activeOutlineColor={tokens.colors.navy}
           style={styles.input}
           textAlignVertical="top"
         />
-        <View style={styles.meta}>
-          <HelperText type="error" visible={showLengthError} style={styles.error}>
-            {t('describe.error', { min: DESCRIPTION_MIN_LENGTH })}
-          </HelperText>
+        {characterCount >= COUNTER_THRESHOLD ? (
           <Text variant="labelMedium" style={styles.counter}>
-            {t('describe.counter', { count: draft.description.length, max: DESCRIPTION_MAX_LENGTH })}
+            {t('describe.counter', { count: characterCount, max: REPORT_TEXT_MAX_CODE_POINTS })}
           </Text>
-        </View>
+        ) : null}
+        <HelperText type="error" visible={showEmptyError} style={styles.error}>
+          {t('describe.emptyError')}
+        </HelperText>
       </View>
 
-      {draft.transcriptPending ? (
-        <View style={styles.transcript}>
-          <InfoNote icon="text-box-check-outline" text={`${t('describe.transcriptTitle')}. ${t('describe.transcriptBody')}`} />
-          {showTranscriptError ? <HelperText type="error" visible>{t('describe.transcriptNeeded')}</HelperText> : null}
-          <AppButton mode="contained-tonal" icon="check" onPress={() => { update({ transcriptPending: false }); }}>
-            {t('describe.transcriptConfirm')}
-          </AppButton>
-        </View>
-      ) : null}
-
-      <AppButton mode="outlined" icon="microphone-outline" onPress={() => { setVoiceOpen(true); }}>
-        {t('describe.voice')}
-      </AppButton>
-
-      {draft.description.length > 0 ? (
-        <AppButton mode="text" icon="restart" onPress={() => { reset(); setAttempted(false); }}>
-          {t('describe.startOver')}
-        </AppButton>
-      ) : null}
-
-      <VoiceInputModal visible={voiceOpen} onClose={() => { setVoiceOpen(false); }} onTranscript={onTranscript} />
+      <InfoNote text={t('describe.reviewNote')} />
+      <Text variant="bodyMedium" style={styles.leaveNote}>{t('describe.leaveNote')}</Text>
     </StepLayout>
   );
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  emergency: { gap: tokens.spacing.xs },
+  emergencyPrompt: { color: tokens.colors.textPrimary },
   field: { gap: tokens.spacing.xs },
   input: { minHeight: 180, backgroundColor: tokens.colors.surface, fontSize: tokens.typography.body.fontSize },
-  meta: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
-  error: { flex: 1, paddingHorizontal: 0 },
-  counter: { color: tokens.colors.textSecondary, paddingTop: tokens.spacing.xs },
-  transcript: { gap: tokens.spacing.sm },
+  counter: { alignSelf: 'flex-end', color: tokens.colors.textSecondary },
+  error: { paddingHorizontal: 0 },
+  leaveNote: { color: tokens.colors.textSecondary },
 });

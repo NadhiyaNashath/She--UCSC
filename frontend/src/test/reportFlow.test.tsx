@@ -1,117 +1,134 @@
-import { fireEvent, screen } from '@testing-library/react-native';
+import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import * as Location from 'expo-location';
 
 import { RootNavigator } from '../app/navigation/RootNavigator';
 import i18n from '../i18n';
+import { useReportingDraft } from '../features/reporting/reportDraft';
+import type { ReportingDraft } from '../features/reporting/reportDraftState';
+import { ReportWhenScreen } from '../features/reporting/screens/ReportWhenScreen';
 import { renderWithProviders } from './renderWithProviders';
 
-async function openReport() {
+async function openWhenScreen() {
   const rendered = await renderWithProviders(<RootNavigator />);
   await fireEvent.press(screen.getByLabelText('Report incident tab'));
   await screen.findByText('What happened?');
+  await fireEvent.changeText(screen.getByLabelText('What happened?'), 'I need to report an incident.');
+  await fireEvent.press(screen.getByText('Next'));
+  await fireEvent.press(await screen.findByText('This happened to me'));
+  await fireEvent.press(screen.getByText('Next'));
+  await screen.findByText('When and where?');
   return rendered;
 }
 
-describe('report flow', () => {
-  beforeEach(async () => { await i18n.changeLanguage('en'); });
+let observedLocation: ReportingDraft['location'];
 
-  it('requires sign-in before opening reports or the map', async () => {
-    const { queryClient } = await renderWithProviders(<RootNavigator />, { signedIn: false });
-    expect(await screen.findByText('Welcome back')).toBeTruthy();
-    expect(screen.queryByLabelText('Safety Map tab')).toBeNull();
-    expect(screen.queryByLabelText('Report incident tab')).toBeNull();
-    expect(screen.queryByLabelText('Describe the incident')).toBeNull();
+function LocationProbe() {
+  observedLocation = useReportingDraft().draft.location;
+  return null;
+}
+
+describe('report When and where screen', () => {
+  beforeEach(async () => {
+    jest.clearAllMocks();
+    observedLocation = undefined;
+    await i18n.changeLanguage('en');
+  });
+
+  it('defaults the time period to unknown', async () => {
+    const { queryClient } = await openWhenScreen();
+    expect(screen.getByRole('radio', { name: 'Not sure' }).props.accessibilityState.checked).toBe(true);
     queryClient.clear();
   });
 
-  it('validates a specific incident date without inventing a clock time', async () => {
-    const { queryClient } = await openReport();
-    await fireEvent.changeText(screen.getByLabelText('Describe the incident'), 'Someone followed me near the station.');
+  it('accepts a date without a clock time and routes to Consent', async () => {
+    const { queryClient } = await openWhenScreen();
+    await fireEvent.press(screen.getByText('Add exact date or time (optional)'));
+    await fireEvent.changeText(screen.getByPlaceholderText('YYYY-MM-DD'), '2020-05-01');
+    expect(screen.getByRole('button', { name: 'Next' }).props.accessibilityState.disabled).toBe(false);
     await fireEvent.press(screen.getByText('Next'));
-    await fireEvent.changeText(screen.getByLabelText('Incident date (YYYY-MM-DD, optional)'), '2026-11-09');
-    expect(await screen.findByText(/Enter a valid date and 24-hour time/)).toBeTruthy();
-    await fireEvent.changeText(screen.getByLabelText('Clock time (HH:mm, 24-hour, optional)'), '17:30');
-    await fireEvent.press(screen.getByText('Next'));
-    await fireEvent.press(await screen.findByText('Skip'));
-    expect(await screen.findByText('2026-11-09')).toBeTruthy();
-    expect(screen.getByText('17:30 (UTC+05:30)')).toBeTruthy();
-    expect(screen.queryByText('Were other people nearby?')).toBeNull();
+    expect(screen.getByText('Next')).toBeTruthy();
+    expect(screen.queryByText('Review and submit')).toBeNull();
     queryClient.clear();
   });
 
-  it('blocks an empty description with a helpful message, then lets the user continue', async () => {
-    const { queryClient } = await openReport();
-    await fireEvent.press(screen.getByText('Next'));
-    expect(await screen.findByText(/Please write at least 10 characters/)).toBeTruthy();
-    expect(screen.queryByText('When and where?')).toBeNull();
-    await fireEvent.changeText(screen.getByLabelText('Describe the incident'), 'A man followed me from the bus stand.');
-    await fireEvent.press(screen.getByText('Next'));
-    expect(await screen.findByText('When and where?')).toBeTruthy();
+  it('rejects a future date', async () => {
+    const { queryClient } = await openWhenScreen();
+    await fireEvent.press(screen.getByText('Add exact date or time (optional)'));
+    await fireEvent.changeText(screen.getByPlaceholderText('YYYY-MM-DD'), '2999-12-31');
+    expect(await screen.findByText('Choose today or an earlier date.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Next' }).props.accessibilityState.disabled).toBe(true);
     queryClient.clear();
   });
 
-  it('preserves review and confirms submission with ID and time without an AI result', async () => {
-    const { queryClient } = await openReport();
-    await fireEvent.changeText(screen.getByLabelText('Describe the incident'), 'A man followed me from the bus stand.');
-    await fireEvent.press(screen.getByText('Next'));
-    await fireEvent.press(await screen.findByText('Skip'));
-    await fireEvent.press(await screen.findByText('Skip'));
-    expect(await screen.findByText('Review and submit')).toBeTruthy();
-    expect(screen.getAllByText('Not provided').length).toBe(2);
-    await fireEvent.press(screen.getByText('Submit report'));
-
-    expect(await screen.findByText('Report received')).toBeTruthy();
-    expect(screen.getByText('Your words')).toBeTruthy();
-    expect(screen.getByText('A man followed me from the bus stand.')).toBeTruthy();
-    expect(screen.queryByText('How our AI read your report')).toBeNull();
-    expect(screen.getByText(/Report ID: mock-/)).toBeTruthy();
-    expect(screen.getByText(/Submitted:/)).toBeTruthy();
+  it('opens the district fallback calmly when location permission is denied', async () => {
+    jest.mocked(Location.requestForegroundPermissionsAsync).mockResolvedValueOnce({
+      granted: false,
+      status: 'denied',
+    } as never);
+    const { queryClient } = await openWhenScreen();
+    await fireEvent.press(screen.getByText('Use my current location (approximate)'));
+    expect((await screen.findAllByText('Location permission is off. You can choose a district instead.')).length).toBeGreaterThan(0);
+    expect(screen.getByLabelText('Search districts')).toBeTruthy();
+    expect(screen.getByLabelText('Kandy')).toBeTruthy();
+    expect(screen.getAllByText('Open SOS options').length).toBeGreaterThanOrEqual(2);
     queryClient.clear();
   });
 
-  it('requires a voice transcript to be confirmed before continuing', async () => {
-    const { queryClient } = await openReport();
-    await fireEvent.press(screen.getByText('Speak instead'));
-    await fireEvent.press(await screen.findByText('Start'));
-    await fireEvent.press(await screen.findByText('Stop and transcribe'));
-    expect(await screen.findByText('The transcript looks right')).toBeTruthy();
-
-    await fireEvent.press(screen.getByText('Next'));
-    expect(await screen.findByText('Please confirm the transcript to continue.')).toBeTruthy();
-    await fireEvent.press(screen.getByText('The transcript looks right'));
-    await fireEvent.press(screen.getByText('Next'));
-    expect(await screen.findByText('When and where?')).toBeTruthy();
-    queryClient.clear();
-  });
-
-  it('keeps the draft when switching tabs mid-report', async () => {
-    const { queryClient } = await openReport();
-    await fireEvent.changeText(screen.getByLabelText('Describe the incident'), 'Someone shouted at me near the market.');
-    await fireEvent.press(screen.getByLabelText('Home tab'));
-    await fireEvent.press(screen.getByLabelText('Report incident tab'));
-    expect(screen.getByDisplayValue('Someone shouted at me near the market.')).toBeTruthy();
-    queryClient.clear();
-  });
-
-  it('records a district without any location permission', async () => {
-    const { queryClient } = await openReport();
-    await fireEvent.changeText(screen.getByLabelText('Describe the incident'), 'Someone shouted at me near the market.');
-    await fireEvent.press(screen.getByText('Next'));
-    await fireEvent.press(await screen.findByText('Choose a district'));
+  it('lets her choose and clear a district without requesting location', async () => {
+    const { queryClient } = await openWhenScreen();
+    await fireEvent.press(screen.getByText('Choose a district'));
     await fireEvent.press(await screen.findByLabelText('Kandy'));
     expect(await screen.findByText('Kandy district')).toBeTruthy();
     expect(Location.requestForegroundPermissionsAsync).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByText('Remove'));
+    expect(screen.queryByText('Kandy district')).toBeNull();
     queryClient.clear();
   });
 
-  it('asks for location only on tap, and falls back gracefully when denied', async () => {
-    jest.mocked(Location.requestForegroundPermissionsAsync).mockResolvedValueOnce({ status: 'denied' } as never);
-    const { queryClient } = await openReport();
-    await fireEvent.changeText(screen.getByLabelText('Describe the incident'), 'Someone shouted at me near the market.');
-    await fireEvent.press(screen.getByText('Next'));
-    await fireEvent.press(await screen.findByText('Use my current location'));
-    expect(await screen.findByText(/Location permission is off/)).toBeTruthy();
-    expect(screen.getByText('Choose a district')).toBeTruthy();
-    queryClient.clear();
+  it('keeps coordinates only in draft memory, never logs, query cache, or navigation params', async () => {
+    const coordinates = { latitude: 6.12345, longitude: 79.98765 };
+    jest.mocked(Location.requestForegroundPermissionsAsync).mockResolvedValueOnce({
+      granted: true,
+      status: 'granted',
+    } as never);
+    jest.mocked(Location.getCurrentPositionAsync).mockResolvedValueOnce({ coords: coordinates } as never);
+
+    const navigation = {
+      navigate: jest.fn(),
+      goBack: jest.fn(),
+      getParent: jest.fn(),
+    };
+    const route = { key: 'ReportWhen', name: 'ReportWhen', params: undefined };
+    const consoleSpies = (['debug', 'info', 'log', 'warn', 'error'] as const)
+      .map((method) => jest.spyOn(console, method).mockImplementation(() => undefined));
+    const { queryClient } = await renderWithProviders(
+      <>
+        <ReportWhenScreen navigation={navigation as never} route={route as never} />
+        <LocationProbe />
+      </>,
+    );
+
+    try {
+      await fireEvent.press(screen.getByText('Use my current location (approximate)'));
+      await waitFor(() => {
+        expect(observedLocation).toEqual({ kind: 'approximate', latitude: 6.12, longitude: 79.99 });
+      });
+      expect(Location.getCurrentPositionAsync).toHaveBeenCalledWith({ accuracy: Location.Accuracy.Balanced });
+      expect(navigation.navigate).not.toHaveBeenCalled();
+      expect(queryClient.getQueryCache().getAll().some((query) =>
+        JSON.stringify([query.queryKey, query.state]).includes('6.12')
+        || JSON.stringify([query.queryKey, query.state]).includes('79.99'),
+      )).toBe(false);
+      expect(consoleSpies.flatMap((spy) => spy.mock.calls).flat().join(' ')).not.toContain('6.12');
+      expect(consoleSpies.flatMap((spy) => spy.mock.calls).flat().join(' ')).not.toContain('79.99');
+
+      await fireEvent.press(screen.getByText('Next'));
+      expect(navigation.navigate).toHaveBeenCalledWith('ReportConsent');
+      expect(JSON.stringify(navigation.navigate.mock.calls)).not.toContain('6.12');
+      expect(JSON.stringify(navigation.navigate.mock.calls)).not.toContain('79.99');
+    } finally {
+      consoleSpies.forEach((spy) => { spy.mockRestore(); });
+      queryClient.clear();
+    }
   });
 });

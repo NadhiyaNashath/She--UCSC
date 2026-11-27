@@ -181,10 +181,83 @@ Use Swagger for complete Pydantic request and response models. Report intake, co
 | Core | `GET /`, `GET /health`, `GET /config/country/{code}` |
 | Journeys | `POST /journeys/search-places`, `POST /journeys/routes`, `POST /journeys/start`, `POST /journeys/{id}/location`, `POST /journeys/{id}/stop` |
 | Sharing | `POST /share-sessions`, `GET /track/{token}` |
-| SOS | `POST /sos/trigger`, `GET /sos/nearby-police`, `GET /sos/emergency-numbers` |
+| SOS | `GET /sos/call-target/{contact_id}`, `POST /sos/trigger`, `GET /sos/nearby-police`, `GET /sos/emergency-numbers` |
 | Reports (current legacy stubs) | `POST /reports`, `POST /reports/{id}/followup`, `POST /reports/{id}/consent`; incompatible with the planned reporting contract below |
 | Hotspots | `GET /hotspots` |
 | Authority | `GET /authority/cases`, `GET /authority/cases/{id}`, `POST /authority/cases/{id}/actions`, `GET /authority/hotspots`, `GET /authority/actions` |
+
+### SOS emergency-contact calls
+
+`GET /sos/call-target/{contact_id}` requires a valid Supabase bearer session.
+It reads the selected contact from `emergency_contacts` using the user's token,
+RLS, and an explicit owner filter, and returns `{contact_id, name, phone}` with
+`Cache-Control: no-store`. Missing or unowned contacts return 404; unavailable
+storage returns a sanitized 503. No arbitrary phone number or location is accepted.
+
+The existing Home and SOS Call buttons resolve this target, then open the
+device's `tel:` handler. The phone controls confirmation and call placement;
+the backend does not place calls or claim anyone was alerted. This follows
+SafeStep's saved-contact/device-dialer behavior, with a fresh owner-checked
+lookup before opening the dialer. Leaving the screen or changing accounts
+cancels a pending call lookup. The existing manual-dial message handles failures.
+
+Use frontend API mode and the same Supabase project as the contact feature.
+Migration `006_emergency_contacts.sql` must already be applied; no additional migration or call provider
+is needed. To test on a phone: sign in, save a contact, open SOS, select a contact,
+and press Call. Verify the phone shows the saved number. Opening SOS alone must
+not open the dialer or request location. The other SOS endpoints listed above
+retain their placeholder behavior. SMS location sharing is described below.
+
+### SMS location sharing
+
+Apply `app/db/migrations/007_emergency_location_shares.sql` once in the Supabase
+SQL editor. It creates a private latest-position table and bounded RPC functions.
+No new credentials, SMS provider, or process-local store is needed.
+
+| Endpoint | Access and behavior |
+| --- | --- |
+| `POST /emergency-location-shares` | Bearer session; `{position: {latitude, longitude}, accuracy_m}` creates/reuses the caller's 30-minute link (201) |
+| `PATCH /emergency-location-shares/{share_id}` | Bearer session; owner replaces the last fix without extending expiry |
+| `DELETE /emergency-location-shares/{share_id}` | Bearer session; owner revokes the link (204) |
+| `GET /emergency-location-shares/{share_id}` | Public capability read; latest fix, accuracy, updated time and expiry only |
+| `GET /track/emergency/{share_id}` | Public recipient page; polls every five seconds and labels updates older than 30 seconds as paused |
+
+Start/read/update responses match the existing mobile adapter:
+`{share_id, position, accuracy_m, updated_at, expires_at}`. Share IDs contain 32
+random bytes encoded as 43 URL-safe characters, never JWTs or user IDs. Anyone
+holding or receiving a forwarded link can read it until expiry/revocation. RLS
+and RPC ownership checks protect writes; public reads use only the publishable
+key. Responses disable caching and referrers; Uvicorn access logs redact these
+tracking tokens. Configure equivalent redaction for any deployment proxy logs.
+
+Each user has one active link, with a fixed 30-minute deadline and no stored
+history. New starts reuse an active token and overwrite the latest fix. Expired
+rows are purged on start; the migration README includes a periodic cleanup query
+for physical retention when there are no new starts. The store is shared across
+backend workers and survives restarts.
+
+On the phone, **SOS → Send location** asks for foreground location permission,
+uploads the first fix, and opens an SMS draft for the selected saved contact.
+The user reviews it and presses Send in Messages. No SMS is sent by the server,
+and opening a draft is not proof of delivery. Returning to the SOS screen keeps
+uploading fixes at most once every ten seconds. Backgrounding/locking the app
+pauses updates; Stop sharing revokes the link. Leaving the screen attempts
+revocation and always stops local GPS watching. If that request fails, the last
+fix may remain readable until the fixed expiry.
+
+Set frontend API mode and a device-reachable backend URL. SMS links use that URL
+unless `EXPO_PUBLIC_APP_URL` supplies a public origin serving this same backend.
+The recipient page is included here; no separate web frontend is required.
+LAN links work only on the same reachable network. Contacts outside the LAN
+need a public HTTPS backend address. The map uses OpenStreetMap and shows the
+last received position and the reported GPS accuracy, not a guaranteed current
+position. Existing call behavior and mobile layout are unchanged.
+
+Verification: `python -m pytest tests/test_emergency_location_shares.py` mocks
+Supabase HTTP. `scripts/test_emergency_location_shares.mjs` executes migration
+007 in an isolated in-memory PostgreSQL engine; it never connects to Supabase.
+Install `@electric-sql/pglite` separately for that script or set `PGLITE_MODULE`
+to its absolute `dist/index.js` path. No actual SMS is sent by automated tests.
 
 Route input uses `from` and `to` coordinate objects and `mode: "walk"` or `"drive"`. Output fields include `time_minutes`, `distance_km`, `exposure_count`, `recommended`, and `reasoning`. Zero exposure is fictional and conveys no measurement. Tracking returns a fixed placeholder even for unknown tokens; it never exposes a live location. SOS trigger does not send alerts or dispatch anyone. Emergency numbers come from country configuration; police `119` is the explicitly required Sri Lanka configuration value.
 

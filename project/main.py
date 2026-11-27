@@ -1,6 +1,7 @@
 """Owner D: SafeStep app factory, middleware, health, configuration, and routers."""
 
-from contextlib import asynccontextmanager
+import asyncio
+from contextlib import asynccontextmanager, suppress
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException
@@ -13,10 +14,13 @@ from app.core.logging import RequestIdMiddleware, configure_logging
 from app.core.validation import request_validation_error_handler
 from app.modules.authority.router import router as authority_router
 from app.modules.auth.router import router as auth_router
+from app.modules.emergency_contacts.router import router as emergency_contacts_router
 from app.modules.hotspots.router import router as hotspots_router
 from app.modules.journeys.router import router as journeys_router
 from app.modules.reports.router import router as reports_router
+from app.modules.reports.cleanup import report_purge_loop
 from app.modules.sos.router import router as sos_router
+from app.modules.sos.router import location_router
 from app.shared.schemas.common import StubResponse
 
 
@@ -50,8 +54,18 @@ def country_config(code: str) -> CountryResponse:
 
 @asynccontextmanager
 async def lifespan(application: FastAPI):
-    get_settings().validate_startup()
-    yield
+    settings = get_settings()
+    settings.validate_startup()
+    stop = asyncio.Event()
+    task = asyncio.create_task(report_purge_loop(stop)) if settings.report_purge_enabled else None
+    try:
+        yield
+    finally:
+        if task is not None:
+            stop.set()
+            task.cancel()
+            with suppress(asyncio.CancelledError):
+                await task
 
 
 def create_app() -> FastAPI:
@@ -62,14 +76,14 @@ def create_app() -> FastAPI:
     application.add_exception_handler(RequestValidationError, request_validation_error_handler)
     application.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins,
                                allow_credentials=False,
-                               allow_methods=["GET", "POST"],
+                               allow_methods=["GET", "POST", "PATCH", "DELETE"],
                                allow_headers=["Content-Type", "Authorization", "X-Dev-Role"],
                                expose_headers=["X-Request-ID"])
     application.add_middleware(RequestIdMiddleware)
     application.add_api_route("/", root, methods=["GET"], response_model=RootResponse)
     application.add_api_route("/health", health_check, methods=["GET"], response_model=HealthResponse)
     application.add_api_route("/config/country/{code}", country_config, methods=["GET"], response_model=CountryResponse)
-    for router in (auth_router, journeys_router, hotspots_router, sos_router, reports_router, authority_router):
+    for router in (auth_router, emergency_contacts_router, journeys_router, hotspots_router, sos_router, location_router, reports_router, authority_router):
         application.include_router(router)
     return application
 

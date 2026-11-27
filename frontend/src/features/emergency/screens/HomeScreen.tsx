@@ -1,11 +1,12 @@
 import { type NavigationProp, useNavigation } from '@react-navigation/native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Linking, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { Icon, Text } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { RootStackParamList } from '../../../app/navigation/navigation.types';
+import { ApiError } from '../../../services/api/ApiError';
 import type { EmergencyContact } from '../../../services/contracts';
 import { AppButton } from '../../../shared/components/AppButton';
 import { BrandLogo } from '../../../shared/components/Brand';
@@ -17,6 +18,7 @@ import { formatPhone } from '../../account/phone';
 import { AddEmergencyContact } from '../components/AddEmergencyContact';
 import { SosButton } from '../components/SosButton';
 import { useSosContacts } from '../hooks/useSosContacts';
+import { useEmergencyCall } from '../hooks/useEmergencyCall';
 
 export function HomeScreen() {
   const { t } = useTranslation('emergency');
@@ -24,13 +26,16 @@ export function HomeScreen() {
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
   const sos = useSosContacts();
   const { user } = useAuth();
+  const callContact = useEmergencyCall(user?.id);
   const [failedContactId, setFailedContactId] = useState<string | null>(null);
   const failedContact = sos.contacts.find((contact) => contact.id === failedContactId);
 
   const call = async (contact: EmergencyContact) => {
     setFailedContactId(null);
-    try { await Linking.openURL(`tel:${contact.phone}`); }
-    catch { setFailedContactId(contact.id); }
+    try { await callContact(contact.id); }
+    catch (error) {
+      if (!(error instanceof ApiError && error.kind === 'cancelled')) setFailedContactId(contact.id);
+    }
   };
 
   return (

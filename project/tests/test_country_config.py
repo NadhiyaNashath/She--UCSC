@@ -20,6 +20,25 @@ def test_sri_lanka_configuration() -> None:
     assert country.emergency_numbers["police"] == "119"
     assert country.enabled_travel_modes == ["walk", "drive"]
     assert country.map_region.bounding_box.south < country.map_region.default_centre.lat < country.map_region.bounding_box.north
+    assert country.reporting.timezones == ["Asia/Colombo"]
+    assert country.permits_reporting_scope("western")
+    assert country.district_region("colombo") == "western"
+    assert country.publishes_consent_notice("v1", "en")
+    assert country.reporting.consent_notices["v1"]["si"].text_needs_native_review
+    assert country.reporting.consent_notices["v1"]["ta"].text_needs_native_review
+
+
+def test_v1_consent_notices_expose_complete_localized_copy() -> None:
+    notices = get_country("lk").reporting.consent_notices["v1"]
+    required = {"title", "intro", "option_anonymous_label", "option_anonymous_text",
+                "option_share_label", "option_share_text", "footer"}
+    assert set(notices) == {"en", "si", "ta"}
+    for notice in notices.values():
+        serialized = notice.model_dump()
+        assert required <= set(serialized)
+        assert all(serialized[field] for field in required)
+    assert not notices["en"].text_needs_native_review
+    assert notices["si"].text_needs_native_review and notices["ta"].text_needs_native_review
 
 
 @pytest.mark.parametrize("code", ["zz", "../lk", "", "lkk"])
@@ -47,6 +66,29 @@ def test_country_invariants() -> None:
     record["default_language"] = "zz"
     with pytest.raises(ValidationError):
         CountryRecord.model_validate(record)
+    record = get_country("lk").model_dump()
+    record["reporting"]["district_regions"].pop("colombo")
+    with pytest.raises(ValidationError):
+        CountryRecord.model_validate(record)
+    record = get_country("lk").model_dump()
+    record["reporting"]["consent_notices"]["v1"].pop("ta")
+    with pytest.raises(ValidationError):
+        CountryRecord.model_validate(record)
+    record = get_country("lk").model_dump()
+    record["reporting"]["timezones"] = ["not a timezone"]
+    with pytest.raises(ValidationError):
+        CountryRecord.model_validate(record)
+    record = get_country("lk").model_dump()
+    record["reporting"]["district_regions"]["colombo"] = "not-configured"
+    with pytest.raises(ValidationError):
+        CountryRecord.model_validate(record)
+
+
+def test_every_lk_district_has_one_reviewable_administrative_region() -> None:
+    country = get_country("lk")
+    assert set(country.reporting.district_regions) == set(country.districts)
+    assert set(country.reporting.district_regions.values()) <= set(country.reporting.regions)
+    assert country.reporting.district_region_mapping_needs_review is True
     record = get_country("lk").model_dump()
     record["map_region"]["bounding_box"]["south"] = 30
     with pytest.raises(ValidationError):

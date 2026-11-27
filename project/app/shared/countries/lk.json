@@ -28,6 +28,67 @@
     "walk",
     "drive"
   ],
+  "reporting": {
+    "timezones": ["Asia/Colombo"],
+    "regions": {
+      "western": "Western Province",
+      "central": "Central Province",
+      "southern": "Southern Province",
+      "northern": "Northern Province",
+      "eastern": "Eastern Province",
+      "north-western": "North Western Province",
+      "north-central": "North Central Province",
+      "uva": "Uva Province",
+      "sabaragamuwa": "Sabaragamuwa Province"
+    },
+    "district_regions": {
+      "colombo": "western", "gampaha": "western", "kalutara": "western",
+      "kandy": "central", "matale": "central", "nuwara_eliya": "central",
+      "galle": "southern", "matara": "southern", "hambantota": "southern",
+      "jaffna": "northern", "kilinochchi": "northern", "mannar": "northern",
+      "vavuniya": "northern", "mullaitivu": "northern",
+      "batticaloa": "eastern", "ampara": "eastern", "trincomalee": "eastern",
+      "kurunegala": "north-western", "puttalam": "north-western",
+      "anuradhapura": "north-central", "polonnaruwa": "north-central",
+      "badulla": "uva", "monaragala": "uva",
+      "ratnapura": "sabaragamuwa", "kegalle": "sabaragamuwa"
+    },
+    "consent_notices": {
+      "v1": {
+        "en": {
+          "published": true, "text_needs_native_review": false,
+          "title": "Who can know it was you?",
+          "intro": "This is your choice. You can change it later.",
+          "option_anonymous_label": "Stay anonymous",
+          "option_anonymous_text": "Your report helps keep others safe. No one reviewing it will see your name or email.",
+          "option_share_label": "Share my identity",
+          "option_share_text": "The officer reviewing your report can see your email and the name on your account (if you gave one), so they can follow up with you if needed.",
+          "footer": "You can change this choice, withdraw your report or delete it at any time from the confirmation screen."
+        },
+        "si": {
+          "published": true, "text_needs_native_review": true,
+          "title": "මෙය ඔබ බව කවුරුන් දැනගත යුතුද?",
+          "intro": "මෙය ඔබේ තීරණයයි. පසුව ඔබට මෙය වෙනස් කළ හැක.",
+          "option_anonymous_label": "නිර්නාමිකව සිටින්න",
+          "option_anonymous_text": "ඔබේ වාර්තාව අන් අයගේ ආරක්ෂාවට උපකාරී වේ. එය සමාලෝචනය කරන කිසිවෙකුට ඔබේ නම හෝ ඊමේල් ලිපිනය නොපෙනේ.",
+          "option_share_label": "මගේ අනන්‍යතාව බෙදා ගන්න",
+          "option_share_text": "ඔබේ වාර්තාව සමාලෝචනය කරන නිලධාරියාට ඔබේ ඊමේල් ලිපිනය සහ (ඔබ ලබා දී ඇත්නම්) ගිණුමේ නම පෙනේ. අවශ්‍ය නම් ඔබ හා සම්බන්ධ වීමට එය උපකාරී වේ.",
+          "footer": "තහවුරු කිරීමේ තිරයෙන් ඕනෑම වේලාවක ඔබට මෙම තේරීම වෙනස් කිරීමට, වාර්තාව ඉල්ලා අස් කර ගැනීමට හෝ මකා දැමීමට හැක."
+        },
+        "ta": {
+          "published": true, "text_needs_native_review": true,
+          "title": "இது நீங்கள் என்று யார் அறியலாம்?",
+          "intro": "இது உங்கள் தேர்வு. பின்னர் இதை மாற்றிக்கொள்ளலாம்.",
+          "option_anonymous_label": "அடையாளம் வெளிப்படுத்தாமல் இருங்கள்",
+          "option_anonymous_text": "உங்கள் அறிக்கை மற்றவர்களின் பாதுகாப்புக்கு உதவும். அதை மதிப்பாய்வு செய்பவர்களுக்கு உங்கள் பெயரோ மின்னஞ்சலோ தெரியாது.",
+          "option_share_label": "என் அடையாளத்தைப் பகிருங்கள்",
+          "option_share_text": "உங்கள் அறிக்கையை மதிப்பாய்வு செய்யும் அதிகாரி உங்கள் மின்னஞ்சலையும், (நீங்கள் கொடுத்திருந்தால்) கணக்குப் பெயரையும் பார்க்க முடியும். தேவைப்பட்டால் உங்களைத் தொடர்பு கொள்ள இது உதவும்.",
+          "footer": "உறுதிப்படுத்தல் திரையில் இருந்து எப்போது வேண்டுமானாலும் இந்தத் தேர்வை மாற்றலாம், அறிக்கையை திரும்பப் பெறலாம் அல்லது நீக்கலாம்."
+        }
+      }
+    },
+    "district_region_mapping_needs_review": true
+  },
   "districts": {
     "colombo": {
       "centre": {

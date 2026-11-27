@@ -132,10 +132,18 @@ EXPO_PUBLIC_DATA_MODE=api
 EXPO_PUBLIC_API_BASE_URL=https://your-backend.example
 EXPO_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
 EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
-EXPO_PUBLIC_APP_URL=https://your-web-frontend.example
+# Optional public backend origin for recipients outside your LAN:
+EXPO_PUBLIC_APP_URL=https://your-public-backend.example
 ```
 
-Use the same Supabase project and running backend as the web app. The web frontend address must be reachable by the recipient and serve `/track/<share-id>` against that backend. Use a public HTTPS address for recipients outside your development network.
+Apply backend migration `007_emergency_location_shares.sql` to the same Supabase
+project used for authentication. The backend serves the recipient page at
+`/track/emergency/<share-id>` and its public read API; a separate web frontend is
+not required. If `EXPO_PUBLIC_APP_URL` is unset, SMS links use the configured API
+base URL. When set, it must point to a publicly reachable origin serving this
+same backend. Backend base paths and `EXPO_PUBLIC_API_PREFIX` are preserved.
+An HTTP LAN address works for native phone testing when both people are on the
+same network; use a public HTTPS backend address for recipients elsewhere.
 
 On a physical phone, sign in, add a contact, and tap **SOS** → **Send location**. Grant location access, review the draft in Messages, and press **Send**. If the SMS app drops the body, press and hold the message preview to copy it. Return to SOS to keep updating the location while the app is in the foreground. **Stop sharing location** ends the link. The link expires after 30 minutes.
 

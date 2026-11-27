@@ -11,6 +11,14 @@ import { testServices } from './fakes/services';
 import { renderWithProviders } from './renderWithProviders';
 
 jest.mock('../services/auth/supabaseClient', () => ({ getSupabaseClient: jest.fn() }));
+jest.mock('../services/api/sos', () => ({
+  getSosCallTarget: jest.fn(async (id: string) => {
+    const { testServices: fakes } = jest.requireActual('./fakes/services');
+    const contact = (await fakes.contacts.list()).find((item: { id: string }) => item.id === id);
+    if (!contact) throw new Error('Missing test contact');
+    return { contact_id: contact.id, name: contact.name, phone: contact.phone };
+  }),
+}));
 
 jest.setTimeout(20_000);
 
@@ -29,6 +37,17 @@ async function configureLiveSharing() {
   jest.mocked(getSupabaseClient).mockReturnValue({ auth: { getSession } } as unknown as ReturnType<typeof getSupabaseClient>);
 }
 
+function allowLocationSharing() {
+  const now = Date.now();
+  const fix = { position: { latitude: 6.9, longitude: 79.8 }, accuracy_m: 12 };
+  jest.mocked(Location.requestForegroundPermissionsAsync).mockResolvedValueOnce({ granted: true } as Location.PermissionResponse);
+  jest.mocked(Location.getCurrentPositionAsync).mockResolvedValueOnce({ timestamp: now,
+    coords: { latitude: 6.9, longitude: 79.8, accuracy: 12, altitude: null,
+      altitudeAccuracy: null, heading: null, speed: null } });
+  return { ...fix, share_id: 'z'.repeat(43), updated_at: new Date(now).toISOString(),
+    expires_at: new Date(now + 1_800_000).toISOString() };
+}
+
 describe('SOS flow', () => {
   let openURL: jest.SpyInstance;
   const originalEnv = { ...env };
@@ -37,6 +56,10 @@ describe('SOS flow', () => {
     await i18n.changeLanguage('en');
     jest.clearAllMocks();
     openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    jest.mocked(getSupabaseClient).mockReturnValue({ auth: { getSession: async () => ({
+      data: { session: { user: await testServices.auth.getSession(), access_token: 'test-access',
+        refresh_token: 'test-refresh', expires_at: Date.now() / 1000 + 3600 } }, error: null,
+    }) } } as unknown as ReturnType<typeof getSupabaseClient>);
   });
   afterEach(() => {
     Object.assign(env, originalEnv);
@@ -60,7 +83,7 @@ describe('SOS flow', () => {
     const { queryClient } = await renderWithProviders(<RootNavigator />);
     await fireEvent.press(screen.getByLabelText('SOS. Emergency help'));
     await fireEvent.press(await screen.findByText('Call'));
-    expect(openURL).toHaveBeenCalledWith('tel:+94771234567');
+    await waitFor(() => { expect(openURL).toHaveBeenCalledWith('tel:+94771234567'); });
     queryClient.clear();
   });
 
@@ -75,7 +98,7 @@ describe('SOS flow', () => {
     await fireEvent.press(await screen.findByLabelText('Emergency contact'));
     await fireEvent.press(await screen.findByText(`Kasun \u2014 ${formatPhone('+94112345678')}`));
     await fireEvent.press(screen.getByText('Call'));
-    expect(openURL).toHaveBeenCalledWith('tel:+94112345678');
+    await waitFor(() => { expect(openURL).toHaveBeenCalledWith('tel:+94112345678'); });
     queryClient.clear();
   });
 
@@ -106,7 +129,7 @@ describe('SOS flow', () => {
       .mockResolvedValueOnce({ remove: removeAfterResume });
     const fix = { position: { latitude: 6.9, longitude: 79.8 }, accuracy_m: 11 };
     const share = {
-      ...fix, share_id: 'test-share', updated_at: new Date(now).toISOString(),
+      ...fix, share_id: 't'.repeat(43), updated_at: new Date(now).toISOString(),
       expires_at: new Date(now + 1_800_000).toISOString(),
     };
     const fetch = jest.spyOn(global, 'fetch')
@@ -132,7 +155,7 @@ describe('SOS flow', () => {
     expect(JSON.parse(startOptions?.body as string)).toEqual(fix);
     const sms = openURL.mock.calls[0][0] as string;
     expect(sms).toMatch(/^sms:\+94771234567[?&]body=/);
-    expect(decodeURIComponent(sms)).toContain('https://web.example.invalid/track/test-share');
+    expect(decodeURIComponent(sms)).toContain(`https://web.example.invalid/track/emergency/${share.share_id}`);
 
     await waitFor(() => { expect(Location.watchPositionAsync).toHaveBeenCalledTimes(1); });
     const update = jest.mocked(Location.watchPositionAsync).mock.calls[0][1];
@@ -140,7 +163,7 @@ describe('SOS flow', () => {
     expect(fetch).toHaveBeenCalledTimes(1);
     clock.mockReturnValue(now + 10_000);
     await act(async () => { update(position); });
-    expect(fetch.mock.calls[1][0]).toBe(base + '/test-share');
+    expect(fetch.mock.calls[1][0]).toBe(base + '/' + share.share_id);
     expect(fetch.mock.calls[1][1]?.method).toBe('PATCH');
 
     await act(async () => { onAppState?.('background'); });
@@ -150,7 +173,7 @@ describe('SOS flow', () => {
 
     await fireEvent.press(screen.getByText('Stop sharing location'));
     await waitFor(() => { expect(screen.queryByText('Message preview')).toBeNull(); });
-    expect(fetch.mock.calls[2][0]).toBe(base + '/test-share');
+    expect(fetch.mock.calls[2][0]).toBe(base + '/' + share.share_id);
     expect(fetch.mock.calls[2][1]?.method).toBe('DELETE');
     expect(removeAfterResume).toHaveBeenCalledTimes(1);
     queryClient.clear();
@@ -166,7 +189,67 @@ describe('SOS flow', () => {
     expect(fetch).not.toHaveBeenCalled();
     expect(openURL).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByText('Call'));
-    expect(openURL).toHaveBeenCalledWith('tel:+94771234567');
+    await waitFor(() => { expect(openURL).toHaveBeenCalledWith('tel:+94771234567'); });
+    queryClient.clear();
+  });
+
+  it('keeps SMS closed if the initial location upload fails', async () => {
+    const { queryClient } = await renderWithProviders(<RootNavigator />);
+    await configureLiveSharing();
+    allowLocationSharing();
+    const fetch = jest.spyOn(global, 'fetch').mockRejectedValue(new Error('offline'));
+    await fireEvent.press(screen.getByLabelText('SOS. Emergency help'));
+    await fireEvent.press(await screen.findByText('Send location'));
+    expect(await screen.findByText(/Location sharing could not be updated/)).toBeTruthy();
+    expect(openURL).not.toHaveBeenCalled();
+    expect(Location.watchPositionAsync).not.toHaveBeenCalled();
+    expect(fetch).toHaveBeenCalledTimes(1);
+    queryClient.clear();
+  });
+
+  it('serves links from the backend without a separate web address and can reopen a failed SMS draft', async () => {
+    const { queryClient } = await renderWithProviders(<RootNavigator />);
+    await configureLiveSharing();
+    env.publicAppUrl = undefined;
+    env.apiBaseUrl = 'https://api.example.invalid/backend/';
+    env.apiPrefix = '/v1';
+    const share = allowLocationSharing();
+    const fetch = jest.spyOn(global, 'fetch').mockResolvedValueOnce(response(share, 201))
+      .mockResolvedValue(response(undefined, 204));
+    openURL.mockRejectedValueOnce(new Error('composer unavailable'));
+    await fireEvent.press(screen.getByLabelText('SOS. Emergency help'));
+    await fireEvent.press(await screen.findByText('Send location'));
+    expect(await screen.findByText(/The SMS app could not be opened/)).toBeTruthy();
+    expect(screen.getByText('Message preview')).toBeTruthy();
+    expect(screen.queryByText(/SMS draft ready/)).toBeNull();
+    const expected = `https://api.example.invalid/backend/v1/track/emergency/${share.share_id}`;
+    expect(decodeURIComponent(openURL.mock.calls[0][0] as string)).toContain(expected);
+    expect(fetch.mock.calls[0][0]).toBe('https://api.example.invalid/backend/v1/emergency-location-shares');
+    await fireEvent.press(screen.getByText('Open SMS draft'));
+    expect(await screen.findByText(/SMS draft ready/)).toBeTruthy();
+    expect(openURL).toHaveBeenCalledTimes(2);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    queryClient.clear();
+  });
+
+  it('revokes a share created after leaving SOS without opening SMS', async () => {
+    const { queryClient } = await renderWithProviders(<RootNavigator />);
+    await configureLiveSharing();
+    const share = allowLocationSharing();
+    let complete!: (value: Response) => void;
+    const fetch = jest.spyOn(global, 'fetch')
+      .mockImplementationOnce(() => new Promise((resolve) => { complete = resolve; }))
+      .mockResolvedValue(response(undefined, 204));
+    await fireEvent.press(screen.getByLabelText('SOS. Emergency help'));
+    await fireEvent.press(await screen.findByText('Send location'));
+    await waitFor(() => { expect(fetch).toHaveBeenCalledTimes(1); });
+    await fireEvent.press(screen.getByText('Close'));
+    await screen.findByLabelText('SOS. Emergency help');
+    await act(async () => { complete(response(share, 201)); });
+    await waitFor(() => { expect(fetch).toHaveBeenCalledTimes(2); });
+    expect(fetch.mock.calls[1][1]?.method).toBe('DELETE');
+    expect(openURL).not.toHaveBeenCalled();
+    expect(Location.watchPositionAsync).not.toHaveBeenCalled();
     queryClient.clear();
   });
 
