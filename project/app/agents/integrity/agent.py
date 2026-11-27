@@ -23,6 +23,9 @@ from app.agents.integrity.missing_information import (
     MissingInformationResult, ReportInformation, check_missing_information as inspect_missing_information,
 )
 from app.agents.integrity.spam import SpamCheckResult, SpamPolicy, check_spam_patterns
+from app.agents.integrity.redaction import (
+    RedactionRecheckResult, redact_and_recheck as clean_and_recheck,
+)
 from app.shared.schemas.agent_message import AgentMessage, IntegrityOutput
 from app.shared.schemas.case_record import CaseRecord, ReportRecord
 from app.shared.schemas.common import AgentName
@@ -155,6 +158,19 @@ class IntegrityAgent(Agent):
             return FollowUpSuggestionResult.model_validate(result.model_dump(warnings=False))
         except Exception:
             return FollowUpSuggestionResult(status="unavailable")
+
+    def redact_and_recheck(self, case_record: CaseRecord) -> RedactionRecheckResult:
+        """Return a checked text copy, without mutating the case or loading history."""
+        report = case_record.report
+        if report is None or case_record.route_tools or case_record.route_risk is not None:
+            return RedactionRecheckResult(status="not_checked")
+        if (report.country, report.region) != (case_record.country, case_record.region):
+            return RedactionRecheckResult(status="unavailable")
+        try:
+            result = clean_and_recheck(report.redacted_text)
+            return RedactionRecheckResult.model_validate(result.model_dump(warnings=False))
+        except Exception:
+            return RedactionRecheckResult(status="unavailable")
 
     def assess_report(self, case_record: CaseRecord, *, completed_retries: int = 0) -> IntegrityDecision:
         """Collect tools once and recommend an action, without changing the shared workflow."""

@@ -5,6 +5,8 @@ matches, structural spam patterns, and missing structured information. It also
 prepares follow-up question suggestions for confirmed gaps and chooses local
 action recommendations using configurable rules. It does not
 implement semantic similarity, translation, route audits, or final acceptance/rejection.
+It also provides an explicit in-memory redaction/recheck tool for supported
+identifier patterns; it never updates stored report text.
 Identifier checks are deliberately partial: person names, addresses and other
 unsupported identifiers still need an approved privacy strategy.
 No other agent, orchestrator rule, shared schema, API, or UI is changed.
@@ -287,6 +289,58 @@ Pass a policy with `IntegrityAgent(spam_policy=policy)` when assembling the
 background worker. No API, UI, database migration, or other agent change is
 required for this tool.
 
+## Redaction and recheck tool
+
+`agent.redact_and_recheck(case_record)` creates a cleaned copy of the report text
+using the existing `reports.service.redact` function, then runs Integrity's
+supported identifier check on that copy. The original report/CaseRecord is
+unchanged. There is no database access, history lookup, model call, logging,
+automatic retry, follow-up change or call to another agent.
+
+```python
+from app.agents.integrity.redaction import redact_and_recheck
+
+result = redact_and_recheck("Contact person@example.invalid or 0770000000.")
+assert result.cleaned_text == "Contact [EMAIL_1] or [PHONE_1]."
+assert result.supported_patterns_clear
+assert result.status == "partial"
+assert not result.privacy_cleared
+```
+
+The local `RedactionRecheckResult` has `status`, `cleaned_text`, `changed`,
+replacement category/count summaries, and the metadata-only `recheck` result.
+It always has `persistence="in_memory_only"` and `privacy_cleared=False`.
+
+| Status | Meaning |
+| --- | --- |
+| `partial` | Supported patterns were rechecked with none remaining; cleaned text is returned |
+| `identifiers_remain` | The recheck still found supported patterns; no text is returned |
+| `insufficient_text` | Input was blank; nothing was checked or returned |
+| `not_checked` | No report, or a route case outside this tool's scope |
+| `unavailable` | Invalid input/scope, tool failure, invalid output, or failed recheck; no text is returned |
+
+`supported_patterns_clear` is true only for `partial`. It never means complete
+privacy clearance. Names, street addresses, unsupported phone formats and other
+identifiers may remain in the copy. Existing placeholders are preserved, new
+labels avoid collisions, and repeated values reuse a label with occurrence
+counts. Normal text is preserved by the existing redactor. Already-clean input
+returns the same text with `changed=False`.
+
+The cleaned text is intentionally available as explicit result data. It is
+hidden from debug `repr`, but serializing the whole result **does include the
+cleaned narrative**, potentially with unsupported identifiers. Do not put that
+result in logs, shared agent messages, traces, or public responses. No original
+identifier values, snippets, or provider diagnostics are returned in metadata.
+Input and output are limited to 10,000 characters, matching the existing checker;
+placeholder expansion beyond that limit returns `unavailable` without a copy.
+
+This is an explicitly invoked local tool, not automatic database redaction.
+`assess_report()`/`run()` still check the unchanged case and recommend redaction
+when appropriate. The workflow owner must decide how to use a returned copy,
+whether to persist an update, and track bounded reprocessing attempts. This step
+does not add a caller to the API/orchestrator or change any other agent, shared
+schema, database table, dependency, UI or follow-up behavior.
+
 ## Missing-information tool
 
 `agent.check_missing_information(case_record)` returns a local typed result with
@@ -439,4 +493,5 @@ Run the focused tests from `project/`:
 .\.venv\Scripts\python.exe -m pytest tests/test_integrity_missing_information.py tests/test_integrity_missing_information_agent.py -q
 .\.venv\Scripts\python.exe -m pytest tests/test_integrity_follow_up.py tests/test_integrity_follow_up_agent.py -q
 .\.venv\Scripts\python.exe -m pytest tests/test_integrity_decisions.py tests/test_integrity_decision_agent.py -q
+.\.venv\Scripts\python.exe -m pytest tests/test_integrity_redaction.py tests/test_integrity_redaction_agent.py -q
 ```
