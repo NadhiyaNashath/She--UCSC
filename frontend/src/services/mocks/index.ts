@@ -16,6 +16,7 @@ import type {
 import { reportTimeSchema } from '../contracts/reporting';
 import { sampleTranscript } from './fixtures/analysis';
 import { searchDemoPlaces } from './fixtures/places';
+import { mapsConfig } from '../../config/maps';
 import { demoHotspots } from './fixtures/safetyMap';
 import { demoStatus } from './fixtures/status';
 import { buildSyntheticComparison } from './fixtures/syntheticRoutes';
@@ -197,6 +198,11 @@ export const mockDataServices: Omit<AppServices, 'auth' | 'contacts'> = {
     },
   },
   safetyMap: {
+    async getJourneyConfig() {
+      // The same values the Sri Lanka country record holds.
+      return { country: 'lk', initialRegion: { ...mapsConfig.initialRegion }, travelModes: ['walk', 'drive'],
+        languages: ['si', 'ta', 'en'] };
+    },
     async getHotspots(request) {
       // Mirrors the server filters so the map behaves the same in both modes.
       const hotspots = demoHotspots.hotspots.filter(

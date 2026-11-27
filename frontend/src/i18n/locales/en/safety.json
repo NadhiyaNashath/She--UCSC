@@ -66,7 +66,8 @@
     "extraAuto": "Default",
     "extraAutoLabel": "Default extra time: the larger of 5 minutes or 30% of the fastest route",
     "extraMinutes": "+{{minutes}} min",
-    "extraMinutesLabel": "Up to {{minutes}} extra minutes"
+    "extraMinutesLabel": "Up to {{minutes}} extra minutes",
+    "editTrip": "Change start or destination"
   },
   "evidence": {
     "insufficient": "Not enough reports to show a pattern",
@@ -144,7 +145,10 @@
         "insufficient": "Evidence: not enough reports",
         "limited": "Evidence: a small number of reports",
         "sufficient": "Evidence: repeated reports"
-      }
+      },
+      "stamp": "Estimate · not a verdict",
+      "basedOnSuggested": "The suggested route",
+      "basedOn": "The route compared"
     },
     "distance": "{{km}} km"
   },

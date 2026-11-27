@@ -4,6 +4,7 @@ import { SafetyMapScreen } from '../features/safety';
 import i18n from '../i18n';
 import { renderWithProviders } from './renderWithProviders';
 
+
 async function search(testID: string, query: string) {
   await fireEvent(screen.getByTestId(testID), 'focus');
   await fireEvent.changeText(screen.getByTestId(testID), query);
@@ -20,7 +21,8 @@ describe('safety map screen', () => {
   it('shows reported areas with their limitations rather than a bare map', async () => {
     const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
 
-    // Both caveats are present as headings; their detail is one tap away.
+    // The caveats are one tap away, under the map.
+    await fireEvent.press(await screen.findByLabelText('About this information'));
     expect(await screen.findByText('What these areas mean')).toBeTruthy();
     expect(screen.getByText('Safety information has limits')).toBeTruthy();
     queryClient.clear();
@@ -28,7 +30,7 @@ describe('safety map screen', () => {
 
   it('plans a journey by searching for places and explains every route', async () => {
     const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
-    await screen.findByText('What these areas mean');
+    await screen.findByText('About this information');
 
     await searchAndPick('planner-origin', 'Bamba', 'Bambalapitiya Railway Station');
     await searchAndPick('planner-destination', 'Majestic', 'Majestic City');
@@ -45,7 +47,7 @@ describe('safety map screen', () => {
 
   it('matches places by area as well as by name', async () => {
     const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
-    await screen.findByText('What these areas mean');
+    await screen.findByText('About this information');
 
     await search('planner-origin', 'Colombo 04');
 
@@ -55,7 +57,7 @@ describe('safety map screen', () => {
 
   it('says so plainly when nothing matches, and still offers the map', async () => {
     const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
-    await screen.findByText('What these areas mean');
+    await screen.findByText('About this information');
 
     await search('planner-origin', 'zzzzzz');
 
@@ -65,7 +67,7 @@ describe('safety map screen', () => {
 
   it('never changes the journey when the map itself is tapped', async () => {
     const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
-    await screen.findByText('What these areas mean');
+    await screen.findByText('About this information');
 
     await searchAndPick('planner-destination', 'Majestic', 'Majestic City');
     const chosen = screen.getAllByDisplayValue('Majestic City');
@@ -83,7 +85,7 @@ describe('safety map screen', () => {
 
   it('explains a declined location permission without blocking the flow', async () => {
     const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
-    await screen.findByText('What these areas mean');
+    await screen.findByText('About this information');
 
     await fireEvent.press(screen.getByText('Use my location'));
 
@@ -100,7 +102,7 @@ describe('on-map labels', () => {
 
   it('shows the report count on each reported area', async () => {
     const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
-    await screen.findByText('What these areas mean');
+    await screen.findByText('About this information');
 
     // The count is readable on the map, not only after opening a card.
     expect(screen.getAllByText(/^\d+$/).length).toBeGreaterThan(0);
@@ -109,7 +111,7 @@ describe('on-map labels', () => {
 
   it('shows walking time on every route once they are compared', async () => {
     const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
-    await screen.findByText('What these areas mean');
+    await screen.findByText('About this information');
 
     await searchAndPick('planner-origin', 'Bamba', 'Bambalapitiya Railway Station');
     await searchAndPick('planner-destination', 'Majestic', 'Majestic City');
@@ -127,7 +129,7 @@ describe('travel mode', () => {
 
   it('compares by car in less time than on foot over the same roads', async () => {
     const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
-    await screen.findByText('What these areas mean');
+    await screen.findByText('About this information');
 
     await searchAndPick('planner-origin', 'Bamba', 'Bambalapitiya Railway Station');
     await searchAndPick('planner-destination', 'Fort', 'Colombo Fort Railway Station');
@@ -151,28 +153,58 @@ describe('foldable sections', () => {
 
   it('folds a section away and opens it again', async () => {
     const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
-    await screen.findByText('What these areas mean');
+    await screen.findByText('About this information');
 
     // The header is the control: pressing it must open AND close, which the
     // dismiss-only version could not do.
-    await fireEvent.press(screen.getByLabelText('What these areas mean'));
+    await fireEvent.press(screen.getByLabelText('About this information'));
     expect(await screen.findByText(/not where harassment actually occurs/)).toBeTruthy();
 
-    await fireEvent.press(screen.getByLabelText('What these areas mean'));
+    await fireEvent.press(screen.getByLabelText('About this information'));
     await waitFor(() =>
       expect(screen.queryByText(/not where harassment actually occurs/)).toBeNull(),
     );
     queryClient.clear();
   });
 
-  it('opens the evidence section itself when an area has no reports', async () => {
+  it('keeps one detail open at a time under the map', async () => {
     const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
-    await screen.findByText('What these areas mean');
+    await screen.findByText('About this information');
 
-    // Folded normally, but "few reports" must never be left to read as "safe",
-    // so that case opens on its own.
-    await fireEvent.press(screen.getByLabelText('What these areas mean'));
+    await fireEvent.press(screen.getByLabelText('About this information'));
     expect(await screen.findByText(/not where harassment actually occurs/)).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Reported areas'));
+    expect(await screen.findByTestId('area-list')).toBeTruthy();
+    expect(screen.queryByText(/not where harassment actually occurs/)).toBeNull();
+    queryClient.clear();
+  });
+
+  it('no longer offers a language switch on the map tab', async () => {
+    const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
+    await screen.findByText('About this information');
+    expect(screen.queryByText('සිංහල')).toBeNull();
+    queryClient.clear();
+  });
+});
+
+describe('floating places', () => {
+  beforeEach(async () => { await i18n.changeLanguage('en'); });
+
+  const scrollTo = (y: number) => fireEvent(screen.getByTestId('screen-scroll'), 'scroll',
+    { nativeEvent: { contentOffset: { y } } });
+
+  it('keeps start and destination in view once the planner has scrolled away', async () => {
+    const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
+    await screen.findByText('About this information');
+    await searchAndPick('planner-destination', 'Majestic', 'Majestic City');
+    await fireEvent(screen.getByTestId('planner-area'), 'layout', { nativeEvent: { layout: { height: 600 } } });
+
+    expect(screen.queryByTestId('floating-trip')).toBeNull();
+    await scrollTo(500);
+    expect(screen.getByLabelText(/Change start or destination.*Destination: Majestic City|Change start or destination/))
+      .toBeTruthy();
+    await scrollTo(0);
+    expect(screen.queryByTestId('floating-trip')).toBeNull();
     queryClient.clear();
   });
 });

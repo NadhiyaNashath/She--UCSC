@@ -1,20 +1,35 @@
-import type { PropsWithChildren } from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
+import type { PropsWithChildren, ReactNode, Ref } from 'react';
+import {
+  ScrollView, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { tokens } from '../theme/tokens';
 
-export function ScreenContainer({ children }: PropsWithChildren) {
+type ScreenContainerProps = PropsWithChildren<{
+  /** Stays at the top of the screen while the content scrolls beneath it. */
+  floating?: ReactNode;
+  onScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
+  scrollRef?: Ref<ScrollViewInstance>;
+}>;
+
+export function ScreenContainer({ children, floating, onScroll, scrollRef }: ScreenContainerProps) {
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        {children}
-      </ScrollView>
+      <View style={styles.body}>
+        <ScrollView ref={scrollRef} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled"
+          onScroll={onScroll} scrollEventThrottle={onScroll ? 64 : undefined} testID="screen-scroll">
+          {children}
+        </ScrollView>
+        {floating ? <View style={styles.floating} pointerEvents="box-none">{floating}</View> : null}
+      </View>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: tokens.colors.screenBackground },
+  body: { flex: 1 },
   content: { flexGrow: 1, padding: tokens.spacing.lg, gap: tokens.spacing.lg },
+  floating: { position: 'absolute', top: tokens.spacing.sm, left: tokens.spacing.md, right: tokens.spacing.md },
 });

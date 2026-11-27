@@ -10,6 +10,15 @@ import { toWireCoordinate } from '../contracts/safetyMap';
 const options = { credentials: 'omit', cache: 'no-store', redirect: 'error' } as const;
 const id = (value: string) => encodeURIComponent(value);
 
+export const MAX_GEOMETRY_POINTS = 2000;
+
+// Keeps at most `limit` points, evenly spread, always including both ends.
+export function thinPath<T>(points: T[], limit: number): T[] {
+  if (points.length <= limit) return points;
+  const step = (points.length - 1) / (limit - 1);
+  return Array.from({ length: limit }, (_, index) => points[Math.round(index * step)]);
+}
+
 export const apiJourneys: JourneyService = {
   start(request, { userId }) {
     return authenticatedRequest('/journeys/start', journeySessionSchema, {
@@ -19,8 +28,9 @@ export const apiJourneys: JourneyService = {
         mode: request.travelMode,
         destination: toWireCoordinate(request.destination),
         destination_label: request.destinationLabel.slice(0, 80),
-        // The server caps geometry at 2000 points; a planned route is far below.
-        geometry: request.geometry.slice(0, 2000).map(toWireCoordinate),
+        // The server caps geometry at 2000 points. A long drive has more, so
+        // the line is thinned evenly: cutting it off would lose the destination.
+        geometry: thinPath(request.geometry, MAX_GEOMETRY_POINTS).map(toWireCoordinate),
         eta_minutes: Math.max(0, Math.min(1440, request.etaMinutes)),
       },
     });

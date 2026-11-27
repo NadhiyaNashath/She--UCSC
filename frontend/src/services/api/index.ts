@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { placeSearchResultSchema } from '../contracts/places';
 import {
   hotspotsResultSchema,
+  journeyConfigSchema,
   routeAdviceSchema,
   routeComparisonResultSchema,
   toWireCoordinate,
@@ -107,6 +108,9 @@ export const apiServices: Omit<AppServices, 'auth'> = {
     },
   },
   safetyMap: {
+    async getJourneyConfig() {
+      return client.request('/journeys/config', journeyConfigSchema);
+    },
     async getHotspots(request) {
       const query = new URLSearchParams({ time_period: request.timePeriod });
       const bbox = bboxParam(request);

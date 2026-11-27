@@ -1,16 +1,21 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
-import { Button, Icon, IconButton, SegmentedButtons, Text } from 'react-native-paper';
+import { Button, Icon, IconButton, Text } from 'react-native-paper';
 
 import type { PlaceSuggestion, TravelMode } from '../../../services/contracts';
 import { tokens } from '../../../shared/theme/tokens';
-import { palette } from '../constants/palette';
+import { displayFont, palette } from '../constants/palette';
+import { ChoiceRow } from './ChoiceRow';
 import { PlaceSearchField } from './PlaceSearchField';
-import { Panel } from './SafetyUi';
+import { RoadArt, Scribble } from './RoadArt';
+import { Disclosure } from './SafetyUi';
 
 export type PlannerTarget = 'origin' | 'destination';
 
 export const EXTRA_CHOICES = [5, 10, 20] as const;
+
+const MODE_ICONS: Record<TravelMode, string> = { walk: 'walk', drive: 'car' };
 
 export interface PlannerPoint {
   label: string;
@@ -23,6 +28,8 @@ interface JourneyPlannerProps {
   isLocating: boolean;
   isComparing: boolean;
   travelMode: TravelMode;
+  // The country's enabled modes, in its order. One mode needs no toggle.
+  travelModes?: TravelMode[];
   onSelectTravelMode: (mode: TravelMode) => void;
   // The most extra minutes the traveller accepts for fewer reported areas;
   // null leaves it to the default allowance.
@@ -41,6 +48,7 @@ export function JourneyPlanner({
   isLocating,
   isComparing,
   travelMode,
+  travelModes = ['walk', 'drive'],
   onSelectTravelMode,
   maxExtraMinutes,
   onSelectMaxExtraMinutes,
@@ -51,57 +59,73 @@ export function JourneyPlanner({
   onCompare,
 }: JourneyPlannerProps) {
   const { t } = useTranslation('safety');
+  // The extra-time allowance is a fine-tune; most trips never need it.
+  const [showOptions, setShowOptions] = useState(maxExtraMinutes !== null);
+  const [searchingStart, setSearchingStart] = useState(false);
+  const [searchingEnd, setSearchingEnd] = useState(false);
 
   return (
-    <Panel title={t('planner.title')} subtitle={t('planner.subtitle')} icon="map-marker-path" testID="planner-card">
-      {/* From and To read as one trip: a navy start dot joined to a coral pin. */}
-      <View style={styles.trip}>
-        <View style={styles.points}>
-          <View style={styles.point}>
-            <View style={styles.rail}>
-              <View style={styles.startDot} />
-              <View style={styles.connector} />
-            </View>
-            <View style={styles.field}>
-              <PlaceSearchField
-                label={t('planner.start')}
-                icon="record-circle-outline"
-                testID="planner-origin"
-                value={origin?.label ?? ''}
-                placeholder={t('planner.searchPlaceholder')}
-                onSelect={(place) => onSelectPlace('origin', place)}
-                onClear={() => onClearPoint('origin')}
-              />
-            </View>
+    // The tab opens on the planner, straight on the screen: a serif headline
+    // with the coral scribble, and the winding road beneath.
+    <View style={styles.hero} testID="planner-card">
+      <View style={styles.heading}>
+        <Text variant="headlineMedium" style={styles.title} accessibilityRole="header">{t('planner.title')}</Text>
+        <Scribble />
+        <Text variant="bodyMedium" style={styles.subtitle}>{t('planner.subtitle')}</Text>
+      </View>
+      {/* From and To read as one trip, like the steps on the web landing page:
+          a mint stop joined by a navy line to a coral destination. */}
+      <View style={styles.points}>
+        <View style={styles.point}>
+          <View style={styles.rail}>
+            <View style={[styles.stop, styles.stopStart]}><View style={styles.stopCore} /></View>
+            <View style={styles.connector} />
           </View>
-          <View style={styles.point}>
-            <View style={styles.rail}>
-              <Icon source="map-marker" size={22} color={palette.coralDeep} />
-            </View>
-            <View style={styles.field}>
-              <PlaceSearchField
-                label={t('planner.end')}
-                icon="map-marker-check-outline"
-                testID="planner-destination"
-                value={destination?.label ?? ''}
-                placeholder={t('planner.searchPlaceholder')}
-                onSelect={(place) => onSelectPlace('destination', place)}
-                onClear={() => onClearPoint('destination')}
-              />
-            </View>
+          <View style={styles.field}>
+            <PlaceSearchField
+              label={t('planner.start')}
+              testID="planner-origin"
+              value={origin?.label ?? ''}
+              placeholder={t('planner.searchPlaceholder')}
+              onSelect={(place) => onSelectPlace('origin', place)}
+              onClear={() => onClearPoint('origin')}
+              onSuggestionsChange={setSearchingStart}
+            />
           </View>
         </View>
-        <IconButton
-          icon="swap-vertical"
-          mode="contained-tonal"
-          containerColor={palette.navySoft}
-          iconColor={palette.navy}
-          size={20}
-          accessibilityLabel={t('planner.swap')}
-          disabled={!origin && !destination}
-          onPress={onSwap}
-          style={styles.swap}
-        />
+        <View style={styles.point}>
+          {/* Floats where the two fields meet, so it takes no room of its own;
+              hidden while a suggestion list is open there. */}
+          {searchingStart || searchingEnd ? null : (
+            <IconButton
+              icon="swap-vertical"
+              mode="contained"
+              containerColor={palette.mint}
+              iconColor={palette.navy}
+              size={18}
+              accessibilityLabel={t('planner.swap')}
+              disabled={!origin && !destination}
+              onPress={onSwap}
+              style={styles.swap}
+            />
+          )}
+          <View style={styles.rail}>
+            <View style={[styles.stop, styles.stopEnd]}>
+              <Icon source="map-marker" size={16} color={palette.navy} />
+            </View>
+          </View>
+          <View style={styles.field}>
+            <PlaceSearchField
+              label={t('planner.end')}
+              testID="planner-destination"
+              value={destination?.label ?? ''}
+              placeholder={t('planner.searchPlaceholder')}
+              onSelect={(place) => onSelectPlace('destination', place)}
+              onClear={() => onClearPoint('destination')}
+              onSuggestionsChange={setSearchingEnd}
+            />
+          </View>
+        </View>
       </View>
 
       <Button mode="text" icon="crosshairs-gps" textColor={palette.navy} loading={isLocating}
@@ -109,31 +133,25 @@ export function JourneyPlanner({
         {t('planner.useMyLocation')}
       </Button>
 
-      <View style={styles.option}>
-        <SegmentedButtons
+      {travelModes.length > 1 ? (
+        <ChoiceRow
           value={travelMode}
-          onValueChange={(mode) => onSelectTravelMode(mode as TravelMode)}
-          theme={segmentTheme}
-          buttons={[
-            { value: 'walk', label: t('planner.walk'), icon: 'walk', style: styles.segment },
-            { value: 'drive', label: t('planner.drive'), icon: 'car', style: styles.segment },
-          ]}
+          onChange={onSelectTravelMode}
+          choices={travelModes.map((mode) => ({ value: mode, label: t(`planner.${mode}`), icon: MODE_ICONS[mode] }))}
         />
-      </View>
+      ) : null}
 
-      <View style={styles.option}>
-        <View style={styles.optionTitle}>
-          <Icon source="timer-plus-outline" size={18} color={palette.navy} />
-          <Text variant="labelLarge" style={styles.optionLabel} nativeID="planner-extra-label">
-            {t('planner.extraTitle')}
-          </Text>
-        </View>
-        <SegmentedButtons
+      <Disclosure
+        label={maxExtraMinutes === null ? t('planner.extraTitle')
+          : `${t('planner.extraTitle')} · ${t('planner.extraMinutes', { minutes: maxExtraMinutes })}`}
+        icon="timer-plus-outline"
+        open={showOptions}
+        onToggle={() => setShowOptions((open) => !open)}
+      >
+        <ChoiceRow
           value={maxExtraMinutes === null ? 'auto' : String(maxExtraMinutes)}
-          onValueChange={(value) => onSelectMaxExtraMinutes(value === 'auto' ? null : Number(value))}
-          density="small"
-          theme={segmentTheme}
-          buttons={[
+          onChange={(value) => onSelectMaxExtraMinutes(value === 'auto' ? null : Number(value))}
+          choices={[
             { value: 'auto', label: t('planner.extraAuto'), accessibilityLabel: t('planner.extraAutoLabel') },
             ...EXTRA_CHOICES.map((minutes) => ({
               value: String(minutes),
@@ -142,7 +160,7 @@ export function JourneyPlanner({
             })),
           ]}
         />
-      </View>
+      </Disclosure>
 
       <Button
         mode="contained"
@@ -158,32 +176,35 @@ export function JourneyPlanner({
         {t('planner.compare')}
       </Button>
       <Text variant="bodySmall" style={styles.hint}>{t('planner.hint')}</Text>
-    </Panel>
+      <RoadArt style={styles.road} />
+    </View>
   );
 }
 
-// Selected segments are navy-tinted rather than the default theme green.
-const segmentTheme = { colors: { secondaryContainer: palette.mintLight, onSecondaryContainer: palette.navy } };
-
 const styles = StyleSheet.create({
-  trip: { flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs },
-  points: { flex: 1, gap: tokens.spacing.sm },
+  hero: { gap: tokens.spacing.md },
+  heading: { gap: 2 },
+  title: { color: palette.navy, fontFamily: displayFont, fontWeight: '600', letterSpacing: -0.3 },
+  subtitle: { color: palette.muted, marginTop: tokens.spacing.xs },
+  road: { marginHorizontal: -tokens.spacing.lg, width: 'auto' },
+  points: { gap: tokens.spacing.sm },
   point: { flexDirection: 'row', alignItems: 'flex-start', gap: tokens.spacing.sm },
-  rail: { width: 22, alignItems: 'center', paddingTop: 16 },
-  startDot: {
-    width: 14, height: 14, borderRadius: 7, borderWidth: 3, borderColor: palette.navy, backgroundColor: palette.surface,
+  rail: { width: 30, alignItems: 'center', paddingTop: 12 },
+  stop: {
+    width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center',
+    ...tokens.shadows.card,
   },
-  // Dotted join down to the destination pin.
-  connector: {
-    width: 0, height: 34, marginTop: 4, borderLeftWidth: 2, borderStyle: 'dashed', borderColor: palette.slate,
-  },
+  stopStart: { backgroundColor: palette.mint },
+  stopEnd: { backgroundColor: palette.coral },
+  stopCore: { width: 8, height: 8, borderRadius: 4, backgroundColor: palette.navy },
+  // The road between the two stops.
+  connector: { width: 3, height: 34, marginTop: 2, marginBottom: -8, borderRadius: 2, backgroundColor: palette.mint },
   field: { flex: 1 },
-  swap: { margin: 0 },
+  swap: {
+    position: 'absolute', right: 48, top: -18, zIndex: 2, margin: 0, width: 34, height: 34,
+    ...tokens.shadows.card,
+  },
   locate: { alignSelf: 'flex-start', marginTop: -tokens.spacing.sm },
-  option: { gap: tokens.spacing.sm },
-  optionTitle: { flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs },
-  optionLabel: { color: palette.navy, flex: 1 },
-  segment: { minHeight: 44, justifyContent: 'center' },
   compareContent: { height: 52 },
   compareLabel: { fontSize: 16, fontWeight: '700' },
   hint: { color: palette.muted, textAlign: 'center' },

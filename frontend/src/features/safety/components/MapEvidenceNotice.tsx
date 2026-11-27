@@ -1,54 +1,66 @@
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
-import { Text } from 'react-native-paper';
+import { Icon, Text } from 'react-native-paper';
 
 import type { HotspotsResult } from '../../../services/contracts';
-import { SectionCard } from '../../../shared/components/SectionCard';
 import { tokens } from '../../../shared/theme/tokens';
+import { palette } from '../constants/palette';
 
-interface MapEvidenceNoticeProps {
-  result: HotspotsResult;
+// What the areas mean and where the data stops. Every sentence is chosen from
+// the hotspots response (evidence level, hidden areas, demo data); only the
+// wording itself lives in the locale files.
+export function MapEvidenceNotice({ result }: { result: HotspotsResult }) {
+  const { t } = useTranslation('safety');
+  return (
+    <View style={styles.content} testID="evidence-card">
+      <Text variant="titleSmall" style={styles.heading}>{t('map.legendTitle')}</Text>
+      <Text variant="bodyMedium" style={styles.text}>{t('map.legendDescription')}</Text>
+      <Line icon="chart-bar" text={t(`evidence.${result.evidenceLevel}`)} />
+      {result.suppressedAreaCount > 0 ? (
+        <Line icon="eye-off-outline" text={t('map.suppressed', { count: result.suppressedAreaCount })} />
+      ) : null}
+      <Line icon="grid" text={t('map.gridNote')} />
+      {result.dataSource === 'synthetic' ? <Line icon="flask-outline" text={t('map.syntheticData')} /> : null}
+      <Text variant="titleSmall" style={styles.heading}>{t('estimateTitle')}</Text>
+      <Text variant="bodyMedium" style={styles.text}>{t('estimateDescription')}</Text>
+      <Text variant="bodyMedium" style={styles.text}>{t('map.disclaimer')}</Text>
+    </View>
+  );
 }
 
-// Absence of hotspots must never read as "this area is safe", so the empty
-// state is stated explicitly rather than left to an empty map.
-export function MapEvidenceNotice({ result }: MapEvidenceNoticeProps) {
+// "Few reports" must never read as "safe", so an empty map says so out loud
+// instead of hiding it behind a tap.
+export function EmptyAreasNotice() {
   const { t } = useTranslation('safety');
-  const isEmpty = result.hotspots.length === 0;
-
   return (
-    <SectionCard
-      title={t(isEmpty ? 'map.emptyTitle' : 'map.legendTitle')}
-      icon="information-outline"
-      // Folded by default so the journey leads. The heading still states the
-      // caveat, and an area with no reports opens itself, because "no reports"
-      // read as "safe" is the misreading that matters most.
-      defaultOpen={isEmpty}
-      testID="evidence-card"
-    >
-      <View style={styles.content}>
-        {/* Keep the status honest: fixture data is never passed off as real. */}
-        {result.dataSource === 'synthetic' ? (
-          <Text variant="labelLarge" style={styles.demo}>{t('map.syntheticData')}</Text>
-        ) : null}
-        <Text variant="bodyMedium" style={styles.muted}>
-          {t(isEmpty ? 'map.emptyDescription' : 'map.legendDescription')}
-        </Text>
-        <Text variant="bodyMedium" style={styles.muted}>{t(`evidence.${result.evidenceLevel}`)}</Text>
-        {result.suppressedAreaCount > 0 ? (
-          <Text variant="bodyMedium" style={styles.muted}>
-            {t('map.suppressed', { count: result.suppressedAreaCount })}
-          </Text>
-        ) : null}
-        <Text variant="bodyMedium" style={styles.muted}>{t('map.gridNote')}</Text>
-        <Text variant="bodyMedium" style={styles.muted}>{t('map.disclaimer')}</Text>
+    <View style={styles.empty} testID="empty-areas">
+      <Icon source="information-outline" size={20} color={palette.navy} />
+      <View style={styles.emptyText}>
+        <Text variant="labelLarge" style={styles.heading}>{t('map.emptyTitle')}</Text>
+        <Text variant="bodySmall" style={styles.text}>{t('map.emptyDescription')}</Text>
       </View>
-    </SectionCard>
+    </View>
+  );
+}
+
+function Line({ icon, text }: { icon: string; text: string }) {
+  return (
+    <View style={styles.line}>
+      <Icon source={icon} size={16} color={palette.navy} />
+      <Text variant="bodyMedium" style={[styles.text, styles.flex]}>{text}</Text>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { gap: tokens.spacing.xs },
-  muted: { color: tokens.colors.textSecondary },
-  demo: { color: tokens.colors.coralDeep },
+  content: { gap: tokens.spacing.sm },
+  heading: { color: palette.navy, fontWeight: '700', marginTop: tokens.spacing.xs },
+  text: { color: palette.text },
+  line: { flexDirection: 'row', alignItems: 'flex-start', gap: tokens.spacing.sm },
+  flex: { flex: 1 },
+  empty: {
+    flexDirection: 'row', gap: tokens.spacing.sm, padding: tokens.spacing.md,
+    borderRadius: tokens.radii.md, backgroundColor: palette.navySoft,
+  },
+  emptyText: { flex: 1, gap: 2 },
 });

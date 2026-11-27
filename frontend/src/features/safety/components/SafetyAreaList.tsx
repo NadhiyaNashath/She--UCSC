@@ -3,9 +3,8 @@ import { StyleSheet, View } from 'react-native';
 import { Text, TouchableRipple } from 'react-native-paper';
 
 import type { Hotspot } from '../../../services/contracts';
-import { SectionCard } from '../../../shared/components/SectionCard';
 import { tokens } from '../../../shared/theme/tokens';
-import { hotspotFill } from '../constants/issueTypes';
+import { palette } from '../constants/palette';
 
 interface SafetyAreaListProps {
   hotspots: Hotspot[];
@@ -15,14 +14,13 @@ interface SafetyAreaListProps {
 }
 
 // The text alternative to the map: every area can be found and opened without
-// seeing or touching the map. Folded by default so the journey leads.
+// seeing or touching the map. Shown when its toggle under the map is opened.
 export function SafetyAreaList({ hotspots, windowDays, selectedId, onSelect }: SafetyAreaListProps) {
   const { t } = useTranslation('safety');
   if (hotspots.length === 0) return null;
 
   return (
-    <SectionCard title={t('map.listTitle')} icon="format-list-bulleted" defaultOpen={false}
-      badge={<Text variant="labelLarge">{hotspots.length}</Text>} testID="area-list">
+    <View style={styles.list} testID="area-list">
       {hotspots.map((hotspot) => {
         const selected = hotspot.id === selectedId;
         const name = hotspot.areaName ?? t('map.areaTitle');
@@ -37,7 +35,10 @@ export function SafetyAreaList({ hotspots, windowDays, selectedId, onSelect }: S
             style={[styles.item, selected && styles.selected]}
           >
             <View style={styles.row}>
-              <View style={[styles.swatch, { backgroundColor: hotspotFill(hotspot.intensity) }]} />
+              {/* The same coral circle and count as the area on the map. */}
+              <View style={styles.countCircle}>
+                <Text variant="titleMedium" style={styles.countNumber}>{hotspot.reportCount}</Text>
+              </View>
               <View style={styles.text}>
                 <Text variant="labelLarge" style={styles.name}>{name}</Text>
                 <Text variant="bodyMedium">{count}</Text>
@@ -47,15 +48,19 @@ export function SafetyAreaList({ hotspots, windowDays, selectedId, onSelect }: S
           </TouchableRipple>
         );
       })}
-    </SectionCard>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  item: { borderWidth: 1, borderColor: tokens.colors.border, borderRadius: tokens.radii.sm, padding: tokens.spacing.md },
-  selected: { borderColor: tokens.colors.primaryDark, borderWidth: 2 },
-  row: { flexDirection: 'row', gap: tokens.spacing.md, alignItems: 'stretch' },
-  swatch: { width: 8, borderRadius: 4 },
+  list: { gap: tokens.spacing.sm },
+  item: { backgroundColor: tokens.colors.surface, borderRadius: tokens.radii.md, padding: tokens.spacing.md },
+  selected: { backgroundColor: palette.mintLight },
+  row: { flexDirection: 'row', gap: tokens.spacing.md, alignItems: 'center' },
+  countCircle: {
+    width: 44, height: 44, borderRadius: 22, backgroundColor: palette.coral, alignItems: 'center', justifyContent: 'center',
+  },
+  countNumber: { color: palette.navy, fontWeight: '800' },
   text: { flex: 1, gap: 2 },
   name: { color: tokens.colors.primaryDark },
   muted: { color: tokens.colors.textSecondary },

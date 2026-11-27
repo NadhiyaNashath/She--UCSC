@@ -39,8 +39,8 @@ export function TimePeriodSelector({ value, currentPeriod, onChange }: TimePerio
             onPress={() => onChange(period)}
             accessibilityState={{ selected: value === period }}
             icon={period === currentPeriod ? 'clock-outline' : undefined}
-            selectedColor={value === period ? palette.onNavy : palette.navy}
-            style={[styles.chip, value === period && styles.selected]}
+            selectedColor={palette.navy}
+            style={[styles.chip, period === currentPeriod && styles.now, value === period && styles.selected]}
             textStyle={value === period ? styles.selectedText : undefined}
           >
             {period === currentPeriod
@@ -59,6 +59,7 @@ const styles = StyleSheet.create({
   hint: { color: palette.muted },
   row: { gap: tokens.spacing.xs, paddingRight: tokens.spacing.md },
   chip: { backgroundColor: palette.navySoft, borderRadius: tokens.radii.pill },
-  selected: { backgroundColor: palette.navy },
-  selectedText: { color: palette.onNavy, fontWeight: '600' },
+  now: { backgroundColor: palette.coralSoft },
+  selected: { backgroundColor: palette.mint },
+  selectedText: { color: palette.navy, fontWeight: '700' },
 });

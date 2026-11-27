@@ -35,8 +35,11 @@ function Item({ swatch, label }: { swatch: React.ReactNode; label: string }) {
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', columnGap: tokens.spacing.md, rowGap: tokens.spacing.xs },
-  item: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  label: { color: palette.muted },
+  item: {
+    flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 5,
+    borderRadius: tokens.radii.pill, backgroundColor: palette.mintSoft,
+  },
+  label: { color: palette.navy },
   area: {
     width: 14, height: 14, borderRadius: 7, backgroundColor: `${palette.coral}66`,
     borderWidth: 2, borderColor: palette.coralDeep,

@@ -9,13 +9,17 @@ import { tokens } from '../../../shared/theme/tokens';
 
 interface PlaceSearchFieldProps {
   label: string;
-  icon: string;
+  // The rail beside the field already marks start and destination, so the
+  // field itself carries no icon unless one is asked for.
+  icon?: string;
   value: string;
   placeholder: string;
   testID?: string;
   onSelect: (place: PlaceSuggestion) => void;
   onClear: () => void;
   onFocus?: () => void;
+  // Tells the parent while a suggestion list is showing under this field.
+  onSuggestionsChange?: (open: boolean) => void;
 }
 
 export function PlaceSearchField({
@@ -27,6 +31,7 @@ export function PlaceSearchField({
   onSelect,
   onClear,
   onFocus,
+  onSuggestionsChange,
 }: PlaceSearchFieldProps) {
   const { t } = useTranslation('safety');
   const [query, setQuery] = useState('');
@@ -43,6 +48,8 @@ export function PlaceSearchField({
   // Derived rather than cleared in the effect, so a short query simply shows
   // nothing instead of triggering another render pass.
   const visible = searchable ? suggestions : [];
+
+  useEffect(() => { onSuggestionsChange?.(searchable); }, [searchable, onSuggestionsChange]);
 
   useEffect(() => {
     if (!searchable) return;
@@ -84,7 +91,7 @@ export function PlaceSearchField({
         placeholder={placeholder}
         onFocus={() => { setOpen(true); onFocus?.(); }}
         onChangeText={setQuery}
-        left={<TextInput.Icon icon={icon} />}
+        left={icon ? <TextInput.Icon icon={icon} /> : undefined}
         right={
           value || query ? (
             <TextInput.Icon

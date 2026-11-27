@@ -1,3 +1,5 @@
+import { Platform } from 'react-native';
+
 import { tokens } from '../../../shared/theme/tokens';
 
 const { colors } = tokens;
@@ -23,4 +25,10 @@ export const palette = {
   muted: colors.textSecondary,
   onNavy: colors.textOnDark,
   onNavyMuted: '#C9DBE6', // secondary text on navy (8.6:1)
+  screen: colors.screenBackground,
 } as const;
+
+// The web app sets headlines in a warm serif. The system serif stands in here,
+// so no font has to be bundled; Sinhala and Tamil fall back to the system's
+// own faces for those scripts.
+export const displayFont = Platform.select({ ios: 'Georgia', android: 'serif', default: undefined });

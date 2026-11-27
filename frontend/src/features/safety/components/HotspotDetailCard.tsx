@@ -25,7 +25,6 @@ export function HotspotDetailCard({ hotspot, windowDays, onClose }: HotspotDetai
       icon="map-marker-alert-outline"
       iconTone="coral"
       testID="area-card"
-      style={styles.card}
       right={onClose ? (
         <IconButton icon="close" size={20} iconColor={palette.muted} accessibilityLabel={t('map.closeArea')}
           onPress={onClose} style={styles.close} />
@@ -66,7 +65,6 @@ export function HotspotDetailCard({ hotspot, windowDays, onClose }: HotspotDetai
 }
 
 const styles = StyleSheet.create({
-  card: { borderTopWidth: 5, borderTopColor: palette.coral },
   close: { margin: 0 },
   summary: { flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.md },
   count: {

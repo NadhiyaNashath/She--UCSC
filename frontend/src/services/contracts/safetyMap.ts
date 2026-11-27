@@ -241,7 +241,42 @@ export const routeAdviceSchema = z
 
 export type RouteAdvice = z.infer<typeof routeAdviceSchema>;
 
+// The planner's start-up settings, read from the country record on the backend
+// (GET /journeys/config), so the same app shows any configured country.
+export const journeyConfigSchema = z
+  .object({
+    country: z.string(),
+    map_region: z.object({
+      bounding_box: z.object({ south: z.number(), west: z.number(), north: z.number(), east: z.number() }),
+      default_centre: z.object({ lat: z.number(), lng: z.number() }),
+      default_zoom: z.number(),
+    }),
+    enabled_travel_modes: z.array(z.string()).min(1),
+    enabled_languages: z.array(z.string()).min(1),
+    default_language: z.string(),
+  })
+  .transform((config) => {
+    const box = config.map_region.bounding_box;
+    // Modes this app knows how to offer; anything newer is left out, not guessed.
+    const travelModes = config.enabled_travel_modes.filter(
+      (mode): mode is TravelMode => travelModeSchema.safeParse(mode).success);
+    return {
+      country: config.country,
+      initialRegion: {
+        latitude: config.map_region.default_centre.lat,
+        longitude: config.map_region.default_centre.lng,
+        latitudeDelta: Math.max(0.01, box.north - box.south),
+        longitudeDelta: Math.max(0.01, box.east - box.west),
+      },
+      travelModes,
+      languages: config.enabled_languages,
+    };
+  });
+
+export type JourneyConfig = z.infer<typeof journeyConfigSchema>;
+
 export interface SafetyMapService {
+  getJourneyConfig(): Promise<JourneyConfig>;
   getHotspots(request: HotspotsRequest): Promise<HotspotsResult>;
   compareRoutes(request: RouteComparisonRequest): Promise<RouteComparisonResult>;
   getRouteAdvice(caseId: string): Promise<RouteAdvice>;

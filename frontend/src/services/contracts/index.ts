@@ -86,6 +86,7 @@ export type {
   RouteAdvice,
   RouteComparisonRequest,
   AdviceLanguage,
+  JourneyConfig,
   RouteComparisonResult,
   RouteRole,
   SafetyMapService,

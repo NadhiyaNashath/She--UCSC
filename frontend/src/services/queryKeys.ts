@@ -16,5 +16,6 @@ export const queryKeys = {
   contacts: ['contacts'] as const,
   hotspots: (request: HotspotsRequest) =>
     ['hotspots', boundsKey(request), request.timePeriod, request.windowDays ?? 'default'] as const,
+  journeyConfig: ['journey-config'] as const,
   routeAdvice: (caseId: string) => ['route-advice', caseId] as const,
 };

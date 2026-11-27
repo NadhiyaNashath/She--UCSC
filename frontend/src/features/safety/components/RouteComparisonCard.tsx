@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import { Icon, Text, TouchableRipple } from 'react-native-paper';
@@ -5,9 +6,9 @@ import { Icon, Text, TouchableRipple } from 'react-native-paper';
 import type { Route, RouteComparisonResult } from '../../../services/contracts';
 import { tokens } from '../../../shared/theme/tokens';
 import { routeIssues } from '../constants/issueTypes';
-import { palette } from '../constants/palette';
+import { displayFont, palette } from '../constants/palette';
 import { useRouteAdvice } from '../hooks/useRouteAdvice';
-import { EvidenceMeter, InfoRow, Panel, Pill } from './SafetyUi';
+import { Disclosure, EvidenceMeter, InfoRow, Panel, Pill } from './SafetyUi';
 
 // Codes with their own sentence here. Endpoint and geometry codes already have
 // dedicated notices below, so they are not repeated as reasons.
@@ -32,6 +33,7 @@ export function RouteComparisonCard({
   onSelectRoute,
 }: RouteComparisonCardProps) {
   const { t } = useTranslation('safety');
+  const [showWhy, setShowWhy] = useState(false);
 
   // No recommendation arrives for three different reasons, and they need
   // different answers: nothing was reported on these routes; every route
@@ -95,13 +97,20 @@ export function RouteComparisonCard({
           />
         ))}
 
+        <RouteAdvicePanel
+          caseId={comparison.advice.caseId}
+          initialStatus={comparison.advice.status}
+          route={comparison.routes.find((route) => route.id === (comparison.recommendedRouteId
+            ?? comparison.lowestExposureRouteId)) ?? quickest}
+          suggested={comparison.recommendedRouteId !== null}
+        />
+
+        {/* Why: the tool reasoning and the routing caveats, one tap away. */}
+        <Disclosure label={t('routes.reasonsTitle')} icon="lightbulb-on-outline" open={showWhy}
+          onToggle={() => setShowWhy((open) => !open)}>
         {/* The reasoning, built from tool output and shown in her language. */}
         {reasons.length > 0 ? (
           <View style={styles.reasons} testID="route-reasons">
-            <View style={styles.reasonRow}>
-              <Icon source="lightbulb-on-outline" size={20} color={palette.navy} />
-              <Text variant="titleSmall" style={styles.navyText}>{t('routes.reasonsTitle')}</Text>
-            </View>
             {reasons.map((code) => (
               <View key={code} style={styles.reasonRow}>
                 <Icon source="check-circle-outline" size={18} color={palette.mintDeep} />
@@ -110,8 +119,6 @@ export function RouteComparisonCard({
             ))}
           </View>
         ) : null}
-
-        <RouteAdvicePanel caseId={comparison.advice.caseId} initialStatus={comparison.advice.status} />
 
         {/* The routing service has no pedestrian profile, so a walking path
             follows the road network. Said plainly. */}
@@ -124,27 +131,59 @@ export function RouteComparisonCard({
           <InfoRow icon="vector-polyline" text={t('routes.approximateGeometry')} />
         )}
 
+        </Disclosure>
+
         <InfoRow icon="shield-alert-outline" text={t('routes.disclaimer')} />
     </Panel>
   );
 }
 
-// AI output is labelled as an estimate and kept apart from the tool reasoning.
-// It arrives in the language on screen: Route Risk drafts in it and Integrity
+// The advice as a ticket, like the report ticket on the web: the route facts
+// on top, a perforated tear, then the AI's reading below, stamped as an
+// estimate. The layout itself says these are two different things. The advice
+// arrives in the language on screen: Route Risk drafts in it and Integrity
 // audits it there, falling back to a localised template.
-function RouteAdvicePanel({ caseId, initialStatus }: { caseId: string; initialStatus: 'pending' | 'unavailable' }) {
+function RouteAdvicePanel({ caseId, initialStatus, route, suggested }: {
+  caseId: string; initialStatus: 'pending' | 'unavailable'; route: Route; suggested: boolean;
+}) {
   const { t } = useTranslation('safety');
   const { query, timedOut } = useRouteAdvice(caseId, initialStatus);
   const advice = query.data;
   const unavailable = initialStatus === 'unavailable' || query.isError || timedOut || advice?.status === 'unavailable';
 
   return (
-    <View style={styles.advice} testID="route-advice">
-      <View style={styles.adviceHeader}>
-        <View style={styles.adviceIcon}>
-          <Icon source="robot-outline" size={20} color={palette.onNavy} />
+    <View style={styles.ticket} testID="route-advice">
+      <View style={styles.ticketTop}>
+        <Text variant="labelSmall" style={styles.kicker}>
+          {t(suggested ? 'routes.advice.basedOnSuggested' : 'routes.advice.basedOn')}
+        </Text>
+        <View style={styles.stats}>
+          <Text variant="headlineSmall" style={styles.time}>
+            {t('routes.duration', { minutes: minutes(route.durationSeconds) })}
+          </Text>
+          <Text variant="bodyMedium" style={styles.muted}>
+            {t('routes.hotspotsPassed', { count: route.hotspotsPassed })}
+          </Text>
         </View>
+      </View>
+
+      {/* The tear: notches cut from each side, joined by a dashed line. */}
+      <View style={styles.tear}>
+        <View style={[styles.half, styles.halfTop]} />
+        <View style={[styles.half, styles.halfBottom]} />
+        <View style={[styles.notch, styles.notchLeft]} />
+        <View style={styles.perforation} />
+        <View style={[styles.notch, styles.notchRight]} />
+      </View>
+
+      <View style={styles.ticketBottom}>
+      <View style={styles.adviceHeader}>
+        <Icon source="robot-outline" size={20} color={palette.navy} />
         <Text variant="titleSmall" style={[styles.navyText, styles.flex]}>{t('routes.advice.title')}</Text>
+        {/* Decorative restatement of the estimate label in the title. */}
+        <View style={styles.stamp} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <Text style={styles.stampText}>{t('routes.advice.stamp')}</Text>
+        </View>
       </View>
       {unavailable ? (
         <Text variant="bodyMedium" style={styles.muted}>{t('routes.advice.unavailable')}</Text>
@@ -169,6 +208,7 @@ function RouteAdvicePanel({ caseId, initialStatus }: { caseId: string; initialSt
           <Text variant="bodyMedium" style={[styles.muted, styles.flex]}>{t('routes.advice.pending')}</Text>
         </View>
       )}
+      </View>
     </View>
   );
 }
@@ -207,17 +247,16 @@ function RouteRow({
     >
       <View style={styles.routeInner}>
         {/* The same colour as this route's line on the map. */}
-        <View style={[styles.stripe, { backgroundColor: selected ? palette.navy : palette.slate }]} />
         <View style={styles.routeContent}>
           <View style={styles.routeHeader}>
-            <Text variant="titleSmall" style={styles.routeTitle}>{label}</Text>
+            <Text variant="labelMedium" style={[styles.kicker, styles.flex]}>{label}</Text>
             {selected ? <Icon source="check-circle" size={20} color={palette.navy} /> : null}
           </View>
 
           {/* The recommendation is stated in words, never by colour alone. */}
           {recommended || lowestExposure || clear ? (
             <View style={styles.badges}>
-              {recommended ? <Pill tone="navy" icon="star" label={t('routes.recommended')} /> : null}
+              {recommended ? <Pill tone="accent" icon="shield-check" label={t('routes.recommended')} /> : null}
               {lowestExposure ? <Pill icon="chart-line-variant" label={t('routes.lowestExposure')} /> : null}
               {clear && !recommended ? <Pill tone="mint" icon="map-check-outline" label={t('routes.clearRoute')} /> : null}
             </View>
@@ -240,7 +279,8 @@ function RouteRow({
 
           {clear ? <Text variant="bodySmall" style={styles.muted}>{t('routes.clearRouteNote')}</Text> : null}
 
-          {issues.length > 0 ? (
+          {/* The issue breakdown only for the route in focus, so the list stays scannable. */}
+          {!selected ? null : issues.length > 0 ? (
             <View style={styles.issues}>
               {issues.map((issue) => (
                 <View key={issue.key} style={styles.issue}>
@@ -265,13 +305,11 @@ const styles = StyleSheet.create({
   },
   routeSelected: { borderColor: palette.navy, borderWidth: 2, backgroundColor: palette.navySoft },
   routeInner: { flexDirection: 'row' },
-  stripe: { width: 6 },
   routeContent: { flex: 1, gap: tokens.spacing.sm, padding: tokens.spacing.md },
   routeHeader: { flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.sm },
-  routeTitle: { color: palette.navy, fontWeight: '700', flex: 1 },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: tokens.spacing.xs },
   stats: { flexDirection: 'row', alignItems: 'baseline', gap: tokens.spacing.sm, flexWrap: 'wrap' },
-  time: { color: palette.navy, fontWeight: '800' },
+  time: { color: palette.navy, fontFamily: displayFont, fontWeight: '600' },
   issues: { flexDirection: 'row', flexWrap: 'wrap', gap: tokens.spacing.xs },
   issue: {
     flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 3,
@@ -286,19 +324,35 @@ const styles = StyleSheet.create({
     borderRadius: tokens.radii.md, backgroundColor: palette.navySoft,
   },
   noticeText: { flex: 1, gap: tokens.spacing.xs },
-  reasons: {
-    gap: tokens.spacing.sm, padding: tokens.spacing.md, borderRadius: tokens.radii.md, backgroundColor: palette.mintSoft,
-  },
+  reasons: { gap: tokens.spacing.sm },
   reasonRow: { flexDirection: 'row', alignItems: 'flex-start', gap: tokens.spacing.sm },
   reasonText: { flex: 1, color: palette.text },
-  advice: {
-    gap: tokens.spacing.sm, padding: tokens.spacing.md, borderRadius: tokens.radii.md,
-    backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border,
-    borderLeftWidth: 5, borderLeftColor: palette.navy,
+  ticket: { borderRadius: tokens.radii.md },
+  ticketTop: {
+    gap: 2, padding: tokens.spacing.md, paddingBottom: tokens.spacing.sm, backgroundColor: palette.navySoft,
+    borderTopLeftRadius: tokens.radii.md, borderTopRightRadius: tokens.radii.md,
   },
+  ticketBottom: {
+    gap: tokens.spacing.sm, padding: tokens.spacing.md, paddingTop: tokens.spacing.sm, backgroundColor: palette.mintSoft,
+    borderBottomLeftRadius: tokens.radii.md, borderBottomRightRadius: tokens.radii.md,
+  },
+  tear: { height: 24, flexDirection: 'row', alignItems: 'center', overflow: 'hidden' },
+  perforation: {
+    flex: 1, height: 0, borderTopWidth: 2, borderStyle: 'dashed', borderColor: palette.border, marginHorizontal: 14,
+  },
+  // Notches take the screen's own colour, so they read as cut out.
+  notch: { position: 'absolute', width: 24, height: 24, borderRadius: 12, backgroundColor: palette.screen },
+  half: { position: 'absolute', left: 0, right: 0, height: 12 },
+  halfTop: { top: 0, backgroundColor: palette.navySoft },
+  halfBottom: { bottom: 0, backgroundColor: palette.mintSoft },
+  notchLeft: { left: -12 },
+  notchRight: { right: -12 },
+  stamp: {
+    transform: [{ rotate: '-6deg' }], borderWidth: 2, borderColor: palette.coral, borderRadius: 6,
+    paddingHorizontal: 6, paddingVertical: 1, backgroundColor: 'rgba(255,255,255,0.7)',
+  },
+  stampText: { color: palette.navy, fontSize: 10, fontWeight: '800', letterSpacing: 1.2, textTransform: 'uppercase' },
+  kicker: { color: palette.muted, fontWeight: '700', letterSpacing: 0.8, textTransform: 'uppercase' },
   adviceHeader: { flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.sm },
-  adviceIcon: {
-    width: 32, height: 32, borderRadius: 16, backgroundColor: palette.navy, alignItems: 'center', justifyContent: 'center',
-  },
   adviceText: { color: palette.text },
 });

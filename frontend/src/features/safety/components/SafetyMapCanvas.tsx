@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import MapView, { Circle, Marker, Polyline } from 'react-native-maps';
 
-import { mapsConfig } from '../../../config/maps';
+import { mapsConfig, type MapConfiguration } from '../../../config/maps';
 import type { Coordinate, Hotspot, Route } from '../../../services/contracts';
 import { tokens } from '../../../shared/theme/tokens';
 import { hotspotFill, hotspotMarkerColor } from '../constants/issueTypes';
@@ -24,6 +24,8 @@ interface SafetyMapCanvasProps {
   livePosition?: Coordinate | null;
   liveAccuracyMeters?: number | null;
   liveLabel?: string;
+  // Start view from the country record; the built-in default until it loads.
+  initialRegion?: MapConfiguration['initialRegion'];
 }
 
 export function SafetyMapCanvas({
@@ -41,8 +43,15 @@ export function SafetyMapCanvas({
   livePosition = null,
   liveAccuracyMeters = null,
   liveLabel,
+  initialRegion = mapsConfig.initialRegion,
 }: SafetyMapCanvasProps) {
   const mapRef = useRef<MapView | null>(null);
+  // The country's view arrives after mount. Move to it once, but only while
+  // nothing else has framed the map: routes always take over the camera.
+  const hasRoutes = routes.length > 0;
+  useEffect(() => {
+    if (!hasRoutes) mapRef.current?.animateToRegion?.(initialRegion, 0);
+  }, [initialRegion, hasRoutes]);
   // A marker with custom contents must redraw while it mounts, then stop:
   // leaving tracking on re-rasterises every label on each frame and stutters.
   // Tracking is derived from whether this set of labels has settled yet, so
@@ -89,7 +98,7 @@ export function SafetyMapCanvas({
       <MapView
         ref={mapRef}
         style={styles.map}
-        initialRegion={mapsConfig.initialRegion}
+        initialRegion={initialRegion}
         testID="safety-map"
       >
         {hotspots.map((hotspot) => (
@@ -183,7 +192,7 @@ export function SafetyMapCanvas({
           </Marker>
         ) : null}
 
-        {origin ? <Marker coordinate={origin} title={originLabel} pinColor={tokens.colors.map.origin} /> : null}
+        {origin ? <Marker coordinate={origin} title={originLabel} pinColor={tokens.colors.mintDeep} /> : null}
         {destination ? (
           <Marker coordinate={destination} title={destinationLabel} pinColor={tokens.colors.map.destination} />
         ) : null}
@@ -193,9 +202,12 @@ export function SafetyMapCanvas({
 }
 
 const styles = StyleSheet.create({
+  // A mint frame ties the map to the planner above it.
   container: {
-    height: 380,
-    borderRadius: tokens.radii.md,
+    height: 420,
+    borderRadius: tokens.radii.lg,
+    borderWidth: 4,
+    borderColor: tokens.colors.mint,
     overflow: 'hidden',
     backgroundColor: tokens.colors.mintSoft,
   },

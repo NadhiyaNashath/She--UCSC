@@ -45,7 +45,7 @@ async function anyTime() {
 
 async function planAndStart() {
   const rendered = await renderWithProviders(<SafetyMapScreen />);
-  await screen.findByText('What these areas mean');
+  await screen.findByText('About this information');
   await anyTime();
   await pick('planner-origin', 'Kollupitiya Railway', 'Kollupitiya Railway Station');
   await pick('planner-destination', 'Fort', 'Colombo Fort Railway Station');
@@ -149,7 +149,7 @@ describe('live journey', () => {
     Location.requestForegroundPermissionsAsync.mockResolvedValue({ granted: false });
     const start = jest.spyOn(testServices.journeys, 'start');
     const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
-    await screen.findByText('What these areas mean');
+    await screen.findByText('About this information');
     await pick('planner-origin', 'Kollupitiya Railway', 'Kollupitiya Railway Station');
     await pick('planner-destination', 'Fort', 'Colombo Fort Railway Station');
     await fireEvent.press(screen.getByText('Compare routes'));
@@ -163,7 +163,7 @@ describe('live journey', () => {
   it('reports a backend failure to start honestly', async () => {
     jest.spyOn(testServices.journeys, 'start').mockRejectedValue(new ApiError('network', 'offline'));
     const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
-    await screen.findByText('What these areas mean');
+    await screen.findByText('About this information');
     await pick('planner-origin', 'Kollupitiya Railway', 'Kollupitiya Railway Station');
     await pick('planner-destination', 'Fort', 'Colombo Fort Railway Station');
     await fireEvent.press(screen.getByText('Compare routes'));
@@ -187,12 +187,13 @@ describe('route reasoning and AI advice', () => {
       ...(await compare(request)), advice: { caseId: 'c', status: 'pending' as const },
     }));
     const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
-    await screen.findByText('What these areas mean');
+    await screen.findByText('About this information');
     await pick('planner-origin', 'Kollupitiya Railway', 'Kollupitiya Railway Station');
     await pick('planner-destination', 'Fort', 'Colombo Fort Railway Station');
     await fireEvent.press(screen.getByText('Compare routes'));
 
-    expect(await screen.findByText('Why these routes')).toBeTruthy();
+    await fireEvent.press(await screen.findByLabelText('Why these routes'));
+    expect(await screen.findByTestId('route-reasons')).toBeTruthy();
     expect(await screen.findByText('Route 2 has the lowest reported exposure for 3 more minutes.')).toBeTruthy();
     expect(screen.getByText('Route advice (AI estimate)')).toBeTruthy();
     expect(screen.getByText(/checked by the integrity agent/)).toBeTruthy();
@@ -203,13 +204,14 @@ describe('route reasoning and AI advice', () => {
   it('sends the extra time the traveller accepts with the comparison', async () => {
     const spy = jest.spyOn(testServices.safetyMap, 'compareRoutes');
     const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
-    await screen.findByText('What these areas mean');
+    await screen.findByText('About this information');
     await pick('planner-origin', 'Kollupitiya Railway', 'Kollupitiya Railway Station');
     await pick('planner-destination', 'Fort', 'Colombo Fort Railway Station');
     await fireEvent.press(screen.getByText('Compare routes'));
     await waitFor(() => { expect(spy).toHaveBeenCalledTimes(1); });
     expect(spy.mock.calls[0][0]).not.toHaveProperty('maxExtraMinutes');
 
+    await fireEvent.press(screen.getByLabelText('Extra time I will accept for fewer reported areas'));
     await fireEvent.press(screen.getByLabelText('Up to 10 extra minutes'));
     await fireEvent.press(screen.getByText('Compare routes'));
     await waitFor(() => { expect(spy).toHaveBeenCalledTimes(2); });
@@ -224,13 +226,16 @@ describe('reported areas list', () => {
 
   it('offers every area as text and opens its detail', async () => {
     const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
-    await screen.findByText('What these areas mean');
+    await screen.findByText('About this information');
     await anyTime();
     await fireEvent.press(await screen.findByLabelText('Reported areas'));
     await fireEvent.press(await screen.findByLabelText(/^Nugegoda\. 5 reports/));
     expect(await screen.findByTestId('area-card')).toBeTruthy();
-    // Demo data is labelled as such, never passed off as real reports.
-    expect(screen.getByText(/Demo data: these areas are invented/)).toBeTruthy();
+    // Demo data is labelled as such, never passed off as real reports: a badge
+    // in the header, and the full sentence under "About this information".
+    expect(screen.getByText('Demo data')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('About this information'));
+    expect(await screen.findByText(/Demo data: these areas are invented/)).toBeTruthy();
     queryClient.clear();
   });
 });
