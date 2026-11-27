@@ -1,30 +1,35 @@
-# Integrity: duplicate and spam-pattern tools
+# Integrity: identifier, duplicate and spam-pattern tools
 
-This implementation checks normalized exact text matches and structural spam
-patterns. It does not implement identifying-detail checks, missing-information
+This implementation checks remaining identifier patterns, normalized exact text
+matches, and structural spam patterns. It does not implement missing-information
 checks, semantic similarity, translation, route audits, or final acceptance/rejection.
+Identifier checks are deliberately partial: person names, addresses and other
+unsupported identifiers still need an approved privacy strategy.
 No other agent, orchestrator rule, shared schema, API, or UI is changed.
 
 ## How it works
 
-1. `history.py` reads the current active report and at most 500 previous active
+1. `identifying_details.py` locally checks the case's already-redacted report for
+   remaining supported identifiers. A signal or failed check stops this agent's
+   history/duplicate/spam work; no report is rewritten and no model is called.
+2. `history.py` reads the current active report and at most 500 previous active
    reports in the same country and region from the existing `reports` table.
    It uses the existing backend-only Supabase client. It selects redacted source
    text and incident metadata, never account identity, private ownership, raw
    coordinates, or joins. It performs no writes and keeps no report cache.
-2. `duplicates.py` normalizes Unicode canonical equivalents, capitalization,
+3. `duplicates.py` normalizes Unicode canonical equivalents, capitalization,
    and whitespace. It preserves punctuation and wording, including negation.
-3. The checker ignores the current report, repeated candidate IDs, withdrawn
+4. The checker ignores the current report, repeated candidate IDs, withdrawn
    reports, foreign scopes, and later submissions when received times are known.
-4. Matching text is flagged only when comparable known metadata agrees: the
+5. Matching text is flagged only when comparable known metadata agrees: the
    same coarse grid/district, and incident instants within 24 hours by default.
    Date-only evidence allows neighbouring dates to cover midnight boundaries.
    Missing metadata or different location precision is labelled unavailable;
    it is never invented. Submission time is not used as incident time.
-5. `spam.py` checks structural repetition, excessive links, and bursts of matching
+6. `spam.py` checks structural repetition, excessive links, and bursts of matching
    submissions. Both tools use the same validated history snapshot, so `run()`
    fetches history only once and performs no additional identity/database lookup.
-6. `IntegrityAgent.run()` returns the existing `IntegrityOutput`, using a fixed
+7. `IntegrityAgent.run()` returns the existing `IntegrityOutput`, using a fixed
    reason code. `request_reanalysis` remains false: this does not call or change
    Incident Analysis. Overall `passed` stays false because the rest of the
    integrity audit is not implemented. The CaseRecord decision is not changed.
@@ -59,7 +64,69 @@ No match does not establish uniqueness across the whole database. When a search
 has more than 500 eligible candidates, its truncation is explicitly disclosed in
 the local result. Non-UUID scaffold report IDs do not trigger a database lookup.
 The shared scaffold's stub marker stays unchanged for compatibility; the overall
-integrity audit is still incomplete even though these two tools run.
+integrity audit is still incomplete even though these tools run.
+
+## Remaining identifying details
+
+`agent.check_identifying_details(case_record)` runs a local, read-only check on
+the current case report, including when no history loader is configured. It
+reuses the existing `reports.service.redact` tool without changing that module
+or Incident Analysis. Only replacement category/count summaries are retained;
+the rewritten text, original values, snippets, offsets, hashes and diagnostics
+are never returned, logged, or copied into agent messages/traces by this tool.
+
+| Finding category | Supported checks |
+| --- | --- |
+| `phone_number` | Existing Sri Lankan numeric phone formats and supported English spoken-number forms |
+| `email_address` | Existing email pattern |
+| `nic_like_number` | Existing old/new NIC-shaped numeric patterns; not proof of identity or NIC validity |
+
+The existing detector also recognizes Sinhala/Tamil numerals and preserves
+already-redacted `[PHONE_1]`, `[EMAIL_1]`, `[ID_1]` and `[PERSON_1]` placeholders.
+Those placeholders are not themselves evidence of remaining identifiers.
+Occurrences are counted; the actual values are never included in the result.
+
+The integrity-local `IdentifyingDetailResult` contains `status`,
+`patterns_checked`, `findings` (category and count only), and
+`unassessed_categories`. `possible_identifying_details` is true when a supported
+pattern was found. Every successfully completed pattern check has status
+`partial`, even if it finds nothing: person names, street addresses and other
+identifiers are explicitly unassessed. Unsupported international phone formats,
+obfuscated identifiers, and unrecognized spoken numbers may also be missed.
+This is not a complete privacy clearance for downstream model processing.
+
+| Reason from `run()` | Meaning |
+| --- | --- |
+| `POSSIBLE_IDENTIFYING_DETAILS` | A supported identifier-like pattern remains; review/redaction is needed |
+| `IDENTIFYING_DETAIL_CHECK_UNAVAILABLE` | Scope mismatch, invalid input or detector failure |
+| `IDENTIFYING_DETAIL_TEXT_UNAVAILABLE` | Blank text; no completed privacy check |
+| `IDENTIFYING_DETAIL_CHECK_NOT_RUN` | No report was available for the check |
+
+These signals take priority within this agent: it performs no history lookup,
+duplicate comparison or spam check after a signal/failure. Direct calls to
+`check_duplicates()` and `check_spam()` respect this same preflight. Reports
+without supported patterns continue to those local deterministic tools, while
+overall approval stays false and names/addresses remain unassessed.
+
+This check does not alter other agents, graph ordering or upstream redaction.
+In particular, it does not gate parallel Incident Analysis or establish that
+another agent can safely send the text to a provider. That remains the report
+privacy pipeline/workflow owners' responsibility. Existing route audit behavior
+is unchanged, and no identifying detail is looked up in the auth/NIC registry.
+
+Example without a database (fictional identifiers only):
+
+```python
+from app.agents.integrity.identifying_details import check_identifying_details
+
+result = check_identifying_details("Contact person@example.invalid or 0770000000.")
+assert result.possible_identifying_details
+assert {item.category: item.count for item in result.findings} == {
+    "phone_number": 1,
+    "email_address": 1,
+}
+assert result.status == "partial"  # Names and addresses are still unassessed.
+```
 
 ## Spam-pattern tool
 
@@ -177,4 +244,5 @@ Run the focused tests from `project/`:
 ```powershell
 .\.venv\Scripts\python.exe -m pytest tests/test_integrity_duplicates.py tests/test_integrity_duplicate_agent.py tests/test_integrity_duplicate_history.py -q
 .\.venv\Scripts\python.exe -m pytest tests/test_integrity_spam.py tests/test_integrity_spam_agent.py -q
+.\.venv\Scripts\python.exe -m pytest tests/test_integrity_identifying_details.py tests/test_integrity_identifying_detail_agent.py -q
 ```

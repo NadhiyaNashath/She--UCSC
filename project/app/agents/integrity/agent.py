@@ -1,4 +1,4 @@
-"""Report duplicate and spam-pattern signals; remaining audits are unimplemented."""
+"""Local identifier, duplicate and spam checks; remaining audits are unimplemented."""
 
 from collections.abc import Callable
 from datetime import timedelta
@@ -10,6 +10,9 @@ from app.agents.integrity.duplicates import (
     normalize_report_text, report_key,
 )
 from app.agents.integrity.history import load_duplicate_context
+from app.agents.integrity.identifying_details import (
+    IdentifyingDetailResult, check_identifying_details as inspect_identifying_details,
+)
 from app.agents.integrity.spam import SpamCheckResult, SpamPolicy, check_spam_patterns
 from app.shared.schemas.agent_message import AgentMessage, IntegrityOutput
 from app.shared.schemas.case_record import CaseRecord, ReportRecord
@@ -72,13 +75,41 @@ class IntegrityAgent(Agent):
             return SpamCheckResult(status="unavailable")
 
     def check_duplicates(self, case_record: CaseRecord) -> DuplicateCheckResult:
+        privacy = self.check_identifying_details(case_record)
+        if privacy.possible_identifying_details or privacy.status != "partial":
+            return DuplicateCheckResult(status="unavailable" if privacy.status == "unavailable" else "not_checked")
         return self._duplicates(*self._load_context(case_record))
 
     def check_spam(self, case_record: CaseRecord) -> SpamCheckResult:
+        privacy = self.check_identifying_details(case_record)
+        if privacy.possible_identifying_details or privacy.status != "partial":
+            return SpamCheckResult(status="unavailable" if privacy.status == "unavailable" else "not_checked")
         return self._spam(*self._load_context(case_record))
+
+    def check_identifying_details(self, case_record: CaseRecord) -> IdentifyingDetailResult:
+        report = case_record.report
+        if report is None:
+            return IdentifyingDetailResult(status="not_checked")
+        if (report.country, report.region) != (case_record.country, case_record.region):
+            return IdentifyingDetailResult(status="unavailable")
+        try:
+            result = inspect_identifying_details(report.redacted_text)
+            return IdentifyingDetailResult.model_validate(result.model_dump(warnings=False))
+        except Exception:
+            return IdentifyingDetailResult(status="unavailable")
 
     def run(self, case_record: CaseRecord) -> AgentMessage:
         if case_record.report is not None and not case_record.route_tools and case_record.route_risk is None:
+            privacy = self.check_identifying_details(case_record)
+            if privacy.possible_identifying_details or privacy.status != "partial":
+                reason = "POSSIBLE_IDENTIFYING_DETAILS" if privacy.possible_identifying_details else {
+                    "not_checked": "IDENTIFYING_DETAIL_CHECK_NOT_RUN",
+                    "insufficient_text": "IDENTIFYING_DETAIL_TEXT_UNAVAILABLE",
+                    "unavailable": "IDENTIFYING_DETAIL_CHECK_UNAVAILABLE",
+                }[privacy.status]
+                return self._message(case_record, IntegrityOutput(
+                    passed=False, request_reanalysis=False, reason=reason,
+                ))
             context, missing_status = self._load_context(case_record)
             result = self._duplicates(context, missing_status)
             spam = self._spam(context, missing_status)
