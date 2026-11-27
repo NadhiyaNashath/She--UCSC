@@ -17,7 +17,6 @@
   },
   "account": {
     "logout": "வெளியேறு",
-    "loggingOut": "வெளியேறுகிறது…",
-    "signedInAs": "{{email}} ஆக உள்நுழைந்துள்ளீர்கள்"
+    "loggingOut": "வெளியேறுகிறது…"
   }
 }

@@ -17,7 +17,6 @@
   },
   "account": {
     "logout": "ඉවත් වන්න",
-    "loggingOut": "ඉවත් වෙමින්…",
-    "signedInAs": "{{email}} ලෙස පිවිස ඇත"
+    "loggingOut": "ඉවත් වෙමින්…"
   }
 }

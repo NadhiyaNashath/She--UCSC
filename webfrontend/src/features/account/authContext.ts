@@ -11,6 +11,8 @@ export interface AuthContextValue {
   error: AuthError | null
   logIn: (email: string, password: string) => Promise<Officer>
   logOut: () => Promise<void>
+  // The backend or SDK reported that the session is no longer valid: sign out and explain on the login page.
+  expireSession: () => Promise<void>
 }
 
 export const AuthContext = createContext<AuthContextValue | undefined>(undefined)

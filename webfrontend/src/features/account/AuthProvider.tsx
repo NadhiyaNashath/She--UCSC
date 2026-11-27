@@ -45,6 +45,12 @@ export function AuthProvider({ children }: PropsWithChildren) {
     setState({ status: 'ready', officer: null, error: null })
   }, [])
 
-  const value = useMemo(() => ({ ...state, logIn, logOut }), [state, logIn, logOut])
+  const expireSession = useCallback(async () => {
+    revision.current++
+    await officerAuth.logOut()
+    setState({ status: 'ready', officer: null, error: new AuthError('expired') })
+  }, [])
+
+  const value = useMemo(() => ({ ...state, logIn, logOut, expireSession }), [state, logIn, logOut, expireSession])
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

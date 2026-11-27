@@ -3,6 +3,7 @@ import { initReactI18next } from 'react-i18next'
 
 import enAccount from './locales/en/account.json'
 import enCommon from './locales/en/common.json'
+import enConsole from './locales/en/console.json'
 import enWeb from './locales/en/web.json'
 import siAccount from './locales/si/account.json'
 import siCommon from './locales/si/common.json'
@@ -47,7 +48,8 @@ const i18n = createInstance()
 
 void i18n.use(initReactI18next).init({
   resources: {
-    en: { account: enAccount, common: enCommon, web: enWeb },
+    // The console strings are English only for now; Sinhala and Tamil fall back to English until reviewed.
+    en: { account: enAccount, common: enCommon, console: enConsole, web: enWeb },
     si: { account: siAccount, common: siCommon, web: siWeb },
     ta: { account: taAccount, common: taCommon, web: taWeb },
   },

@@ -25,11 +25,9 @@
   },
   "account": {
     "logout": "Log out",
-    "loggingOut": "Logging out…",
-    "signedInAs": "Signed in as {{email}}"
+    "loggingOut": "Logging out…"
   },
   "console": {
-    "title": "Authority console",
-    "comingSoon": "The case queue, hotspot map and action log are being built."
+    "title": "Authority console"
   }
 }

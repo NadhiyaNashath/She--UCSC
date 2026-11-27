@@ -79,6 +79,23 @@ are derived from the supplied artwork with the background removed. The header wo
 it stays sharp. On navy, the mark sits on an off-white tile because its navy ribbon would disappear.
 Replace the PNGs with an SVG from the designer when one exists.
 
+## Authority console
+
+Same tokens and shapes as the rest of the site, laid out for review work rather than as a metrics dashboard.
+
+- **Queue and case** sit side by side from 1024px; below that an open case replaces the list.
+- **Badges** always pair an icon with words. Higher severity uses the warning colour and a heavier border, not red.
+  Unknown severity is dashed and never looks like "low".
+- **Map** drills down from district circles (white with a double ring, since activity bands are defined per cell)
+  to cells in the navy activity ramp, each with its count written on it, then to what was reported in one cell. A
+  breadcrumb shows the level. The legend is always visible, and the panel beside the map (below it on phones) does
+  everything the map does for keyboard and screen-reader users. Selection adds a coral ring.
+- **Decisions** are three equal choices with no pre-selection and a navy button, so the interface does not nudge
+  the officer. A review step comes before anything is logged.
+- **Header:** just the title and section tabs. The site header hides its "Console" link inside the console.
+- **Honesty:** AI summaries are labelled as estimates, missing data reads
+  "Not provided", and the UI says when something was not sent or saved.
+
 ## Nielsen's usability heuristics, as applied
 
 | Heuristic | Where |

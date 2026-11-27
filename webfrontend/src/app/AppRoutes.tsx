@@ -1,8 +1,11 @@
-import { Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes } from 'react-router-dom'
 
 import { LoginPage } from '../features/account/LoginPage'
 import { RequireOfficer } from '../features/account/RequireOfficer'
-import { ConsolePage } from '../features/authority/ConsolePage'
+import { ConsoleLayout } from '../features/authority/ConsoleLayout'
+import { ActionLogPage } from '../features/authority/pages/ActionLogPage'
+import { CaseQueuePage } from '../features/authority/pages/CaseQueuePage'
+import { HotspotMapPage } from '../features/authority/pages/HotspotMapPage'
 import { LandingPage } from '../features/landing/LandingPage'
 import { NotFoundPage } from '../features/landing/NotFoundPage'
 import { AppShell } from '../shared/layouts/AppShell'
@@ -17,7 +20,13 @@ export function AppRoutes() {
           <Route index element={<LandingPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route element={<RequireOfficer />}>
-            <Route path="/console" element={<ConsolePage />} />
+            <Route path="/console" element={<ConsoleLayout />}>
+              <Route index element={<Navigate to="cases" replace />} />
+              <Route path="cases/:caseId?" element={<CaseQueuePage />} />
+              <Route path="map" element={<HotspotMapPage />} />
+              <Route path="actions" element={<ActionLogPage />} />
+              <Route path="*" element={<NotFoundPage />} />
+            </Route>
           </Route>
           <Route path="*" element={<NotFoundPage />} />
         </Route>

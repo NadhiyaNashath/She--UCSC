@@ -358,3 +358,28 @@
   outline: 3px solid var(--color-navy);
   outline-offset: 2px;
 }
+
+/* Authority console: the report count marker on each hotspot cell. The fill follows the navy activity ramp;
+   the number and the list beside the map carry the meaning, so colour is never the only signal. */
+.safety-map .console-count-marker {
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--color-navy);
+  border-radius: 999px;
+  box-shadow: 0 0 0 2px var(--color-surface);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+.safety-map .console-district-marker {
+  border-width: 4px;
+  border-style: double;
+  background: var(--color-surface);
+  color: var(--color-navy);
+  font-size: 1rem;
+}
+.safety-map .console-cell-marker-fewer { background: var(--color-activity-low); color: var(--color-navy); }
+.safety-map .console-cell-marker-more { background: var(--color-activity-moderate); color: #ffffff; }
+.safety-map .console-cell-marker-most { background: var(--color-activity-high); color: #ffffff; }
+.safety-map .console-count-marker.is-selected {
+  box-shadow: 0 0 0 3px var(--color-surface), 0 0 0 7px var(--color-coral);
+}

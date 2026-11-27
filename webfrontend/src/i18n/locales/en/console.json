@@ -1,0 +1,184 @@
+{
+  "notProvided": "Not provided",
+  "data": {
+    "stub": "The backend is returning fictional placeholder records. Details it does not send yet show as “Not provided”."
+  },
+  "tabs": { "label": "Console sections", "queue": "Case queue", "map": "Hotspot map", "log": "Action log" },
+  "queue": {
+    "title": "Case queue",
+    "listLabel": "Cases",
+    "filterLabel": "Show cases",
+    "filters": { "review": "Needs review", "waiting": "Waiting for information", "closed": "Closed", "all": "All" },
+    "order": "Higher severity first, then unknown. Within each, the longest waiting comes first.",
+    "empty": "No cases in this view.",
+    "escalated": "Escalated: {{reasons}}",
+    "received": "Received {{time}}",
+    "selectPrompt": "Select a case to read its summary and record a decision."
+  },
+  "case": {
+    "name": "Case {{id}}",
+    "back": "Back to the queue",
+    "backToMap": "Back to the hotspot map",
+    "escalationTitle": "Why this was escalated",
+    "summaryTitle": "Case summary",
+    "estimate": "AI estimate, not a verified fact",
+    "evidenceTitle": "Evidence quality",
+    "detailsTitle": "Incident details",
+    "type": "Incident type (AI estimate)",
+    "severity": "Severity (AI estimate)",
+    "area": "Approximate area",
+    "when": "When it happened",
+    "language": "Report language",
+    "received": "Received",
+    "unknownSeverity": "There is not enough information to estimate severity. Unknown does not mean low.",
+    "withheld": "The original report text, agent traces and exact location are not shown in this console.",
+    "history": "Actions on this case",
+    "noHistory": "No actions have been recorded for this case."
+  },
+  "identity": {
+    "title": "Reporter",
+    "anonymous": "Anonymous. The reporter has not agreed to share their identity, so you cannot contact them.",
+    "notProvided": "No identity information was provided. Treat the reporter as anonymous.",
+    "sharedNote": "The reporter currently agrees to share this account name and email. Use them only for this case. The reporter can withdraw consent at any time."
+  },
+  "action": {
+    "title": "Record an action",
+    "choose": "Your decision",
+    "decisionRequired": "Choose a decision.",
+    "reasonLabel": "Reason (required)",
+    "reasonHint": "Explain why. Do not include names, phone numbers or ID numbers.",
+    "reasonRequired": "Enter a reason.",
+    "review": "Review action",
+    "reviewTitle": "Check before recording: case {{id}}",
+    "chosen": "Decision",
+    "reason": "Reason",
+    "permanent": "A recorded action cannot be edited or deleted from this console.",
+    "record": "Record action",
+    "backToEdit": "Back to edit",
+    "closed": "This case has a final decision. No further actions are offered.",
+    "decisionNotSent": "The backend accepts only the reason for now. Your chosen decision will not be sent or saved.",
+    "viewLog": "View the action log",
+    "outcome": {
+      "stored": "The action was recorded.",
+      "sample": "Added to the sample action log. Nothing was sent or saved.",
+      "stub": "The backend accepted the reason, but it is a placeholder: nothing was saved, and the decision was not sent."
+    }
+  },
+  "decisions": {
+    "confirm": { "label": "Confirm", "hint": "You accept the case after review. Any real-world action is your decision; SafeStep takes none." },
+    "dismiss": { "label": "Dismiss", "hint": "You reject the case after review." },
+    "request_info": { "label": "Request more information", "hint": "Marks that the case needs more before you decide. This does not message the reporter." }
+  },
+  "status": {
+    "pending": "Needs review",
+    "hold": "On hold",
+    "info_requested": "Waiting for information",
+    "confirmed": "Confirmed",
+    "dismissed": "Dismissed"
+  },
+  "severity": {
+    "high": "Higher severity",
+    "medium": "Moderate severity",
+    "low": "Lower severity",
+    "unknown": "Severity unknown"
+  },
+  "escalation": {
+    "high_severity": { "short": "higher severity", "long": "The severity estimate is high. High-severity cases always go to a person." },
+    "disputed": { "short": "disputed", "long": "The case is disputed: the automated checks could not settle it." }
+  },
+  "incidentTypes": {
+    "verbal_harassment": "Verbal harassment",
+    "following": "Being followed",
+    "physical_assault": "Physical assault or threat",
+    "theft": "Theft or snatching",
+    "unsafe_conditions": "Unsafe conditions (dark, isolated)",
+    "transport_issue": "Transport-related issue",
+    "other": "Other",
+    "unknown": "Incident type unknown"
+  },
+  "periods": {
+    "morning": "Morning",
+    "afternoon": "Afternoon",
+    "evening": "Evening",
+    "night": "Night",
+    "late_night": "Late night",
+    "unknown": "Time of day unknown"
+  },
+  "languages": {
+    "si": "Sinhala",
+    "ta": "Tamil",
+    "en": "English",
+    "si_en": "Sinhala and English mixed",
+    "ta_en": "Tamil and English mixed",
+    "unknown": "Unknown"
+  },
+  "area": {
+    "districtOnly": "{{district}} district (no map point)",
+    "cell": "Grid cell {{cell}}",
+    "cellInDistrict": "{{district}} · grid cell {{cell}}"
+  },
+  "map": {
+    "title": "Hotspot map",
+    "canvasLabel": "Map of reported-activity grid cells in {{country}}",
+    "loadingMap": "Loading the map…",
+    "legendTitle": "Reported activity",
+    "bands": {
+      "fewer": "3–5 reports",
+      "more": "6–9 reports",
+      "most": "10 or more reports",
+      "insufficient": "Not enough data"
+    },
+    "honesty": "Shading shows how many reports there are, not how dangerous a place is. A cell appears only with at least {{minimum}} reports. Unshaded places have not enough data, which does not mean nothing happens there.",
+    "jurisdiction": "Areas are not yet limited by your verified jurisdiction. The backend’s area filter is a placeholder.",
+    "listTitle": "Areas",
+    "wholeCountry": "Whole country",
+    "trailLabel": "Map level",
+    "districtMarker": "District circle: total of its cells. Select it to zoom in.",
+    "districtMarkerLabel": "{{name}}: {{summary}}. Open to see the cells.",
+    "cellMarkerLabel_one": "{{name}}: {{count}} report. Open to see what was reported.",
+    "cellMarkerLabel_other": "{{name}}: {{count}} reports. Open to see what was reported.",
+    "cellCount_one": "{{count}} mapped cell",
+    "cellCount_other": "{{count}} mapped cells",
+    "pickCell": "Select a cell to see what was reported there.",
+    "reportedTitle": "What was reported here",
+    "countsEstimate": "Counts based on AI estimates",
+    "byType": "Type of incident",
+    "byPeriod": "Time of day",
+    "noBreakdown": "The backend does not yet provide what was reported in a cell.",
+    "casesTitle": "Escalated cases",
+    "casesNote": "Only cases escalated to a person can be opened one by one. Other reports appear only in counts. Original report text and exact locations are never shown.",
+    "noCellCases": "No case from this cell has been escalated.",
+    "noDistrictCases": "No district-only case here has been escalated.",
+    "casesUnknown": "The backend does not yet say which area each case is in.",
+    "openCase": "Open case {{id}}",
+    "districtOnly_one": "{{count}} report gave only this district. It is not on the map.",
+    "districtOnly_other": "{{count}} reports gave only this district. They are not on the map.",
+    "reportCount_one": "{{count}} report",
+    "reportCount_other": "{{count}} reports",
+    "noPosition": "no map position",
+    "unmapped_one": "{{count}} cell has no map position in the data received, so it is listed but not drawn.",
+    "unmapped_other": "{{count}} cells have no map position in the data received, so they are listed but not drawn.",
+    "empty": "Not enough data to show any hotspot cell.",
+    "districtTitle": "District totals (not mapped)",
+    "districtNote": "From reports that gave only a district. They are counted here and are never drawn as points or included in hotspot cells."
+  },
+  "log": {
+    "title": "Action log",
+    "intro": "Who did what, when and why. This console offers no way to edit or delete an entry.",
+    "tableLabel": "Recorded authority actions",
+    "columns": { "when": "When", "who": "Who", "case": "Case", "action": "Action", "why": "Why" },
+    "byAt": "{{officer}} · {{time}}",
+    "empty": "No actions have been recorded."
+  },
+  "errors": {
+    "load": "This could not be loaded. Please try again.",
+    "network": "We couldn’t connect. Check your connection and try again.",
+    "forbidden": "Your account is not permitted to do this.",
+    "notFound": "This case was not found. It may have been withdrawn or deleted.",
+    "configuration": "The backend address is not configured. Check webfrontend/.env.",
+    "unexpected": "The backend sent a response this console does not understand, so nothing is shown.",
+    "conflict": "This case already has a final decision. Reload to see its current state.",
+    "rejected": "The backend did not accept this action. Check the reason and try again.",
+    "uncertain": "We couldn’t confirm whether this was recorded. Check the action log before trying again."
+  }
+}

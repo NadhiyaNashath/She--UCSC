@@ -1,7 +1,7 @@
 import { LayoutDashboard, LogOut, UserRound } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, Outlet, useNavigate } from 'react-router-dom'
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 
 import { useAuth } from '../../features/account/authContext'
 
@@ -26,6 +26,9 @@ function AccountControls() {
   const { t } = useTranslation('account')
   const { status, officer, logOut } = useAuth()
   const navigate = useNavigate()
+  const { pathname } = useLocation()
+  // Inside the console the link would lead where the officer already is.
+  const inConsole = pathname === '/console' || pathname.startsWith('/console/')
   const [leaving, setLeaving] = useState(false)
 
   if (status === 'loading') return null
@@ -44,10 +47,12 @@ function AccountControls() {
   }
   return (
     <>
-      <Link to="/console" className={headerLink}>
-        <LayoutDashboard className="hidden size-5 sm:block" aria-hidden />
-        <span>{t('nav.console')}</span>
-      </Link>
+      {inConsole ? null : (
+        <Link to="/console" className={headerLink}>
+          <LayoutDashboard className="hidden size-5 sm:block" aria-hidden />
+          <span>{t('nav.console')}</span>
+        </Link>
+      )}
       <button type="button" onClick={() => { void leave() }} disabled={leaving} className={`${headerLink} border-transparent`}>
         <LogOut className="hidden size-5 sm:block" aria-hidden />
         <span>{leaving ? t('account.loggingOut') : t('account.logout')}</span>
