@@ -1,10 +1,13 @@
-"""Report checking tools only; model-based integrity assessment remains unimplemented."""
+"""Report checks and rule-based recommendations; narrative assessment remains pending."""
 
 from collections.abc import Callable
 from datetime import timedelta
 from typing import ClassVar, Literal
 
 from app.agents.base import Agent
+from app.agents.integrity.decisions import (
+    DecisionPolicy, IntegrityDecision, IntegrityFindings, decide_integrity,
+)
 from app.agents.integrity.duplicates import (
     DEFAULT_TIME_WINDOW, DuplicateCheckResult, DuplicateContext, find_possible_duplicates,
     normalize_report_text, report_key,
@@ -31,13 +34,16 @@ class IntegrityAgent(Agent):
     name: ClassVar[AgentName] = "integrity"
 
     def __init__(self, *, history_loader: Callable[[ReportRecord], DuplicateContext | None] | None = load_duplicate_context,
-                 time_window: timedelta = DEFAULT_TIME_WINDOW, spam_policy: SpamPolicy | None = None):
+                 time_window: timedelta = DEFAULT_TIME_WINDOW, spam_policy: SpamPolicy | None = None,
+                 decision_policy: DecisionPolicy | None = None):
         if not isinstance(time_window, timedelta) or time_window <= timedelta(0):
             raise ValueError("invalid_duplicate_time_window")
         self.history_loader = history_loader
         self.time_window = time_window
         self.spam_policy = SpamPolicy() if spam_policy is None else SpamPolicy.model_validate(
             spam_policy.model_dump(warnings=False))
+        self.decision_policy = DecisionPolicy() if decision_policy is None else DecisionPolicy.model_validate(
+            decision_policy.model_dump(warnings=False))
 
     def _load_context(self, case_record: CaseRecord) -> tuple[
         DuplicateContext | None, Literal["not_checked", "unavailable"],
@@ -149,6 +155,33 @@ class IntegrityAgent(Agent):
             return FollowUpSuggestionResult.model_validate(result.model_dump(warnings=False))
         except Exception:
             return FollowUpSuggestionResult(status="unavailable")
+
+    def assess_report(self, case_record: CaseRecord, *, completed_retries: int = 0) -> IntegrityDecision:
+        """Collect tools once and recommend an action, without changing the shared workflow."""
+        if type(completed_retries) is not int or completed_retries < 0:
+            return IntegrityDecision(action="processing_error", reasons=("INVALID_ASSESSMENT_INPUT",))
+        if case_record.report is None:
+            return IntegrityDecision(action="not_assessed", reasons=("NO_REPORT",))
+        if case_record.route_tools or case_record.route_risk is not None:
+            return IntegrityDecision(action="not_assessed", reasons=("ROUTE_ASSESSMENT_NOT_SUPPORTED",))
+        if (case_record.report.country, case_record.report.region) != (case_record.country, case_record.region):
+            return IntegrityDecision(action="processing_error", reasons=("REPORT_SCOPE_MISMATCH",))
+        try:
+            privacy = self.check_identifying_details(case_record)
+            findings = IntegrityFindings(privacy=privacy)
+            if not privacy.possible_identifying_details and privacy.status == "partial":
+                context, missing_status = self._load_context(case_record)
+                findings = IntegrityFindings(privacy=privacy,
+                    duplicates=self._duplicates(context, missing_status),
+                    spam=self._spam(context, missing_status),
+                    information=self._missing_information(case_record, context, missing_status))
+            elif privacy.status == "insufficient_text":
+                findings = IntegrityFindings(privacy=privacy,
+                    information=self._missing_information(case_record, None, "not_checked"))
+            result = decide_integrity(findings, policy=self.decision_policy, completed_retries=completed_retries)
+            return IntegrityDecision.model_validate(result.model_dump(warnings=False))
+        except Exception:
+            return IntegrityDecision(action="processing_error", reasons=("ASSESSMENT_UNAVAILABLE",))
 
     def run(self, case_record: CaseRecord) -> AgentMessage:
         if case_record.report is not None and not case_record.route_tools and case_record.route_risk is None:

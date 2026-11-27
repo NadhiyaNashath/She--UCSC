@@ -2,11 +2,89 @@
 
 This implementation checks remaining identifier patterns, normalized exact text
 matches, structural spam patterns, and missing structured information. It also
-prepares follow-up question suggestions for confirmed gaps. It does not
+prepares follow-up question suggestions for confirmed gaps and chooses local
+action recommendations using configurable rules. It does not
 implement semantic similarity, translation, route audits, or final acceptance/rejection.
 Identifier checks are deliberately partial: person names, addresses and other
 unsupported identifiers still need an approved privacy strategy.
 No other agent, orchestrator rule, shared schema, API, or UI is changed.
+
+## Decision layer
+
+Call `IntegrityAgent.assess_report(case_record, completed_retries=0)` for the new
+rule-based assessment. It returns an integrity-local `IntegrityDecision`, separate
+from the existing shared `IntegrityOutput`. It performs the privacy preflight,
+loads one validated history snapshot for the remaining tools, and uses
+`decisions.decide_integrity()` to choose one recommendation while retaining all
+duplicate and spam flags. There is no moderator dependency or model call.
+
+| Priority | Finding | Recommended action |
+| --- | --- | --- |
+| 1 | Supported personal-detail patterns remain | `redact_and_recheck` |
+| 2 | A tool failed | `retry`; `processing_error` when attempts are exhausted |
+| 3 | Confirmed information gaps | `request_clarification`, with up to three candidate questions |
+| 4 | Required checks or metadata are unavailable/incomplete | `retry`; then `processing_error` |
+| 5 | No blocking tool finding | `continue_processing`, preserving flags and limitations |
+
+A missing/route case gets `not_assessed`. Scope mismatch or invalid input gets
+`processing_error`. Privacy findings stop history access and take priority over
+all other work. A blank description can get a description question without a
+history lookup. Missing information never creates questions for unknown fields.
+Known gaps can get questions even if other metadata is still unassessed; an
+actual tool failure takes priority over questions.
+
+The result contains `action`, fixed `reasons`, all `flags`, candidate `questions`,
+all `missing_fields`/`unassessed_fields`, `limitations`, and `retries_remaining`.
+Possible duplicate and submission burst are independent flags, not rejection
+actions. Neither duplicates nor repetition/links/bursts alone delete, merge,
+ban, down-rank or reject anything. The existing spam thresholds remain
+configurable using `SpamPolicy`; the decision layer does not turn them into
+fraud probabilities or add overlapping signals into a score.
+
+The narrative-assessment step is still pending. All results have
+`text_assessment_required=True`: questions about empty structured fields may
+already be answered in the narrative. They must not automatically be sent as
+final questions. Likewise, alphabetic description presence does not prove that
+a spam-flagged report contains useful incident details. Structural spam findings
+carry `SPAM_USEFULNESS_NOT_ASSESSED`; a future text assessment must decide whether
+a clearer description is needed. Names/addresses remain unassessed by the
+privacy tool. `continue_processing` permits further local processing only;
+`publication_allowed=False` on every result. It is not acceptance, complete
+privacy clearance, a map-publication decision or permission to send unchecked
+personal information to a model provider. Bounded/truncated history and unknown
+metadata are explicitly disclosed in `limitations`.
+
+Configuration example:
+
+```python
+from app.agents.integrity.agent import IntegrityAgent
+from app.agents.integrity.decisions import DecisionPolicy
+
+agent = IntegrityAgent(decision_policy=DecisionPolicy(
+    max_retries=2,
+    max_follow_up_questions=3,
+    require_complete_information=True,
+))
+result = agent.assess_report(case_record, completed_retries=0)
+```
+
+`max_retries` defaults to two additional reprocessing attempts and applies to
+both failed-tool retries and redaction/rechecks. The caller supplies and persists
+`completed_retries` across attempts. At the limit, a persistent blocking failure
+returns `processing_error`; a successful recheck can still continue. This method
+does not loop, sleep, schedule jobs, or cache/increment a counter itself.
+`require_complete_information=True` prevents unknown required metadata from
+being treated as checked. Setting it to false permits local continuation with
+explicit unassessed fields after the other tools ran; it never bypasses failures
+or generates questions for unknown fields.
+
+`execution="recommendation_only"` on every result. The workflow still needs to
+execute redaction, save any cleaned text, select/display questions after narrative
+assessment, enforce follow-up rounds, process answers, attach duplicate references,
+schedule bounded retries and expose processing errors. The local assessment
+does none of those writes/actions. `run()` and existing shared message/decision
+rules remain unchanged; this new method is not yet called by the report API or
+orchestrator. That integration belongs to the workflow owner.
 
 ## How it works
 
@@ -360,4 +438,5 @@ Run the focused tests from `project/`:
 .\.venv\Scripts\python.exe -m pytest tests/test_integrity_identifying_details.py tests/test_integrity_identifying_detail_agent.py -q
 .\.venv\Scripts\python.exe -m pytest tests/test_integrity_missing_information.py tests/test_integrity_missing_information_agent.py -q
 .\.venv\Scripts\python.exe -m pytest tests/test_integrity_follow_up.py tests/test_integrity_follow_up_agent.py -q
+.\.venv\Scripts\python.exe -m pytest tests/test_integrity_decisions.py tests/test_integrity_decision_agent.py -q
 ```
