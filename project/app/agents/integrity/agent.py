@@ -1,4 +1,4 @@
-"""Local identifier, duplicate and spam checks; remaining audits are unimplemented."""
+"""Report checking tools only; model-based integrity assessment remains unimplemented."""
 
 from collections.abc import Callable
 from datetime import timedelta
@@ -12,6 +12,9 @@ from app.agents.integrity.duplicates import (
 from app.agents.integrity.history import load_duplicate_context
 from app.agents.integrity.identifying_details import (
     IdentifyingDetailResult, check_identifying_details as inspect_identifying_details,
+)
+from app.agents.integrity.missing_information import (
+    MissingInformationResult, ReportInformation, check_missing_information as inspect_missing_information,
 )
 from app.agents.integrity.spam import SpamCheckResult, SpamPolicy, check_spam_patterns
 from app.shared.schemas.agent_message import AgentMessage, IntegrityOutput
@@ -98,6 +101,44 @@ class IntegrityAgent(Agent):
         except Exception:
             return IdentifyingDetailResult(status="unavailable")
 
+    def _missing_information(
+        self, case_record: CaseRecord, context: DuplicateContext | None, missing_status: str,
+    ) -> MissingInformationResult:
+        if case_record.report is None:
+            return MissingInformationResult(status="not_checked")
+        if context is None and missing_status == "unavailable":
+            return MissingInformationResult(status="unavailable")
+        try:
+            metadata = ReportInformation()
+            if context is not None:
+                metadata = context.current_information or metadata
+                current = context.current
+                known_time = current.incident_at is not None or current.incident_date is not None
+                known_location = current.grid_id is not None or current.district_id is not None
+                if (known_time and metadata.incident_time_provided is False
+                        or known_location and metadata.approximate_location_provided is False):
+                    return MissingInformationResult(status="unavailable")
+                # Supplied values establish presence even for older/injected
+                # contexts. None alone never establishes that a field is missing.
+                metadata = ReportInformation(
+                    incident_time_provided=True if known_time else metadata.incident_time_provided,
+                    approximate_location_provided=True if known_location else metadata.approximate_location_provided,
+                )
+            result = inspect_missing_information(case_record.report.redacted_text, metadata)
+            return MissingInformationResult.model_validate(result.model_dump(warnings=False))
+        except Exception:
+            return MissingInformationResult(status="unavailable")
+
+    def check_missing_information(self, case_record: CaseRecord) -> MissingInformationResult:
+        if case_record.report is None:
+            return MissingInformationResult(status="not_checked")
+        privacy = self.check_identifying_details(case_record)
+        if privacy.possible_identifying_details or privacy.status in ("not_checked", "unavailable"):
+            return MissingInformationResult(status="unavailable" if privacy.status == "unavailable" else "not_checked")
+        if privacy.status == "insufficient_text":
+            return self._missing_information(case_record, None, "not_checked")
+        return self._missing_information(case_record, *self._load_context(case_record))
+
     def run(self, case_record: CaseRecord) -> AgentMessage:
         if case_record.report is not None and not case_record.route_tools and case_record.route_risk is None:
             privacy = self.check_identifying_details(case_record)
@@ -113,6 +154,7 @@ class IntegrityAgent(Agent):
             context, missing_status = self._load_context(case_record)
             result = self._duplicates(context, missing_status)
             spam = self._spam(context, missing_status)
+            information = self._missing_information(case_record, context, missing_status)
             reason = "POSSIBLE_DUPLICATE" if result.possible_duplicate else {
                 "checked": "NO_DUPLICATE_IN_CANDIDATES",
                 "not_checked": "DUPLICATE_CHECK_NOT_RUN",
@@ -123,6 +165,10 @@ class IntegrityAgent(Agent):
                 reason = "POSSIBLE_DUPLICATE_AND_SPAM" if result.possible_duplicate else "POSSIBLE_SPAM"
             elif context is not None and spam.status == "unavailable":
                 reason = "POSSIBLE_DUPLICATE_SPAM_CHECK_UNAVAILABLE" if result.possible_duplicate else "SPAM_CHECK_UNAVAILABLE"
+            elif not result.possible_duplicate and information.needs_more_information:
+                reason = "MISSING_STRUCTURED_INFORMATION"
+            elif not result.possible_duplicate and context is not None and information.status == "unavailable":
+                reason = "MISSING_INFORMATION_CHECK_UNAVAILABLE"
             return self._message(case_record, IntegrityOutput(
                 passed=False, request_reanalysis=False, reason=reason,
             ))

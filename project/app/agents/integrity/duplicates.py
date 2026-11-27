@@ -9,6 +9,8 @@ from uuid import UUID
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
+from app.agents.integrity.missing_information import ReportInformation
+
 MAX_CANDIDATES = 500
 DEFAULT_TIME_WINDOW = timedelta(hours=24)
 _PLACEHOLDER = re.compile(r"\[[A-Z][A-Z0-9_]*\]", re.IGNORECASE)
@@ -37,6 +39,7 @@ class DuplicateContext(DuplicateModel):
     current: DuplicateReport
     previous_reports: tuple[DuplicateReport, ...] = Field(default=(), max_length=MAX_CANDIDATES)
     candidates_truncated: bool = False
+    current_information: ReportInformation | None = None
 
 
 class DuplicateMatch(DuplicateModel):

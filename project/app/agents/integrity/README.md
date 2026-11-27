@@ -1,8 +1,8 @@
-# Integrity: identifier, duplicate and spam-pattern tools
+# Integrity: report checking tools
 
 This implementation checks remaining identifier patterns, normalized exact text
-matches, and structural spam patterns. It does not implement missing-information
-checks, semantic similarity, translation, route audits, or final acceptance/rejection.
+matches, structural spam patterns, and missing structured information. It does not
+implement semantic similarity, translation, route audits, or final acceptance/rejection.
 Identifier checks are deliberately partial: person names, addresses and other
 unsupported identifiers still need an approved privacy strategy.
 No other agent, orchestrator rule, shared schema, API, or UI is changed.
@@ -29,10 +29,12 @@ No other agent, orchestrator rule, shared schema, API, or UI is changed.
 6. `spam.py` checks structural repetition, excessive links, and bursts of matching
    submissions. Both tools use the same validated history snapshot, so `run()`
    fetches history only once and performs no additional identity/database lookup.
-7. `IntegrityAgent.run()` returns the existing `IntegrityOutput`, using a fixed
+7. `missing_information.py` checks description presence and the availability of
+   saved incident time/location fields using the same history snapshot.
+8. `IntegrityAgent.run()` returns the existing `IntegrityOutput`, using a fixed
    reason code. `request_reanalysis` remains false: this does not call or change
    Incident Analysis. Overall `passed` stays false because the rest of the
-   integrity audit is not implemented. The CaseRecord decision is not changed.
+   model-based integrity assessment is not implemented. The CaseRecord decision is not changed.
 
 The time window is an adjustable first-version heuristic, not a calibrated
 probability. Cross-language paraphrases and changes in punctuation are outside
@@ -206,6 +208,61 @@ Pass a policy with `IntegrityAgent(spam_policy=policy)` when assembling the
 background worker. No API, UI, database migration, or other agent change is
 required for this tool.
 
+## Missing-information tool
+
+`agent.check_missing_information(case_record)` returns a local typed result with
+`missing_fields`, `unassessed_fields`, `status`, and `needs_more_information`.
+It checks three things:
+
+| Field | Presence check |
+| --- | --- |
+| `incident_description` | Some alphabetic text remains after excluding placeholders and URLs; short and multilingual text counts |
+| `incident_time` | A saved incident date, clock time, or broad period such as evening exists; an exact timestamp is not required |
+| `approximate_location` | A saved coarse grid or district exists; an exact address is not required |
+
+Missing and unavailable mean different things. Confirmed empty saved fields are
+flagged as missing. Fields not supplied to the checker remain unassessed. It
+never substitutes report submission time for incident time or country/region
+for the incident location. Missing history does not imply missing information.
+`checked` means every presence check ran; `partial` means some fields remain
+unassessed. `not_checked` and `unavailable` never claim a completed check.
+
+This is a **presence-only** tool. It does not understand whether a description is
+clear, complete, truthful, or useful. It does not extract time/place from text:
+"yesterday at the station" may exist in the narrative while saved structured
+fields are empty. A later assessment must consider that text before deciding
+whether to ask a question. The tool neither invents details nor automatically
+sends questions, rewrites reports, rejects reports, or changes evidence quality.
+
+Example without a database:
+
+```python
+from app.agents.integrity.missing_information import (
+    ReportInformation, check_missing_information,
+)
+
+result = check_missing_information("Someone followed me.", ReportInformation(
+    incident_time_provided=False, approximate_location_provided=False,
+))
+assert result.missing_fields == ("incident_time", "approximate_location")
+assert result.needs_more_information
+```
+
+The agent reuses the same validated snapshot as duplicate/spam tools and respects
+the identifier preflight. Empty text can be checked directly without a history
+lookup. Older injected contexts can establish presence using their incident
+date/time or coarse location, but absent metadata stays unknown. No additional
+database query, dependency or migration is required; the existing `time_period`
+column is included in the read-only selection.
+
+`run()` adds `MISSING_STRUCTURED_INFORMATION` when there are confirmed missing
+fields, or `MISSING_INFORMATION_CHECK_UNAVAILABLE` when this check fails after
+history was loaded. Existing privacy, duplicate, and spam signals keep priority
+because the shared output has only one reason. Call the local tool method to
+inspect the actual field list. Overall approval remains withheld; model-based
+assessment, follow-up decisions, and workflow integration remain future work.
+Other agents, translation ordering, shared schemas and UI remain unchanged.
+
 ## Try the checker without a database
 
 ```python
@@ -245,4 +302,5 @@ Run the focused tests from `project/`:
 .\.venv\Scripts\python.exe -m pytest tests/test_integrity_duplicates.py tests/test_integrity_duplicate_agent.py tests/test_integrity_duplicate_history.py -q
 .\.venv\Scripts\python.exe -m pytest tests/test_integrity_spam.py tests/test_integrity_spam_agent.py -q
 .\.venv\Scripts\python.exe -m pytest tests/test_integrity_identifying_details.py tests/test_integrity_identifying_detail_agent.py -q
+.\.venv\Scripts\python.exe -m pytest tests/test_integrity_missing_information.py tests/test_integrity_missing_information_agent.py -q
 ```
