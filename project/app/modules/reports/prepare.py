@@ -10,6 +10,7 @@ from typing import Callable
 from uuid import UUID
 
 from app.agents.incident_analysis.language_classifier import LanguageModel, classify_redacted_language
+from app.agents.integrity.redaction import RedactionRecheckResult, redact_and_recheck
 from app.core.auth import CurrentUser
 from app.core.config import Settings, get_settings
 from app.core.countries import CountryRecord, get_country
@@ -106,6 +107,24 @@ def _provider_error(error: ProviderAdapterError) -> PrepareError:
     return PrepareError("PROCESSING_UNAVAILABLE")
 
 
+def _integrity_checked_text(text: str) -> str:
+    """Only a rechecked copy may cross the preparation persistence boundary.
+
+    This is the local supported-pattern check, not full privacy clearance. The
+    existing name/address step remains required. No diagnostics/text are logged.
+    """
+    try:
+        result = redact_and_recheck(text)
+        result = RedactionRecheckResult.model_validate(result.model_dump(warnings=False))
+        if result.status == "partial" and result.cleaned_text is not None and result.cleaned_text.strip():
+            return result.cleaned_text
+    except Exception:
+        pass
+    # Reuse the existing safe/retryable error contract without exposing input,
+    # tool output, remaining identifier values or exception messages.
+    raise PrepareError("PROCESSING_UNAVAILABLE") from None
+
+
 @dataclass(slots=True)
 class PrepareCoordinator:
     """Injected collaborators make the privacy sequence fully mockable."""
@@ -161,6 +180,9 @@ class PrepareCoordinator:
         del regex_text, name_result
         if not redacted_text.strip():
             raise PrepareError("REDACTED_TEXT_EMPTY")
+        # Recheck after the initial redactors, before language processing and
+        # before any preparation/report text can be persisted.
+        redacted_text = _integrity_checked_text(redacted_text)
         classification = await classify_redacted_language(redacted_text, self.language_model)
         try:
             if classification.language == "en":
@@ -170,6 +192,10 @@ class PrepareCoordinator:
                 translation_status = "translated"
         except ProviderAdapterError as error:
             raise _provider_error(error) from None
+        if translation_status == "translated":
+            # Translation output is a separate persistence input. Recheck it
+            # too, so newly introduced supported patterns cannot reach storage.
+            english_text = _integrity_checked_text(english_text)
         prepared = PreparedText(redacted_source_text=redacted_text, english_text=english_text,
                                 language=classification.language, language_source=classification.language_source,
                                 translation_status=translation_status)

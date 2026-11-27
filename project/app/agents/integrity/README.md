@@ -9,7 +9,9 @@ It also provides an explicit in-memory redaction/recheck tool for supported
 identifier patterns; it never updates stored report text.
 Identifier checks are deliberately partial: person names, addresses and other
 unsupported identifiers still need an approved privacy strategy.
-No other agent, orchestrator rule, shared schema, API, or UI is changed.
+Other agents, orchestrator rules, shared schemas and UI are unchanged. The report
+preparation pipeline now invokes the local redaction/recheck tool before storing
+new preparation text; API request/response contracts remain unchanged.
 
 ## Decision layer
 
@@ -80,8 +82,8 @@ being treated as checked. Setting it to false permits local continuation with
 explicit unassessed fields after the other tools ran; it never bypasses failures
 or generates questions for unknown fields.
 
-`execution="recommendation_only"` on every result. The workflow still needs to
-execute redaction, save any cleaned text, select/display questions after narrative
+`execution="recommendation_only"` on every assessment result. The workflow still
+needs to execute recommendations for already-stored reports, select/display questions after narrative
 assessment, enforce follow-up rounds, process answers, attach duplicate references,
 schedule bounded retries and expose processing errors. The local assessment
 does none of those writes/actions. `run()` and existing shared message/decision
@@ -334,12 +336,44 @@ identifier values, snippets, or provider diagnostics are returned in metadata.
 Input and output are limited to 10,000 characters, matching the existing checker;
 placeholder expansion beyond that limit returns `unavailable` without a copy.
 
-This is an explicitly invoked local tool, not automatic database redaction.
-`assess_report()`/`run()` still check the unchanged case and recommend redaction
-when appropriate. The workflow owner must decide how to use a returned copy,
-whether to persist an update, and track bounded reprocessing attempts. This step
-does not add a caller to the API/orchestrator or change any other agent, shared
-schema, database table, dependency, UI or follow-up behavior.
+The tool itself performs no persistence. `assess_report()`/`run()` still check the
+unchanged case and recommend redaction when appropriate. New report preparation
+now calls the tool as described below; existing stored reports are not rewritten.
+Other agents, shared schemas, tables, dependencies, UI and follow-up behavior
+remain unchanged.
+
+### Before-save report integration
+
+The existing `/reports/prepare` pipeline now runs this sequence:
+
+1. Initial supported-pattern redaction and the existing name/address redaction.
+2. Integrity redaction/recheck of the resulting source text, before language
+   classification or translation receives it.
+3. Existing language processing; translated English text is separately redacted
+   and rechecked before storage. English-only reports reuse the checked source.
+4. Publish only the checked source and English copy as a ready preparation.
+5. The existing preview displays those copies. Final submission consumes that
+   preparation and stores the prepared text as the report.
+
+A failed/unavailable recheck stops preparation with the existing safe,
+retryable `PROCESSING_UNAVAILABLE` error (HTTP 503). It neither saves an unchecked
+copy nor exposes tool diagnostics. Operation/lease metadata may already exist,
+but no narrative is published on failure. Successful idempotent replays return
+their existing preparation without another redaction or write; old preparations
+and reports are not retroactively cleaned by this change.
+
+This adds no AI to Integrity and leaves the pre-existing name/address and
+language-provider steps unchanged. Integrity's supported-pattern recheck does
+not replace the existing name/address step or promise complete privacy clearance.
+No additional background job or manual Supabase edit is needed for new reports.
+
+To check on a phone, use API mode and the existing report flow with fictional
+text such as `Contact person@example.invalid about the incident.` The review
+screen should show `Contact [EMAIL_1] about the incident.` After final submission,
+the new report's `redacted_source_text` should contain the placeholder. This
+visible replacement is shared with the initial redactor; the integration tests
+also verify Integrity runs and blocks storage when its recheck fails. Mock mode
+does not exercise this backend pipeline.
 
 ## Missing-information tool
 
@@ -494,4 +528,5 @@ Run the focused tests from `project/`:
 .\.venv\Scripts\python.exe -m pytest tests/test_integrity_follow_up.py tests/test_integrity_follow_up_agent.py -q
 .\.venv\Scripts\python.exe -m pytest tests/test_integrity_decisions.py tests/test_integrity_decision_agent.py -q
 .\.venv\Scripts\python.exe -m pytest tests/test_integrity_redaction.py tests/test_integrity_redaction_agent.py -q
+.\.venv\Scripts\python.exe -m pytest tests/test_reporting_integrity_prepare.py tests/test_reporting_prepare.py tests/test_reporting_create.py -q
 ```
