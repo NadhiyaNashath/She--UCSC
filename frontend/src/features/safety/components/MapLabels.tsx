@@ -32,7 +32,20 @@ export function HotspotCountLabel({ count, color }: { count: number; color: stri
   );
 }
 
+// The traveller's position: navy with a white ring, legible on any tile.
+export function LivePositionDot() {
+  return <View style={styles.liveDot} />;
+}
+
 const styles = StyleSheet.create({
+  liveDot: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: tokens.colors.primaryDark,
+    borderWidth: 4,
+    borderColor: tokens.colors.surface,
+  },
   routeLabel: {
     flexDirection: 'row',
     alignItems: 'center',

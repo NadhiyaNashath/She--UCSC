@@ -21,6 +21,14 @@ class IntegrityOutput(StubResponse):
     passed: bool = False
     request_reanalysis: bool = False
     reason: str = "STUB: integrity checks pending."
+    # Owner A, route cases: the structured Agent 2 -> Agent 3 message
+    # (proposal 5.2), e.g. {"verdict": "reject", "reasons": ["unsafe_claim"],
+    # "required": "use 'lowest reported exposure'"}. "assessed" is the corridor
+    # evidence assessment that runs before any draft exists.
+    verdict: Literal["pass", "reject", "assessed"] | None = None
+    reasons: list[str] = Field(default_factory=list, max_length=8)
+    required: str | None = Field(default=None, max_length=300)
+    evidence_quality: Literal["insufficient", "limited", "sufficient"] | None = None
 
 
 class RouteRiskOutput(StubResponse):

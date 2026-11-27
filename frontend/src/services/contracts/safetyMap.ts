@@ -1,7 +1,9 @@
 import { z } from 'zod';
 
-// Provisional Module 4 contract. The backend emits snake_case; these schemas
-// validate the wire shape and expose camelCase models to the app.
+// Safety map and journey planner contract (owner A). Mirrors the backend
+// schemas in project/app/modules/{hotspots,journeys}/schemas.py. The backend
+// emits snake_case and {lat, lng}; these schemas validate the wire shape and
+// expose camelCase { latitude, longitude } models to the app.
 
 export const coordinateSchema = z.object({
   latitude: z.number().min(-90).max(90),
@@ -10,51 +12,60 @@ export const coordinateSchema = z.object({
 
 export type Coordinate = z.infer<typeof coordinateSchema>;
 
-// Mirrors incident_ai_analyses.reported_time, so the filter and the stored
-// value are the same vocabulary and need no translation between modules.
+// The backend's shared Coordinates shape. Converted once, here.
+export const wireCoordinateSchema = z
+  .object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) })
+  .transform(({ lat, lng }): Coordinate => ({ latitude: lat, longitude: lng }));
+
+export const toWireCoordinate = ({ latitude, longitude }: Coordinate) => ({ lat: latitude, lng: longitude });
+
+// Same vocabulary as reports.time_period, so the filter and the stored value
+// need no translation between modules.
 export const timePeriodSchema = z.enum([
-  'morning', 'afternoon', 'evening', 'night', 'late_night', 'not_sure',
+  'morning', 'afternoon', 'evening', 'night', 'late_night', 'unknown',
 ]);
 export const timePeriodFilterSchema = z.enum([
-  'all', 'morning', 'afternoon', 'evening', 'night', 'late_night', 'not_sure',
+  'all', 'morning', 'afternoon', 'evening', 'night', 'late_night', 'unknown',
 ]);
 
 export type TimePeriod = z.infer<typeof timePeriodSchema>;
 export type TimePeriodFilter = z.infer<typeof timePeriodFilterSchema>;
 
-// Category vocabularies are owned by the incident-AI module
-// (`incident_ai_analyses.IncidentCategory` and `SafetyConcernCategory`). They
-// are kept as separate fields because OTHER and UNCLEAR appear in both. Accept
-// any string so an added category cannot break the map.
+// Category vocabularies belong to Incident Analysis. Accept any string so an
+// added category cannot break the map; unknown codes degrade to a neutral label.
 export const incidentCategorySchema = z.string().min(1);
 export const safetyConcernSchema = z.string().min(1);
 
-// How well the underlying reports support what is shown. A hotspot is never
-// presented as objective danger, and absence of reports is never safety.
+// How well the reports support what is shown. Absence of reports is
+// "insufficient", never safety.
 export const evidenceLevelSchema = z.enum(['insufficient', 'limited', 'moderate']);
 
 export type EvidenceLevel = z.infer<typeof evidenceLevelSchema>;
 
+// Report locations are coarsened to a ~1 km grid before storage, so a published
+// area is never tighter than half a cell.
+export const MIN_HOTSPOT_RADIUS_M = 500;
+
 const hotspotWireSchema = z.object({
   id: z.string().min(1),
-  center: coordinateSchema,
-  // Aggregation floor. Precise incident coordinates are never published.
-  radius_m: z.number().min(150),
+  center: wireCoordinateSchema,
+  area_name: z.string().nullable(),
+  radius_m: z.number().min(MIN_HOTSPOT_RADIUS_M),
   report_count: z.number().int().min(3),
   intensity: z.number().min(0).max(1),
   top_incident_categories: z.array(incidentCategorySchema).max(3),
   top_safety_concerns: z.array(safetyConcernSchema).max(3),
   peak_time_period: timePeriodSchema.nullable(),
   most_recent_report_days_ago: z.number().int().min(0),
-  // Mean AI confidence across the reports behind this area. Reports marked
-  // needs_review are excluded upstream and never reach here.
-  mean_confidence: z.number().min(0).max(1),
+  // Null until Incident Analysis stores a confidence for these reports.
+  mean_confidence: z.number().min(0).max(1).nullable(),
   evidence_level: evidenceLevelSchema,
 });
 
 export const hotspotSchema = hotspotWireSchema.transform((hotspot) => ({
   id: hotspot.id,
   center: hotspot.center,
+  areaName: hotspot.area_name,
   radiusM: hotspot.radius_m,
   reportCount: hotspot.report_count,
   intensity: hotspot.intensity,
@@ -71,13 +82,16 @@ export type Hotspot = z.infer<typeof hotspotSchema>;
 export const hotspotsResultSchema = z
   .object({
     generated_at: z.string().min(1),
+    country: z.string().min(2),
     window_days: z.number().int().positive(),
     min_reports_per_hotspot: z.number().int().min(3),
+    grid_version: z.string().min(1),
     hotspots: z.array(hotspotSchema),
-    // Clusters withheld for falling under the aggregation floor. Surfaced so
-    // the map can say areas were withheld rather than imply none exist.
+    // Places withheld for having too few reports, stated rather than left blank.
     suppressed_area_count: z.number().int().min(0),
     evidence_level: evidenceLevelSchema,
+    // Fictional fixture data is labelled as such, never passed off as real.
+    data_source: z.enum(['database', 'synthetic']),
   })
   .transform((result) => ({
     generatedAt: result.generated_at,
@@ -86,6 +100,7 @@ export const hotspotsResultSchema = z
     hotspots: result.hotspots,
     suppressedAreaCount: result.suppressed_area_count,
     evidenceLevel: result.evidence_level,
+    dataSource: result.data_source,
   }));
 
 export type HotspotsResult = z.infer<typeof hotspotsResultSchema>;
@@ -96,18 +111,16 @@ export interface BoundingBox {
 }
 
 export interface HotspotsRequest {
-  bounds: BoundingBox;
+  // Omitted: the whole country. Areas are clustered from every report in the
+  // box, so a small box would make areas at its edge shrink or vanish.
+  bounds?: BoundingBox;
   timePeriod: TimePeriodFilter;
   windowDays?: number;
 }
 
-// Route comparison is out of the initial required scope. It is contracted here
-// so it can be added without changing the hotspot surface.
-
-export const routeRoleSchema = z.enum([
-  'fastest', 'lower-exposure', 'alternative', 'avoids-all',
-]);
-export const travelModeSchema = z.enum(['walking', 'driving']);
+// Matches the country record's enabled_travel_modes.
+export const travelModeSchema = z.enum(['walk', 'drive']);
+export const routeRoleSchema = z.enum(['fastest', 'lower-exposure', 'alternative', 'avoids-all']);
 
 export type RouteRole = z.infer<typeof routeRoleSchema>;
 export type TravelMode = z.infer<typeof travelModeSchema>;
@@ -115,58 +128,64 @@ export type TravelMode = z.infer<typeof travelModeSchema>;
 const routeWireSchema = z.object({
   id: z.string().min(1),
   role: routeRoleSchema,
-  duration_s: z.number().int().min(0),
-  distance_m: z.number().min(0),
-  geometry: z.array(coordinateSchema).min(2),
-  // Relative indicator of proximity to reported-incident areas, not a safety
-  // score and never a guarantee.
+  time_minutes: z.number().min(0),
+  distance_km: z.number().min(0),
+  extra_minutes: z.number().min(0),
+  // Reported areas the route enters: the number worth saying aloud.
+  exposure_count: z.number().int().min(0),
+  // Relative proximity to reported areas, 0-100. Not a safety score.
   exposure_score: z.number().min(0).max(100),
-  hotspots_passed: z.number().int().min(0),
-  // What was reported along this path, so every route can be explained rather
-  // than only ranked.
+  recommended: z.boolean(),
+  reasoning: z.string(),
+  geometry: z.array(wireCoordinateSchema).min(2),
   incident_categories: z.array(incidentCategorySchema).max(3),
   safety_concerns: z.array(safetyConcernSchema).max(3),
-  // Relative to the fastest route; 0 for the fastest route itself.
-  extra_duration_s: z.number().int().min(0),
 });
 
 export const routeSchema = routeWireSchema.transform((route) => ({
   id: route.id,
   role: route.role,
-  durationSeconds: route.duration_s,
-  distanceMeters: route.distance_m,
+  durationSeconds: Math.round(route.time_minutes * 60),
+  distanceMeters: Math.round(route.distance_km * 1000),
+  extraDurationSeconds: Math.round(route.extra_minutes * 60),
   geometry: route.geometry,
   exposureScore: route.exposure_score,
-  hotspotsPassed: route.hotspots_passed,
+  hotspotsPassed: route.exposure_count,
+  recommended: route.recommended,
+  reasoning: route.reasoning,
   incidentCategories: route.incident_categories,
   safetyConcerns: route.safety_concerns,
-  extraDurationSeconds: route.extra_duration_s,
 }));
 
 export type Route = z.infer<typeof routeSchema>;
 
+// Codes the app renders in the viewer's language. Unknown codes are ignored.
+export const reasonCodeSchema = z.string().min(1);
+
 export const routeComparisonResultSchema = z
   .object({
+    country: z.string(),
+    region: z.string(),
+    mode: travelModeSchema,
+    time_period: timePeriodFilterSchema,
     routes: z.array(routeSchema).min(1).max(4),
-    // Null when no route meaningfully lowers exposure within an acceptable
-    // detour. Recommending nothing is a valid, honest answer.
+    // Null when no route lowers exposure enough for the detour: a valid answer.
     recommended_route_id: z.string().min(1).nullable(),
-    // Always set when any route was found: the least-exposed option, named
-    // even when it does not clear the bar for a recommendation.
+    // Always named, even when it does not clear the bar for a recommendation.
     lowest_exposure_route_id: z.string().min(1).nullable(),
-    // A route entering no reported area at all, offered however long it is.
+    // Enters no avoidable reported area, offered however long it takes.
     clear_route_id: z.string().min(1).nullable(),
-    // An area around the start or the destination cannot be routed away from.
     origin_in_reported_area: z.boolean(),
     destination_in_reported_area: z.boolean(),
     evidence_level: evidenceLevelSchema,
-    travel_mode: travelModeSchema,
-    // False when the routing service could not be reached and the geometry is
-    // a straight-line approximation rather than real walking directions.
+    // False: the routing service was unreachable, the paths are approximate lines.
     uses_street_network: z.boolean(),
-    // The routing service has only a car profile, so a walking path follows
-    // the road network. Said plainly rather than implied away.
+    // The routing service has only a car profile, so walking follows roads.
     pedestrian_profile_available: z.boolean(),
+    hotspot_data_available: z.boolean(),
+    reason_codes: z.array(reasonCodeSchema),
+    reasoning: z.string(),
+    advice: z.object({ case_id: z.string().min(1), status: z.enum(['pending', 'unavailable']) }),
   })
   .transform((result) => ({
     routes: result.routes,
@@ -176,9 +195,13 @@ export const routeComparisonResultSchema = z
     originInReportedArea: result.origin_in_reported_area,
     destinationInReportedArea: result.destination_in_reported_area,
     evidenceLevel: result.evidence_level,
-    travelMode: result.travel_mode,
+    travelMode: result.mode,
     usesStreetNetwork: result.uses_street_network,
     pedestrianProfileAvailable: result.pedestrian_profile_available,
+    hotspotDataAvailable: result.hotspot_data_available,
+    reasonCodes: result.reason_codes,
+    reasoning: result.reasoning,
+    advice: { caseId: result.advice.case_id, status: result.advice.status },
   }));
 
 export type RouteComparisonResult = z.infer<typeof routeComparisonResultSchema>;
@@ -188,9 +211,73 @@ export interface RouteComparisonRequest {
   destination: Coordinate;
   timePeriod: TimePeriodFilter;
   travelMode: TravelMode;
+  maxExtraMinutes?: number;
+  language?: AdviceLanguage;
 }
 
+export type AdviceLanguage = 'en' | 'si' | 'ta';
+
+// Route Risk advice, drafted in the background and audited by Integrity.
+export const routeAdviceSchema = z
+  .object({
+    case_id: z.string().min(1),
+    status: z.enum(['pending', 'ready', 'unavailable']),
+    advice: z.string().nullable(),
+    source: z.enum(['route_risk_agent', 'template']).nullable(),
+    estimate: z.literal(true),
+    // In the language the routes were requested in.
+    language: z.enum(['en', 'si', 'ta']).default('en'),
+    // Integrity's assessment of the reported areas near the journey.
+    evidence_quality: z.enum(['insufficient', 'limited', 'sufficient']).nullable().default(null),
+  })
+  .transform((advice) => ({
+    caseId: advice.case_id,
+    status: advice.status,
+    advice: advice.advice,
+    source: advice.source,
+    language: advice.language,
+    evidenceQuality: advice.evidence_quality,
+  }));
+
+export type RouteAdvice = z.infer<typeof routeAdviceSchema>;
+
+// The planner's start-up settings, read from the country record on the backend
+// (GET /journeys/config), so the same app shows any configured country.
+export const journeyConfigSchema = z
+  .object({
+    country: z.string(),
+    map_region: z.object({
+      bounding_box: z.object({ south: z.number(), west: z.number(), north: z.number(), east: z.number() }),
+      default_centre: z.object({ lat: z.number(), lng: z.number() }),
+      default_zoom: z.number(),
+    }),
+    enabled_travel_modes: z.array(z.string()).min(1),
+    enabled_languages: z.array(z.string()).min(1),
+    default_language: z.string(),
+  })
+  .transform((config) => {
+    const box = config.map_region.bounding_box;
+    // Modes this app knows how to offer; anything newer is left out, not guessed.
+    const travelModes = config.enabled_travel_modes.filter(
+      (mode): mode is TravelMode => travelModeSchema.safeParse(mode).success);
+    return {
+      country: config.country,
+      initialRegion: {
+        latitude: config.map_region.default_centre.lat,
+        longitude: config.map_region.default_centre.lng,
+        latitudeDelta: Math.max(0.01, box.north - box.south),
+        longitudeDelta: Math.max(0.01, box.east - box.west),
+      },
+      travelModes,
+      languages: config.enabled_languages,
+    };
+  });
+
+export type JourneyConfig = z.infer<typeof journeyConfigSchema>;
+
 export interface SafetyMapService {
+  getJourneyConfig(): Promise<JourneyConfig>;
   getHotspots(request: HotspotsRequest): Promise<HotspotsResult>;
   compareRoutes(request: RouteComparisonRequest): Promise<RouteComparisonResult>;
+  getRouteAdvice(caseId: string): Promise<RouteAdvice>;
 }

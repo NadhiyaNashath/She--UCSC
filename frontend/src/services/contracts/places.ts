@@ -1,25 +1,28 @@
 import { z } from 'zod';
 
-import { coordinateSchema } from './safetyMap';
+import { wireCoordinateSchema } from './safetyMap';
 
-// Place lookup for the journey planner. Geocoding is a third-party service, so
-// the real implementation belongs behind the backend rather than calling a
-// provider straight from the app: it keeps provider keys off the device and
-// lets one cache serve every user.
+// Place lookup for the journey planner. Proxied by the backend
+// (POST /journeys/search-places), so the geocoder and any key stay off the device.
 
-export const placeSuggestionSchema = z.object({
-  id: z.string().min(1),
-  name: z.string().min(1),
-  // Area or district line shown under the name, as in a familiar map app.
-  context: z.string(),
-  coordinate: coordinateSchema,
-});
+export const placeSuggestionSchema = z
+  .object({
+    id: z.string().min(1),
+    name: z.string().min(1),
+    // Area or district line shown under the name, as in a familiar map app.
+    context: z.string(),
+    location: wireCoordinateSchema,
+  })
+  .transform(({ location, ...place }) => ({ ...place, coordinate: location }));
 
 export type PlaceSuggestion = z.infer<typeof placeSuggestionSchema>;
+
+export const placeSearchResultSchema = z.object({ places: z.array(placeSuggestionSchema) });
 
 export interface PlaceSearchRequest {
   query: string;
   limit?: number;
+  lang?: 'en' | 'si' | 'ta';
 }
 
 export interface PlacesService {

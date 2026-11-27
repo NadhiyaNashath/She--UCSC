@@ -1,0 +1,546 @@
+"""Owner A: journey planner, Route Risk + Integrity route graph, live journey and sharing."""
+
+import asyncio
+import json
+import re
+from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
+from uuid import UUID
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from app.agents.integrity.agent import IntegrityAgent
+from app.agents.orchestrator.graphs import build_route_graph
+from app.agents.orchestrator.rules import valid_route_wording
+from app.agents.route_risk.agent import RouteRiskAgent, draft_advice
+from app.core.auth import CurrentUser, get_current_user
+from app.core.i18n import load_locale
+from app.modules.journeys import places, routing, tracking_page
+from app.modules.journeys.cleanup import journey_purge_loop
+from app.modules.journeys.config import get_journey_settings
+from app.modules.journeys.reasoning import audit_route_advice, check_wording, explain
+from app.modules.journeys.store import (
+    AdviceRecord, JourneyRecord, MemoryJourneyStore, ShareRecord, memory_store,
+)
+from app.shared.schemas.case_record import CaseRecord, RouteToolOutput
+from app.shared.schemas.common import Coordinates
+from app.shared.schemas.hotspots import HotspotArea
+from main import create_app
+
+TRAVELLER = {"X-Dev-Role": "traveller"}
+ORIGIN, DESTINATION = (6.8800, 79.8500), (6.9400, 79.8500)
+
+
+def area(lat: float, lng: float, *, radius: float = 500, weight: float = 1.0, intensity: float = 1.0,
+         id: str = "hotspot-1") -> HotspotArea:
+    return HotspotArea(id=id, center=Coordinates(lat=lat, lng=lng), radius_m=radius, report_count=5,
+                       intensity=intensity, weight=weight, incident_categories=["UNWANTED_FOLLOWING"])
+
+
+def line(*points: tuple[float, float], steps: int = 20) -> list[tuple[float, float]]:
+    out = [points[0]]
+    for a, b in zip(points, points[1:], strict=False):
+        out += [(a[0] + (b[0] - a[0]) * i / steps, a[1] + (b[1] - a[1]) * i / steps) for i in range(1, steps + 1)]
+    return out
+
+
+DIRECT = line(ORIGIN, DESTINATION)
+DETOUR = line(ORIGIN, (6.9100, 79.8600), DESTINATION)          # ~1.1 km east; ~4 min longer
+LONG_DETOUR = line(ORIGIN, (6.9100, 79.8800), DESTINATION)     # ~3.3 km east; ~33 min longer
+MIDDLE_AREA = area(6.9100, 79.8500)
+
+
+def tools(*rows: tuple[str, float, int]) -> list[RouteToolOutput]:
+    return [RouteToolOutput(country="lk", region="lk", route_id=r, time_minutes=t, distance_km=1, exposure_count=e)
+            for r, t, e in rows]
+
+
+# --- deterministic tools --------------------------------------------------------------------------
+
+def test_exposure_is_relative_and_confidence_weighted() -> None:
+    confident, _ = routing.score_route(DIRECT, [MIDDLE_AREA])
+    unsure, _ = routing.score_route(DIRECT, [area(6.91, 79.85, weight=0.3)])
+    clear, passed = routing.score_route(LONG_DETOUR, [MIDDLE_AREA])
+    assert 0 < unsure < confident <= 100
+    assert clear < 5 and passed == []
+
+
+def test_no_recommendation_when_fastest_already_avoids_everything() -> None:
+    far = area(7.5, 80.5)
+    result = routing.compare_routes([(DIRECT, 0), (DETOUR, 0)], [far], "walk")
+    assert result.recommended_id is None and result.clear_id is None
+    assert result.lowest_exposure_id == "route-1"
+
+
+def test_detour_recommended_only_for_a_real_drop_within_allowance() -> None:
+    result = routing.compare_routes([(DIRECT, 0), (DETOUR, 0)], [MIDDLE_AREA], "walk")
+    assert result.recommended_id == "route-2"
+    roles = {r.id: r.role for r in result.routes}
+    assert roles == {"route-1": "fastest", "route-2": "lower-exposure"}
+    tight = routing.compare_routes([(DIRECT, 0), (DETOUR, 0)], [MIDDLE_AREA], "walk", max_extra_seconds=10)
+    assert tight.recommended_id is None and tight.lowest_exposure_id == "route-2"
+
+
+def test_clear_route_offered_however_long() -> None:
+    result = routing.compare_routes([(DIRECT, 0), (LONG_DETOUR, 0)], [MIDDLE_AREA], "walk")
+    assert result.recommended_id is None
+    assert result.clear_id == "route-2"
+    assert next(r for r in result.routes if r.id == "route-2").role == "avoids-all"
+
+
+def test_endpoint_areas_are_unavoidable_and_detected() -> None:
+    at_start = area(*ORIGIN, id="start-area")
+    assert routing.areas_containing(ORIGIN, [at_start, MIDDLE_AREA]) == [at_start]
+
+
+def test_an_area_around_the_start_cannot_drive_the_choice() -> None:
+    # Every route crosses the start area, so it must not make a longer route look
+    # better, nor make the fastest route look like it needs avoiding.
+    at_start = area(*ORIGIN, id="start-area", radius=900)
+    result = routing.compare_routes([(DIRECT, 0), (LONG_DETOUR, 0)], [at_start], "walk", avoidable=[])
+    assert result.fastest_clear and result.recommended_id is None and result.clear_id is None
+    assert result.lowest_exposure_id == "route-1"
+    assert all(r.hotspots_passed == 1 for r in result.routes)  # still displayed honestly
+    _, summary, per_route = explain(result, evidence="limited", any_areas=True, origin_in_area=True,
+                                    destination_in_area=False, street_network=True, walking_on_roads=True)
+    assert "no reported area that a route could avoid" in summary and "more minute" not in summary
+    assert "enters no reported area" not in per_route["route-1"]
+
+
+def test_avoidance_waypoints_step_sideways_off_the_road() -> None:
+    [waypoint] = routing.avoidance_waypoints(DIRECT, [MIDDLE_AREA], clearance=1.2, side=1)
+    # The road runs north; the waypoint moves east/west, not along it.
+    assert abs(waypoint[0] - MIDDLE_AREA.center.lat) < 0.001
+    assert routing.haversine_m(waypoint, (MIDDLE_AREA.center.lat, MIDDLE_AREA.center.lng)) > MIDDLE_AREA.radius_m
+
+
+def test_driving_uses_osrm_time_walking_derives_from_distance() -> None:
+    walk = routing.compare_routes([(DIRECT, 120.0)], [], "walk").routes[0]
+    drive = routing.compare_routes([(DIRECT, 120.0)], [], "drive").routes[0]
+    assert drive.duration_s == 120
+    assert walk.duration_s == int(routing.path_length_m(DIRECT) / routing.WALKING_SPEED_MPS)
+
+
+@pytest.mark.parametrize("candidates,areas", [
+    ([(DIRECT, 0), (DETOUR, 0)], [MIDDLE_AREA]),
+    ([(DIRECT, 0), (LONG_DETOUR, 0)], [MIDDLE_AREA]),
+    ([(DIRECT, 0)], []),
+    ([(DIRECT, 0), (DETOUR, 0)], [area(7.5, 80.5)]),
+])
+def test_reasoning_never_claims_safety(candidates, areas) -> None:
+    comparison = routing.compare_routes(candidates, areas, "walk")
+    codes, summary, per_route = explain(comparison, evidence="limited", any_areas=bool(areas),
+                                        origin_in_area=False, destination_in_area=False,
+                                        street_network=True, walking_on_roads=True)
+    assert check_wording(summary) and valid_route_wording(summary)
+    assert all(not re.search(r"\bsafe", text, re.I) for text in per_route.values())
+    assert codes
+
+
+@pytest.mark.parametrize("advice,reason", [
+    ("Route 1 is safe.", "unsafe_claim"),
+    ("Route 9 has the lowest reported exposure.", "unknown_route"),
+    ("Route 2 has the lowest reported exposure (4 reported areas).", "count_mismatch"),
+    ("", "empty_advice"),
+    ("x lowest reported exposure " * 40, "too_long"),
+])
+def test_audit_rejects_bad_drafts(advice: str, reason: str) -> None:
+    rows = [{"route_id": "route-1", "exposure_count": 2}, {"route_id": "route-2", "exposure_count": 0}]
+    assert audit_route_advice(advice, rows) == (False, reason)
+
+
+def test_audit_requires_not_enough_data_when_nothing_was_reported() -> None:
+    rows = [{"route_id": "route-1", "exposure_count": 0}]
+    assert audit_route_advice("Route 1 has the lowest reported exposure.", rows) == (False, "unknown_shown_as_low")
+    assert audit_route_advice("Not enough data; Route 1 has the lowest reported exposure.", rows)[0]
+
+
+@pytest.mark.parametrize("rows", [
+    (("route-1", 10, 0), ("route-2", 12, 0)),
+    (("route-1", 10, 1), ("route-2", 12, 2)),
+    (("route-1", 10, 3), ("route-2", 13, 0)),
+    (("route-1", 10, 3), ("route-2", 40, 0)),
+])
+def test_deterministic_draft_always_passes_its_audit(rows) -> None:
+    advice, recommended = draft_advice(tools(*rows))
+    assert audit_route_advice(advice, [t.model_dump() for t in tools(*rows)]) == (True, "route_advice_consistent")
+    assert recommended is None  # only the route scorer suggests a route
+
+
+class FakeLLM:
+    def __init__(self, reply: str) -> None:
+        self.reply, self.prompts = reply, []
+
+    def complete(self, prompt: str) -> str:
+        self.prompts.append(prompt)
+        return self.reply
+
+
+def test_model_draft_used_only_when_it_passes() -> None:
+    case = CaseRecord(id="c1", country="lk", region="lk", route_tools=tools(("route-1", 10, 3), ("route-2", 13, 0)))
+    good = "Route 2 has the lowest reported exposure for 3 more minutes; reports reflect reporting, not certainty."
+    assert RouteRiskAgent(FakeLLM(json.dumps({"advice": good}))).run(case).content.advice == good
+    unsafe = RouteRiskAgent(FakeLLM(json.dumps({"advice": "Route 2 is safe."}))).run(case).content.advice
+    assert unsafe == draft_advice(case.route_tools)[0]
+    assert RouteRiskAgent(FakeLLM("not json")).run(case).content.advice == draft_advice(case.route_tools)[0]
+
+
+def test_model_prompt_carries_only_aggregate_tool_output() -> None:
+    llm = FakeLLM("{}")
+    RouteRiskAgent(llm).run(CaseRecord(id="c1", country="lk", region="lk", route_tools=tools(("route-1", 10, 1))))
+    assert set(json.loads(llm.prompts[0])["routes"][0]) == {
+        "route_id", "time_minutes", "distance_km", "exposure_count", "suggested", "lowest_exposure"}
+
+
+def test_route_graph_finishes_with_audited_agent_advice() -> None:
+    case = CaseRecord(id="c1", country="lk", region="lk", route_tools=tools(("route-1", 10, 3), ("route-2", 13, 0)))
+    result = build_route_graph(RouteRiskAgent(), IntegrityAgent()).invoke({"case": case})
+    output = result["case"]
+    assert result["route_revisions"] == 0
+    assert output.integrity.passed and output.integrity.reason == "route_advice_consistent"
+    assert output.final_route_advice == output.route_risk.advice
+    assert [t.route_id for t in output.route_tools] == ["route-1", "route-2"]
+
+
+def test_rejected_draft_is_revised_once_then_templated() -> None:
+    case = CaseRecord(id="c1", country="lk", region="lk", route_tools=tools(("route-1", 10, 3)))
+    llm = FakeLLM(json.dumps({"advice": "Route 1 is safe."}))
+
+    class AlwaysUnsafe(RouteRiskAgent):
+        def run(self, case_record):  # noqa: ANN001
+            message = super().run(case_record)
+            message.content.advice = "Route 1 is safe."
+            return message
+
+    result = build_route_graph(AlwaysUnsafe(llm), IntegrityAgent()).invoke({"case": case})
+    assert result["route_revisions"] == 1
+    assert result["case"].integrity.reason == "unsafe_claim"
+    assert valid_route_wording(result["case"].final_route_advice)
+
+
+# --- API ------------------------------------------------------------------------------------------
+
+def osrm_transport(routes: list[list[tuple[float, float]]]) -> httpx.MockTransport:
+    def handler(request: httpx.Request) -> httpx.Response:
+        payload = {"code": "Ok", "routes": [
+            {"duration": 600.0, "geometry": {"coordinates": [[lng, lat] for lat, lng in r]}} for r in routes]}
+        return httpx.Response(200, json=payload)
+    return httpx.MockTransport(handler)
+
+
+@pytest.fixture
+def client(monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
+    monkeypatch.setenv("APP_ENV", "dev")
+    app = create_app()
+
+    async def no_areas(query):  # noqa: ANN001
+        return [MIDDLE_AREA]
+
+    app.state.hotspot_source = no_areas
+    with TestClient(app) as connection:
+        yield connection
+
+
+def plan(client: TestClient, **extra) -> dict:
+    response = client.post("/journeys/routes", json={
+        "from": {"lat": ORIGIN[0], "lng": ORIGIN[1]}, "to": {"lat": DESTINATION[0], "lng": DESTINATION[1]},
+        "mode": "walk", **extra})
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def test_routes_endpoint_with_street_network_and_background_advice(client, monkeypatch) -> None:
+    monkeypatch.setattr(routing, "transport", osrm_transport([DIRECT, DETOUR]))
+    body = plan(client, time_period="night")
+    assert body["uses_street_network"] and not body["pedestrian_profile_available"]
+    assert body["recommended_route_id"] == "route-2"
+    assert [r["recommended"] for r in body["routes"]] == [False, True]
+    assert "recommended_lower_exposure" in body["reason_codes"] and "walking_follows_roads" in body["reason_codes"]
+    assert check_wording(body["reasoning"])
+    assert set(body["routes"][0]["geometry"][0]) == {"lat", "lng"}
+    assert body["advice"]["status"] == "pending"
+    # TestClient runs background tasks after the response; the agent ran there.
+    advice = client.get(f"/journeys/routes/{body['advice']['case_id']}/advice").json()
+    assert advice["status"] == "ready" and advice["estimate"] is True
+    assert advice["source"] == "route_risk_agent" and valid_route_wording(advice["advice"])
+
+
+def test_agents_never_run_before_the_response(client, monkeypatch) -> None:
+    calls: list[str] = []
+    monkeypatch.setattr("app.modules.journeys.jobs.run_route_advice", lambda case_id: calls.append(case_id))
+    monkeypatch.setattr(RouteRiskAgent, "run", lambda *a: (_ for _ in ()).throw(AssertionError("agent ran")))
+    body = plan(client)
+    assert calls == [body["advice"]["case_id"]]
+
+
+def test_routing_service_down_returns_approximate_lines(client) -> None:
+    body = plan(client)
+    assert body["uses_street_network"] is False
+    assert "approximate_geometry" in body["reason_codes"]
+
+
+def test_hotspot_data_unavailable_is_stated(client) -> None:
+    async def broken(query):  # noqa: ANN001
+        raise RuntimeError("down")
+
+    client.app.state.hotspot_source = broken
+    body = plan(client)
+    assert body["hotspot_data_available"] is False and body["evidence_level"] == "insufficient"
+    assert "no_reported_areas_nearby" in body["reason_codes"]
+
+
+def test_travel_mode_must_be_enabled_and_valid(client) -> None:
+    response = client.post("/journeys/routes", json={"from": {"lat": 6.9, "lng": 79.85},
+                                                     "to": {"lat": 6.91, "lng": 79.85}, "mode": "fly"})
+    assert response.status_code == 422
+
+
+def test_place_search_parses_dedupes_and_bounds(client, monkeypatch) -> None:
+    feature = lambda lng, lat, osm=1: {"geometry": {"coordinates": [lng, lat]},  # noqa: E731
+                                       "properties": {"name": "Fictional Station", "osm_type": "N", "osm_id": osm,
+                                                      "city": "Colombo", "district": "Fort"}}
+    payload = {"features": [feature(79.85, 6.93), feature(79.85, 6.93), feature(2.35, 48.85, 2)]}
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200, json=payload)
+
+    monkeypatch.setattr(places, "transport", httpx.MockTransport(handler))
+    body = client.post("/journeys/search-places", json={"query": "fort"}).json()
+    assert [p["name"] for p in body["places"]] == ["Fictional Station"]
+    assert body["places"][0]["context"] == "Fort, Colombo"
+    assert seen[0].url.params["bbox"] == "79.5,5.8,82.0,9.9"  # from country config, not code
+
+
+def test_place_search_unavailable_is_503(client) -> None:
+    assert client.post("/journeys/search-places", json={"query": "fort"}).status_code == 503
+
+
+def start_journey(client: TestClient) -> dict:
+    response = client.post("/journeys/start", headers=TRAVELLER, json={
+        "route_id": "route-1", "mode": "walk", "destination": {"lat": DESTINATION[0], "lng": DESTINATION[1]},
+        "destination_label": "Fictional Library", "eta_minutes": 25,
+        "geometry": [{"lat": lat, "lng": lng} for lat, lng in DIRECT]})
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def move(client: TestClient, journey_id: str, point: tuple[float, float]) -> dict:
+    response = client.post(f"/journeys/{journey_id}/location", headers=TRAVELLER,
+                           json={"location": {"lat": point[0], "lng": point[1]}, "accuracy_m": 12})
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def test_live_journey_requires_sign_in(client) -> None:
+    assert client.post("/journeys/start", json={}).status_code in (401, 422)
+    assert client.post("/journeys/x/stop").status_code == 401
+
+
+def test_position_is_not_stored_unless_sharing(client) -> None:
+    journey = start_journey(client)
+    assert move(client, journey["id"], ORIGIN)["sharing"] is False
+    assert all(s.position is None for s in memory_store.shares.values())
+
+
+def test_share_track_and_stop_lifecycle(client) -> None:
+    journey = start_journey(client)
+    share = client.post("/share-sessions", headers=TRAVELLER, json={"journey_id": journey["id"]}).json()
+    token = share["token"]
+    assert share["tracking_url"].endswith(f"/t/{token}")
+    # Only the hash is stored; the raw token exists in that one response.
+    assert token not in repr(memory_store.shares)
+
+    waiting = client.get(f"/track/{token}")
+    assert waiting.status_code == 200 and waiting.json()["position"] is None
+    assert waiting.headers["cache-control"] == "no-store" and waiting.headers["referrer-policy"] == "no-referrer"
+
+    assert move(client, journey["id"], (6.905, 79.85))["sharing"] is True
+    seen = client.get(f"/track/{token}").json()
+    assert seen["position"] == {"lat": 6.905, "lng": 79.85} and seen["accuracy_m"] == 12
+    assert seen["destination_label"] == "Fictional Library" and seen["status"] == "active"
+    assert set(seen) == {"status", "mode", "destination", "destination_label", "geometry", "eta_minutes",
+                         "position", "accuracy_m", "updated_at", "expires_at"}
+
+    assert move(client, journey["id"], DESTINATION)["status"] == "arrived"
+    assert client.get(f"/track/{token}").json()["status"] == "arrived"
+
+    assert client.post(f"/journeys/{journey['id']}/stop", headers=TRAVELLER).json()["status"] == "stopped"
+    gone = client.get(f"/track/{token}")
+    assert gone.status_code == 404 and gone.json() == {"detail": "This journey is not being shared"}
+    assert all(s.position is None and s.revoked_at for s in memory_store.shares.values())
+
+
+def test_sharing_can_stop_without_ending_the_journey(client) -> None:
+    journey = start_journey(client)
+    share = client.post("/share-sessions", headers=TRAVELLER, json={"journey_id": journey["id"]}).json()
+    assert client.post(f"/share-sessions/{share['id']}/stop", headers=TRAVELLER).status_code == 200
+    assert client.get(f"/track/{share['token']}").status_code == 404
+    assert move(client, journey["id"], ORIGIN)["sharing"] is False
+
+
+def test_a_new_link_replaces_the_old_one(client) -> None:
+    journey = start_journey(client)
+    first = client.post("/share-sessions", headers=TRAVELLER, json={"journey_id": journey["id"]}).json()
+    second = client.post("/share-sessions", headers=TRAVELLER, json={"journey_id": journey["id"]}).json()
+    assert client.get(f"/track/{first['token']}").status_code == 404
+    assert client.get(f"/track/{second['token']}").status_code == 200
+
+
+def test_expired_share_is_indistinguishable_from_unknown(client) -> None:
+    journey = start_journey(client)
+    share = client.post("/share-sessions", headers=TRAVELLER,
+                        json={"journey_id": journey["id"], "expires_minutes": 5}).json()
+    record = next(iter(memory_store.shares.values()))
+    from dataclasses import replace
+    memory_store.shares[record.id] = replace(record, expires_at=datetime.now(UTC) - timedelta(seconds=1))
+    expired = client.get(f"/track/{share['token']}")
+    unknown = client.get("/track/" + "x" * 43)
+    assert expired.status_code == unknown.status_code == 404 and expired.json() == unknown.json()
+
+
+def test_share_default_expiry_is_thirty_minutes(client) -> None:
+    from datetime import datetime
+    journey = start_journey(client)
+    share = client.post("/share-sessions", headers=TRAVELLER, json={"journey_id": journey["id"]}).json()
+    created = next(iter(memory_store.shares.values())).created_at
+    assert round((datetime.fromisoformat(share["expires_at"]) - created).total_seconds()) == 30 * 60
+
+
+def test_another_traveller_cannot_touch_the_journey(client) -> None:
+    journey = start_journey(client)
+    client.app.dependency_overrides[get_current_user] = lambda: CurrentUser(
+        id=UUID(int=2), email="other@example.invalid", role="traveller")
+    try:
+        for path in (f"/journeys/{journey['id']}/stop",):
+            assert client.post(path).status_code == 404
+        assert client.post("/share-sessions", json={"journey_id": journey["id"]}).status_code == 404
+    finally:
+        client.app.dependency_overrides.clear()
+
+
+def test_tracking_page_is_static_and_locked_down(client) -> None:
+    token = "y" * 43
+    page = client.get(f"/t/{token}")
+    assert page.status_code == 200 and page.headers["content-type"].startswith("text/html")
+    assert token not in page.text
+    csp = page.headers["content-security-policy"]
+    assert "default-src 'none'" in csp and "connect-src 'self'" in csp and "frame-ancestors 'none'" in csp
+    assert page.headers["cache-control"] == "no-store" and page.headers["x-robots-tag"].startswith("noindex")
+    assert "/t/{token}" not in client.get("/openapi.json").json()["paths"]
+
+
+def test_production_without_database_fails_closed(client, monkeypatch) -> None:
+    monkeypatch.setenv("APP_ENV", "production")
+    client.app.dependency_overrides[get_current_user] = lambda: CurrentUser(
+        id=UUID(int=1), email="demo@example.invalid", role="traveller")
+    try:
+        response = client.post("/share-sessions", json={"journey_id": "x"})
+        assert response.status_code == 503
+        assert client.get("/track/" + "z" * 43).status_code == 503
+    finally:
+        client.app.dependency_overrides.clear()
+
+
+def test_dev_can_keep_journeys_in_memory_while_supabase_is_configured(monkeypatch) -> None:
+    from app.modules.journeys import store
+    from app.modules.journeys.config import get_journey_settings
+
+    def configured():  # noqa: ANN202
+        from app.core.config import get_settings
+        return get_settings().model_copy(update={"supabase_url": "https://example.invalid",
+                                                 "supabase_secret_key": "fictional"})
+
+    monkeypatch.setattr(store, "get_settings", configured)
+    monkeypatch.setattr(store, "SupabaseJourneyStore", lambda: "supabase")
+    monkeypatch.setenv("JOURNEY_STORE", "memory")
+    for env, expected in (("dev", store.memory_store), ("production", "supabase")):
+        monkeypatch.setenv("APP_ENV", env)
+        get_journey_settings.cache_clear()
+        assert store.get_store() is expected or store.get_store() == expected
+
+
+# --- routing per region, expiry and retention ---------------------------------------------------
+
+def test_router_picks_the_instance_for_the_region_and_mode(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("OSRM_REGIONS", '{"lk": {"walk": "http://foot.local", "drive": "http://car.local"}}')
+    get_journey_settings.cache_clear()
+    try:
+        assert routing.router_for("lk", "walk") == routing.Router("http://foot.local", True)
+        assert routing.router_for("lk", "drive").base_url == "http://car.local"
+        elsewhere = routing.router_for("xx", "walk")
+        assert elsewhere.base_url == get_journey_settings().osrm_base_url and not elsewhere.own_profile
+    finally:
+        get_journey_settings.cache_clear()
+
+
+def test_unknown_country_is_not_found_not_a_crash(client: TestClient) -> None:
+    response = client.post("/journeys/routes", json={
+        "country": "zz", "region": "zz", "from": {"lat": 6.9, "lng": 79.85}, "to": {"lat": 6.91, "lng": 79.86},
+        "mode": "walk"})
+    assert response.status_code == 404
+
+
+def test_purge_removes_expired_positions_journeys_and_old_advice() -> None:
+    now = datetime.now(UTC)
+    past = now - timedelta(seconds=1)
+    store = MemoryJourneyStore()
+    store.create_journey(JourneyRecord(
+        id="j", user_id="u", country="lk", region="lk", mode="walk", status="active", destination=(6.9, 79.8),
+        destination_label="", geometry=[(6.9, 79.8), (6.91, 79.81)], eta_minutes=5,
+        started_at=now - timedelta(hours=7), expires_at=past))
+    store.create_share(ShareRecord(id="s", journey_id="j", token_hash="h", country="lk", region="lk",
+                                   created_at=now - timedelta(hours=1), expires_at=past,
+                                   position=(6.9, 79.8), position_at=past))
+    for case_id, expires in (("old", past), ("kept", now + timedelta(days=1))):
+        store.put_advice(AdviceRecord(case_id=case_id, country="lk", region="lk", status="ready",
+                                      created_at=now, expires_at=expires))
+    store.purge_expired(now)
+    assert store.get_share("s").position is None
+    assert store.get_journey("j").status == "stopped"
+    assert store.get_advice("old") is None and store.get_advice("kept") is not None
+
+
+def test_advice_closes_after_an_hour_but_its_trace_is_retained(client: TestClient) -> None:
+    now = datetime.now(UTC)
+    memory_store.put_advice(AdviceRecord(
+        case_id="aged", country="lk", region="lk", status="ready", advice="x", source="template",
+        created_at=now - timedelta(hours=2), expires_at=now + timedelta(days=30), trace=[{"sender": "integrity"}]))
+    assert client.get("/journeys/routes/aged/advice").status_code == 404
+    memory_store.purge_expired(now)
+    assert memory_store.get_advice("aged").trace
+
+
+def test_purge_loop_waits_before_its_first_run_and_survives_failures() -> None:
+    calls: list[str] = []
+
+    async def run() -> None:
+        stop = asyncio.Event()
+
+        async def sleep(_: float) -> None:
+            calls.append("sleep")
+            if calls.count("sleep") == 3:
+                stop.set()
+
+        def purge() -> None:
+            calls.append("purge")
+            raise RuntimeError("database down")
+
+        await journey_purge_loop(stop, interval_seconds=1, sleep=sleep, purge=purge)
+
+    asyncio.run(run())
+    assert calls == ["sleep", "purge", "sleep", "purge", "sleep"]
+
+
+@pytest.mark.parametrize("language", ["en", "si", "ta"])
+def test_tracking_page_text_comes_from_the_locale_files(language: str) -> None:
+    locale = load_locale(language)
+    english = load_locale("en")
+    for key in tracking_page.KEYS.values():
+        assert locale.get(f"tracking_{key}"), (language, key)
+        if language != "en":
+            assert locale[f"tracking_{key}"] != english[f"tracking_{key}"], (language, key)
+    assert locale["tracking_updated"] in tracking_page.render()[0]

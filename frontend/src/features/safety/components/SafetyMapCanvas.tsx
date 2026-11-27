@@ -2,11 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import MapView, { Circle, Marker, Polyline } from 'react-native-maps';
 
-import { mapsConfig } from '../../../config/maps';
+import { mapsConfig, type MapConfiguration } from '../../../config/maps';
 import type { Coordinate, Hotspot, Route } from '../../../services/contracts';
 import { tokens } from '../../../shared/theme/tokens';
 import { hotspotFill, hotspotMarkerColor } from '../constants/issueTypes';
-import { HotspotCountLabel, RouteDurationLabel } from './MapLabels';
+import { HotspotCountLabel, LivePositionDot, RouteDurationLabel } from './MapLabels';
 
 interface SafetyMapCanvasProps {
   hotspots: Hotspot[];
@@ -20,6 +20,12 @@ interface SafetyMapCanvasProps {
   routeLabel: (route: Route) => string;
   onHotspotPress: (hotspot: Hotspot) => void;
   onRoutePress: (routeId: string) => void;
+  // The traveller's own position during a live journey. Never stored here.
+  livePosition?: Coordinate | null;
+  liveAccuracyMeters?: number | null;
+  liveLabel?: string;
+  // Start view from the country record; the built-in default until it loads.
+  initialRegion?: MapConfiguration['initialRegion'];
 }
 
 export function SafetyMapCanvas({
@@ -34,8 +40,18 @@ export function SafetyMapCanvas({
   routeLabel,
   onHotspotPress,
   onRoutePress,
+  livePosition = null,
+  liveAccuracyMeters = null,
+  liveLabel,
+  initialRegion = mapsConfig.initialRegion,
 }: SafetyMapCanvasProps) {
   const mapRef = useRef<MapView | null>(null);
+  // The country's view arrives after mount. Move to it once, but only while
+  // nothing else has framed the map: routes always take over the camera.
+  const hasRoutes = routes.length > 0;
+  useEffect(() => {
+    if (!hasRoutes) mapRef.current?.animateToRegion?.(initialRegion, 0);
+  }, [initialRegion, hasRoutes]);
   // A marker with custom contents must redraw while it mounts, then stop:
   // leaving tracking on re-rasterises every label on each frame and stutters.
   // Tracking is derived from whether this set of labels has settled yet, so
@@ -48,6 +64,24 @@ export function SafetyMapCanvas({
     const timer = setTimeout(() => setSettledSignature(labelSignature), 1200);
     return () => clearTimeout(timer);
   }, [labelSignature]);
+
+  // Open framed on the reported areas rather than a fixed centre that leaves
+  // most of them off screen. Once only: after that the viewer is in charge.
+  const framedAreas = useRef(false);
+  useEffect(() => {
+    if (framedAreas.current || hotspots.length === 0 || routes.length > 0) return;
+    framedAreas.current = true;
+    mapRef.current?.fitToCoordinates?.(hotspots.map((hotspot) => hotspot.center), {
+      edgePadding: { top: 48, right: 48, bottom: 48, left: 48 },
+      animated: false,
+    });
+  }, [hotspots, routes.length]);
+
+  // Keep the moving dot in view during a live journey.
+  useEffect(() => {
+    if (!livePosition) return;
+    mapRef.current?.animateCamera?.({ center: livePosition }, { duration: 600 });
+  }, [livePosition]);
 
   // Frame the journey once routes arrive, the way a map app zooms to fit.
   useEffect(() => {
@@ -64,7 +98,7 @@ export function SafetyMapCanvas({
       <MapView
         ref={mapRef}
         style={styles.map}
-        initialRegion={mapsConfig.initialRegion}
+        initialRegion={initialRegion}
         testID="safety-map"
       >
         {hotspots.map((hotspot) => (
@@ -135,7 +169,30 @@ export function SafetyMapCanvas({
           );
         })}
 
-        {origin ? <Marker coordinate={origin} title={originLabel} pinColor={tokens.colors.map.origin} /> : null}
+        {/* The accuracy ring is drawn, so a wide fix is never read as a precise one. */}
+        {livePosition && liveAccuracyMeters ? (
+          <Circle
+            center={livePosition}
+            radius={liveAccuracyMeters}
+            fillColor={`${tokens.colors.map.route}22`}
+            strokeColor={`${tokens.colors.map.route}66`}
+            strokeWidth={1}
+          />
+        ) : null}
+        {livePosition ? (
+          <Marker
+            testID="live-position"
+            coordinate={livePosition}
+            title={liveLabel}
+            anchor={{ x: 0.5, y: 0.5 }}
+            tracksViewChanges={false}
+            zIndex={10}
+          >
+            <LivePositionDot />
+          </Marker>
+        ) : null}
+
+        {origin ? <Marker coordinate={origin} title={originLabel} pinColor={tokens.colors.mintDeep} /> : null}
         {destination ? (
           <Marker coordinate={destination} title={destinationLabel} pinColor={tokens.colors.map.destination} />
         ) : null}
@@ -145,12 +202,14 @@ export function SafetyMapCanvas({
 }
 
 const styles = StyleSheet.create({
+  // A mint frame ties the map to the planner above it.
   container: {
-    height: 360,
-    borderRadius: tokens.radii.md,
+    height: 420,
+    borderRadius: tokens.radii.lg,
+    borderWidth: 4,
+    borderColor: tokens.colors.mint,
     overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: tokens.colors.border,
+    backgroundColor: tokens.colors.mintSoft,
   },
   map: { flex: 1 },
 });
