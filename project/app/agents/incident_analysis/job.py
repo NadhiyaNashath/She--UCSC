@@ -7,6 +7,15 @@ from typing import Literal
 from uuid import UUID
 
 from app.agents.incident_analysis.schemas import IncidentAnalysisOutput
+from app.agents.incident_analysis.tool_audit import AnalysisToolAuditRepository
+from app.agents.incident_analysis.tool_framework import (
+    AnalysisToolContext,
+    AnalysisToolCall,
+    AnalysisToolExecutor,
+    AnalysisToolLoop,
+    AnalysisToolRunResult,
+    build_analysis_tool_registry,
+)
 from app.agents.orchestrator.rules import escalation_decision
 from app.core.config import get_settings
 from app.modules.reports.analysis_review import (
@@ -22,14 +31,25 @@ from app.modules.reports.analysis_review import (
 )
 from app.modules.reports.provider_tools import (
     GroqIncidentAnalysisClassifier,
+    GroqIncidentAnalysisToolAnalyst,
     IncidentAnalysisClassifier,
 )
 from app.modules.reports.repository import (
     ReportAnalysisRepository,
     ReportRepositoryError,
 )
+from app.modules.legal_info.repository import LegalInfoRepository
+from app.modules.legal_info.service import LegalInfoLookup
+from app.modules.support_resources.repository import SupportResourceRepository
+from app.modules.support_resources.service import (
+    EMERGENCY_RESOURCE_CATEGORIES,
+    SupportResourceLookup,
+)
+from app.modules.support_resources.schemas import SupportResourceJobResult
 
 ANALYSIS_TIMEOUT_SECONDS = 20
+TOOL_LOOP_BUDGET_SECONDS = 40
+TOOL_ENABLED_MODEL_TIMEOUT_SECONDS = 8
 REVIEWER_DISAGREEMENT_CASE_REASON: ReportCaseReason = "reviewer_disagreement"
 _SEVERITY_RANK = {"unknown": 0, "low": 1, "medium": 2, "high": 3}
 _QUIET_ERRORS = frozenset({"report_withdrawn", "analysis_superseded"})
@@ -45,6 +65,10 @@ class IncidentAnalysisJob:
         reviser: IncidentAnalysisReviser,
         *,
         model_id: str,
+        tool_runner=None,
+        support_resource_lookup: SupportResourceLookup | None = None,
+        legal_info_lookup: LegalInfoLookup | None = None,
+        tool_deadline_seconds: float = 90,
         logger=None,
     ):
         self._repository = repository
@@ -52,33 +76,134 @@ class IncidentAnalysisJob:
         self._reviewer = reviewer
         self._reviser = reviser
         self._model_id = model_id
+        self._tool_runner = tool_runner
+        self._support_resource_lookup = support_resource_lookup
+        self._legal_info_lookup = legal_info_lookup
+        self._tool_deadline_seconds = tool_deadline_seconds
         self._logger = logger if logger is not None else _LOG
 
-    async def __call__(self, report_id: UUID, country: str, region: str) -> None:
+    async def __call__(self, report_id: UUID, country: str, region: str) -> SupportResourceJobResult | None:
         started = perf_counter()
         generation_token = None
         failure_code: Literal["analysis_failed", "analysis_timeout"] = "analysis_failed"
+        tools_active = bool(
+            self._tool_runner is not None
+            and getattr(self._tool_runner, "is_available", True)
+        )
+        deadline = (
+            asyncio.get_running_loop().time() + self._tool_deadline_seconds
+            if tools_active else None
+        )
+
+        async def bounded(awaitable, timeout: float):
+            if deadline is None:
+                return await asyncio.wait_for(awaitable, timeout=timeout)
+            remaining = deadline - asyncio.get_running_loop().time()
+            if remaining <= 0:
+                raise asyncio.TimeoutError
+            return await asyncio.wait_for(awaitable, timeout=min(timeout, remaining))
+
         try:
-            claim = await asyncio.to_thread(
+            start_call = asyncio.to_thread(
                 self._repository.start_report_analysis, report_id, country, region,
+            )
+            claim = (
+                await bounded(start_call, self._tool_deadline_seconds)
+                if tools_active else await start_call
             )
             if claim.state != "pending":
                 return
             generation_token = claim.generation_token
 
-            report = await asyncio.to_thread(
+            read_call = asyncio.to_thread(
                 self._repository.get_report_analysis_input, report_id, country, region,
             )
-            analysis = await asyncio.wait_for(
+            report = (
+                await bounded(read_call, self._tool_deadline_seconds)
+                if tools_active else await read_call
+            )
+            model_timeout = (
+                TOOL_ENABLED_MODEL_TIMEOUT_SECONDS if tools_active else ANALYSIS_TIMEOUT_SECONDS
+            )
+            analysis = await bounded(
                 self._classifier.classify(
                     english_text=report.english_text,
                     redacted_source_text=report.redacted_source_text,
                     subject=report.subject,
                     time_period=report.time_period,
                 ),
-                timeout=ANALYSIS_TIMEOUT_SECONDS,
+                model_timeout,
             )
             analysis = IncidentAnalysisOutput.model_validate(analysis)
+            tool_signal_floor = None
+            emergency_requested = False
+            emergency_state: Literal[
+                "not_requested", "ready", "not_configured", "unavailable",
+            ] = "not_requested"
+            selected_resource_ids: list[str] = []
+            legal_info_results = []
+            if tools_active:
+                tool_started = perf_counter()
+                try:
+                    mandatory_tool_calls = []
+                    if (
+                        getattr(self._tool_runner, "supports_tool", lambda _name: False)(
+                            "lookup_support_resources",
+                        )
+                        and {"in_danger_now", "threat_to_life"}.intersection(analysis.red_flags)
+                    ):
+                        emergency_requested = True
+                        mandatory_tool_calls = [
+                            AnalysisToolCall(
+                                kind="tool_call",
+                                tool_name="lookup_support_resources",
+                                arguments={"category": category},
+                            )
+                            for category in EMERGENCY_RESOURCE_CATEGORIES
+                        ]
+                    tool_analysis = await bounded(
+                        self._tool_runner.analyze(
+                            english_text=report.english_text,
+                            redacted_source_text=report.redacted_source_text,
+                            subject=report.subject,
+                            time_period=report.time_period,
+                            reporter_language=_resolve_support_language(
+                                getattr(report, "language", "unknown"),
+                            ),
+                            mandatory_tool_calls=mandatory_tool_calls,
+                        ),
+                        TOOL_LOOP_BUDGET_SECONDS,
+                    )
+                    if isinstance(tool_analysis, AnalysisToolRunResult):
+                        emergency_state = tool_analysis.emergency_resource_state
+                        selected_resource_ids = (
+                            _observed_resource_ids(tool_analysis.observations)
+                            if emergency_requested
+                            else tool_analysis.resource_ids
+                        )
+                        tool_analysis = tool_analysis.analysis
+                    tool_analysis = IncidentAnalysisOutput.model_validate(tool_analysis)
+                    tool_signal_floor = _merge_monotonic_signals(analysis, tool_analysis)
+                    if self._legal_info_lookup is not None:
+                        legal_info_results = self._legal_info_lookup.take_materialized_results()
+                except asyncio.TimeoutError:
+                    if self._legal_info_lookup is not None:
+                        self._legal_info_lookup.take_materialized_results()
+                    if emergency_requested:
+                        emergency_state = "unavailable"
+                    self._logger.warning(
+                        "incident_analysis_tool_fallback code=optional_timeout latency_ms=%.3f",
+                        (perf_counter() - tool_started) * 1000,
+                    )
+                except Exception:
+                    if self._legal_info_lookup is not None:
+                        self._legal_info_lookup.take_materialized_results()
+                    if emergency_requested:
+                        emergency_state = "unavailable"
+                    self._logger.warning(
+                        "incident_analysis_tool_fallback code=optional_failure latency_ms=%.3f",
+                        (perf_counter() - tool_started) * 1000,
+                    )
             review_context = AnalysisReviewContext.model_validate({
                 "english_text": report.english_text,
                 "redacted_source_text": report.redacted_source_text,
@@ -87,7 +212,7 @@ class IncidentAnalysisJob:
             })
 
             async def review_draft(draft: IncidentAnalysisOutput) -> IncidentAnalysisReview:
-                result = await asyncio.wait_for(
+                result = await bounded(
                     self._reviewer.review(
                         english_text=review_context.english_text,
                         redacted_source_text=review_context.redacted_source_text,
@@ -95,7 +220,7 @@ class IncidentAnalysisJob:
                         time_period=review_context.time_period,
                         analyst_draft=ReviewableAnalysis.from_analysis(draft),
                     ),
-                    timeout=ANALYSIS_TIMEOUT_SECONDS,
+                    model_timeout,
                 )
                 return IncidentAnalysisReview.model_validate(result)
 
@@ -105,7 +230,7 @@ class IncidentAnalysisJob:
             reviewer_severities = []
             if first_review.verdict == "reject":
                 reviewer_severities.append(first_review.suggested_severity)
-                revised = await asyncio.wait_for(
+                revised = await bounded(
                     self._reviser.revise(
                         english_text=review_context.english_text,
                         redacted_source_text=review_context.redacted_source_text,
@@ -114,7 +239,7 @@ class IncidentAnalysisJob:
                         analyst_draft=analysis,
                         reason_codes=list(first_review.reasons),
                     ),
-                    timeout=ANALYSIS_TIMEOUT_SECONDS,
+                    model_timeout,
                 )
                 final_analysis = IncidentAnalysisOutput.model_validate(revised)
                 second_review = await review_draft(final_analysis)
@@ -125,6 +250,8 @@ class IncidentAnalysisJob:
                     or first_review.suggested_severity != final_analysis.severity
                 )
 
+            if tool_signal_floor is not None:
+                final_analysis = _merge_monotonic_signals(final_analysis, tool_signal_floor)
             escalate, priority, reason, final_severity = escalation_decision(final_analysis)
             completed_analysis = final_analysis.model_copy(update={"severity": final_severity})
             if reviewer_disagreement:
@@ -139,7 +266,7 @@ class IncidentAnalysisJob:
                     else "standard"
                 )
                 reason = REVIEWER_DISAGREEMENT_CASE_REASON
-            await asyncio.to_thread(
+            completion_call = asyncio.to_thread(
                 self._repository.complete_report_analysis,
                 report_id,
                 country,
@@ -152,12 +279,25 @@ class IncidentAnalysisJob:
                 prompt_version=INCIDENT_ANALYSIS_PIPELINE_PROMPT_VERSION,
                 model_id=self._model_id,
             )
+            if tools_active:
+                await bounded(completion_call, self._tool_deadline_seconds)
+            else:
+                await completion_call
             self._logger.info(
                 "incident_analysis_job_completed report_id=%s code=completed latency_ms=%.3f",
                 str(report_id),
                 (perf_counter() - started) * 1000,
             )
-            return
+            resources = []
+            if self._support_resource_lookup is not None:
+                resources = self._support_resource_lookup.take_materialized_cards(
+                    None if emergency_requested else selected_resource_ids,
+                )
+            return SupportResourceJobResult(
+                emergency_state=emergency_state,
+                resources=resources,
+                legal_info=legal_info_results,
+            )
         except asyncio.TimeoutError:
             failure_code = "analysis_timeout"
         except ReportRepositoryError as error:
@@ -192,11 +332,79 @@ class IncidentAnalysisJob:
 async def run_incident_analysis_job(report_id: UUID, country: str, region: str) -> None:
     """Construct privileged adapters inside the worker, never in the request path."""
     settings = get_settings()
+    lookup = SupportResourceLookup(SupportResourceRepository())
+    legal_lookup = LegalInfoLookup(
+        LegalInfoRepository(),
+        support_resource_lookup=lookup,
+    )
+    registry = build_analysis_tool_registry(
+        support_resource_lookup=lookup,
+        legal_info_lookup=legal_lookup,
+    )
+    context = AnalysisToolContext(
+        country=country,
+        region_bucket="countrywide" if country == "lk" else None,
+        language=None,
+    )
+    enabled_tools = registry.enabled_tools(settings, context)
+    tool_runner = None
+    if enabled_tools:
+        tool_runner = AnalysisToolLoop(
+            analyst=GroqIncidentAnalysisToolAnalyst(settings),
+            registry=registry,
+            executor=AnalysisToolExecutor(
+                registry,
+                AnalysisToolAuditRepository(),
+            ),
+            settings=settings,
+            context=context,
+            max_steps=settings.report_analysis_tool_max_steps,
+            deadline_seconds=settings.report_analysis_deadline_seconds,
+        )
     job = IncidentAnalysisJob(
         ReportAnalysisRepository(),
         GroqIncidentAnalysisClassifier(settings),
         GroqIncidentAnalysisReviewer(settings),
         GroqIncidentAnalysisReviser(settings),
         model_id=settings.groq_translation_model,
+        tool_runner=tool_runner,
+        support_resource_lookup=lookup,
+        legal_info_lookup=legal_lookup,
+        tool_deadline_seconds=settings.report_analysis_deadline_seconds,
     )
     await job(report_id, country, region)
+
+
+def _merge_monotonic_signals(
+    existing: IncidentAnalysisOutput,
+    proposed: IncidentAnalysisOutput,
+) -> IncidentAnalysisOutput:
+    severity = max(
+        (existing.severity, proposed.severity),
+        key=_SEVERITY_RANK.__getitem__,
+    )
+    red_flags = list(dict.fromkeys([*existing.red_flags, *proposed.red_flags]))
+    return existing.model_copy(update={"severity": severity, "red_flags": red_flags})
+
+
+def _resolve_support_language(value: str) -> Literal["si", "ta", "en"]:
+    if value in {"si", "ta", "en"}:
+        return value
+    if value == "si_en":
+        return "si"
+    if value == "ta_en":
+        return "ta"
+    return "en"
+
+
+def _observed_resource_ids(observations: list) -> list[str]:
+    found = []
+    for observation in observations:
+        result = getattr(observation, "result", None)
+        resources = result.get("resources") if isinstance(result, dict) else None
+        if not isinstance(resources, list):
+            continue
+        for resource in resources:
+            if isinstance(resource, dict) and isinstance(resource.get("resource_id"), str):
+                found.append(resource["resource_id"])
+    return list(dict.fromkeys(found))

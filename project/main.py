@@ -21,6 +21,7 @@ from app.modules.reports.router import router as reports_router
 from app.modules.reports.cleanup import report_analysis_sweep_loop, report_purge_loop
 from app.modules.sos.router import router as sos_router
 from app.modules.sos.router import location_router
+from app.modules.support_resources.router import router as support_resources_router
 from app.shared.schemas.common import StubResponse
 
 
@@ -89,7 +90,17 @@ def create_app() -> FastAPI:
     application.add_api_route("/", root, methods=["GET"], response_model=RootResponse)
     application.add_api_route("/health", health_check, methods=["GET"], response_model=HealthResponse)
     application.add_api_route("/config/country/{code}", country_config, methods=["GET"], response_model=CountryResponse)
-    for router in (auth_router, emergency_contacts_router, journeys_router, hotspots_router, sos_router, location_router, reports_router, authority_router):
+    for router in (
+        auth_router,
+        emergency_contacts_router,
+        journeys_router,
+        hotspots_router,
+        sos_router,
+        location_router,
+        reports_router,
+        authority_router,
+        support_resources_router,
+    ):
         application.include_router(router)
     return application
 

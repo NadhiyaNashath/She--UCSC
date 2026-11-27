@@ -46,6 +46,12 @@ class Settings(BaseSettings):
     groq_review_no_speech_prob: float = Field(default=0.6, ge=0, le=1, allow_inf_nan=False)
     # Enabled by default in running deployments; tests disable it explicitly.
     report_purge_enabled: bool = True
+    report_analysis_tools_enabled: bool = False
+    report_tool_similar_cases_enabled: bool = False
+    report_tool_legal_info_enabled: bool = False
+    report_tool_support_resources_enabled: bool = False
+    report_analysis_tool_max_steps: int = Field(default=3, ge=1, le=3)
+    report_analysis_deadline_seconds: float = Field(default=90, gt=0, le=90, allow_inf_nan=False)
     transcription_rate_limit_per_window: int = Field(default=10, ge=1, le=100)
     transcription_rate_limit_window_seconds: int = Field(default=600, ge=60, le=3600)
     countries_dir: Path = SHARED_DIR / "countries"

@@ -526,6 +526,7 @@ class ReportAnalysisInput(ReportingModel):
     redacted_source_text: str = Field(min_length=1, max_length=2000)
     subject: Literal["me", "someone_else"]
     time_period: Literal["morning", "afternoon", "evening", "night", "late_night", "unknown"]
+    language: Literal["si", "ta", "en", "si_en", "ta_en", "unknown"]
 
 
 class StaleAnalysisReference(ReportingModel):
@@ -583,7 +584,7 @@ class ReportAnalysisRepository:
         scope = self._scope(report_id, country, region)
         try:
             rows = self._db().table("reports").select(
-                "status,english_text,redacted_source_text,subject,time_period"
+                "status,english_text,redacted_source_text,subject,time_period,language"
             ).eq("id", scope["p_report_id"]).eq("country", country).eq("region", region).limit(1).execute().data
             if not rows:
                 raise ReportRepositoryError("report_not_found")
@@ -595,6 +596,7 @@ class ReportAnalysisRepository:
                 "redacted_source_text": row["redacted_source_text"],
                 "subject": row["subject"],
                 "time_period": row["time_period"],
+                "language": row["language"],
             })
         except ReportRepositoryError:
             raise

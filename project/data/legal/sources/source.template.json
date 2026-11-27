@@ -1,0 +1,20 @@
+{
+  "source_id": "TODO-REPLACE-WITH-UUID",
+  "title": "TODO-REPLACE-WITH-VERIFIED-TITLE",
+  "jurisdiction": "LK",
+  "citation": "TODO-REPLACE-WITH-COMPLETE-CITATION",
+  "source_url": "https://TODO-REPLACE-WITH-OFFICIAL-SOURCE",
+  "language": "en",
+  "version": "TODO-REPLACE-WITH-VERSION",
+  "version_date": "TODO",
+  "retrieved_at": "TODO",
+  "verified_by": "TODO-QUALIFIED-REVIEWER",
+  "verified_at": "TODO",
+  "reverify_by": "TODO",
+  "active": true,
+  "legal_categories": ["TODO"],
+  "incident_types": ["TODO"],
+  "red_flags": [],
+  "subjects": ["me"],
+  "authority_types": []
+}

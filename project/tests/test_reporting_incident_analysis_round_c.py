@@ -238,6 +238,7 @@ def test_repository_uses_migration_rpc_arguments_and_reads_only_analysis_fields(
             "redacted_source_text": "Fictional [PHONE_1].",
             "subject": "me",
             "time_period": "morning",
+            "language": "si",
         }],
         {"escalated": True},
         {"escalated": True},
@@ -254,7 +255,11 @@ def test_repository_uses_migration_rpc_arguments_and_reads_only_analysis_fields(
     repository.fail_report_analysis(REPORT_ID, "lk", "western", TOKEN)
 
     select_calls = [call for call in database.calls if call[0] == "select"]
-    assert select_calls == [("select", ("status,english_text,redacted_source_text,subject,time_period",), {})]
+    assert select_calls == [(
+        "select",
+        ("status,english_text,redacted_source_text,subject,time_period,language",),
+        {},
+    )]
     assert report.subject == "me" and report.time_period == "morning"
     sql = (Path(__file__).parents[1] / "app/db/migrations/006_incident_analysis.sql").read_text()
     expected_names = {
