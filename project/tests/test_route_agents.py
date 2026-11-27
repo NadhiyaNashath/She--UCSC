@@ -340,11 +340,11 @@ def test_routes_endpoint_advice_in_sinhala_with_trace(monkeypatch) -> None:
     record = memory_store.get_advice(body["advice"]["case_id"])
     assert record.context["max_extra_minutes"] == 20 and record.corridor[0]["report_count"] == 4
     assert [e["sender"] for e in record.trace if e["sender"] != "orchestrator"][0] == "integrity"
-    assert not any(key in json.dumps(e) for e in record.trace for key in ('"lat"', '"lng"', "6.91"))
+    assert not any(key in json.dumps(e) for e in record.trace for key in ('"lat"', '"lng"', "79.85"))
     # The whole case record is kept for replay, still free of coordinates.
     assert record.case_record["id"] == body["advice"]["case_id"]
     assert record.case_record["route_context"]["language"] == "si"
-    assert not any(key in json.dumps(record.case_record) for key in ('"lat"', '"lng"', "6.91"))
+    assert not any(key in json.dumps(record.case_record) for key in ('"lat"', '"lng"', "79.85"))
 
 
 # --- replay ---------------------------------------------------------------------------------------
@@ -373,8 +373,10 @@ def test_replayed_audit_still_rejects_an_unsafe_recorded_draft() -> None:
     assert audit.content.verdict == "reject" and audit.content.reasons == ["unsafe_claim"]
 
 
-def test_replay_reports_an_unknown_case(capsys) -> None:
+def test_replay_reports_an_unknown_case(capsys, monkeypatch) -> None:
     from app.modules.journeys import replay
+
+    monkeypatch.setenv("APP_ENV", "dev")
 
     assert replay.main(["no-such-case", "route_risk"]) == 1
     assert "No recorded case" in capsys.readouterr().err

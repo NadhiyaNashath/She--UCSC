@@ -1,12 +1,14 @@
 """Owner D: owner-bound report APIs with safe, body-free error envelopes."""
 
 import asyncio
+import logging
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, Request
 from starlette.responses import JSONResponse, Response
 
 from app.core.auth import CurrentUser, require_role
+from app.core.db import JobPayload, enqueue_job
 from app.modules.reports import service
 from app.modules.reports.prepare import PrepareError, build_prepare_coordinator, build_report_repository
 from app.modules.reports.schemas import ConsentRequest, FollowupRequest, ReportResponse
@@ -19,6 +21,7 @@ from app.shared.schemas.reporting import ConsentChangeRequest, ConsentUpdateRequ
 
 router = APIRouter(prefix="/reports", tags=["reports"])
 MAX_PCM_BYTES = 10_000_000
+_ANALYSIS_LOG = logging.getLogger("safestep.report_analysis")
 
 
 _PREPARE_STATUS = {
@@ -122,6 +125,7 @@ def _idempotency_key(value: str | None) -> UUID:
 })
 async def create_report(
     payload: CreateReportRequest,
+    background_tasks: BackgroundTasks,
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
     user: CurrentUser = Depends(require_role("traveller")),
 ) -> ReportReceipt | JSONResponse:
@@ -132,6 +136,17 @@ async def create_report(
         result = await asyncio.to_thread(repository.create_report_from_preparation, payload, idempotency_key=key)
         scope = ReportScope(country=payload.country, region=payload.region)
         receipt = await asyncio.to_thread(repository.get_report_receipt, scope, UUID(result["report_id"]))
+        if result["created"] is True:
+            try:
+                enqueue_job(
+                    "report_analysis",
+                    JobPayload(report_id=receipt.report_id, country=scope.country, region=scope.region),
+                    background_tasks,
+                )
+            except Exception:
+                _ANALYSIS_LOG.warning(
+                    "report_analysis_enqueue_failed report_id=%s", str(receipt.report_id),
+                )
         return JSONResponse(status_code=201 if result["created"] else 200,
                             content=receipt.model_dump(mode="json"),
                             headers={"Location": f"/reports/{receipt.report_id}", "Cache-Control": "no-store"})

@@ -62,9 +62,11 @@ def test_preserved_health_root_and_docs(client: TestClient) -> None:
     assert "/reports/transcribe" in specification["paths"]
     assert set(specification["paths"]["/emergency-contacts"]) == {"get", "post"}
     assert set(specification["paths"]["/sos/call-target/{contact_id}"]) == {"get"}
-    # Auth, reporting, contacts, SOS call-target and owner A's live operations are not stubs.
+    assert set(specification["paths"]["/emergency-location-shares"]) == {"post"}
+    assert set(specification["paths"]["/emergency-location-shares/{share_id}"]) == {"get", "patch", "delete"}
+    # Auth, reporting, contacts, SOS and owner A's live operations are not stubs.
     assert sum(len(operations) for operations in specification["paths"].values()) == (
-        len(ENDPOINTS) + 13 + OWNER_A_LIVE_OPERATIONS)
+        len(ENDPOINTS) + 17 + OWNER_A_LIVE_OPERATIONS)
     route_input = specification["components"]["schemas"]["RoutesRequest"]["properties"]
     assert {"from", "to", "mode"} <= route_input.keys()
 
@@ -120,15 +122,16 @@ def test_jurisdiction_query_and_stateless_tracking(client: TestClient) -> None:
 @pytest.mark.asyncio
 async def test_job_runs_only_when_background_tasks_execute(monkeypatch: pytest.MonkeyPatch) -> None:
     worker = Mock()
-    monkeypatch.setattr("app.core.db._run_stub_job", worker)
+    monkeypatch.setattr("app.core.db._run_report_analysis_job", worker)
     background = BackgroundTasks()
-    receipt = enqueue_job("report_analysis", JobPayload(record_id="stub-report", **SCOPE), background)
-    assert receipt.stub
+    report_id = "00000000-0000-4000-8000-000000000032"
+    receipt = enqueue_job("report_analysis", JobPayload(report_id=report_id, **SCOPE), background)
+    assert receipt.status == "best_effort_scheduled"
     worker.assert_not_called()
     await background()
     worker.assert_called_once()
     payload = JobPayload.model_validate_json(worker.call_args.args[1])
-    assert payload.record_id == "stub-report"
+    assert str(payload.report_id) == report_id
 
 
 @pytest.mark.asyncio

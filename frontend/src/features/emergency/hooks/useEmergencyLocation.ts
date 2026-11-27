@@ -12,7 +12,9 @@ const SMS_TEXT = 'SOS: I may be in danger. Please contact me immediately. My lat
 type ShareError = 'account' | 'configuration' | 'location' | 'network' | 'composer' | 'stop' | 'expired';
 
 function locationFix({ coords }: Location.LocationObject): LocationFix {
-  if (coords.accuracy === null || !Number.isFinite(coords.accuracy) || coords.accuracy < 0) {
+  if (coords.accuracy === null || !Number.isFinite(coords.accuracy) || coords.accuracy < 0 || coords.accuracy > 100_000
+    || !Number.isFinite(coords.latitude) || coords.latitude < -90 || coords.latitude > 90
+    || !Number.isFinite(coords.longitude) || coords.longitude < -180 || coords.longitude > 180) {
     throw new Error('Location accuracy is unavailable.');
   }
   return { position: { latitude: coords.latitude, longitude: coords.longitude }, accuracy_m: coords.accuracy };
@@ -82,7 +84,13 @@ export function useEmergencyLocation(userId: string) {
       void emergencyLocation.update(userId, share.share_id, fix).then(() => {
         if (live) setError((current) => current === 'network' || current === 'location' ? null : current);
       }).catch((failure: unknown) => {
-        if (live) setError(updateError(failure));
+        if (!live) return;
+        if (failure instanceof ApiError && failure.kind === 'not-found') {
+          active.current = null;
+          setShare(null);
+          setWatching(false);
+          setError('expired');
+        } else setError(updateError(failure));
       }).finally(() => { updating.current = false; });
     }, reportLocationError).then((watch) => {
       if (live) subscription = watch;
@@ -92,8 +100,11 @@ export function useEmergencyLocation(userId: string) {
     return () => { live = false; subscription?.remove(); };
   }, [foreground, share, userId, watching]);
 
-  const messageFor = (current: SharedEmergencyLocation) =>
-    SMS_TEXT + new URL('/track/' + encodeURIComponent(current.share_id), env.publicAppUrl).href;
+  const messageFor = (current: SharedEmergencyLocation) => {
+    // This recipient page is served by FastAPI, including on a physical phone's LAN.
+    const base = (env.publicAppUrl ?? env.apiBaseUrl ?? '').replace(/\/+$/, '');
+    return SMS_TEXT + `${base}${env.apiPrefix}/track/emergency/${encodeURIComponent(current.share_id)}`;
+  };
 
   const openDraft = async (phone: string, current: SharedEmergencyLocation) => {
     if (active.current !== current || Date.now() >= Date.parse(current.expires_at)) return;
@@ -109,7 +120,7 @@ export function useEmergencyLocation(userId: string) {
 
   const send = async (phone: string) => {
     if (pending.current || active.current) return;
-    if (!env.apiBaseUrl || !env.publicAppUrl) { setError('configuration'); return; }
+    if (!env.apiBaseUrl) { setError('configuration'); return; }
     pending.current = true;
     setBusy(true);
     setError(null);
