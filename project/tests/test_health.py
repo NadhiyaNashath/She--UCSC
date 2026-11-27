@@ -38,7 +38,7 @@ ENDPOINTS: list[tuple[str, str, dict[str, object] | None]] = [
 ]
 # Owner A: journeys, sharing and hotspots are live (no longer stubs). They are
 # exercised in test_journeys.py / test_hotspots.py; counted here for the schema.
-OWNER_A_LIVE_OPERATIONS = 10
+OWNER_A_LIVE_OPERATIONS = 11
 
 
 @pytest.mark.parametrize("method,path,payload", ENDPOINTS)

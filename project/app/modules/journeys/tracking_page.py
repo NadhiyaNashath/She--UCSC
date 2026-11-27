@@ -5,49 +5,31 @@ account. The page itself holds no data: it reads the token from its own URL and
 polls ``GET /track/{token}`` every 5 seconds. Read-only, no cookies, no
 referrer, not indexed, and it stops showing anything once the share ends.
 
-Sinhala and Tamil strings come from the previous web tracking page and still
-need fluent review; the two marked EN-ONLY fall back to English.
+Its text lives in the shared locale files like the rest of the product, so a
+missing translation fails the tests. Sinhala and Tamil still need fluent review.
 """
 
 import json
 import secrets
 
+from app.core.i18n import t
+
+LANGUAGES = ("en", "si", "ta")
+
 LEAFLET = "https://unpkg.com/leaflet@1.9.4/dist"
 LEAFLET_JS_SRI = "sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
 LEAFLET_CSS_SRI = "sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
 
-STRINGS = {
-    "en": {
-        "title": "A shared journey", "loading": "Loading the journey…",
-        "unavailable": "This journey is not available. It may have ended, the traveller may have arrived, "
-                       "or the link may have expired.",
-        "noFix": "Waiting for the first position.", "accuracy": "Position accurate to about {m} m.",
-        "caveat": "You are seeing where someone chose to share their journey. It is not a safety guarantee, "
-                  "and it stops when they end the journey.",
-        "onTheWay": "On the way", "arrived": "Arrived",
-        "updated": "Last update {t}", "expires": "Link stops working at {t}",
-    },
-    "si": {
-        "title": "බෙදාගත් ගමනක්", "loading": "ගමන පූරණය වෙමින්…",
-        "unavailable": "මෙම ගමන ලබා ගත නොහැක. එය අවසන් වී තිබිය හැක, ගමන්කරු පැමිණ තිබිය හැක, "
-                       "නැතහොත් සබැඳිය කල් ඉකුත් වී තිබිය හැක.",
-        "noFix": "පළමු පිහිටීම සඳහා බලා සිටිමින්.", "accuracy": "පිහිටීම මීටර් {m} ක් පමණ නිවැරදියි.",
-        "caveat": "යමෙක් තම ගමන බෙදාගැනීමට තෝරාගත් තැන ඔබ දකියි. මෙය ආරක්ෂාව පිළිබඳ සහතිකයක් නොවේ, "
-                  "ඔවුන් ගමන අවසන් කළ විට නතර වේ.",
-        "onTheWay": "ගමනේ", "arrived": "පැමිණ ඇත",
-        "updated": "Last update {t}", "expires": "Link stops working at {t}",  # EN-ONLY
-    },
-    "ta": {
-        "title": "பகிரப்பட்ட பயணம்", "loading": "பயணம் ஏற்றப்படுகிறது…",
-        "unavailable": "இந்தப் பயணம் கிடைக்கவில்லை. அது முடிந்திருக்கலாம், பயணி சேர்ந்திருக்கலாம், "
-                       "அல்லது இணைப்பு காலாவதியாகியிருக்கலாம்.",
-        "noFix": "முதல் இருப்பிடத்திற்காகக் காத்திருக்கிறது.", "accuracy": "இருப்பிடம் சுமார் {m} மீ துல்லியம்.",
-        "caveat": "யாரோ தம் பயணத்தைப் பகிரத் தேர்ந்தெடுத்ததை நீங்கள் பார்க்கிறீர்கள். இது பாதுகாப்பு உத்தரவாதம் "
-                  "அல்ல; அவர்கள் பயணத்தை முடிக்கும்போது நிற்கும்.",
-        "onTheWay": "வழியில்", "arrived": "வந்துவிட்டார்",
-        "updated": "Last update {t}", "expires": "Link stops working at {t}",  # EN-ONLY
-    },
-}
+# The page's own names for the shared-locale strings ("tracking_<name>").
+KEYS = {"title": "title", "loading": "loading", "unavailable": "unavailable", "noFix": "no_fix",
+        "accuracy": "accuracy", "caveat": "caveat", "onTheWay": "on_the_way", "arrived": "arrived",
+        "updated": "updated", "expires": "expires"}
+
+
+def strings(languages: tuple[str, ...] = LANGUAGES) -> dict[str, dict[str, str]]:
+    """The page text per language, read from the shared locale files."""
+    return {lang: {name: t(f"tracking_{key}", lang) for name, key in KEYS.items()} for lang in languages}
+
 
 _TEMPLATE = """<!doctype html>
 <html lang="en">
@@ -156,7 +138,7 @@ def render() -> tuple[str, str]:
     nonce = secrets.token_urlsafe(16)
     html = (_TEMPLATE.replace("__NONCE__", nonce).replace("__LEAFLET__", LEAFLET)
             .replace("__JS_SRI__", LEAFLET_JS_SRI).replace("__CSS_SRI__", LEAFLET_CSS_SRI)
-            .replace("__STRINGS__", json.dumps(STRINGS, ensure_ascii=False)))
+            .replace("__STRINGS__", json.dumps(strings(), ensure_ascii=False)))
     csp = ("default-src 'none'; "
            # Leaflet positions tiles with inline styles, so styles allow inline;
            # scripts stay nonce-only.

@@ -19,7 +19,8 @@ from app.modules.journeys import places, routing
 from app.modules.journeys.config import get_journey_settings
 from app.modules.journeys.reasoning import explain
 from app.modules.journeys.schemas import (
-    AdviceTicket, ExposureScore, JourneyResponse, LocationRequest, Place, RouteAdviceResponse, RouteOption,
+    AdviceTicket, ExposureScore, JourneyConfigResponse, JourneyMapRegion, JourneyResponse, LocationRequest,
+    MapBounds, Place, RouteAdviceResponse, RouteOption,
     RoutesRequest, RoutesResponse, SearchPlacesRequest, SearchPlacesResponse, ShareSessionRequest,
     ShareSessionResponse, ShareStopResponse, StartJourneyRequest, TrackingResponse,
 )
@@ -66,6 +67,24 @@ def score_route_exposure(route: list[Coordinates], hotspots: list[HotspotArea]) 
 
 # --- planner ------------------------------------------------------------------------------------
 
+def journey_config(country_code: str) -> JourneyConfigResponse:
+    try:
+        country = get_country(country_code)
+    except KeyError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Country not configured") from None
+    region = country.map_region
+    return JourneyConfigResponse(
+        country=country.code,
+        map_region=JourneyMapRegion(
+            bounding_box=MapBounds(**region.bounding_box.model_dump()),
+            default_centre=region.default_centre, default_zoom=region.default_zoom,
+        ),
+        enabled_travel_modes=country.enabled_travel_modes,
+        enabled_languages=country.enabled_languages,
+        default_language=country.default_language,
+    )
+
+
 async def search_places(payload: SearchPlacesRequest) -> SearchPlacesResponse:
     try:
         country = get_country(payload.country)
@@ -103,7 +122,10 @@ def _evidence(areas: list[HotspotArea]) -> EvidenceLevel:
 
 async def plan_routes(payload: RoutesRequest, source: HotspotSource | None,
                       background_tasks: BackgroundTasks) -> RoutesResponse:
-    country = get_country(payload.country)
+    try:
+        country = get_country(payload.country)
+    except KeyError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Country not configured") from None
     if payload.mode not in country.enabled_travel_modes:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Travel mode not enabled for this country")
     if payload.language not in country.enabled_languages:
@@ -118,22 +140,26 @@ async def plan_routes(payload: RoutesRequest, source: HotspotSource | None,
     unavoidable = {a.id for a in at_origin + at_destination}
     avoidable = [a for a in areas if a.id not in unavoidable]
 
-    candidates = await routing.fetch_candidates(start, end, payload.mode)
+    # The OSRM instance for this country's routing region.
+    region = country.routing_region
+    router = routing.router_for(region, payload.mode)
+    candidates = await routing.fetch_candidates(start, end, payload.mode, region)
     street_network = bool(candidates)
     if not candidates:
         candidates = routing.fallback_candidates(start, end)
     # Every candidate runs through an area: ask the street network for one that
     # goes round. It may be much longer; that is the traveller's call.
     if street_network and avoidable and all(routing.score_route(g, avoidable)[1] for g, _ in candidates):
-        detour = await routing.find_clear_route(start, end, candidates, avoidable, payload.mode)
+        detour = await routing.find_clear_route(start, end, candidates, avoidable, payload.mode, region)
         if detour is not None:
             candidates = [*candidates, detour]
 
     comparison = routing.compare_routes(
         candidates, areas, payload.mode, avoidable=avoidable, street_network=street_network,
         max_extra_seconds=None if payload.max_extra_minutes is None else payload.max_extra_minutes * 60,
+        foot_profile=router.own_profile if payload.mode == "walk" else None,
     )
-    pedestrian = get_journey_settings().osrm_foot_profile_available
+    pedestrian = routing.router_for(region, "walk").own_profile
     evidence = _evidence(areas)
     codes, summary, per_route = explain(
         comparison, evidence=evidence, any_areas=bool(areas), origin_in_area=bool(at_origin),
@@ -143,6 +169,7 @@ async def plan_routes(payload: RoutesRequest, source: HotspotSource | None,
     tools = [RouteToolOutput(
         country=payload.country, region=payload.region, route_id=r.id, time_minutes=round(r.duration_s / 60, 1),
         distance_km=round(r.distance_m / 1000, 2), exposure_count=r.hotspots_passed,
+        suggested=r.id == comparison.recommended_id, lowest_exposure=r.id == comparison.lowest_exposure_id,
     ) for r in comparison.routes]
 
     return RoutesResponse(
@@ -184,7 +211,7 @@ def _schedule_advice(payload: RoutesRequest, tools: list[RouteToolOutput], summa
     try:
         get_store().put_advice(AdviceRecord(
             case_id=case_id, country=payload.country, region=payload.region, status="pending",
-            created_at=now, expires_at=now + ADVICE_TTL, route_tools=[t.model_dump() for t in tools],
+            created_at=now, expires_at=now + timedelta(days=get_journey_settings().route_trace_retention_days), route_tools=[t.model_dump() for t in tools],
             summary=summary, context=context.model_dump(), corridor=[a.model_dump() for a in corridor],
         ))
     except StoreUnavailable:
@@ -200,7 +227,8 @@ def route_advice(case_id: str) -> RouteAdviceResponse:
         record = get_store().get_advice(case_id)
     except StoreUnavailable:
         raise _unavailable() from None
-    if record is None or record.expires_at <= _now():
+    # The traveller's window is short; the row itself is kept for the trace.
+    if record is None or min(record.expires_at, record.created_at + ADVICE_TTL) <= _now():
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Route advice not found")
     language = record.context.get("language", "en")
     return RouteAdviceResponse(case_id=case_id, status=record.status, advice=record.advice, source=record.source,

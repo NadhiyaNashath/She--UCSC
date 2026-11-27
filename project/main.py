@@ -15,8 +15,10 @@ from app.core.validation import request_validation_error_handler
 from app.modules.authority.router import router as authority_router
 from app.modules.auth.router import router as auth_router
 from app.modules.emergency_contacts.router import router as emergency_contacts_router
+from app.modules.hotspots.job import hotspot_refresh_loop
 from app.modules.hotspots.router import router as hotspots_router
 from app.modules.hotspots.service import hotspot_areas
+from app.modules.journeys.cleanup import journey_purge_loop
 from app.modules.journeys.router import router as journeys_router
 from app.modules.reports.router import router as reports_router
 from app.modules.reports.cleanup import report_purge_loop
@@ -58,14 +60,17 @@ async def lifespan(application: FastAPI):
     settings.validate_startup()
     stop = asyncio.Event()
     task = asyncio.create_task(report_purge_loop(stop)) if settings.report_purge_enabled else None
+    # Owner A: expired journey data is deleted, and hotspot areas are precomputed.
+    owner_a = [asyncio.create_task(journey_purge_loop(stop)), asyncio.create_task(hotspot_refresh_loop(stop))]
     try:
         yield
     finally:
-        if task is not None:
-            stop.set()
-            task.cancel()
-            with suppress(asyncio.CancelledError):
-                await task
+        stop.set()
+        for running in (task, *owner_a):
+            if running is not None:
+                running.cancel()
+                with suppress(asyncio.CancelledError):
+                    await running
 
 
 def create_app() -> FastAPI:

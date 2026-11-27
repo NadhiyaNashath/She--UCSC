@@ -1,9 +1,18 @@
-"""Owner A: eligible-report reads, DBSCAN clustering and the published hotspot map."""
+"""Owner A: the published hotspot map.
 
-from datetime import UTC, datetime
+Areas come from the DBSCAN job's stored snapshot (see job.py). When there is no
+usable snapshot (table not created yet, job behind, a report just withdrawn, a
+window or region the job does not precompute), the same clustering runs on the
+eligible reports directly, so the map is never stale or empty because of it.
+"""
+
+import logging
+import time
+from datetime import UTC, datetime, timedelta
 
 from starlette.concurrency import run_in_threadpool
 
+from app.core.countries import get_country
 from app.modules.hotspots import area_names
 from app.modules.hotspots.clustering import (
     Cluster,
@@ -11,12 +20,15 @@ from app.modules.hotspots.clustering import (
     find_hotspots,
     overall_evidence,
 )
+from app.modules.hotspots.job import PRECOMPUTED_WINDOW_DAYS, REFRESH_MINUTES
 from app.modules.hotspots.repository import MapDataError, fetch_eligible, uses_synthetic_data
 from app.modules.hotspots.schemas import Hotspot, HotspotCell, HotspotsResponse
+from app.modules.hotspots.store import HotspotStore, Snapshot, SupabaseHotspotStore
 from app.shared.schemas.common import Coordinates
 from app.shared.schemas.hotspots import MIN_REPORTS_PER_HOTSPOT, HotspotArea, HotspotQuery
 
 MIN_REPORTS: int = MIN_REPORTS_PER_HOTSPOT
+logger = logging.getLogger("safestep.jobs")
 
 __all__ = ["MIN_REPORTS", "MapDataError", "cluster_hotspots", "hotspot_areas", "list_hotspots"]
 
@@ -43,9 +55,60 @@ def cluster_hotspots(
     ]
 
 
-async def _clusters(query: HotspotQuery) -> tuple[list[Cluster], int]:
-    reports = await run_in_threadpool(fetch_eligible, query)
-    return find_hotspots(reports)
+# A snapshot older than this means the job is not keeping up.
+MAX_SNAPSHOT_AGE = timedelta(minutes=REFRESH_MINUTES * 3)
+# After a failed read (for example before migration 009), do not retry on every request.
+RETRY_AFTER_SECONDS = 300.0
+_retry_at = 0.0
+
+
+def make_store() -> HotspotStore:
+    return SupabaseHotspotStore()
+
+
+def _snapshot(query: HotspotQuery) -> Snapshot | None:
+    global _retry_at
+    if (uses_synthetic_data() or query.region or query.window_days != PRECOMPUTED_WINDOW_DAYS
+            or time.monotonic() < _retry_at):
+        return None
+    try:
+        store = make_store()
+        snapshot = store.read(query.country, query.time_period, query.window_days)
+        if snapshot is None or datetime.now(UTC) - snapshot.computed_at > MAX_SNAPSHOT_AGE:
+            return None
+        # A withdrawn report must leave the map now, not at the next refresh.
+        return None if store.pending_invalidations() else snapshot
+    except Exception:  # noqa: BLE001 - any storage problem means: cluster live
+        _retry_at = time.monotonic() + RETRY_AFTER_SECONDS
+        logger.warning("hotspot snapshot unavailable", extra={"job_name": "hotspot_read", "outcome": "fallback"})
+        return None
+
+
+def _covers_country(query: HotspotQuery) -> bool:
+    try:
+        box = get_country(query.country).map_region.bounding_box
+    except KeyError:
+        return False
+    return (query.south <= box.south and query.west <= box.west
+            and query.north >= box.north and query.east >= box.east)
+
+
+def _touches(cluster: Cluster, query: HotspotQuery) -> bool:
+    margin = cluster.radius_m / 111_320.0
+    return (query.south - margin <= cluster.latitude <= query.north + margin
+            and query.west - margin <= cluster.longitude <= query.east + margin)
+
+
+def _read_clusters(query: HotspotQuery, need_withheld: bool) -> tuple[list[Cluster], int]:
+    # The stored withheld count is national, so a smaller box that needs it is clustered live.
+    snapshot = None if need_withheld and not _covers_country(query) else _snapshot(query)
+    if snapshot is not None:
+        return [c for c in snapshot.clusters if _touches(c, query)], snapshot.suppressed_area_count
+    return find_hotspots(fetch_eligible(query))
+
+
+async def _clusters(query: HotspotQuery, *, need_withheld: bool = False) -> tuple[list[Cluster], int]:
+    return await run_in_threadpool(_read_clusters, query, need_withheld)
 
 
 async def hotspot_areas(query: HotspotQuery) -> list[HotspotArea]:
@@ -63,7 +126,7 @@ async def hotspot_areas(query: HotspotQuery) -> list[HotspotArea]:
 
 
 async def list_hotspots(query: HotspotQuery) -> HotspotsResponse:
-    clusters, suppressed = await _clusters(query)
+    clusters, suppressed = await _clusters(query, need_withheld=True)
     names = await area_names.area_names([(c.latitude, c.longitude) for c in clusters])
     return HotspotsResponse(
         generated_at=datetime.now(UTC),

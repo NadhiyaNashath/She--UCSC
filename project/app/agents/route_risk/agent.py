@@ -27,6 +27,7 @@ from app.agents.base import Agent, LLMClient
 from app.agents.route_risk.prompts import LANGUAGE_NAMES, REVISION_NOTE, SYSTEM_PROMPT
 from app.core.i18n import t
 from app.modules.journeys.reasoning import (
+    AUDIT_FIELDS,
     audit_route_advice,
     label_route,
     template_advice,
@@ -49,15 +50,29 @@ def _quality(evidence_quality: str | None) -> str | None:
 
 def draft_advice(tools: list[RouteToolOutput], *, language: str = "en", max_extra_minutes: float | None = None,
                  evidence_quality: str | None = None, unavoidable_areas: int = 0) -> tuple[str, str | None]:
-    """Deterministic draft and the recommended route id."""
+    """Deterministic draft and the suggested route id.
+
+    The route scorer decides which route, if any, is suggested; the draft
+    explains that decision for this traveller and never makes its own.
+    """
     if not tools:
         return t("route_advice_no_routes", language), None
     fastest = min(tools, key=lambda r: (r.time_minutes, r.route_id))
-    lowest = min(tools, key=lambda r: (r.exposure_count, r.time_minutes, r.route_id))
+    lowest = next((r for r in tools if r.lowest_exposure),
+                  min(tools, key=lambda r: (r.exposure_count, r.time_minutes, r.route_id)))
+    suggested = next((r for r in tools if r.suggested), None)
     fast, low = label_route(fastest.route_id, language), label_route(lowest.route_id, language)
-    nothing = lowest.exposure_count == 0 and fastest.exposure_count == 0
+    nothing = suggested is None and lowest.exposure_count == 0 and fastest.exposure_count == 0
     parts: list[str] = []
-    if nothing:
+    if suggested is not None:
+        extra = max(1, round(suggested.time_minutes - fastest.time_minutes))
+        # When an even lower route exists beyond the traveller's limit, say so
+        # rather than calling the suggested one the lowest overall.
+        key = "route_advice_suggest" if suggested.route_id == lowest.route_id else "route_advice_suggest_within"
+        parts.append(t(key, language).format(
+            lowest=label_route(suggested.route_id, language), count=suggested.exposure_count, fastest=fast,
+            fastest_count=fastest.exposure_count, extra=extra, other=low))
+    elif nothing:
         parts.append(t("route_advice_none", language).format(fastest=fast, minutes=max(1, round(fastest.time_minutes))))
     elif lowest.route_id == fastest.route_id:
         parts.append(t("route_advice_same", language).format(fastest=fast, count=fastest.exposure_count))
@@ -65,7 +80,7 @@ def draft_advice(tools: list[RouteToolOutput], *, language: str = "en", max_extr
         extra = lowest.time_minutes - fastest.time_minutes
         allowance = max_extra_minutes if max_extra_minutes is not None else max(
             MIN_ALLOWANCE_MINUTES, fastest.time_minutes * ALLOWANCE_FRACTION)
-        key = "route_advice_suggest" if extra <= allowance else "route_advice_tradeoff"
+        key = "route_advice_not_worth" if extra <= allowance else "route_advice_tradeoff"
         parts.append(t(key, language).format(lowest=low, count=lowest.exposure_count, fastest=fast,
                                              fastest_count=fastest.exposure_count, extra=max(1, round(extra))))
     if unavoidable_areas:
@@ -75,9 +90,7 @@ def draft_advice(tools: list[RouteToolOutput], *, language: str = "en", max_extr
     if quality and not (quality == "insufficient" and nothing):
         parts.append(t(_EVIDENCE_KEYS[quality], language))
     parts.append(t("route_advice_caveat", language))
-    # Beyond the limit the trade-off is stated and the lower-exposure option is
-    # still the one named; the traveller decides.
-    return " ".join(parts), (fastest if nothing or lowest.route_id == fastest.route_id else lowest).route_id
+    return " ".join(parts), suggested.route_id if suggested else None
 
 
 class RouteRiskAgent(Agent):
@@ -125,10 +138,10 @@ class RouteRiskAgent(Agent):
 
     def _model_draft(self, case_record: CaseRecord, language: str, limit: float | None,
                      revising: bool) -> str | None:
-        tool_rows = [r.model_dump(include={"route_id", "time_minutes", "distance_km", "exposure_count"})
-                     for r in case_record.route_tools]
+        tool_rows = [r.model_dump(include=AUDIT_FIELDS) for r in case_record.route_tools]
+        suggested = next((r.route_id for r in case_record.route_tools if r.suggested), None)
         context = case_record.route_context
-        payload: dict[str, object] = {"routes": tool_rows}
+        payload: dict[str, object] = {"routes": tool_rows, "suggested_route_id": suggested}
         if context is not None:
             payload["situation"] = {
                 "mode": context.mode, "time_of_day": context.time_period, "max_extra_minutes": limit,
@@ -142,6 +155,7 @@ class RouteRiskAgent(Agent):
             "approved_phrase": t("lowest_reported_exposure", language),
             "not_enough_data_phrase": t("not_enough_data", language),
             "route_label": t("route_label", language).format(n="N"),
+            "no_suggestion_phrase": t("route_no_suggestion", language),
         }
         prompt = json.dumps(payload, ensure_ascii=False)
         audit = case_record.integrity
@@ -151,7 +165,11 @@ class RouteRiskAgent(Agent):
         try:
             reply = json.loads(self._llm.complete(prompt))  # type: ignore[union-attr]
             advice = str(reply["advice"]).strip()
+            declared = reply.get("recommended_route_id")
         except Exception:
+            return None
+        # A draft built on a different decision than the scorer's is discarded.
+        if declared not in (None, suggested):
             return None
         passed, _ = audit_route_advice(advice, tool_rows, language, limit)
         return advice if passed else None

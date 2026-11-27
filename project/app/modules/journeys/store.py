@@ -82,6 +82,10 @@ class AdviceRecord:
     # Every agent message of the route graph (sender, receiver, content, time,
     # latency), kept with the advice for the trace viewer and evaluation.
     trace: list[dict] = field(default_factory=list)
+    # The whole case record after the route graph, so a recorded journey can be
+    # replayed through any single agent for testing (proposal 5.2). Aggregate
+    # tool output and agent sections only: no coordinates, no account id.
+    case_record: dict = field(default_factory=dict)
 
 
 class JourneyStore(Protocol):
@@ -97,6 +101,7 @@ class JourneyStore(Protocol):
     def revoke_shares(self, journey_id: str, at: datetime, share_id: str | None = None) -> None: ...
     def put_advice(self, record: AdviceRecord) -> None: ...
     def get_advice(self, case_id: str) -> AdviceRecord | None: ...
+    def purge_expired(self, now: datetime) -> None: ...
 
 
 class MemoryJourneyStore:
@@ -161,6 +166,18 @@ class MemoryJourneyStore:
 
     def get_advice(self, case_id: str) -> AdviceRecord | None:
         return self.advice.get(case_id)
+
+    def purge_expired(self, now: datetime) -> None:
+        with self._lock:
+            for key, share in list(self.shares.items()):
+                if share.expires_at <= now or share.revoked_at is not None:
+                    self.shares[key] = replace(share, position=None, accuracy_m=None, position_at=None)
+            for key, journey in list(self.journeys.items()):
+                if journey.status != "stopped" and journey.expires_at <= now:
+                    self.journeys[key] = replace(journey, status="stopped", ended_at=now)
+            for key, advice in list(self.advice.items()):
+                if advice.expires_at <= now:
+                    del self.advice[key]
 
 
 def _ts(value: object) -> datetime | None:
@@ -265,7 +282,7 @@ class SupabaseJourneyStore:
             "case_id": r.case_id, "country": r.country, "region": r.region, "status": r.status,
             "route_tools": r.route_tools, "summary": r.summary, "advice": r.advice, "source": r.source,
             "context": r.context, "corridor": r.corridor, "evidence_quality": r.evidence_quality,
-            "trace": r.trace,
+            "trace": r.trace, "case_record": r.case_record,
             "created_at": r.created_at.isoformat(), "expires_at": r.expires_at.isoformat(),
         }, on_conflict="case_id"))
 
@@ -280,8 +297,12 @@ class SupabaseJourneyStore:
             route_tools=row.get("route_tools") or [], summary=row.get("summary") or "",
             advice=row.get("advice"), source=row.get("source"), context=row.get("context") or {},
             corridor=row.get("corridor") or [], evidence_quality=row.get("evidence_quality"),
-            trace=row.get("trace") or [],
+            trace=row.get("trace") or [], case_record=row.get("case_record") or {},
         )
+
+    def purge_expired(self, now: datetime) -> None:
+        # The function (migration 007) uses the database clock.
+        self._run(self._db.rpc("purge_expired_journey_data", {}))
 
 
 memory_store = MemoryJourneyStore()

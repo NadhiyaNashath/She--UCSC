@@ -7,6 +7,7 @@ revises once on that message, and the fixed template is localised.
 """
 
 import json
+import random
 from string import Formatter
 from threading import Barrier
 from typing import ClassVar
@@ -19,6 +20,7 @@ from app.agents.orchestrator.graphs import build_route_graph
 from app.agents.orchestrator.rules import valid_route_wording
 from app.agents.route_risk.agent import RouteRiskAgent, draft_advice
 from app.core.i18n import load_locale, t
+from app.modules.journeys import routing
 from app.modules.journeys.reasoning import (
     assess_corridor,
     audit_route_advice,
@@ -32,7 +34,8 @@ from app.shared.schemas.case_record import (
     RouteContext,
     RouteToolOutput,
 )
-from app.shared.schemas.common import AgentName
+from app.shared.schemas.common import AgentName, Coordinates
+from app.shared.schemas.hotspots import HotspotArea
 
 LANGUAGES = ("en", "si", "ta")
 ROW_SETS = [
@@ -44,8 +47,10 @@ ROW_SETS = [
 ROUTE_KEYS = ("lowest_reported_exposure", "not_enough_data", "safety_claim_terms")
 
 
-def tools(*rows: tuple[str, float, int]) -> list[RouteToolOutput]:
-    return [RouteToolOutput(country="lk", region="lk", route_id=r, time_minutes=m, distance_km=1.2, exposure_count=e)
+def tools(*rows: tuple[str, float, int], suggested: str | None = None,
+          lowest: str | None = None) -> list[RouteToolOutput]:
+    return [RouteToolOutput(country="lk", region="lk", route_id=r, time_minutes=m, distance_km=1.2, exposure_count=e,
+                            suggested=r == suggested, lowest_exposure=r == lowest)
             for r, m, e in rows]
 
 
@@ -110,7 +115,58 @@ def test_deterministic_draft_passes_its_audit_in_every_language(lang, rows, qual
     advice, recommended = draft_advice(tools(*rows), language=lang, evidence_quality=quality, unavoidable_areas=1)
     assert audit_route_advice(advice, [r.model_dump() for r in tools(*rows)], lang) == (True, "route_advice_consistent")
     assert valid_route_wording(advice, lang) and check_wording(advice, lang)
-    assert recommended in {r[0] for r in rows}
+    assert recommended is None  # the scorer suggested nothing, so neither does the draft
+
+
+@pytest.mark.parametrize("lang", LANGUAGES)
+@pytest.mark.parametrize("lowest", ["route-2", "route-3"])
+def test_draft_suggests_exactly_the_scorers_route_in_every_language(lang: str, lowest: str) -> None:
+    rows = tools(("route-1", 10, 3), ("route-2", 13, 1), ("route-3", 40, 0), suggested="route-2", lowest=lowest)
+    advice, recommended = draft_advice(rows, language=lang)
+    assert recommended == "route-2"
+    assert audit_route_advice(advice, [r.model_dump() for r in rows], lang) == (True, "route_advice_consistent")
+
+
+@pytest.mark.parametrize("lang,advice", [
+    ("en", "We recommend Route 2, which has the lowest reported exposure."),
+    ("si", "මාර්ගය 2 යෝජිතයි. අඩුම වාර්තාගත නිරාවරණය."),
+    ("ta", "வழி 2 பரிந்துரைக்கப்படுகிறது. மிகக் குறைந்த அறிக்கையிடப்பட்ட வெளிப்பாடு."),
+])
+def test_audit_rejects_a_suggestion_the_scorer_did_not_make(lang: str, advice: str) -> None:
+    unsuggested = [r.model_dump() for r in tools(*ROW_SETS[2], lowest="route-2")]
+    assert audit_route_advice(advice, unsuggested, lang) == (False, "recommendation_mismatch")
+    elsewhere = [r.model_dump() for r in tools(*ROW_SETS[2], suggested="route-1", lowest="route-2")]
+    assert audit_route_advice(advice, elsewhere, lang) == (False, "recommendation_mismatch")
+    agreeing = [r.model_dump() for r in tools(*ROW_SETS[2], suggested="route-2", lowest="route-2")]
+    assert audit_route_advice(advice, agreeing, lang)[0]
+
+
+def test_model_draft_declaring_another_route_is_discarded() -> None:
+    reply = json.dumps({"advice": "Route 2 has the lowest reported exposure.", "recommended_route_id": "route-2"})
+    case = journey_case()  # the scorer suggested nothing
+    assert RouteRiskAgent(FakeLLM(reply)).run(case).content.advice == RouteRiskAgent().run(
+        case.model_copy(update={"evidence_quality": case.evidence_quality})).content.advice
+
+
+def test_scorer_and_agent_agree_across_random_layouts() -> None:
+    rng = random.Random(7)
+    start, end = (6.88, 79.85), (6.94, 79.87)
+    for _ in range(150):
+        areas = [HotspotArea(id=f"a{i}", radius_m=rng.choice([500, 700]), report_count=4,
+                             intensity=rng.uniform(0.3, 1),
+                             center=Coordinates(lat=rng.uniform(6.885, 6.935), lng=rng.uniform(79.835, 79.885)))
+                 for i in range(rng.randint(1, 5))]
+        around_ends = {a.id for a in routing.areas_containing(start, areas) + routing.areas_containing(end, areas)}
+        result = routing.compare_routes(routing.fallback_candidates(start, end), areas, "walk",
+                                        avoidable=[a for a in areas if a.id not in around_ends], street_network=False)
+        rows = [RouteToolOutput(country="lk", region="lk", route_id=r.id, time_minutes=round(r.duration_s / 60, 1),
+                                distance_km=round(r.distance_m / 1000, 2), exposure_count=r.hotspots_passed,
+                                suggested=r.id == result.recommended_id,
+                                lowest_exposure=r.id == result.lowest_exposure_id) for r in result.routes]
+        for lang in LANGUAGES:
+            advice, recommended = draft_advice(rows, language=lang, unavoidable_areas=len(around_ends))
+            assert recommended == result.recommended_id
+            assert audit_route_advice(advice, [r.model_dump() for r in rows], lang)[0], advice
 
 
 def test_drafts_are_in_the_viewers_language() -> None:
@@ -121,7 +177,9 @@ def test_drafts_are_in_the_viewers_language() -> None:
 
 def test_the_travellers_own_limit_changes_the_advice() -> None:
     rows = (("route-1", 10, 3), ("route-2", 18, 0))  # 8 more minutes
-    assert "suggested option" in draft_advice(tools(*rows), max_extra_minutes=10)[0]
+    assert "suggested option" in draft_advice(tools(*rows, suggested="route-2", lowest="route-2"),
+                                              max_extra_minutes=10)[0]
+    assert "No route is suggested" in draft_advice(tools(*rows), max_extra_minutes=10)[0]
     assert "more than the extra time you accept" in draft_advice(tools(*rows), max_extra_minutes=5)[0]
 
 
@@ -283,3 +341,59 @@ def test_routes_endpoint_advice_in_sinhala_with_trace(monkeypatch) -> None:
     assert record.context["max_extra_minutes"] == 20 and record.corridor[0]["report_count"] == 4
     assert [e["sender"] for e in record.trace if e["sender"] != "orchestrator"][0] == "integrity"
     assert not any(key in json.dumps(e) for e in record.trace for key in ('"lat"', '"lng"', "6.91"))
+    # The whole case record is kept for replay, still free of coordinates.
+    assert record.case_record["id"] == body["advice"]["case_id"]
+    assert record.case_record["route_context"]["language"] == "si"
+    assert not any(key in json.dumps(record.case_record) for key in ('"lat"', '"lng"', "6.91"))
+
+
+# --- replay ---------------------------------------------------------------------------------------
+
+def test_recorded_journey_replays_through_each_agent_alone() -> None:
+    from app.modules.journeys import replay
+
+    recorded = build_route_graph(RouteRiskAgent(), IntegrityAgent()).invoke({"case": journey_case()})["case"]
+
+    corridor = replay.replay(recorded, "integrity_corridor")
+    assert corridor.sender == "integrity" and corridor.content.verdict == "assessed"
+    assert corridor.content.evidence_quality == recorded.evidence_quality
+
+    draft = replay.replay(recorded, "route_risk")
+    assert draft.sender == "route_risk" and draft.content.advice == recorded.route_risk.advice
+
+    audit = replay.replay(recorded, "integrity_audit")
+    assert audit.content.verdict == "pass"
+
+
+def test_replayed_audit_still_rejects_an_unsafe_recorded_draft() -> None:
+    from app.modules.journeys import replay
+
+    recorded = journey_case().model_copy(update={"route_risk": RouteRiskOutput(advice="Route 2 is safe.")})
+    audit = replay.replay(recorded, "integrity_audit")
+    assert audit.content.verdict == "reject" and audit.content.reasons == ["unsafe_claim"]
+
+
+def test_replay_reports_an_unknown_case(capsys) -> None:
+    from app.modules.journeys import replay
+
+    assert replay.main(["no-such-case", "route_risk"]) == 1
+    assert "No recorded case" in capsys.readouterr().err
+
+
+# --- country config -------------------------------------------------------------------------------
+
+def test_journey_config_comes_from_the_country_record() -> None:
+    from fastapi.testclient import TestClient
+
+    from app.core.countries import get_country
+    from main import create_app
+
+    country = get_country("lk")
+    with TestClient(create_app()) as client:
+        body = client.get("/journeys/config", params={"country": "lk"}).json()
+        missing = client.get("/journeys/config", params={"country": "zz"})
+    assert body["enabled_travel_modes"] == country.enabled_travel_modes
+    assert body["map_region"]["default_zoom"] == country.map_region.default_zoom
+    assert body["map_region"]["bounding_box"]["south"] == country.map_region.bounding_box.south
+    assert body["enabled_languages"] == country.enabled_languages
+    assert missing.status_code == 404

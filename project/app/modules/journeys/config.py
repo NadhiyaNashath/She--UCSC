@@ -7,6 +7,7 @@ from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.core.config import PROJECT_DIR
+from app.shared.schemas.common import TravelMode
 
 
 class JourneySettings(BaseSettings):
@@ -17,6 +18,10 @@ class JourneySettings(BaseSettings):
     osrm_base_url: str = "https://router.project-osrm.org"
     # Set true only for a self-hosted OSRM that actually runs the foot profile.
     osrm_foot_profile_available: bool = False
+    # Self-hosted instances per routing region and travel mode, as JSON:
+    # {"lk": {"drive": "http://localhost:5000", "walk": "http://localhost:5001"}}
+    # (see infra/osrm). A region or mode not listed uses osrm_base_url.
+    osrm_regions: dict[str, dict[TravelMode, str]] = Field(default_factory=dict)
     osrm_timeout_seconds: float = Field(default=6.0, gt=0, le=30)
     photon_base_url: str = "https://photon.komoot.io"
     photon_timeout_seconds: float = Field(default=5.0, gt=0, le=30)
@@ -31,6 +36,12 @@ class JourneySettings(BaseSettings):
     share_max_minutes: int = Field(default=240, ge=5, le=720)
     # A journey nobody stopped is ended automatically after this long.
     journey_max_hours: int = Field(default=6, ge=1, le=24)
+    # How often expired positions, journeys and advice are deleted.
+    journey_purge_minutes: int = Field(default=5, ge=1, le=1440)
+    # Route advice keeps its case record and trace this long, for evaluation
+    # and replay. They hold aggregates only: no coordinates, no identity. The
+    # app can still only fetch an advice for its first hour.
+    route_trace_retention_days: int = Field(default=30, ge=1, le=365)
     # Route Risk drafts with a Groq-hosted model only when explicitly enabled;
     # otherwise it drafts deterministically from the tool output.
     route_advice_llm_enabled: bool = False

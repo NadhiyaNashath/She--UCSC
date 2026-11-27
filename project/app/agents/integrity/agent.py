@@ -22,6 +22,7 @@ from typing import ClassVar
 from app.agents.base import Agent, LLMClient
 from app.agents.integrity.prompts import ROUTE_AUDIT_PROMPT
 from app.modules.journeys.reasoning import (
+    AUDIT_FIELDS,
     REQUIRED_FIX,
     assess_corridor,
     audit_route_advice,
@@ -76,8 +77,7 @@ class IntegrityAgent(Agent):
         context = case_record.route_context
         language = context.language if context else "en"
         limit = context.max_extra_minutes if context else None
-        rows = [t.model_dump(include={"route_id", "time_minutes", "distance_km", "exposure_count"})
-                for t in case_record.route_tools]
+        rows = [t.model_dump(include=AUDIT_FIELDS) for t in case_record.route_tools]
         advice = case_record.route_risk.advice  # type: ignore[union-attr]
         passed, reason = audit_route_advice(advice, rows, language, limit)
         if passed and self._route_llm is not None and not self._faithful(advice, rows):

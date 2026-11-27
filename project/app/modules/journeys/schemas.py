@@ -195,3 +195,29 @@ class TrackingResponse(SharedModel):
     accuracy_m: float | None
     updated_at: datetime | None
     expires_at: datetime
+
+
+# --- country config for the planner -------------------------------------------------------------
+
+class MapBounds(SharedModel):
+    south: float
+    west: float
+    north: float
+    east: float
+
+
+class JourneyMapRegion(SharedModel):
+    bounding_box: MapBounds
+    default_centre: Coordinates
+    default_zoom: int
+
+
+class JourneyConfigResponse(SharedModel):
+    """What the planner reads at start-up, straight from the country record, so
+    the same app shows any configured country without a code change."""
+
+    country: str
+    map_region: JourneyMapRegion
+    enabled_travel_modes: list[TravelMode]
+    enabled_languages: list[str]
+    default_language: str

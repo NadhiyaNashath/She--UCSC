@@ -2,18 +2,22 @@
 
 import asyncio
 from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
+from typing import get_args
 
 import httpx
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
-from app.modules.hotspots import area_names
-from app.modules.hotspots.clustering import EligibleReport, find_hotspots, overall_evidence
+from app.core.countries import get_country
+from app.modules.hotspots import area_names, job, service
+from app.modules.hotspots.clustering import EligibleReport, find_hotspots, geohash, overall_evidence
 from app.modules.hotspots.schemas import Hotspot
+from app.modules.hotspots.store import Snapshot
 from app.modules.reports.service import coarsen
 from app.shared.schemas.common import Coordinates
-from app.shared.schemas.hotspots import MIN_HOTSPOT_RADIUS_M, HotspotArea
+from app.shared.schemas.hotspots import MIN_HOTSPOT_RADIUS_M, HotspotArea, HotspotQuery, TimePeriodFilter
 from main import create_app
 
 # Fictional points in Colombo, coarsened exactly as reports are before storage.
@@ -149,3 +153,84 @@ def test_dev_can_keep_synthetic_areas_while_supabase_is_configured(monkeypatch) 
     assert repository.uses_synthetic_data()
     monkeypatch.setenv("APP_ENV", "production")
     assert not repository.uses_synthetic_data()
+
+
+# --- the precompute job ---------------------------------------------------------------------------
+
+class FakeHotspotStore:
+    def __init__(self, pending: list[int] | None = None) -> None:
+        self.snapshots: dict[tuple, Snapshot] = {}
+        self.pending, self.delivered, self.fail = list(pending or []), [], False
+
+    def read(self, country, time_period, window_days):
+        if self.fail:
+            raise RuntimeError("table missing")
+        return self.snapshots.get((country, time_period, window_days))
+
+    def write(self, country, time_period, window_days, snapshot):
+        self.snapshots[(country, time_period, window_days)] = snapshot
+
+    def pending_invalidations(self):
+        return list(self.pending)
+
+    def mark_delivered(self, ids, at):
+        self.delivered += ids
+        self.pending = [i for i in self.pending if i not in ids]
+
+
+def _live_source(monkeypatch, rows: list[EligibleReport]) -> None:
+    for module in (job, service):
+        monkeypatch.setattr(module, "uses_synthetic_data", lambda: False)
+        monkeypatch.setattr(module, "fetch_eligible", lambda query: rows, raising=False)
+    monkeypatch.setattr(service, "_retry_at", 0.0)
+
+
+def _query(**changes) -> HotspotQuery:
+    box = get_country("lk").map_region.bounding_box
+    return HotspotQuery(**{"country": "lk", "south": box.south, "west": box.west, "north": box.north,
+                           "east": box.east, **changes})
+
+
+def test_job_stores_areas_by_grid_cell_and_region_then_clears_withdrawals(monkeypatch) -> None:
+    _live_source(monkeypatch, [report(cell(), region="western")] * 3)
+    store = FakeHotspotStore(pending=[4, 5])
+    assert job.refresh(store) == len(get_args(TimePeriodFilter))
+    area = store.snapshots[("lk", "all", 30)].clusters[0]
+    assert area.region == "western" and len(area.cell_id) == 6 and area.report_count == 3
+    assert store.delivered == [4, 5] and store.pending == []
+
+
+def test_map_reads_the_stored_snapshot_and_falls_back_when_it_cannot_be_trusted(monkeypatch) -> None:
+    stored = find_hotspots([report(cell())] * 4)[0]
+    live = [report(cell())] * 3
+    _live_source(monkeypatch, live)
+    store = FakeHotspotStore()
+    monkeypatch.setattr(service, "make_store", lambda: store)
+    now = datetime.now(UTC)
+    count = lambda query: service._read_clusters(query, False)[0][0].report_count  # noqa: E731
+
+    assert count(_query()) == 3                                      # nothing stored yet
+    store.write("lk", "all", 30, Snapshot(now, 0, stored))
+    assert count(_query()) == 4                                      # served from the snapshot
+    assert count(_query(window_days=7)) == 3                         # a window the job does not keep
+    store.pending = [1]
+    assert count(_query()) == 3                                      # a report was just withdrawn
+    store.pending = []
+    store.write("lk", "all", 30, Snapshot(now - timedelta(hours=2), 0, stored))
+    assert count(_query()) == 3                                      # the job is behind
+    store.fail = True
+    assert count(_query()) == 3                                      # table missing: cluster live
+
+
+def test_snapshot_areas_are_limited_to_the_requested_box(monkeypatch) -> None:
+    _live_source(monkeypatch, [])
+    store = FakeHotspotStore()
+    store.write("lk", "all", 30, Snapshot(datetime.now(UTC), 2, find_hotspots([report(cell())] * 3)[0]))
+    monkeypatch.setattr(service, "make_store", lambda: store)
+    away = _query(south=9.0, north=9.5, west=80.0, east=80.5)
+    assert service._read_clusters(away, False)[0] == []
+    assert service._read_clusters(_query(), True)[1] == 2
+
+
+def test_geohash_matches_the_published_reference_value() -> None:
+    assert geohash(57.64911, 10.40744, 11) == "u4pruydqqvj"

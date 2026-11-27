@@ -66,6 +66,7 @@ class EligibleReport:
     safety_concern: str | None = None
     severity: str | None = None
     confidence: float | None = None
+    region: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -85,6 +86,10 @@ class Cluster:
     # None when no report in the area has an AI confidence yet.
     mean_confidence: float | None
     evidence_level: EvidenceLevel
+    # Where the area is stored: the most common region of its reports and the
+    # grid cell of its published centre.
+    region: str = "unknown"
+    cell_id: str = ""
 
 
 def haversine_m(a: tuple[float, float], b: tuple[float, float]) -> float:
@@ -117,6 +122,29 @@ def overall_evidence(clusters: list[Cluster]) -> EvidenceLevel:
     if not clusters:
         return "insufficient"
     return "moderate" if any(c.evidence_level == "moderate" for c in clusters) else "limited"
+
+
+_GEOHASH = "0123456789bcdefghjkmnpqrstuvwxyz"
+
+
+def geohash(latitude: float, longitude: float, precision: int = 6) -> str:
+    """Standard geohash; six characters is a cell of about 1.2 x 0.6 km."""
+    bounds = [[-180.0, 180.0], [-90.0, 90.0]]
+    values = (longitude, latitude)
+    code, bits, char = [], 0, 0
+    even = True
+    while len(code) < precision:
+        axis = 0 if even else 1
+        middle = sum(bounds[axis]) / 2
+        upper = values[axis] >= middle
+        bounds[axis][0 if upper else 1] = middle
+        char = (char << 1) | int(upper)
+        even = not even
+        bits += 1
+        if bits == 5:
+            code.append(_GEOHASH[char])
+            bits, char = 0, 0
+    return "".join(code)
 
 
 def _top_values(values: list[str | None], limit: int = 3) -> list[str]:
@@ -185,6 +213,8 @@ def find_hotspots(reports: list[EligibleReport]) -> tuple[list[Cluster], int]:
             most_recent_report_days_ago=min(max(0, m.age_days) for m in members),
             mean_confidence=mean_confidence,
             evidence_level=evidence_level(len(members), mean_confidence),
+            region=(_top_values([m.region for m in members], 1) or ["unknown"])[0],
+            cell_id=geohash(round(centre[0], CENTRE_DECIMALS), round(centre[1], CENTRE_DECIMALS)),
         ))
 
     # Reports that formed no area are evidence held back, not absence of evidence.

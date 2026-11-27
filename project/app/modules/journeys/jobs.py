@@ -4,7 +4,8 @@ Integrity assesses corridor evidence -> Route Risk drafts -> Integrity audits ->
 revision -> fixed template. Scheduled after the /journeys/routes response is
 sent; never inside a request. Reads and writes only the route_advice record
 (reference id, aggregate tool output, journey situation), and stores the
-graph's trace with the result. Logs carry the job name and outcome code only.
+graph's trace and the final case record with the result, so the journey can be
+replayed through a single agent (see replay.py). Logs carry the job name and outcome code only.
 """
 
 import logging
@@ -49,7 +50,8 @@ def run_route_advice(case_id: str) -> None:
         quality = result.evidence_quality if result.evidence_quality in ("insufficient", "limited", "sufficient") \
             else None
         store.put_advice(replace(record, status="ready", advice=advice, source=source, evidence_quality=quality,
-                                 trace=[entry.model_dump(mode="json") for entry in result.trace]))
+                                 trace=[entry.model_dump(mode="json") for entry in result.trace],
+                                 case_record=result.model_dump(mode="json")))
         logger.info("route advice job finished", extra={"job_name": "route_advice", "outcome": source})
     except Exception:
         try:

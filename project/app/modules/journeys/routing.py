@@ -124,16 +124,34 @@ def areas_containing(point: Point, areas: list[HotspotArea]) -> list[HotspotArea
 
 # --- OSRM ---------------------------------------------------------------------------------------
 
+@dataclass(frozen=True, slots=True)
+class Router:
+    """The OSRM instance that serves one routing region and travel mode."""
+
+    base_url: str
+    # True when it really routes this mode, so its durations can be trusted.
+    own_profile: bool
+
+
+def router_for(region: str, mode: str) -> Router:
+    """Pick the instance from the country record's routing region."""
+    settings = get_journey_settings()
+    url = settings.osrm_regions.get(region, {}).get(mode)  # type: ignore[call-overload]
+    if url:
+        return Router(url, True)
+    return Router(settings.osrm_base_url, mode == "drive" or settings.osrm_foot_profile_available)
+
+
 def _profile(mode: str) -> str:
     return "foot" if mode == "walk" else "driving"
 
 
-async def _osrm(client: httpx.AsyncClient, points: list[Point], mode: str, alternatives: bool) -> list[Candidate]:
-    settings = get_journey_settings()
+async def _osrm(client: httpx.AsyncClient, points: list[Point], mode: str, alternatives: bool,
+                base_url: str) -> list[Candidate]:
     coordinates = ";".join(f"{lng:.6f},{lat:.6f}" for lat, lng in points)
     try:
         response = await client.get(
-            f"{settings.osrm_base_url.rstrip('/')}/route/v1/{_profile(mode)}/{coordinates}",
+            f"{base_url.rstrip('/')}/route/v1/{_profile(mode)}/{coordinates}",
             params={"alternatives": "3" if alternatives else "false", "overview": "full",
                     "geometries": "geojson", "steps": "false"},
         )
@@ -173,24 +191,25 @@ def _is_distinct(candidate: list[Point], existing: list[Candidate]) -> bool:
     return all(not (other := path_length_m(g)) or abs(length - other) / other >= 0.05 for g, _ in existing)
 
 
-async def fetch_candidates(origin: Point, destination: Point, mode: str) -> list[Candidate]:
+async def fetch_candidates(origin: Point, destination: Point, mode: str, region: str = "lk") -> list[Candidate]:
     """Up to three street routes, or [] when OSRM cannot be reached.
 
     OSRM rarely returns alternatives on short trips, so further routes are
     requested through a waypoint to either side. Those are still real street
     routes, not drawn lines.
     """
-    if not get_journey_settings().osrm_base_url:
+    base_url = router_for(region, mode).base_url
+    if not base_url:
         return []
     async with _client() as client:
-        routes = await _osrm(client, [origin, destination], mode, alternatives=True)
+        routes = await _osrm(client, [origin, destination], mode, alternatives=True, base_url=base_url)
         if not routes:
             return []
         for bend in (0.25, -0.25, 0.45):
             if len(routes) >= 3:
                 break
             for candidate in await _osrm(client, [origin, _side_waypoint(origin, destination, bend), destination],
-                                         mode, alternatives=False):
+                                         mode, alternatives=False, base_url=base_url):
                 if _is_distinct(candidate[0], routes):
                     routes.append(candidate)
     return routes
@@ -241,12 +260,13 @@ def avoidance_waypoints(geometry: list[Point], areas: list[HotspotArea], clearan
 
 
 async def find_clear_route(origin: Point, destination: Point, candidates: list[Candidate],
-                           areas: list[HotspotArea], mode: str) -> Candidate | None:
+                           areas: list[HotspotArea], mode: str, region: str = "lk") -> Candidate | None:
     """Route around every avoidable area, widening the berth each attempt.
 
     A few attempts, then give up: a clear route may simply not exist, which is
     an honest answer. Both sides of the road are tried; one may be the sea.
     """
+    base_url = router_for(region, mode).base_url
     attempt = min(candidates, key=lambda c: path_length_m(c[0]))[0]
     async with _client() as client:
         for clearance in (1.2, 2.0, 3.0):
@@ -254,7 +274,8 @@ async def find_clear_route(origin: Point, destination: Point, candidates: list[C
                 waypoints = avoidance_waypoints(attempt, areas, clearance, side)
                 if not waypoints:
                     return None
-                found = await _osrm(client, [origin, *waypoints, destination], mode, alternatives=False)
+                found = await _osrm(client, [origin, *waypoints, destination], mode, alternatives=False,
+                                    base_url=base_url)
                 if found and not score_route(found[0][0], areas)[1]:
                     return found[0]
     return None
@@ -262,7 +283,8 @@ async def find_clear_route(origin: Point, destination: Point, candidates: list[C
 
 # --- comparison ---------------------------------------------------------------------------------
 
-def _duration_s(geometry: list[Point], osrm_duration_s: float, mode: str, street_network: bool) -> int:
+def _duration_s(geometry: list[Point], osrm_duration_s: float, mode: str, street_network: bool,
+                foot_profile: bool) -> int:
     distance = path_length_m(geometry)
     if mode == "drive":
         if street_network and osrm_duration_s > 0:
@@ -270,14 +292,14 @@ def _duration_s(geometry: list[Point], osrm_duration_s: float, mode: str, street
         return int(distance / FALLBACK_DRIVING_SPEED_MPS)
     # The public OSRM has no pedestrian profile, so walking time is derived
     # from distance unless a real foot profile is configured.
-    if street_network and osrm_duration_s > 0 and get_journey_settings().osrm_foot_profile_available:
+    if street_network and osrm_duration_s > 0 and foot_profile:
         return int(osrm_duration_s)
     return int(distance / WALKING_SPEED_MPS)
 
 
 def compare_routes(candidates: list[Candidate], areas: list[HotspotArea], mode: str, *,
                    avoidable: list[HotspotArea] | None = None, street_network: bool = True,
-                   max_extra_seconds: int | None = None) -> Comparison:
+                   max_extra_seconds: int | None = None, foot_profile: bool | None = None) -> Comparison:
     """Score every candidate and give three separate answers.
 
     * recommended: a real improvement worth a modest detour (often none);
@@ -286,13 +308,15 @@ def compare_routes(candidates: list[Candidate], areas: list[HotspotArea], mode: 
       because whether the extra time is worth it is the traveller's call.
     """
     avoidable_areas = areas if avoidable is None else avoidable
+    if foot_profile is None:
+        foot_profile = get_journey_settings().osrm_foot_profile_available
     scored: list[ScoredRoute] = []
     for index, (geometry, osrm_duration) in enumerate(candidates[:4]):
         exposure, passed = score_route(geometry, areas)
         avoid_score, avoid_passed = score_route(geometry, avoidable_areas)
         scored.append(ScoredRoute(
             id=f"route-{index + 1}", role="alternative",
-            duration_s=_duration_s(geometry, osrm_duration, mode, street_network),
+            duration_s=_duration_s(geometry, osrm_duration, mode, street_network, foot_profile),
             distance_m=round(path_length_m(geometry), 1), geometry=geometry,
             exposure_score=exposure, hotspots_passed=len(passed),
             incident_categories=sorted({c for a in passed for c in a.incident_categories})[:3],

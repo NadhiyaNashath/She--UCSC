@@ -167,8 +167,13 @@ REQUIRED_FIX: dict[str, str] = {
     "count_mismatch": "quote only reported-area counts from the tool output",
     "unsupported_number": "quote only numbers present in the tool output",
     "unknown_shown_as_low": "say 'not enough data' when no route passes a reported area",
+    "recommendation_mismatch": "suggest only the route marked suggested; if none is, say no route is suggested",
     "unfaithful_claim": "state only what the tool output supports; do not add conditions, places or causes",
 }
+
+# The tool output fields the advice is drafted from and audited against.
+AUDIT_FIELDS = {"route_id", "time_minutes", "distance_km", "exposure_count", "suggested", "lowest_exposure"}
+_SENTENCE = re.compile(r"(?<=[.!?])\s+")
 
 
 def label_route(route_id: str, language: str = "en") -> str:
@@ -210,6 +215,33 @@ def supported_numbers(route_tools: list[dict], max_extra_minutes: float | None =
     return _number_forms(values)
 
 
+def follows_decision(advice: str, route_tools: list[dict], language: str = "en") -> bool:
+    """True when the advice suggests nothing the route scorer did not.
+
+    The approved "no route is suggested" phrase is set aside first. Any other
+    sentence using a suggestion word (listed per language in the locale files)
+    is allowed only when a route was suggested, and must then name it if it
+    names any route. English words are checked in every language, because
+    model drafts can mix languages.
+    """
+    suggested = next((str(r.get("route_id", "")).removeprefix("route-") for r in route_tools if r.get("suggested")),
+                     None)
+    terms = {term.strip().lower() for lang in {"en", language}
+             for term in t("route_suggestion_terms", lang).split(",") if term.strip()}
+    for sentence in _SENTENCE.split(advice):
+        text = sentence.lower()
+        for lang in {"en", language}:
+            text = text.replace(t("route_no_suggestion", lang).lower(), "")
+        if not any(term in text for term in terms):
+            continue
+        if suggested is None:
+            return False
+        named = _route_refs(sentence, language)
+        if named and suggested not in named:
+            return False
+    return True
+
+
 def audit_route_advice(advice: str, route_tools: list[dict], language: str = "en",
                        max_extra_minutes: float | None = None) -> tuple[bool, str]:
     """Deterministic checks the Integrity agent applies to a Route Risk draft.
@@ -218,6 +250,7 @@ def audit_route_advice(advice: str, route_tools: list[dict], language: str = "en
     * uses the approved phrase in the viewer's language and never claims safety;
     * is short enough to read on a phone;
     * names only routes that were actually compared;
+    * suggests only the route the scorer suggested;
     * quotes only reported-area counts, and when the tool output carries
       times, only numbers that the tool output supports;
     * says "not enough data" when no route passes any reported area, so
@@ -232,6 +265,8 @@ def audit_route_advice(advice: str, route_tools: list[dict], language: str = "en
     ids = {str(row.get("route_id", "")).removeprefix("route-") for row in route_tools}
     if any(match not in ids for match in _route_refs(advice, language)):
         return False, "unknown_route"
+    if not follows_decision(advice, route_tools, language):
+        return False, "recommendation_mismatch"
     counts = {int(row.get("exposure_count", 0)) for row in route_tools}
     if any(int(n) not in counts for n in _AREA_COUNT.findall(advice)):
         return False, "count_mismatch"
@@ -273,8 +308,9 @@ def template_advice(route_tools: list[dict], language: str = "en") -> str:
     """The fixed fallback built straight from tool output, in the viewer's language."""
     if not route_tools:
         return t("route_advice_no_routes", language)
-    best = min(route_tools, key=lambda row: (int(row.get("exposure_count", 0)), float(row.get("time_minutes", 0)),
-                                             str(row.get("route_id", ""))))
+    best = next((row for row in route_tools if row.get("lowest_exposure")), None) or min(
+        route_tools, key=lambda row: (int(row.get("exposure_count", 0)), float(row.get("time_minutes", 0)),
+                                      str(row.get("route_id", ""))))
     return t("route_advice_template", language).format(
         route_id=str(best.get("route_id", "")).removeprefix("route-"))
 

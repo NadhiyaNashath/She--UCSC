@@ -1,8 +1,10 @@
 """Owner A: journey planner, Route Risk + Integrity route graph, live journey and sharing."""
 
+import asyncio
 import json
 import re
 from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 import httpx
@@ -14,9 +16,14 @@ from app.agents.orchestrator.graphs import build_route_graph
 from app.agents.orchestrator.rules import valid_route_wording
 from app.agents.route_risk.agent import RouteRiskAgent, draft_advice
 from app.core.auth import CurrentUser, get_current_user
-from app.modules.journeys import places, routing
+from app.core.i18n import load_locale
+from app.modules.journeys import places, routing, tracking_page
+from app.modules.journeys.cleanup import journey_purge_loop
+from app.modules.journeys.config import get_journey_settings
 from app.modules.journeys.reasoning import audit_route_advice, check_wording, explain
-from app.modules.journeys.store import memory_store
+from app.modules.journeys.store import (
+    AdviceRecord, JourneyRecord, MemoryJourneyStore, ShareRecord, memory_store,
+)
 from app.shared.schemas.case_record import CaseRecord, RouteToolOutput
 from app.shared.schemas.common import Coordinates
 from app.shared.schemas.hotspots import HotspotArea
@@ -159,7 +166,7 @@ def test_audit_requires_not_enough_data_when_nothing_was_reported() -> None:
 def test_deterministic_draft_always_passes_its_audit(rows) -> None:
     advice, recommended = draft_advice(tools(*rows))
     assert audit_route_advice(advice, [t.model_dump() for t in tools(*rows)]) == (True, "route_advice_consistent")
-    assert recommended in {r[0] for r in rows}
+    assert recommended is None  # only the route scorer suggests a route
 
 
 class FakeLLM:
@@ -183,7 +190,8 @@ def test_model_draft_used_only_when_it_passes() -> None:
 def test_model_prompt_carries_only_aggregate_tool_output() -> None:
     llm = FakeLLM("{}")
     RouteRiskAgent(llm).run(CaseRecord(id="c1", country="lk", region="lk", route_tools=tools(("route-1", 10, 1))))
-    assert set(json.loads(llm.prompts[0])["routes"][0]) == {"route_id", "time_minutes", "distance_km", "exposure_count"}
+    assert set(json.loads(llm.prompts[0])["routes"][0]) == {
+        "route_id", "time_minutes", "distance_km", "exposure_count", "suggested", "lowest_exposure"}
 
 
 def test_route_graph_finishes_with_audited_agent_advice() -> None:
@@ -388,7 +396,6 @@ def test_expired_share_is_indistinguishable_from_unknown(client) -> None:
                         json={"journey_id": journey["id"], "expires_minutes": 5}).json()
     record = next(iter(memory_store.shares.values()))
     from dataclasses import replace
-    from datetime import UTC, datetime, timedelta
     memory_store.shares[record.id] = replace(record, expires_at=datetime.now(UTC) - timedelta(seconds=1))
     expired = client.get(f"/track/{share['token']}")
     unknown = client.get("/track/" + "x" * 43)
@@ -454,3 +461,86 @@ def test_dev_can_keep_journeys_in_memory_while_supabase_is_configured(monkeypatc
         monkeypatch.setenv("APP_ENV", env)
         get_journey_settings.cache_clear()
         assert store.get_store() is expected or store.get_store() == expected
+
+
+# --- routing per region, expiry and retention ---------------------------------------------------
+
+def test_router_picks_the_instance_for_the_region_and_mode(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("OSRM_REGIONS", '{"lk": {"walk": "http://foot.local", "drive": "http://car.local"}}')
+    get_journey_settings.cache_clear()
+    try:
+        assert routing.router_for("lk", "walk") == routing.Router("http://foot.local", True)
+        assert routing.router_for("lk", "drive").base_url == "http://car.local"
+        elsewhere = routing.router_for("xx", "walk")
+        assert elsewhere.base_url == get_journey_settings().osrm_base_url and not elsewhere.own_profile
+    finally:
+        get_journey_settings.cache_clear()
+
+
+def test_unknown_country_is_not_found_not_a_crash(client: TestClient) -> None:
+    response = client.post("/journeys/routes", json={
+        "country": "zz", "region": "zz", "from": {"lat": 6.9, "lng": 79.85}, "to": {"lat": 6.91, "lng": 79.86},
+        "mode": "walk"})
+    assert response.status_code == 404
+
+
+def test_purge_removes_expired_positions_journeys_and_old_advice() -> None:
+    now = datetime.now(UTC)
+    past = now - timedelta(seconds=1)
+    store = MemoryJourneyStore()
+    store.create_journey(JourneyRecord(
+        id="j", user_id="u", country="lk", region="lk", mode="walk", status="active", destination=(6.9, 79.8),
+        destination_label="", geometry=[(6.9, 79.8), (6.91, 79.81)], eta_minutes=5,
+        started_at=now - timedelta(hours=7), expires_at=past))
+    store.create_share(ShareRecord(id="s", journey_id="j", token_hash="h", country="lk", region="lk",
+                                   created_at=now - timedelta(hours=1), expires_at=past,
+                                   position=(6.9, 79.8), position_at=past))
+    for case_id, expires in (("old", past), ("kept", now + timedelta(days=1))):
+        store.put_advice(AdviceRecord(case_id=case_id, country="lk", region="lk", status="ready",
+                                      created_at=now, expires_at=expires))
+    store.purge_expired(now)
+    assert store.get_share("s").position is None
+    assert store.get_journey("j").status == "stopped"
+    assert store.get_advice("old") is None and store.get_advice("kept") is not None
+
+
+def test_advice_closes_after_an_hour_but_its_trace_is_retained(client: TestClient) -> None:
+    now = datetime.now(UTC)
+    memory_store.put_advice(AdviceRecord(
+        case_id="aged", country="lk", region="lk", status="ready", advice="x", source="template",
+        created_at=now - timedelta(hours=2), expires_at=now + timedelta(days=30), trace=[{"sender": "integrity"}]))
+    assert client.get("/journeys/routes/aged/advice").status_code == 404
+    memory_store.purge_expired(now)
+    assert memory_store.get_advice("aged").trace
+
+
+def test_purge_loop_waits_before_its_first_run_and_survives_failures() -> None:
+    calls: list[str] = []
+
+    async def run() -> None:
+        stop = asyncio.Event()
+
+        async def sleep(_: float) -> None:
+            calls.append("sleep")
+            if calls.count("sleep") == 3:
+                stop.set()
+
+        def purge() -> None:
+            calls.append("purge")
+            raise RuntimeError("database down")
+
+        await journey_purge_loop(stop, interval_seconds=1, sleep=sleep, purge=purge)
+
+    asyncio.run(run())
+    assert calls == ["sleep", "purge", "sleep", "purge", "sleep"]
+
+
+@pytest.mark.parametrize("language", ["en", "si", "ta"])
+def test_tracking_page_text_comes_from_the_locale_files(language: str) -> None:
+    locale = load_locale(language)
+    english = load_locale("en")
+    for key in tracking_page.KEYS.values():
+        assert locale.get(f"tracking_{key}"), (language, key)
+        if language != "en":
+            assert locale[f"tracking_{key}"] != english[f"tracking_{key}"], (language, key)
+    assert locale["tracking_updated"] in tracking_page.render()[0]

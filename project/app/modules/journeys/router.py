@@ -8,15 +8,15 @@ view is public to whoever holds the unguessable link, and to nobody else.
 from collections.abc import Callable
 from typing import Annotated, TypeVar
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Path, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Path, Query, Request, status
 from fastapi.responses import HTMLResponse, Response
 
 from app.core.auth import CurrentUser, get_current_user
 from app.modules.journeys import service, tracking_page
 from app.modules.journeys.schemas import (
-    JourneyResponse, LocationRequest, RouteAdviceResponse, RoutesRequest, RoutesResponse, SearchPlacesRequest,
-    SearchPlacesResponse, ShareSessionRequest, ShareSessionResponse, ShareStopResponse, StartJourneyRequest,
-    TrackingResponse,
+    JourneyConfigResponse, JourneyResponse, LocationRequest, RouteAdviceResponse, RoutesRequest, RoutesResponse,
+    SearchPlacesRequest, SearchPlacesResponse, ShareSessionRequest, ShareSessionResponse, ShareStopResponse,
+    StartJourneyRequest, TrackingResponse,
 )
 from app.modules.journeys.store import StoreUnavailable
 from app.shared.schemas.hotspots import HotspotSource
@@ -43,6 +43,12 @@ def _store_call(fn: Callable[..., T], *args: object) -> T:
 def hotspot_source(request: Request) -> HotspotSource | None:
     """Injected at app start (main.py) so journeys never imports the hotspots module."""
     return getattr(request.app.state, "hotspot_source", None)
+
+
+@router.get("/journeys/config", response_model=JourneyConfigResponse)
+def journey_config(country: Annotated[str, Query(pattern=r"^[a-z]{2}$")] = "lk") -> JourneyConfigResponse:
+    """Map bounds, centre, zoom and travel modes from the country record."""
+    return service.journey_config(country)
 
 
 @router.post("/journeys/search-places", response_model=SearchPlacesResponse)

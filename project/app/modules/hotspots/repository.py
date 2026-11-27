@@ -66,6 +66,7 @@ def _fixture_reports(query: HotspotQuery) -> list[EligibleReport]:
                 safety_concern=row.get("safety_concern"),
                 severity=row.get("severity"),
                 confidence=row.get("confidence"),
+                region=row.get("region"),
             )
         except (KeyError, TypeError, ValueError):
             continue
@@ -85,7 +86,7 @@ def _supabase_reports(query: HotspotQuery) -> list[EligibleReport]:
     try:
         request = (
             get_admin_client().table("hotspot_eligible_reports")
-            .select("centroid_latitude,centroid_longitude,time_period,received_at")
+            .select("region,centroid_latitude,centroid_longitude,time_period,received_at")
             .eq("country", query.country)
             .gte("centroid_latitude", query.south).lte("centroid_latitude", query.north)
             .gte("centroid_longitude", query.west).lte("centroid_longitude", query.east)
@@ -111,6 +112,7 @@ def _supabase_reports(query: HotspotQuery) -> list[EligibleReport]:
                 longitude=float(row["centroid_longitude"]),
                 time_period=period if period in TIME_PERIODS else "unknown",
                 age_days=max(0, (now - received).days),
+                region=row.get("region"),
             )
         except (KeyError, TypeError, ValueError):
             continue  # a malformed row is skipped rather than failing the map

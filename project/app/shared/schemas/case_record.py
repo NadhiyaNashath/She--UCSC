@@ -32,6 +32,10 @@ class RouteToolOutput(CountryRegion, StubResponse):
     time_minutes: float = Field(ge=0)
     distance_km: float = Field(ge=0)
     exposure_count: int = Field(ge=0)
+    # Owner A: the route scorer's decision, which advice must follow. At most
+    # one route is suggested; none is when no detour is worth recommending.
+    suggested: bool = False
+    lowest_exposure: bool = False
 
 
 class RouteContext(CountryRegion, StubResponse):
