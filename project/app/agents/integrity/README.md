@@ -1,7 +1,8 @@
 # Integrity: report checking tools
 
 This implementation checks remaining identifier patterns, normalized exact text
-matches, structural spam patterns, and missing structured information. It does not
+matches, structural spam patterns, and missing structured information. It also
+prepares follow-up question suggestions for confirmed gaps. It does not
 implement semantic similarity, translation, route audits, or final acceptance/rejection.
 Identifier checks are deliberately partial: person names, addresses and other
 unsupported identifiers still need an approved privacy strategy.
@@ -263,6 +264,61 @@ inspect the actual field list. Overall approval remains withheld; model-based
 assessment, follow-up decisions, and workflow integration remain future work.
 Other agents, translation ordering, shared schemas and UI remain unchanged.
 
+## Follow-up question suggestions
+
+`follow_up.py` maps confirmed missing fields to fixed English questions:
+
+| Missing field | Suggested question |
+| --- | --- |
+| `incident_description` | Could you briefly describe what happened? |
+| `incident_time` | Roughly when did this happen? |
+| `approximate_location` | Which area did this happen in? An approximate location is enough. |
+
+Call `agent.suggest_follow_up_questions(case_record)` to run the existing
+missing-information check and prepare suggestions. It respects the same privacy
+preflight and uses one history lookup operation (the existing bounded current and
+previous-report queries), with no additional query for question preparation.
+No report or case is changed and nothing is retained between calls.
+
+The local `FollowUpSuggestionResult` includes `status`, `suggestions` (each with
+`field` and `question`), and `unassessed_fields`. Status preserves the source
+check's `checked`, `partial`, `not_checked`, or `unavailable` meaning. A partial
+check can still suggest a question for a confirmed gap; unknown fields never
+produce questions. Disabled/failed checks produce no suggestions. There are at
+most three unique suggestions, in description/time/location order, and no
+report text, identifiers, or exception details are included in question text.
+
+Every result explicitly has `requires_report_review=True` and
+`delivery="suggestions_only"`. These questions are candidates for later review,
+not questions that must be asked. The tool does not interpret the narrative:
+"yesterday evening near the station" may already answer a question even if saved
+fields are empty. Selecting necessary questions after considering the narrative
+remains part of the future Integrity assessment.
+
+```python
+from app.agents.integrity.follow_up import suggest_follow_up_questions
+from app.agents.integrity.missing_information import (
+    ReportInformation, check_missing_information,
+)
+
+information = check_missing_information("Someone followed me.", ReportInformation(
+    incident_time_provided=False, approximate_location_provided=False,
+))
+result = suggest_follow_up_questions(information)
+assert [item.field for item in result.suggestions] == [
+    "incident_time", "approximate_location",
+]
+assert result.requires_report_review
+```
+
+The method is available to the future assessment/workflow caller; `run()` and
+its existing shared message remain unchanged. It does not set
+Incident Analysis's `needs_follow_up`, issue question IDs/rounds, create database
+question sets, translate questions, display/send them, save answers or trigger
+reanalysis. Question delivery and answer processing remain the workflow owner's
+responsibility. No other agent, shared schema, API, UI, migration or dependency
+is changed.
+
 ## Try the checker without a database
 
 ```python
@@ -303,4 +359,5 @@ Run the focused tests from `project/`:
 .\.venv\Scripts\python.exe -m pytest tests/test_integrity_spam.py tests/test_integrity_spam_agent.py -q
 .\.venv\Scripts\python.exe -m pytest tests/test_integrity_identifying_details.py tests/test_integrity_identifying_detail_agent.py -q
 .\.venv\Scripts\python.exe -m pytest tests/test_integrity_missing_information.py tests/test_integrity_missing_information_agent.py -q
+.\.venv\Scripts\python.exe -m pytest tests/test_integrity_follow_up.py tests/test_integrity_follow_up_agent.py -q
 ```

@@ -10,6 +10,9 @@ from app.agents.integrity.duplicates import (
     normalize_report_text, report_key,
 )
 from app.agents.integrity.history import load_duplicate_context
+from app.agents.integrity.follow_up import (
+    FollowUpSuggestionResult, suggest_follow_up_questions as prepare_follow_up_questions,
+)
 from app.agents.integrity.identifying_details import (
     IdentifyingDetailResult, check_identifying_details as inspect_identifying_details,
 )
@@ -138,6 +141,14 @@ class IntegrityAgent(Agent):
         if privacy.status == "insufficient_text":
             return self._missing_information(case_record, None, "not_checked")
         return self._missing_information(case_record, *self._load_context(case_record))
+
+    def suggest_follow_up_questions(self, case_record: CaseRecord) -> FollowUpSuggestionResult:
+        """Prepare local suggestions; narrative review and question delivery are pending."""
+        try:
+            result = prepare_follow_up_questions(self.check_missing_information(case_record))
+            return FollowUpSuggestionResult.model_validate(result.model_dump(warnings=False))
+        except Exception:
+            return FollowUpSuggestionResult(status="unavailable")
 
     def run(self, case_record: CaseRecord) -> AgentMessage:
         if case_record.report is not None and not case_record.route_tools and case_record.route_risk is None:
