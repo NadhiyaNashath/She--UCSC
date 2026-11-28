@@ -9,7 +9,7 @@ import { routeIssues } from '../constants/issueTypes';
 import { displayFont, palette } from '../constants/palette';
 import { useRouteAdvice } from '../hooks/useRouteAdvice';
 import { RouteCarousel } from './RouteCarousel';
-import { Disclosure, EvidenceMeter, InfoRow, Panel, Pill } from './SafetyUi';
+import { Disclosure, EvidenceMeter, InfoRow, Pill } from './SafetyUi';
 
 // Codes with their own sentence here. Endpoint and geometry codes already have
 // dedicated notices below, so they are not repeated as reasons.
@@ -60,13 +60,9 @@ export function RouteComparisonCard({
   const reasons = REASONS.filter((code) => comparison.reasonCodes.includes(code));
 
   return (
-    <Panel
-      title={t('routes.title')}
-      subtitle={t(`planner.${comparison.travelMode}`)}
-      icon={comparison.travelMode === 'drive' ? 'car' : 'walk'}
-      iconTone="navy"
-      testID="routes-card"
-    >
+    // No visible heading: the route cards say what they are. Screen readers
+    // still hear the section's name.
+    <View style={styles.section} testID="routes-card" accessibilityLabel={t('routes.title')}>
         {comparison.hotspotDataAvailable ? null : (
           <InfoRow icon="cloud-off-outline" text={t('routes.noHotspotData')} color={palette.coralDeep} />
         )}
@@ -152,7 +148,7 @@ export function RouteComparisonCard({
 
         </Disclosure>
 
-    </Panel>
+    </View>
   );
 }
 
@@ -292,6 +288,7 @@ function RouteRow({
 }
 
 const styles = StyleSheet.create({
+  section: { gap: tokens.spacing.md },
   route: {
     flexGrow: 1, borderWidth: 1, borderColor: palette.border, borderRadius: tokens.radii.md,
     backgroundColor: palette.surface, overflow: 'hidden',

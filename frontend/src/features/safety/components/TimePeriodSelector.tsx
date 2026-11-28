@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { Chip, Text } from 'react-native-paper';
+import { Chip } from 'react-native-paper';
 
 import type { TimePeriodFilter } from '../../../services/contracts';
 import { tokens } from '../../../shared/theme/tokens';
@@ -24,9 +24,10 @@ export function TimePeriodSelector({ value, currentPeriod, onChange }: TimePerio
   const { t } = useTranslation('safety');
   return (
     <View style={styles.container}>
-      {/* The chip marked "(now)" already says which period is the current one. */}
-      <Text variant="labelLarge" style={styles.label}>{t('timePeriod.label')}</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
+      {/* No visible heading: the chips name themselves, and the one marked "(now)"
+          is the current period. Screen readers still hear what they filter. */}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}
+        accessibilityLabel={t('timePeriod.label')}>
         {periods.map((period) => (
           <Chip
             key={period}
@@ -51,7 +52,6 @@ export function TimePeriodSelector({ value, currentPeriod, onChange }: TimePerio
 
 const styles = StyleSheet.create({
   container: { gap: tokens.spacing.sm },
-  label: { color: palette.navy, fontWeight: '700' },
   row: { gap: tokens.spacing.xs, paddingRight: tokens.spacing.md },
   chip: { backgroundColor: palette.navySoft, borderRadius: tokens.radii.pill },
   now: { backgroundColor: palette.coralSoft },
