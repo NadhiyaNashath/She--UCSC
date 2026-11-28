@@ -144,8 +144,11 @@ class RouteAdviceResponse(SharedModel):
     # Integrity's assessment of the reported areas near the journey.
     evidence_quality: Literal["insufficient", "limited", "sufficient"] | None = None
     # route_risk_agent: drafted by Route Risk and passed the Integrity audit.
-    # template: the audit did not pass, so the fixed tool-output template is used.
+    # template: no audited AI draft, so text built from tool output is used.
     source: Literal["route_risk_agent", "template"] | None = None
+    # Why it is a template: only one route, nothing reported on any, the model
+    # could not be reached, or its draft did not pass. None when no model is on.
+    fallback_reason: Literal["single_route", "nothing_reported", "ai_unavailable", "check_failed"] | None = None
     # The route recommended with this advice, and who chose it: the model, or
     # the rules (no model, or its draft did not pass).
     recommended_route_id: str | None = None

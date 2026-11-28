@@ -8,8 +8,8 @@ report locations now arrive as ~1 km spherical-bands-v1 cell centres
   the publication floor, so an area too small to publish is never formed;
 * ``eps`` joins edge-adjacent cells (~1.0 km apart) but not diagonal ones
   (~1.41 km), so an area cannot snake across a city one corner at a time;
-* the published radius is never below half a cell, because the data cannot
-  say where inside a cell a report was.
+* every published area is a circle of half a cell on one cell centre, because
+  the data cannot say where inside a cell a report was.
 
 Haversine metric, so ``eps`` is a real ground distance at every latitude.
 Nothing here publishes a report. Only aggregates leave this module.
@@ -32,15 +32,6 @@ EARTH_RADIUS_M = 6_371_008.8
 # Edge-adjacent spherical-bands-v1 centres are ~1,000 m apart; diagonal ones
 # ~1,414 m. 1,100 m joins the first and never the second.
 CLUSTER_EPS_M = 1_100.0
-
-# A few stray reports in neighbouring cells can chain onto a busy one and stretch
-# its circle across a district. Past this radius such an area is redrawn.
-MAX_AREA_RADIUS_M = 1_500.0
-# Single stray reports are enough to redraw an area already past this radius.
-STRAY_AREA_RADIUS_M = 1_000.0
-
-# Half a cell: the furthest a report can be from its own cell centre along an axis.
-HALF_CELL_M = 500.0
 
 # Published centres are rounded (~110 m) on top of the grid quantisation.
 CENTRE_DECIMALS = 3
@@ -164,38 +155,24 @@ def _peak_period(members: list[EligibleReport]) -> str | None:
     return Counter(periods).most_common(1)[0][0] if periods else None
 
 
-def _shape(members: list[EligibleReport]) -> tuple[tuple[float, float], float]:
-    """An area's weighted centre, and the radius that reaches its furthest report."""
-    weights = [report_weight(m) for m in members]
-    total = sum(weights)
-    centre = (
-        sum(m.latitude * w for m, w in zip(members, weights, strict=True)) / total,
-        sum(m.longitude * w for m, w in zip(members, weights, strict=True)) / total,
-    )
-    furthest = max(haversine_m(centre, (m.latitude, m.longitude)) for m in members)
-    return centre, float(max(MIN_HOTSPOT_RADIUS_M, round(furthest + HALF_CELL_M)))
+def _areas(members: list[EligibleReport]) -> tuple[
+    list[tuple[tuple[float, float], list[EligibleReport]]], set[tuple[float, float]]
+]:
+    """The circles one DBSCAN group is published as, and the cells it leaves out.
 
-
-def _without_stretch(members: list[EligibleReport]) -> tuple[list[list[EligibleReport]], set[tuple[float, float]]]:
-    """The areas one DBSCAN group is published as, and the cells it leaves out.
-
-    A group wider than ``MAX_AREA_RADIUS_M``, or wider than
-    ``STRAY_AREA_RADIUS_M`` only because of single stray reports, becomes one area
-    per cell holding enough reports to be one on its own. With no such cell it
-    stays whole: reports spread thinly along a road are still a pattern worth showing.
+    Each cell holding enough reports to be an area on its own gets a circle, and
+    the group's other cells are left out. With no such cell the group is one
+    circle on its fullest cell, counting all its reports, so reports spread thinly
+    along a road are still shown.
     """
-    radius = _shape(members)[1]
-    if radius <= STRAY_AREA_RADIUS_M:
-        return [members], set()
     cells: dict[tuple[float, float], list[EligibleReport]] = {}
     for member in members:
         cells.setdefault((member.latitude, member.longitude), []).append(member)
-    busy = [inside for inside in cells.values() if len(inside) >= MIN_REPORTS_PER_HOTSPOT]
-    others = [inside for inside in cells.values() if len(inside) < MIN_REPORTS_PER_HOTSPOT]
-    strays_only = bool(others) and all(len(inside) == 1 for inside in others)
-    if not busy or (radius <= MAX_AREA_RADIUS_M and not strays_only):
-        return [members], set()
-    return busy, {cell for cell, inside in cells.items() if len(inside) < MIN_REPORTS_PER_HOTSPOT}
+    busy = {cell: inside for cell, inside in cells.items() if len(inside) >= MIN_REPORTS_PER_HOTSPOT}
+    if busy:
+        return list(busy.items()), set(cells) - set(busy)
+    fullest = max(cells, key=lambda c: (len(cells[c]), sum(report_weight(m) for m in cells[c]), c))
+    return [(fullest, members)], set()
 
 
 def find_hotspots(reports: list[EligibleReport]) -> tuple[list[Cluster], int]:
@@ -223,27 +200,26 @@ def find_hotspots(reports: list[EligibleReport]) -> tuple[list[Cluster], int]:
             continue
         grouped.setdefault(int(label), []).append(report)
 
-    areas: list[list[EligibleReport]] = []
+    areas: list[tuple[tuple[float, float], list[EligibleReport]]] = []
     for _, members in sorted(grouped.items()):
-        published, left_out = _without_stretch(members)
+        published, left_out = _areas(members)
         areas += published
         withheld_cells |= left_out
 
-    totals = [sum(report_weight(m) for m in members) for members in areas]
+    totals = [sum(report_weight(m) for m in members) for _, members in areas]
     busiest = max(totals, default=0.0)
 
     clusters: list[Cluster] = []
     # Ordered by size so ids are stable for the same data: hotspot-1 is the largest.
-    for rank, index in enumerate(sorted(range(len(areas)), key=lambda i: (-len(areas[i]), i)), start=1):
-        members = areas[index]
-        centre, radius = _shape(members)
+    for rank, index in enumerate(sorted(range(len(areas)), key=lambda i: (-len(areas[i][1]), i)), start=1):
+        centre, members = areas[index]
         confidences = [m.confidence for m in members if m.confidence is not None]
         mean_confidence = round(sum(confidences) / len(confidences), 2) if confidences else None
         clusters.append(Cluster(
             id=f"hotspot-{rank}",
             latitude=round(centre[0], CENTRE_DECIMALS),
             longitude=round(centre[1], CENTRE_DECIMALS),
-            radius_m=radius,
+            radius_m=MIN_HOTSPOT_RADIUS_M,
             report_count=len(members),
             intensity=round(min(1.0, totals[index] / busiest), 2) if busiest else 0.0,
             incident_categories=_top_values([m.incident_category for m in members]),

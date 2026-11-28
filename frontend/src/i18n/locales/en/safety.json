@@ -42,8 +42,7 @@
     "subtitle": "Where are you going?",
     "walk": "Walk",
     "drive": "Drive",
-    "searchUnavailable": "Place search is unavailable right now. Try again, or use your location.",
-    "editTrip": "Change start or destination"
+    "searchUnavailable": "Place search is unavailable right now. Try again, or use your location."
   },
   "issues": {
     "incident": {
@@ -91,12 +90,13 @@
     "hotspotsPassed_zero": "No reports on it",
     "hotspotsPassed_one": "Passes {{count}} reported area",
     "hotspotsPassed_other": "Passes {{count}} reported areas",
-    "noAlternativeTitle": "No clearly better route",
-    "noAlternativeDescription": "No other route passes fewer. It is marked below.",
+    "clearLongerTitle": "A longer route avoids them",
+    "clearLongerDescription": "It takes more than your extra time. You can still choose it below.",
     "loadFailed": "Routes could not be compared. Please try again.",
     "disclaimer": "Suggestions are estimates based on reports. No route is guaranteed to be safe.",
     "approximateGeometry": "These paths are approximate. The routing service could not be reached, so they do not follow real streets.",
     "lowestExposure": "Fewest reported areas of these",
+    "driveNoTraffic": "Driving times don't include traffic.",
     "roadNetworkWalking": "Walking routes follow roads, so check crossings and footpaths.",
     "originInArea": "Your starting point is inside a reported area, so no route can avoid it.",
     "destinationInArea": "Your destination is inside a reported area, so no route can avoid it.",
@@ -107,6 +107,12 @@
       "title": "Route advice",
       "pending": "The route agent is preparing advice…",
       "unavailable": "Route advice is not available right now. The comparison above still applies.",
+      "about": "About Route {{n}}, the suggested route",
+      "viewingOther": "You're viewing Route {{n}}. This advice is not about it.",
+      "show": "Show Route {{n}}",
+      "nothingReported": "Nothing is reported on these routes, so no AI was needed.",
+      "oneRoute": "Only one route to compare, so no AI was needed.",
+      "aiUnavailable": "The AI is unavailable right now, so this advice comes directly from the route data.",
       "template": "The AI draft did not pass its check, so this advice is built directly from the route data.",
       "evidence": {
         "limited": "Evidence: a small number of reports",
@@ -126,24 +132,24 @@
     "adviceChecked": "AI route advice is checked before it's shown.",
     "facts": {
       "quickest": "Quickest",
-      "extra": "+{{minutes}} min",
-      "saved": "{{km}} km less near reports"
+      "extra": "{{minutes}} min longer than the quickest",
+      "saved": "{{km}} km less in reported areas than the quickest"
     },
     "compare": {
       "title": "Compared with the suggested route",
       "longer": "{{minutes}} min longer",
       "quicker": "{{minutes}} min quicker",
       "sameTime": "about the same time",
-      "moreNear": "{{km}} km more near reports",
-      "lessNear": "{{km}} km less near reports",
+      "moreNear": "{{km}} km more in reported areas",
+      "lessNear": "{{km}} km less in reported areas",
       "sameAreas": "same number of reported areas",
       "moreAreas_one": "{{count}} more reported area",
       "moreAreas_other": "{{count}} more reported areas",
       "fewerAreas_one": "{{count}} fewer reported area",
       "fewerAreas_other": "{{count}} fewer reported areas"
     },
-    "lessNearReports": "Less near reports",
-    "insideKm": "{{km}} km inside",
+    "lessNearReports": "Less in reported areas",
+    "insideKm": "{{km}} km in reported areas",
     "number": "Route {{n}}"
   },
   "timePeriod": {
@@ -225,19 +231,15 @@
   },
   "extraTime": {
     "label": "Extra time you'd accept",
-    "intro": "How much longer a route may be to pass fewer reported areas, or less of them.",
-    "default": "Usual",
-    "more": "More",
-    "any": "Any",
-    "noLimit": "no limit",
+    "noLimit": "No limit",
     "detail": {
       "walk": {
-        "default": "up to 5–15 min",
-        "more": "up to 10–30 min"
+        "default": "+5–15 min",
+        "more": "+10–30 min"
       },
       "drive": {
-        "default": "up to 5–10 min",
-        "more": "up to 10–20 min"
+        "default": "+5–10 min",
+        "more": "+10–20 min"
       }
     }
   }

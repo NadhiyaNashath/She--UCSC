@@ -88,6 +88,8 @@ def explain(comparison: Comparison, *, evidence: EvidenceLevel, any_areas: bool,
         r.role == "fastest" for r in comparison.routes) else comparison.routes[0]
     codes: list[ReasonCode] = []
     parts: list[str] = []
+    # A route entering no avoidable area, shown though it needs more extra time.
+    longer_clear = comparison.clear_id is not None and comparison.clear_id != comparison.recommended_id
 
     if not any_areas:
         codes.append("no_reported_areas_nearby")
@@ -102,34 +104,48 @@ def explain(comparison: Comparison, *, evidence: EvidenceLevel, any_areas: bool,
                f"{fastest.avoidable_passed} on the fastest route"
                if best.avoidable_passed < fastest.avoidable_passed
                else "it keeps further from reported areas than the fastest route")
-        parts.append(
-            f"{_name(best)} is suggested: {how}, for {_more_minutes(best.extra_duration_s)}. "
-            "Reported exposure comes first: it has the lowest reported exposure of the options compared."
-        )
+        parts.append(f"{_name(best)} is suggested: {how}, for {_more_minutes(best.extra_duration_s)}.")
+        if not longer_clear:
+            parts.append("Reported exposure comes first: it has the lowest reported exposure of the options compared.")
     elif comparison.fastest_clear:
         codes.append("fastest_already_clear")
         avoidable = "no reported area that a route could avoid" if (origin_in_area or destination_in_area) \
             else "no reported areas"
-        parts.append(
-            f"{_name(fastest)}, the fastest, passes {avoidable}, so it also has the lowest reported "
-            "exposure and there is no reason to travel further."
-        )
+        if len(routes) == 1:
+            parts.append(
+                f"{_name(fastest)} is the only route to compare. It passes {avoidable}, "
+                "so it has the lowest reported exposure."
+            )
+        else:
+            parts.append(
+                f"{_name(fastest)}, the fastest, passes {avoidable}, so it also has the lowest reported "
+                "exposure and there is no reason to travel further."
+            )
     else:
         lowest = routes.get(comparison.lowest_exposure_id or "", fastest)
         codes.append("no_better_route")
-        parts.append(
-            ("No route within the chosen extra time passes fewer reported areas. "
-             if comparison.hidden else "No other route passes fewer reported areas. ")
-            +
-            f"{_name(lowest)} has the lowest reported exposure of those compared "
-            f"({_areas(lowest.hotspots_passed)})."
-        )
-    if comparison.clear_id and comparison.clear_id != comparison.recommended_id:
-        clear = routes[comparison.clear_id]
+        if longer_clear:
+            parts.append("No route within the chosen extra time passes fewer reported areas.")
+        elif len(routes) == 1:
+            parts.append(
+                f"{_name(lowest)} is the only route to compare, so it has the lowest reported exposure "
+                f"by default ({_areas(lowest.hotspots_passed)})."
+            )
+        else:
+            parts.append(
+                ("No route within the chosen extra time passes fewer reported areas. "
+                 if comparison.hidden else "No other route passes fewer reported areas. ")
+                +
+                f"{_name(lowest)} has the lowest reported exposure of those compared "
+                f"({_areas(lowest.hotspots_passed)})."
+            )
+    if longer_clear:
+        clear = routes[comparison.clear_id]  # type: ignore[index]
         codes.append("clear_route_available")
         parts.append(
-            f"{_name(clear)} avoids every reported area it can, for {_more_minutes(clear.extra_duration_s)}; "
-            "whether that is worth it is your choice."
+            f"{_name(clear)} has the lowest reported exposure: it avoids every reported area it can, for "
+            f"{_more_minutes(clear.extra_duration_s)}, beyond the extra time chosen; whether that is worth it "
+            "is your choice."
         )
     if comparison.hidden:
         codes.append("long_detour_left_out")
@@ -156,10 +172,12 @@ def explain(comparison: Comparison, *, evidence: EvidenceLevel, any_areas: bool,
     return codes, summary, per_route
 
 
-MAX_ADVICE_CHARS = 600
+# Room for a reason and a sentence about each other route. The model is asked
+# for less (see its prompt), so a slightly long reply is not thrown away.
+MAX_ADVICE_CHARS = 900
 # Sinhala and Tamil vowel signs are separate code points, so the same sentence
 # is longer in characters; the limit is about reading length, not bytes.
-MAX_ADVICE_CHARS_BY_LANGUAGE = {"si": 900, "ta": 900}
+MAX_ADVICE_CHARS_BY_LANGUAGE = {"si": 1300, "ta": 1300}
 # The agent's names for areas ("area-4") mean nothing to a traveller.
 _AREA_LABEL = re.compile(r"\barea-\d+", re.IGNORECASE)
 _ROUTE_REF = re.compile(r"\broute[- ](\d+)\b", re.IGNORECASE)
@@ -170,7 +188,7 @@ _NUMBER = re.compile(r"\d+(?:\.\d+)?")
 # structured Integrity -> Route Risk message (proposal 5.2). English, because
 # it is read by the agent, not shown to the traveller.
 REQUIRED_FIX: dict[str, str] = {
-    "empty_advice": "write one to three short sentences of advice",
+    "empty_advice": "write the advice",
     "too_long": f"keep the advice under {MAX_ADVICE_CHARS} characters",
     "unsafe_claim": "never call a route safe, secure, suitable or good for a time or a person",
     "unknown_route": "name only the routes that were compared",
@@ -181,13 +199,15 @@ REQUIRED_FIX: dict[str, str] = {
     "wrong_language": "write every sentence in the requested language, with no English sentences",
     "pick_not_allowed": "recommend only a route marked allowed: those passing the fewest reported areas",
     "unfaithful_claim": "state only what the tool output supports; do not add conditions, places or causes",
+    "audit_unavailable": "state only what the tool output supports",
     "wrong_claim": "take extra minutes from extra_minutes and any distance saved from area_km_less_than_fastest, "
                    "and never say your route avoids reported areas it passes",
 }
 
 # The tool output fields the advice is drafted from and audited against.
 AUDIT_FIELDS = {"route_id", "time_minutes", "distance_km", "exposure_count", "suggested", "lowest_exposure",
-                "allowed", "extra_minutes", "area_distance_km", "area_km_less_than_fastest", "reports_passed",
+                "allowed", "beyond_extra_time", "extra_minutes", "area_distance_km", "area_km_less_than_fastest",
+                "reports_passed",
                 "newest_report_days_ago",
                 "report_peak_times", "incident_categories", "safety_concerns", "areas"}
 # A long route can pass many areas; a prompt carries only those with the most reports.
@@ -199,6 +219,38 @@ def prompt_row(route: RouteToolOutput) -> dict:
     row = route.model_dump(include=AUDIT_FIELDS)
     row["areas"] = row["areas"][:PROMPT_AREAS]
     return row
+
+_REPORT_FACTS = ("incident_categories", "safety_concerns", "report_peak_times")
+
+
+def comparisons(rows: list[dict], pick: str, language: str = "en") -> dict:
+    """The picked route's facts and how each other route differs from it.
+
+    Worked out here so a model explaining the pick never has to subtract, or say
+    which of two routes is the longer one.
+    """
+    mine = next(row for row in rows if row["route_id"] == pick)
+
+    def facts(row: dict) -> dict:
+        return {"reported_areas_passed": row["exposure_count"], **{key: row.get(key, []) for key in _REPORT_FACTS}}
+
+    def versus(value: float, unit: str, more: str, less: str) -> str:
+        return f"{abs(value):g} {unit} {more if value > 0 else less}" if value else "about the same"
+
+    return {
+        "if_you_recommend": pick,
+        "this_route": {"time_minutes": round(mine["time_minutes"]),
+                       "km_inside_reported_areas": mine.get("area_distance_km", 0), **facts(mine)},
+        "other_routes": [{
+            "route": label_route(row["route_id"], language),
+            "time_against_this_route": versus(round(row["time_minutes"] - mine["time_minutes"]),
+                                              "min", "longer", "shorter"),
+            "km_inside_reported_areas_against_this_route": versus(
+                round(row.get("area_distance_km", 0) - mine.get("area_distance_km", 0), 1), "km", "more", "less"),
+            "needs_more_than_the_extra_time": row.get("beyond_extra_time", False), **facts(row),
+        } for row in rows if row["route_id"] != pick],
+    }
+
 
 _SENTENCE = re.compile(r"(?<=[.!?])\s+")
 
@@ -221,6 +273,20 @@ def in_viewers_language(advice: str, language: str) -> bool:
 def label_route(route_id: str, language: str = "en") -> str:
     """'route-2' -> 'Route 2' / 'මාර්ගය 2' / 'வழி 2'."""
     return t("route_label", language).format(n=route_id.removeprefix("route-"))
+
+
+# A letter or vowel sign right after the phrase means it is part of a longer word.
+_WORD_GOES_ON = {"si": "(?![\u0d80-\u0dff])", "ta": "(?![\u0b80-\u0bff])"}
+
+
+def name_route(advice: str, route_id: str, language: str = "en") -> str:
+    """The advice with "this route" replaced by the route's own name.
+
+    It is read beside whichever route the traveller is looking at, where "this
+    route" would seem to mean that one. An inflected form is left as it is.
+    """
+    phrase = re.escape(t("route_this", language)) + _WORD_GOES_ON.get(language, r"\b")
+    return re.sub(phrase, label_route(route_id, language), advice, flags=re.IGNORECASE)
 
 
 def _route_refs(advice: str, language: str) -> list[str]:

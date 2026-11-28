@@ -50,6 +50,8 @@ class RouteToolOutput(CountryRegion, StubResponse):
     lowest_exposure: bool = False
     # One of the routes Route Risk may recommend: the fewest reported areas.
     allowed: bool = False
+    # Shown for the traveller to weigh, though it takes more than the extra time chosen.
+    beyond_extra_time: bool = False
     # What Route Risk weighs against the time: aggregates only.
     extra_minutes: float = Field(default=0, ge=0)
     area_distance_km: float = Field(default=0, ge=0)

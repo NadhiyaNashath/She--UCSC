@@ -1,15 +1,16 @@
 # Owner A: SafeStep's own OSRM for Sri Lanka, one instance per travel mode
 # (an OSRM process serves exactly one profile). Run ./prepare.sh once first.
+# Only this computer can reach them. Not port 5000: macOS AirPlay holds it.
 services:
   osrm-car:
     image: ghcr.io/project-osrm/osrm-backend:v5.27.1
     command: osrm-routed --algorithm mld /data/car/region.osrm
     volumes: ["./data:/data:ro"]
-    ports: ["5000:5000"]
+    ports: ["127.0.0.1:5100:5000"]
     restart: unless-stopped
   osrm-foot:
     image: ghcr.io/project-osrm/osrm-backend:v5.27.1
     command: osrm-routed --algorithm mld /data/foot/region.osrm
     volumes: ["./data:/data:ro"]
-    ports: ["5001:5000"]
+    ports: ["127.0.0.1:5101:5000"]
     restart: unless-stopped

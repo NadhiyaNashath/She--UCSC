@@ -7,6 +7,7 @@ revises once on that message, and the fixed template is localised.
 """
 
 import json
+import logging
 import random
 from datetime import UTC, datetime, timedelta
 from string import Formatter
@@ -30,6 +31,9 @@ from app.modules.journeys.reasoning import (
     audit_route_advice,
     audit_route_pick,
     check_wording,
+    comparisons,
+    name_route,
+    prompt_row,
     template_advice,
 )
 from app.shared.schemas.agent_message import AgentMessage, RouteRiskOutput
@@ -263,6 +267,69 @@ def test_the_agent_cannot_call_anything_else_or_more_than_its_limit() -> None:
                                        {"error": "unknown route_id"}]
 
 
+def test_with_one_allowed_route_the_model_is_asked_only_for_its_answer() -> None:
+    llm = Scripted(ANSWER)
+    case = investigated()
+    first, other = case.route_tools
+    case = case.model_copy(update={"route_tools": [first.model_copy(update={"allowed": False}), other]})
+    output = RouteRiskAgent(llm).run(case).content
+    assert output.by_model and llm.offered == [["recommend_route"]]
+    sent = json.loads(llm.prompts[0])
+    # Everything at once, the areas included.
+    assert [a["area"] for a in sent["routes"][0]["areas"]] == ["area-1", "area-2"]
+    assert sent["why_only_this_route"].startswith("it is the quickest within the traveller's extra time")
+
+
+@pytest.mark.parametrize("allowed,suggested,why", [
+    (("route-2",), "route-2", "it passes fewer reported areas than any quicker route"),
+    (("route-1", "route-2"), None, None),
+])
+def test_the_model_is_told_why_only_when_there_is_no_choice(allowed, suggested, why) -> None:
+    rows = [r.model_copy(update={"allowed": r.route_id in allowed})
+            for r in tools(("route-1", 10, 1), ("route-2", 13, 0), suggested=suggested)]
+    llm = Scripted(call("inspect_route", route_id="route-2"), ANSWER)
+    RouteRiskAgent(llm).run(journey_case().model_copy(update={"route_tools": rows}))
+    assert json.loads(llm.prompts[0]).get("why_only_this_route") == why
+
+
+class Refusing(Scripted):
+    """The provider refuses the model's first ``times`` replies."""
+
+    def __init__(self, times: int, *replies: dict) -> None:
+        super().__init__(*replies)
+        self.times = times
+
+    def complete(self, prompt: str, functions: list[dict] | None = None) -> str:
+        reply = super().complete(prompt, functions)
+        if len(self.prompts) <= self.times:
+            raise RouteLLMError(rejected_reply=True)
+        return reply
+
+
+def test_a_refused_reply_while_investigating_is_asked_again_for_the_answer_only() -> None:
+    llm = Refusing(1, ANSWER)
+    output = RouteRiskAgent(llm).run(investigated()).content
+    assert output.by_model and output.model_failure is None
+    assert llm.offered == [["inspect_route", "compare_routes"], ["recommend_route"]]
+    again = json.loads(llm.prompts[1])
+    assert again["tool_calls_left"] == 0 and again["routes"][0]["areas"]
+
+
+def test_a_reply_refused_twice_is_not_asked_a_third_time() -> None:
+    llm = Refusing(5, ANSWER)
+    output = RouteRiskAgent(llm).run(investigated()).content
+    assert len(llm.prompts) == 2 and (output.by_model, output.model_failure) == (False, "unusable")
+
+
+@pytest.mark.parametrize("code,refused", [("tool_use_failed", True), ("invalid_api_key", False)])
+def test_the_client_tells_a_refused_reply_from_an_unavailable_model(code: str, refused: bool) -> None:
+    client = GroqChatClient("fictional", "model", "system", transport=httpx.MockTransport(
+        lambda request: httpx.Response(400, json={"error": {"code": code}})))
+    with pytest.raises(RouteLLMError) as caught:
+        client.complete("x", model_functions(True))
+    assert caught.value.rejected_reply is refused
+
+
 def test_a_revision_reuses_what_was_learnt_with_one_further_call() -> None:
     llm = Scripted(call("inspect_route", route_id="route-1"),
                    {**ANSWER, "advice": "This route is safe."}, ANSWER)
@@ -284,7 +351,7 @@ def test_the_app_says_which_route_has_the_lowest_exposure(language: str) -> None
         llm = Scripted(call("inspect_route", route_id=pick),
                        {"advice": f"{reason} {phrase}.", "recommended_route_id": pick})
         output = RouteRiskAgent(llm).run(case).content
-        assert output.advice == f"{reason} {t(key, language)}"
+        assert output.advice == f"{reason}\n{t(key, language)}"
         assert output.advice.lower().count(phrase.lower()) == 1
 
 
@@ -293,14 +360,32 @@ def test_a_claim_of_lowest_exposure_in_other_words_is_left_out_too() -> None:
                    {"advice": "It has the lowest exposure of all. It is 2 minutes longer",
                     "recommended_route_id": "route-3"})
     output = RouteRiskAgent(llm).run(_tied_case()).content
-    assert output.advice == "It is 2 minutes longer. Another route has the lowest reported exposure."
+    assert output.advice == "It is 2 minutes longer.\nAnother route has the lowest reported exposure."
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_with_nothing_reported_no_model_is_asked(language: str) -> None:
+    llm = Scripted(ANSWER)
+    case = journey_case(ROW_SETS[0], language=language)  # two routes, no reported areas
+    result = build_route_graph(RouteRiskAgent(llm), IntegrityAgent(llm)).invoke({"case": case})["case"]
+    assert llm.prompts == [] and result.integrity.passed, result.integrity.reasons
+    assert not result.route_risk.by_model and result.route_risk.model_failure is None
+    # Only what was not reported, and that this promises nothing.
+    assert result.final_route_advice == t("route_advice_none", language).format(
+        fastest=t("route_label", language).format(n=1), minutes=10)
+
+
+def test_nothing_reported_is_shown_in_those_words_and_named_as_the_reason(monkeypatch) -> None:
+    advice = _advice_for(monkeypatch, FakeLLM("{}"), rows=ROW_SETS[0])
+    assert (advice.source, advice.fallback_reason, advice.picked_by) == ("template", "nothing_reported", "rules")
+    assert "That does not mean they are free of risk." in advice.advice
 
 
 def test_the_answer_may_come_as_a_function_call() -> None:
     llm = Scripted(call("recommend_route", **ANSWER))
     output = RouteRiskAgent(llm).run(investigated()).content
     assert output.by_model and output.recommended_route_id == "route-2"
-    assert output.advice == f"{ANSWER['advice']} This route has the lowest reported exposure."
+    assert output.advice == f"{ANSWER['advice']}\nThis route has the lowest reported exposure."
 
 
 def test_the_client_offers_functions_and_returns_the_call_made() -> None:
@@ -318,21 +403,25 @@ def test_the_client_offers_functions_and_returns_the_call_made() -> None:
     assert sent[0]["tool_choice"] == "required" and "response_format" not in sent[0]
 
 
-def test_one_route_needs_no_investigating() -> None:
-    llm = Scripted({"advice": "This route is the quicker one.", "recommended_route_id": "route-1"})
-    case = investigated()
-    output = RouteRiskAgent(llm).run(case.model_copy(update={"route_tools": case.route_tools[:1]})).content
-    sent = json.loads(llm.prompts[0])
-    assert output.by_model and output.tool_calls == [] and len(llm.prompts) == 1
-    assert llm.offered == [["recommend_route"]] and [a["area"] for a in sent["routes"][0]["areas"]] == ["area-1", "area-2"]
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_one_route_asks_no_model_and_says_it_is_the_only_one(language: str) -> None:
+    llm = Scripted(ANSWER)
+    case = investigated(language)
+    case = case.model_copy(update={"route_tools": case.route_tools[:1]})
+    result = build_route_graph(RouteRiskAgent(llm), IntegrityAgent(llm)).invoke({"case": case})["case"]
+    assert llm.prompts == [] and result.integrity.passed, result.integrity.reasons
+    assert not result.route_risk.by_model and result.route_risk.model_failure is None
+    only = t("route_advice_only", language).split("{fastest}")[-1].split("{minutes}")[0]
+    assert only in result.final_route_advice
 
 
 def test_a_route_through_many_areas_sends_only_the_busiest_to_the_model() -> None:
     case = investigated()
     crowded = case.route_tools[0].model_copy(update={"areas": [area_fact(f"area-{i}") for i in range(1, 13)]})
-    case = case.model_copy(update={"route_tools": [crowded]})
+    other = case.route_tools[1].model_copy(update={"allowed": False})
     llm = Scripted({"advice": "This route is the quicker one.", "recommended_route_id": "route-1"})
-    RouteRiskAgent(llm).run(case)
+    # One allowed route: the facts are sent at once.
+    RouteRiskAgent(llm).run(case.model_copy(update={"route_tools": [crowded, other]}))
     assert len(json.loads(llm.prompts[0])["routes"][0]["areas"]) == 8
     _, result = run_tool(route_tool_registry([crowded]), "inspect_route", {"route_id": "route-1"})
     assert len(result["areas"]) == 8 and result["areas_not_listed"] == 4
@@ -351,7 +440,9 @@ def test_the_model_is_given_one_name_for_its_pick(language: str) -> None:
 def test_a_long_detour_is_stated_as_a_trade_off() -> None:
     rows = (("route-1", 10, 3), ("route-2", 18, 0))  # 8 more minutes
     assert "suggested option" in draft_advice(tools(*rows, suggested="route-2", lowest="route-2"))[0]
-    assert "a long detour" in draft_advice(tools(*rows))[0]
+    # Not suggested: the traveller weighs it, however small the extra time looks.
+    unsuggested = draft_advice(tools(*rows))[0]
+    assert "Choose based on how much extra time suits you" in unsuggested and "too small" not in unsuggested
 
 
 def test_draft_leaves_too_little_data_for_the_app_to_say() -> None:
@@ -454,7 +545,7 @@ def test_model_faithfulness_check_can_only_reject() -> None:
         (good, "not json", False),                          # no answer: fail closed
         ("Route 2 is safe.", '{"faithful": true}', False),  # cannot approve what the rules rejected
     ]:
-        case = journey_case().model_copy(update={"route_risk": RouteRiskOutput(advice=advice)})
+        case = journey_case().model_copy(update={"route_risk": RouteRiskOutput(advice=advice, by_model=True)})
         assert IntegrityAgent(FakeLLM(reply)).run(case).content.passed is passed
 
 
@@ -537,7 +628,7 @@ def test_revision_carries_integritys_required_fix_to_the_model() -> None:
     result = build_route_graph(UnsafeFirstDraft(llm), IntegrityAgent()).invoke({"case": case})
     assert result["route_revisions"] == 1
     assert "Required:" in llm.prompts[1] and "unsafe_claim" in llm.prompts[1]
-    assert result["case"].final_route_advice == f"{fixed} This route has the lowest reported exposure."
+    assert result["case"].final_route_advice == f"{fixed}\nThis route has the lowest reported exposure."
 
 
 def test_deterministic_revision_drops_to_the_plainest_supported_statement() -> None:
@@ -665,10 +756,11 @@ def test_the_same_trip_reuses_approved_advice_without_asking_again(monkeypatch) 
     now = datetime.now(UTC)
 
     def ask(case_id: str, minutes: float, language: str = "en"):
-        row = tools(("route-1", minutes, 1))[0].model_copy(update={"allowed": True})
+        rows = tools(("route-1", minutes, 1), ("route-2", minutes + 10, 2))
+        rows[0] = rows[0].model_copy(update={"allowed": True})
         memory_store.put_advice(AdviceRecord(
             case_id=case_id, country="lk", region="lk", status="pending", created_at=now,
-            expires_at=now + timedelta(hours=1), route_tools=[row.model_dump()], summary="",
+            expires_at=now + timedelta(hours=1), route_tools=[r.model_dump() for r in rows], summary="",
             context={"mode": "walk", "language": language, "country": "lk", "region": "lk"}, corridor=[]))
         run_route_advice(case_id)
         return memory_store.get_advice(case_id)
@@ -685,6 +777,162 @@ def test_the_same_trip_reuses_approved_advice_without_asking_again(monkeypatch) 
     assert len(llm.prompts) == 2
     ask("d", 201.2, "si")
     assert len(llm.prompts) > 2
+
+
+# --- why the model's words are not shown ---------------------------------------------------------
+
+class _Unavailable:
+    def complete(self, prompt: str, functions: list[dict] | None = None) -> str:
+        raise RouteLLMError("route_llm_failed")
+
+
+def _advice_for(monkeypatch, writer, checker=None, rows=ROW_SETS[2]):
+    """The advice response for one job run with these stand-in models."""
+    from app.modules.journeys import service
+    from app.modules.journeys.jobs import run_route_advice
+    from app.modules.journeys.store import AdviceRecord, memory_store
+
+    monkeypatch.setenv("APP_ENV", "dev")
+    monkeypatch.setattr(RouteRiskAgent, "from_settings", classmethod(lambda cls: cls(writer)))
+    monkeypatch.setattr(IntegrityAgent, "from_settings", classmethod(lambda cls: cls(checker)))
+    now = datetime.now(UTC)
+    # The scorer suggests another route only when the quickest has more reports.
+    suggested = "route-2" if len(rows) > 1 and any(row[2] for row in rows) else None
+    route_tools = tools(*rows, suggested=suggested, lowest=rows[-1][0])
+    memory_store.put_advice(AdviceRecord(
+        case_id="why", country="lk", region="lk", status="pending", created_at=now,
+        expires_at=now + timedelta(days=1), route_tools=[r.model_dump() for r in route_tools]))
+    run_route_advice("why")
+    return service.route_advice("why")
+
+
+_GOOD = json.dumps({"advice": "Route 2 keeps away from the reports, for 3 more minutes.",
+                    "recommended_route_id": "route-2"})
+
+
+@pytest.mark.parametrize("writer,checker,reason", [
+    (_Unavailable(), None, "ai_unavailable"),
+    (FakeLLM(_GOOD), _Unavailable(), "ai_unavailable"),
+    (FakeLLM(_GOOD), FakeLLM('{"faithful": false}'), "check_failed"),
+    (FakeLLM("not json"), None, "check_failed"),
+    (None, None, None),  # no model switched on
+])
+def test_the_response_says_why_no_ai_draft_is_shown(monkeypatch, writer, checker, reason) -> None:
+    advice = _advice_for(monkeypatch, writer, checker)
+    assert (advice.source, advice.fallback_reason, advice.picked_by) == ("template", reason, "rules")
+
+
+def test_one_route_is_given_as_the_reason(monkeypatch) -> None:
+    advice = _advice_for(monkeypatch, _Unavailable(), rows=(("route-1", 10, 1),))
+    assert advice.fallback_reason == "single_route"
+
+
+def test_approved_ai_advice_has_no_fallback_reason(monkeypatch) -> None:
+    advice = _advice_for(monkeypatch, FakeLLM(_GOOD), FakeLLM('{"faithful": true}'))
+    assert (advice.source, advice.fallback_reason) == ("route_risk_agent", None)
+
+
+@pytest.mark.parametrize("body,logged", [
+    ({"error": {"code": "rate_limit_exceeded", "message": "secret detail"}}, "http_429 rate_limit_exceeded"),
+    ({"error": {"code": "Not a short code: secret detail"}}, "http_429"),
+    ({}, "http_429"),
+])
+def test_a_failed_model_call_logs_its_code_and_nothing_else(caplog, monkeypatch, body: dict, logged: str) -> None:
+    monkeypatch.setattr(logging.getLogger("safestep"), "propagate", True)  # the app turns it off
+    client = GroqChatClient("fictional-key", "model", "system",
+                            transport=httpx.MockTransport(lambda request: httpx.Response(429, json=body)))
+    with pytest.raises(RouteLLMError):
+        client.complete("prompt text")
+    messages = [r.getMessage() for r in caplog.records if r.name == "safestep.route_llm"]
+    assert messages == [f"route model call failed: {logged}"]
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_a_slower_route_passing_as_many_areas_is_not_called_too_small_a_difference(language: str) -> None:
+    rows = tools(("route-1", 10, 1), ("route-2", 34, 1), lowest="route-2")
+    advice, recommended = draft_advice(rows, language=language)
+    assert advice.startswith(t("route_advice_same_count", language).format(
+        lowest=t("route_label", language).format(n=2), count=1, fastest=t("route_label", language).format(n=1),
+        fastest_count=1, extra=24))
+    assert recommended is None
+    assert audit_route_advice(advice, [r.model_dump() for r in rows], language)[0]
+
+
+def test_nothing_reported_is_not_claimed_when_another_route_passes_an_area() -> None:
+    advice, _ = draft_advice(tools(("route-1", 10, 0), ("route-2", 14, 1), lowest="route-1"))
+    assert "Nothing has been reported on any" not in advice
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_this_route_is_shown_by_its_name(language: str) -> None:
+    phrase, name = t("route_this", language), t("route_label", language).format(n=2)
+    assert name_route(f"{phrase.capitalize()}. {phrase}.", "route-2", language) == f"{name}. {name}."
+    # Part of a longer word: left alone rather than broken.
+    longer = phrase + {"en": "s", "si": "\u0dda", "ta": "\u0bbf"}[language]
+    assert name_route(longer, "route-2", language) == longer
+
+
+def test_the_advice_response_names_the_route_the_ai_meant(monkeypatch) -> None:
+    good = json.dumps({"advice": "This route keeps away from the reports, for 3 more minutes.",
+                       "recommended_route_id": "route-2"})
+    advice = _advice_for(monkeypatch, FakeLLM(good), FakeLLM('{"faithful": true}'))
+    assert advice.advice == ("Route 2 keeps away from the reports, for 3 more minutes.\n"
+                             "Route 2 has the lowest reported exposure.")
+
+
+# --- a detailed justification ----------------------------------------------------------------------
+
+def _three_routes() -> list[RouteToolOutput]:
+    """The quickest, one more near reports, and one less near them but past the extra time."""
+    facts = [(26.9, 1.1, False), (35.2, 1.6, False), (35.4, 0.3, True)]
+    rows = tools(("route-1", 26.9, 1), ("route-2", 35.2, 1), ("route-3", 35.4, 1), lowest="route-3")
+    return [row.model_copy(update={"area_distance_km": km, "beyond_extra_time": beyond,
+                                   "allowed": row.route_id == "route-1",
+                                   "incident_categories": ["verbal_harassment"], "report_peak_times": ["night"]})
+            for row, (_, km, beyond) in zip(rows, facts, strict=True)]
+
+
+def test_differences_between_routes_are_worked_out_for_the_model() -> None:
+    found = comparisons([prompt_row(r) for r in _three_routes()], "route-1")
+    assert found["this_route"] == {
+        "time_minutes": 27, "km_inside_reported_areas": 1.1, "reported_areas_passed": 1,
+        "incident_categories": ["verbal_harassment"], "safety_concerns": [], "report_peak_times": ["night"]}
+    second, third = found["other_routes"]
+    assert (second["route"], second["time_against_this_route"], second["km_inside_reported_areas_against_this_route"]) == (
+        "Route 2", "8 min longer", "0.5 km more")
+    assert (third["km_inside_reported_areas_against_this_route"], third["needs_more_than_the_extra_time"]) == (
+        "0.8 km less", True)
+
+
+def test_a_detailed_justification_passes_and_reaches_the_auditor_with_the_differences() -> None:
+    advice = ("This route takes about 27 min and runs 1.1 km near reports of verbal harassment, mostly at night. "
+              "Route 2 is 8 min longer and spends 0.5 km more near them. Route 3 spends 0.8 km less near reports "
+              "of verbal harassment, but it is 8 min longer, more than the extra time you chose.")
+    writer = FakeLLM(json.dumps({"advice": advice, "recommended_route_id": "route-1"}))
+    checker = FakeLLM('{"faithful": true}')
+    case = journey_case().model_copy(update={"route_tools": _three_routes()})
+    result = build_route_graph(RouteRiskAgent(writer), IntegrityAgent(checker)).invoke({"case": case})["case"]
+    assert result.integrity.passed, result.integrity.reasons
+    assert result.route_risk.advice.startswith(advice)
+    sent = json.loads(writer.prompts[0])["comparisons"]
+    assert [entry["if_you_recommend"] for entry in sent] == ["route-1"]
+    assert json.loads(checker.prompts[0])["comparisons"] == sent[0]
+
+
+def test_a_wrong_figure_in_a_detailed_justification_is_still_rejected() -> None:
+    rows = [r.model_dump() for r in _three_routes()]
+    advice = "This route has the lowest reported exposure. Route 2 is 21 min longer."
+    assert audit_route_pick(advice, rows, "route-1") == (False, "unsupported_number")
+
+
+def test_the_models_points_keep_their_lines() -> None:
+    written = "- Take this route.\n- You add 3 minutes. It has the lowest exposure.\n\n- Route 1 is quicker"
+    llm = Scripted(call("inspect_route", route_id="route-3"),
+                   {"advice": written, "recommended_route_id": "route-3"})
+    output = RouteRiskAgent(llm).run(_tied_case()).content
+    assert output.advice.split("\n") == [
+        "- Take this route.", "- You add 3 minutes.", "- Route 1 is quicker.",
+        "Another route has the lowest reported exposure."]
 
 
 # --- replay ---------------------------------------------------------------------------------------
