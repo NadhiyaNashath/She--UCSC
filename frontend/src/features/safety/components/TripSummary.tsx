@@ -5,9 +5,9 @@ import { Icon, Text, TouchableRipple } from 'react-native-paper';
 import { tokens } from '../../../shared/theme/tokens';
 import { palette } from '../constants/palette';
 
-// The two places of the journey, floating over the screen once the planner has
-// scrolled away, so the map is always read against them. Tapping goes back.
-export function FloatingTrip({ origin, destination, onPress }: {
+// The two places of the journey in a compact card, shown in the planner once
+// routes are compared. Tapping opens the inputs again.
+export function TripSummary({ origin, destination, onPress }: {
   origin: string | null; destination: string | null; onPress: () => void;
 }) {
   const { t } = useTranslation('safety');
@@ -16,7 +16,7 @@ export function FloatingTrip({ origin, destination, onPress }: {
     { key: 'end', name: destination, fallback: t('planner.end') },
   ] as const;
   return (
-    <View style={styles.card} testID="floating-trip">
+    <View style={styles.card} testID="trip-summary">
       <TouchableRipple onPress={onPress} accessibilityRole="button"
         accessibilityLabel={`${t('planner.editTrip')}. ${t('planner.start')}: ${origin ?? '-'}. ${t('planner.end')}: ${destination ?? '-'}`}>
         <View style={styles.row}>
@@ -50,7 +50,7 @@ const STOP = 20;
 const styles = StyleSheet.create({
   card: {
     borderRadius: 20, overflow: 'hidden', backgroundColor: palette.surface,
-    borderWidth: 1.5, borderColor: palette.mint, ...tokens.shadows.lift,
+    borderWidth: 1.5, borderColor: palette.mint, ...tokens.shadows.card,
   },
   row: {
     flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.sm,

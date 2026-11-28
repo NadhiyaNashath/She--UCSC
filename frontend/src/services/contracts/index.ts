@@ -93,6 +93,7 @@ export type {
   TimePeriod,
   TimePeriodFilter,
   TravelMode,
+  ExtraTime,
 } from './safetyMap';
 export type {
   JourneyContext,

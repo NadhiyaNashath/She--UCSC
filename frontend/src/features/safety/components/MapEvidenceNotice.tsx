@@ -6,30 +6,34 @@ import type { HotspotsResult } from '../../../services/contracts';
 import { tokens } from '../../../shared/theme/tokens';
 import { palette } from '../constants/palette';
 
-// What the areas mean and where the data stops. Every sentence is chosen from
-// the hotspots response (evidence level, hidden areas, demo data); only the
-// wording itself lives in the locale files.
-export function MapEvidenceNotice({ result }: { result: HotspotsResult }) {
+// Only what a traveller needs: what the areas and routes can and cannot tell
+// them, and what happens to a shared journey.
+export function MapEvidenceNotice({ result, walkingFollowsRoads = false }: {
+  result: HotspotsResult;
+  // The compared walking routes use roads: there is no footpath routing.
+  walkingFollowsRoads?: boolean;
+}) {
   const { t } = useTranslation('safety');
   return (
     <View style={styles.content} testID="evidence-card">
-      <Text variant="titleSmall" style={styles.heading}>{t('map.legendTitle')}</Text>
-      <Text variant="bodyMedium" style={styles.text}>{t('map.legendDescription')}</Text>
-      <Text variant="bodyMedium" style={styles.text}>{t('map.blankNote')}</Text>
-      <Line icon="chart-bar" text={t(`evidence.${result.evidenceLevel}`)} />
-      {result.suppressedAreaCount > 0 ? (
-        <Line icon="eye-off-outline" text={t('map.suppressed', { count: result.suppressedAreaCount })} />
-      ) : null}
-      <Line icon="grid" text={t('map.gridNote')} />
+      <Text variant="titleSmall" style={styles.heading} accessibilityRole="header">{t('map.areasTitle')}</Text>
+      {/* The numbers come with the data, so the sentence never drifts from the rule. */}
+      <Line icon="map-marker-radius-outline" text={t('map.legendDescription', {
+        reports: result.minReportsPerHotspot, days: result.windowDays,
+      })} />
+      <Line icon="information-outline" text={t('map.blankNote')} />
       {result.dataSource === 'synthetic' ? <Line icon="flask-outline" text={t('map.syntheticData')} /> : null}
-      <Text variant="titleSmall" style={styles.heading}>{t('estimateTitle')}</Text>
-      <Text variant="bodyMedium" style={styles.text}>{t('estimateDescription')}</Text>
-      <Text variant="bodyMedium" style={styles.text}>{t('map.disclaimer')}</Text>
-      <Text variant="bodyMedium" style={styles.text}>{t('routes.disclaimer')}</Text>
+      <Text variant="titleSmall" style={styles.heading} accessibilityRole="header">{t('map.routesTitle')}</Text>
+      <Line icon="directions" text={t('routes.disclaimer')} />
+      <Line icon="shield-check-outline" text={t('routes.adviceChecked')} />
+      {walkingFollowsRoads ? <Line icon="walk" text={t('routes.roadNetworkWalking')} /> : null}
       {/* The journey's privacy and sharing terms live here, not on the live card. */}
-      <Text variant="titleSmall" style={styles.heading}>{t('map.privacyTitle')}</Text>
+      <Text variant="titleSmall" style={styles.heading} accessibilityRole="header">{t('map.privacyTitle')}</Text>
       <Line icon="lock-outline" text={t('journey.privacyNote')} />
+      <Line icon="access-point" text={t('journey.shareSees')} />
+      <Line icon="delete-outline" text={t('journey.shareDeleted')} />
       <Line icon="link-variant-off" text={t('journey.shareExpiry')} />
+      <Line icon="check-circle-outline" text={t('journey.shareArrival')} />
     </View>
   );
 }

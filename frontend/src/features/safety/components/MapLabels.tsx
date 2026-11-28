@@ -24,10 +24,16 @@ export function RouteDurationLabel({ minutes, extraMinutes, selected }: {
   );
 }
 
-export function HotspotCountLabel({ count, color }: { count: number; color: string }) {
+export function HotspotCountLabel({ count, color, selected = false }: {
+  count: number;
+  color: string;
+  selected?: boolean;
+}) {
   return (
-    <View style={[styles.hotspotLabel, { borderColor: color }]}>
-      <Text style={[styles.hotspotText, { color }]}>{String(count)}</Text>
+    <View style={[styles.hotspotLabel, { borderColor: color }, selected ? styles.hotspotSelected : null]}>
+      <Text style={[styles.hotspotText, { color }, selected ? styles.hotspotTextSelected : null]}>
+        {String(count)}
+      </Text>
     </View>
   );
 }
@@ -75,4 +81,10 @@ const styles = StyleSheet.create({
     borderWidth: 2,
   },
   hotspotText: { fontSize: 13, fontWeight: '700' },
+  // Filled, larger and ringed in white: the area whose card is open.
+  hotspotSelected: {
+    minWidth: 36, height: 36, borderRadius: 18, borderWidth: 3,
+    borderColor: tokens.colors.surface, backgroundColor: tokens.colors.primaryDark,
+  },
+  hotspotTextSelected: { fontSize: 15, color: tokens.colors.textOnDark },
 });

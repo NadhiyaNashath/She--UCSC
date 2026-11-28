@@ -13,7 +13,13 @@ from pydantic import ValidationError
 from app.core import db as app_db
 from app.core.countries import get_country
 from app.modules.hotspots import area_names, job, repository, service
-from app.modules.hotspots.clustering import EligibleReport, find_hotspots, geohash, overall_evidence
+from app.modules.hotspots.clustering import (
+    MAX_AREA_RADIUS_M,
+    EligibleReport,
+    find_hotspots,
+    geohash,
+    overall_evidence,
+)
 from app.modules.hotspots.schemas import Hotspot
 from app.modules.hotspots.store import Snapshot
 from app.modules.reports.service import coarsen
@@ -136,8 +142,48 @@ def test_area_names_are_district_level_and_best_effort(monkeypatch: pytest.Monke
     area_names._cache.clear()
     assert asyncio.run(area_names.area_names([(6.91, 79.85)])) == ["Kollupitiya, Colombo"]
     monkeypatch.setattr(area_names, "transport", httpx.MockTransport(lambda r: httpx.Response(500)))
-    area_names._cache.clear()
+    area_names.reset()
     assert asyncio.run(area_names.area_names([(6.91, 79.85)])) == [None]
+
+
+def test_an_unreachable_geocoder_is_not_asked_for_every_area_on_every_request(monkeypatch) -> None:
+    calls = []
+
+    def refused(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        raise httpx.ConnectError("refused", request=request)
+
+    monkeypatch.setattr(area_names, "transport", httpx.MockTransport(refused))
+    centres = [(6.0 + i / 10, 80.0) for i in range(50)]
+
+    async def twice() -> list[list[str | None]]:
+        return [await area_names.area_names(centres), await area_names.area_names(centres)]
+
+    assert asyncio.run(twice()) == [[None] * 50, [None] * 50]
+    assert len(calls) <= area_names.CONCURRENCY
+
+
+def test_a_slow_geocoder_does_not_hold_up_the_map(monkeypatch) -> None:
+    calls = []
+
+    async def slow(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        await asyncio.sleep(0.1)
+        return httpx.Response(200, json={"features": [{"properties": {"city": "Colombo"}}]})
+
+    monkeypatch.setattr(area_names, "transport", httpx.MockTransport(slow))
+    monkeypatch.setattr(area_names, "WAIT_SECONDS", 0.01)
+
+    async def run() -> None:
+        centres = [(6.91, 79.85)]
+        # Answered without the name, and a second request does not look it up again.
+        assert await area_names.area_names(centres) == [None]
+        assert await area_names.area_names(centres) == [None]
+        await asyncio.sleep(0.2)
+        assert await area_names.area_names(centres) == ["Colombo"]
+
+    asyncio.run(run())
+    assert len(calls) == 1
 
 
 def test_dev_can_keep_synthetic_areas_while_supabase_is_configured(monkeypatch) -> None:
@@ -154,6 +200,49 @@ def test_dev_can_keep_synthetic_areas_while_supabase_is_configured(monkeypatch) 
     assert repository.uses_synthetic_data()
     monkeypatch.setenv("APP_ENV", "production")
     assert not repository.uses_synthetic_data()
+
+
+# --- stretched areas -------------------------------------------------------------------------------
+
+KILOMETRE = 0.009  # degrees of latitude
+
+
+def along(*counts: int) -> list[EligibleReport]:
+    """Reports in a line of neighbouring cells about 1 km apart."""
+    return [EligibleReport(latitude=6.9 + i * KILOMETRE, longitude=79.86, time_period="night", age_days=1)
+            for i, count in enumerate(counts) for _ in range(count)]
+
+
+def test_strays_do_not_stretch_a_busy_square_across_the_district() -> None:
+    clusters, withheld = find_hotspots(along(6, 1, 1))
+    assert [(c.report_count, c.radius_m) for c in clusters] == [(6, 500.0)]
+    assert clusters[0].latitude == pytest.approx(6.9, abs=0.001) and withheld == 2
+
+
+def test_each_busy_square_of_a_stretched_area_gets_its_own_circle() -> None:
+    clusters, withheld = find_hotspots(along(5, 1, 1, 3))
+    assert [(c.id, c.report_count, c.radius_m) for c in clusters] == [
+        ("hotspot-1", 5, 500.0), ("hotspot-2", 3, 500.0)]
+    assert withheld == 2 and clusters[0].intensity == 1.0 > clusters[1].intensity
+
+
+def test_a_thin_pattern_along_a_road_is_kept_whole() -> None:
+    clusters, withheld = find_hotspots(along(2, 2, 2, 2))
+    assert len(clusters) == 1 and clusters[0].report_count == 8 and withheld == 0
+    assert clusters[0].radius_m > MAX_AREA_RADIUS_M
+
+
+@pytest.mark.parametrize("busy", [3, 7, 9])
+def test_one_stray_report_does_not_widen_a_busy_square(busy: int) -> None:
+    # Narrower than the general limit, yet only the stray makes it wide.
+    clusters, withheld = find_hotspots(along(busy, 1))
+    assert [(c.report_count, c.radius_m) for c in clusters] == [(busy, 500.0)] and withheld == 1
+
+
+def test_a_compact_area_over_neighbouring_squares_is_left_alone() -> None:
+    clusters, withheld = find_hotspots(along(3, 2))
+    assert [c.report_count for c in clusters] == [5] and withheld == 0
+    assert 500 < clusters[0].radius_m <= MAX_AREA_RADIUS_M
 
 
 # --- the precompute job ---------------------------------------------------------------------------
@@ -258,6 +347,22 @@ class FakeQuery:
         return type("Result", (), {"data": list(self.rows)})()
 
 
+def test_reports_beyond_the_first_page_are_read(monkeypatch) -> None:
+    rows = [{"report_id": str(i)} for i in range(2_500)]
+    asked: list[tuple[int, int]] = []
+
+    class Paged(FakeQuery):
+        def range(self, start: int, end: int):
+            asked.append((start, end))
+            self.rows = rows[start:end + 1]
+            return self
+
+    client = type("Client", (), {"table": lambda self, name: Paged([])})()
+    query = HotspotQuery(country="lk", region=None, south=5.9, west=79.5, north=9.9, east=81.9)
+    assert len(repository._eligible_rows(client, query, datetime.now(UTC))) == 2_500
+    assert asked == [(0, 999), (1000, 1999), (2000, 2999)]
+
+
 def _database(monkeypatch, analyses, cases=(), *, broken: str | None = None):
     point = cell()
     now = datetime.now(UTC).isoformat()
@@ -277,17 +382,25 @@ def _analysis(report_id: str, state: str = "completed") -> dict:
             "severity": "medium" if done else None, "confidence": "0.80" if done else None}
 
 
-def test_only_classified_and_undismissed_reports_are_clustered(monkeypatch) -> None:
+def test_only_accepted_reports_are_clustered(monkeypatch) -> None:
     _database(monkeypatch,
               [_analysis("a"), _analysis("b"), _analysis("c"), _analysis("d"), _analysis("e", "pending"),
                _analysis("f", "failed")],
-              [{"report_id": "d", "state": "dismissed"}, {"report_id": "c", "state": "open"}])
+              [{"report_id": "d", "state": "dismissed"}, {"report_id": "c", "state": "confirmed"}])
     reports = repository._supabase_reports(_query())
-    assert len(reports) == 3                       # a, b, c: not pending, failed or dismissed
+    # a and b needed no review, c was confirmed; not dismissed, pending or failed.
+    assert len(reports) == 3
     assert {r.incident_category for r in reports} == {"verbal_harassment"}
     assert {(r.severity, r.confidence) for r in reports} == {("medium", 0.8)}
     area = find_hotspots(reports)[0][0]
     assert area.incident_categories == ["verbal_harassment"] and area.mean_confidence == 0.8
+
+
+@pytest.mark.parametrize("state,counted", [
+    ("open", False), ("in_review", False), ("info_requested", False), ("dismissed", False), ("confirmed", True)])
+def test_a_report_awaiting_review_is_not_on_the_map(monkeypatch, state: str, counted: bool) -> None:
+    _database(monkeypatch, [_analysis(i) for i in "abcd"], [{"report_id": "d", "state": state}])
+    assert len(repository._supabase_reports(_query())) == (4 if counted else 3)
 
 
 def test_unreadable_classifications_never_fall_back_to_unclassified_reports(monkeypatch) -> None:

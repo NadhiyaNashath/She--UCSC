@@ -1,12 +1,11 @@
-import type { PropsWithChildren } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Icon, Text, TouchableRipple } from 'react-native-paper';
+import { Icon, Text } from 'react-native-paper';
 
 import { tokens } from '../../../shared/theme/tokens';
 import { palette } from '../constants/palette';
 
 // Small building blocks for the safety map, so every section reads as one
-// design: coloured pills, stat rows and tap-to-open detail.
+// design: coloured pills, stat rows and meters.
 
 type Tone = 'navy' | 'coral' | 'mint' | 'neutral' | 'accent';
 
@@ -17,11 +16,6 @@ const pillTones: Record<Tone, { background: string; icon: string; text: string }
   neutral: { background: palette.navySoft, icon: palette.navy, text: palette.text },
   // The web app's warm accent tag: coral surface, always navy text (4.6:1).
   accent: { background: palette.coral, icon: palette.navy, text: palette.navy },
-};
-
-const disclosureWash: Record<Tone, string> = {
-  navy: palette.navySoft, neutral: palette.navySoft, coral: palette.coralSoft, mint: palette.mintSoft,
-  accent: palette.coralSoft,
 };
 
 export function Pill({ label, icon, tone = 'neutral', testID }: {
@@ -41,38 +35,6 @@ export function InfoRow({ icon, text, color = palette.muted }: { icon: string; t
     <View style={styles.infoRow}>
       <Icon source={icon} size={18} color={color} />
       <Text variant="bodyMedium" style={styles.infoText}>{text}</Text>
-    </View>
-  );
-}
-
-// A quiet row that opens and closes extra detail, so a section shows its
-// essentials and keeps the rest one tap away.
-export function Disclosure({ label, icon, open, onToggle, count, testID, tone = 'neutral', children }:
-PropsWithChildren<{
-  label: string; icon: string; open: boolean; onToggle: () => void; count?: number; testID?: string; tone?: Tone;
-}>) {
-  const wash = { backgroundColor: disclosureWash[tone] };
-  return (
-    <View>
-    <TouchableRipple
-      onPress={onToggle}
-      accessibilityRole="button"
-      accessibilityState={{ expanded: open }}
-      accessibilityLabel={label}
-      borderless={false}
-      style={[styles.disclosure, wash, open && styles.disclosureOpen]}
-      testID={testID}
-    >
-      <View style={styles.disclosureRow}>
-        <Icon source={icon} size={18} color={palette.navy} />
-        <Text variant="labelLarge" style={styles.disclosureLabel}>{label}</Text>
-        {count !== undefined ? (
-          <View style={styles.count}><Text variant="labelSmall" style={styles.countText}>{count}</Text></View>
-        ) : null}
-        <Icon source={open ? 'chevron-up' : 'chevron-down'} size={20} color={palette.navy} />
-      </View>
-    </TouchableRipple>
-    {open ? <View style={[styles.disclosureBody, wash]}>{children}</View> : null}
     </View>
   );
 }
@@ -101,23 +63,6 @@ const styles = StyleSheet.create({
   muted: { color: palette.muted },
   infoRow: { flexDirection: 'row', alignItems: 'flex-start', gap: tokens.spacing.sm },
   infoText: { flex: 1, color: palette.text },
-  disclosure: {
-    borderRadius: tokens.radii.md, backgroundColor: palette.navySoft, paddingHorizontal: tokens.spacing.md,
-    minHeight: 44, justifyContent: 'center',
-  },
-  disclosureOpen: { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
-  disclosureRow: { flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.sm, paddingVertical: 10 },
-  disclosureLabel: { flex: 1, color: palette.navy, fontWeight: '700' },
-  count: {
-    minWidth: 24, paddingHorizontal: 6, height: 22, borderRadius: 11, backgroundColor: palette.navy,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  countText: { color: palette.onNavy, fontWeight: '700' },
-  // The opened detail sits flush under its row, in the same wash.
-  disclosureBody: {
-    paddingHorizontal: tokens.spacing.md, paddingBottom: tokens.spacing.md, paddingTop: tokens.spacing.xs, gap: tokens.spacing.sm,
-    backgroundColor: palette.navySoft, borderBottomLeftRadius: tokens.radii.md, borderBottomRightRadius: tokens.radii.md,
-  },
   meter: { flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.sm },
   meterBars: { flexDirection: 'row', gap: 4 },
   meterBar: { width: 26, height: 10, borderRadius: 5, backgroundColor: palette.border },

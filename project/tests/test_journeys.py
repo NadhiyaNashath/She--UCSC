@@ -81,20 +81,74 @@ def test_a_route_passing_fewer_reported_areas_is_recommended() -> None:
     assert roles == {"route-1": "fastest", "route-2": "avoids-all"}
 
 
-def test_reported_exposure_comes_before_time_however_long_the_detour() -> None:
+def test_a_route_beyond_the_extra_time_is_hidden_and_offered_as_a_choice() -> None:
     result = routing.compare_routes([(DIRECT, 0), (LONG_DETOUR, 0)], [MIDDLE_AREA], "walk")
-    assert result.recommended_id == "route-2" and result.clear_id == "route-2"
-    assert result.lowest_exposure_id == "route-2" and result.allowed_ids == ("route-2",)
-    assert next(r for r in result.routes if r.id == "route-2").role == "avoids-all"
+    assert [r.id for r in result.routes] == ["route-1"] and result.allowed_ids == ("route-1",)
+    assert result.recommended_id is None and result.clear_id is None
+    # About 34 minutes longer: beyond "more" (30), so only "any" shows it.
+    assert 33 * 60 <= result.hidden.extra_duration_s <= 35 * 60 and result.hidden.extra_time == "any"
+    codes, summary, _ = explain(result, evidence="limited", any_areas=True, origin_in_area=False,
+                                destination_in_area=False, street_network=True, walking_on_roads=True)
+    assert "long_detour_left_out" in codes and "beyond the extra time chosen" in summary
+    chosen = routing.compare_routes([(DIRECT, 0), (LONG_DETOUR, 0)], [MIDDLE_AREA], "walk", extra_time="any")
+    assert chosen.recommended_id == "route-2" and chosen.hidden is None
 
 
-def test_routes_passing_the_same_fewest_areas_are_all_allowed() -> None:
-    result = routing.compare_routes([(DIRECT, 0), (list(DIRECT), 0)], [MIDDLE_AREA], "walk")
+@pytest.mark.parametrize("mode,fastest_min,default_min,more_min", [
+    ("walk", 10, 5, 10), ("walk", 30, 9, 18), ("walk", 204, 15, 30),
+    ("drive", 10, 5, 10), ("drive", 30, 9, 18), ("drive", 90, 10, 20),
+])
+def test_extra_time_is_a_share_of_the_trip_within_limits(mode, fastest_min, default_min, more_min) -> None:
+    assert routing.extra_limit_s("default", mode, fastest_min * 60) == default_min * 60
+    assert routing.extra_limit_s("more", mode, fastest_min * 60) == more_min * 60
+    assert routing.extra_limit_s("any", mode, fastest_min * 60) is None
+
+
+def test_a_longer_route_that_avoids_nothing_more_is_not_shown() -> None:
+    # Both cross the area; the second is much longer. Close ones stay.
+    wide = area(6.9100, 79.8500, radius=4000)
+    far = routing.compare_routes([(DIRECT, 0), (LONG_DETOUR, 0)], [wide], "walk", extra_time="any")
+    assert [r.id for r in far.routes] == ["route-1"] and far.hidden is None
+    close = routing.compare_routes([(DIRECT, 0), (DETOUR, 0)], [wide], "walk")
+    assert len(close.routes) == 2 and close.recommended_id is None  # the quickest is the rules' choice
+    assert close.allowed_ids == ("route-1", "route-2")  # the agent may weigh them
+    assert close.routes[1].inside_m > 0 and close.routes[1].reports_passed == wide.report_count
+
+
+def test_a_drive_much_longer_in_distance_needs_any() -> None:
+    # Quick in time, but far longer in kilometres: a bypass.
+    candidates = [(DIRECT, 600), (line(ORIGIN, (6.9100, 79.9000), DESTINATION), 780)]
+    limited = routing.compare_routes(candidates, [MIDDLE_AREA], "drive")
+    assert len(limited.routes) == 1 and limited.hidden.extra_time == "any"
+    assert len(routing.compare_routes(candidates, [MIDDLE_AREA], "drive", extra_time="any").routes) == 2
+
+
+def test_at_most_four_routes_keeping_the_fastest_and_the_clearest() -> None:
+    near = [(line(ORIGIN, (6.9100, 79.8500 + 0.001 * i), DESTINATION), 0) for i in range(5)]
+    result = routing.compare_routes([(DIRECT, 0), *near, (DETOUR, 0)], [MIDDLE_AREA], "walk")
+    assert len(result.routes) == routing.MAX_ROUTES
+    assert any(r.role == "fastest" for r in result.routes) and min(r.avoidable_passed for r in result.routes) == 0
+
+
+def test_a_longer_route_running_far_less_near_reports_is_offered_to_the_agent() -> None:
+    # Both enter the same area, but the longer one only clips its edge.
+    side = area(6.9100, 79.8300, radius=4000)
+    result = routing.compare_routes([(DIRECT, 0), (LONG_DETOUR, 0)], [side], "walk", extra_time="any")
+    quick, longer = result.routes
+    assert quick.avoidable_passed == longer.avoidable_passed == 1 and longer.inside_m < quick.inside_m * 2 / 3
     assert result.allowed_ids == ("route-1", "route-2") and result.recommended_id is None
+    assert [a.label for a in longer.areas] == ["area-1"] and longer.areas[0].inside_m == longer.inside_m
+
+
+def test_routes_sharing_their_path_are_one_route() -> None:
+    assert not routing._is_distinct(list(DIRECT), [(DIRECT, 0)])
+    # Nearly the same length, different streets: both are worth having.
+    mirrored = line(ORIGIN, (6.9100, 79.8400), DESTINATION)
+    assert routing._is_distinct(mirrored, [(DETOUR, 0)])
 
 
 def test_with_nothing_reported_only_the_fastest_is_allowed() -> None:
-    result = routing.compare_routes([(LONG_DETOUR, 0), (DIRECT, 0)], [], "walk")
+    result = routing.compare_routes([(DETOUR, 0), (DIRECT, 0)], [], "walk")
     assert result.allowed_ids == ("route-2",) and result.recommended_id is None
 
 
@@ -122,6 +176,36 @@ def test_avoidance_waypoints_step_sideways_off_the_road() -> None:
     # The road runs north; the waypoint moves east/west, not along it.
     assert abs(waypoint[0] - MIDDLE_AREA.center.lat) < 0.001
     assert routing.haversine_m(waypoint, (MIDDLE_AREA.center.lat, MIDDLE_AREA.center.lng)) > MIDDLE_AREA.radius_m
+
+
+def test_waypoints_arc_round_one_side_in_travel_order() -> None:
+    points = routing.avoidance_waypoints(DIRECT, [MIDDLE_AREA], clearance=1.8, side=1, angles=(135, 90, 45))
+    centre = (MIDDLE_AREA.center.lat, MIDDLE_AREA.center.lng)
+    assert [p[0] for p in points] == sorted(p[0] for p in points)  # northwards, as travelled
+    assert points[0][0] < centre[0] < points[2][0]
+    assert all(routing.haversine_m(p, centre) > MIDDLE_AREA.radius_m for p in points)
+    assert len({p[1] > centre[1] for p in points}) == 1  # all on the same side
+
+
+def test_a_path_that_goes_up_a_side_road_and_back_is_noticed() -> None:
+    spur = [ORIGIN, (6.9000, 79.8500), (6.9000, 79.8550), (6.9000, 79.8500), DESTINATION]
+    assert routing._retraced_m(spur) > routing.MAX_RETRACED_M
+    assert routing._retraced_m(DIRECT) == 0
+
+
+def test_a_short_bypass_is_kept_though_it_shares_most_of_its_streets() -> None:
+    south, north = (6.8400, 79.8500), (6.9800, 79.8500)
+    road = line(south, north)
+    # Leaves the long road only where it crosses the area.
+    bypass = line(south, (6.9040, 79.8500), (6.9040, 79.8556), (6.9160, 79.8556), (6.9160, 79.8500), north)
+    assert not routing._is_distinct(bypass, [(road, 0)])
+    kept = routing.add_detours([(road, 0)], [(bypass, 0)], [MIDDLE_AREA], "walk")
+    assert [g for g, _ in kept] == [road, bypass]
+
+
+def test_a_detour_that_gains_nothing_is_left_out() -> None:
+    wider = line(ORIGIN, (6.9100, 79.8503), DESTINATION)  # the same street, a little longer
+    assert routing.add_detours([(DIRECT, 0)], [(wider, 0)], [MIDDLE_AREA], "walk") == [(DIRECT, 0)]
 
 
 def test_driving_uses_osrm_time_walking_derives_from_distance() -> None:
@@ -159,10 +243,10 @@ def test_audit_rejects_bad_drafts(advice: str, reason: str) -> None:
     assert audit_route_advice(advice, rows) == (False, reason)
 
 
-def test_audit_requires_not_enough_data_when_nothing_was_reported() -> None:
+def test_advice_need_not_repeat_that_there_is_not_enough_data() -> None:
+    # The app says it once, above the advice, when nothing was reported.
     rows = [{"route_id": "route-1", "exposure_count": 0}]
-    assert audit_route_advice("Route 1 has the lowest reported exposure.", rows) == (False, "unknown_shown_as_low")
-    assert audit_route_advice("Not enough data; Route 1 has the lowest reported exposure.", rows)[0]
+    assert audit_route_advice("Route 1 has the lowest reported exposure.", rows)[0]
 
 
 @pytest.mark.parametrize("rows", [
@@ -181,7 +265,7 @@ class FakeLLM:
     def __init__(self, reply: str) -> None:
         self.reply, self.prompts = reply, []
 
-    def complete(self, prompt: str) -> str:
+    def complete(self, prompt: str, functions: list[dict] | None = None) -> str:
         self.prompts.append(prompt)
         return self.reply
 
@@ -190,14 +274,15 @@ def test_model_draft_used_only_when_it_passes() -> None:
     rows = [r.model_copy(update={"allowed": r.route_id == "route-2"})
             for r in tools(("route-1", 10, 3), ("route-2", 13, 0))]
     case = CaseRecord(id="c1", country="lk", region="lk", route_tools=rows)
-    good = "Route 2 has the lowest reported exposure for 3 more minutes; reports reflect reporting, not certainty."
+    good = "Route 2 keeps away from the reports, for 3 more minutes."
     picked = {"advice": good, "recommended_route_id": "route-2"}
     output = RouteRiskAgent(FakeLLM(json.dumps(picked))).run(case).content
-    assert (output.advice, output.recommended_route_id, output.by_model) == (good, "route-2", True)
+    stated = f"{good} This route has the lowest reported exposure."
+    assert (output.advice, output.recommended_route_id, output.by_model) == (stated, "route-2", True)
     # An unsafe draft goes to Integrity, which rejects it; it is never published.
     unsafe = build_route_graph(RouteRiskAgent(FakeLLM(json.dumps({**picked, "advice": "Route 2 is safe."}))),
                                IntegrityAgent()).invoke({"case": case})["case"]
-    assert not unsafe.integrity.passed and unsafe.final_route_advice != "Route 2 is safe."
+    assert not unsafe.integrity.passed and "is safe" not in unsafe.final_route_advice
     assert RouteRiskAgent(FakeLLM("not json")).run(case).content.advice == draft_advice(case.route_tools)[0]
 
 
@@ -205,7 +290,9 @@ def test_model_prompt_carries_only_aggregate_tool_output() -> None:
     llm = FakeLLM("{}")
     RouteRiskAgent(llm).run(CaseRecord(id="c1", country="lk", region="lk", route_tools=tools(("route-1", 10, 1))))
     assert set(json.loads(llm.prompts[0])["routes"][0]) == {
-        "route_id", "time_minutes", "distance_km", "exposure_count", "suggested", "lowest_exposure", "allowed"}
+        "route_id", "time_minutes", "distance_km", "exposure_count", "suggested", "lowest_exposure", "allowed",
+        "extra_minutes", "area_distance_km", "area_km_less_than_fastest", "reports_passed", "newest_report_days_ago",
+        "report_peak_times", "incident_categories", "safety_concerns", "areas"}
 
 
 def test_route_graph_finishes_with_audited_agent_advice() -> None:
@@ -277,9 +364,10 @@ def test_routes_endpoint_with_street_network_and_background_advice(client, monke
     assert body["advice"]["status"] == "pending"
     # TestClient runs background tasks after the response; the agent ran there.
     advice = client.get(f"/journeys/routes/{body['advice']['case_id']}/advice").json()
-    # RULE-BASED ADVICE (removed for now): with no model there is no advice to show.
-    assert advice["status"] == "unavailable" and advice["estimate"] is True
-    assert advice["advice"] is None and advice["source"] is None and advice["recommended_route_id"] is None
+    # With no model, the reasoning built from tool output is shown, and says so.
+    assert advice["status"] == "ready" and advice["estimate"] is True and advice["source"] == "template"
+    assert advice["advice"] == body["reasoning"] and advice["recommended_route_id"] == "route-2"
+    assert advice["picked_by"] == "rules"
 
 
 def test_agents_never_run_before_the_response(client, monkeypatch) -> None:
@@ -288,6 +376,18 @@ def test_agents_never_run_before_the_response(client, monkeypatch) -> None:
     monkeypatch.setattr(RouteRiskAgent, "run", lambda *a: (_ for _ in ()).throw(AssertionError("agent ran")))
     body = plan(client)
     assert calls == [body["advice"]["case_id"]]
+
+
+def test_the_chosen_extra_time_shapes_the_comparison(client, monkeypatch) -> None:
+    monkeypatch.setattr(routing, "transport", osrm_transport([DIRECT, LONG_DETOUR]))
+    default = plan(client)
+    assert default["extra_time"] == "default" and default["extra_time_limits"] == {"default": 15, "more": 30}
+    assert default["hidden_route"]["extra_time"] == "any" and default["hidden_route"]["extra_minutes"] >= 33
+    anything = plan(client, extra_time="any")
+    assert anything["hidden_route"] is None and len(anything["routes"]) > len(default["routes"])
+    assert client.post("/journeys/routes", json={
+        "from": {"lat": ORIGIN[0], "lng": ORIGIN[1]}, "to": {"lat": DESTINATION[0], "lng": DESTINATION[1]},
+        "mode": "walk", "extra_time": "forever"}).status_code == 422
 
 
 def test_routing_service_down_returns_approximate_lines(client) -> None:
@@ -377,24 +477,95 @@ def test_share_track_and_stop_lifecycle(client) -> None:
     seen = client.get(f"/track/{token}").json()
     assert seen["position"] == {"lat": 6.905, "lng": 79.85} and seen["accuracy_m"] == 12
     assert seen["destination_label"] == "Fictional Library" and seen["status"] == "active"
-    assert set(seen) == {"status", "mode", "destination", "destination_label", "geometry", "eta_minutes",
-                         "position", "accuracy_m", "updated_at", "expires_at"}
+    assert set(seen) == {"status", "call_suggested", "mode", "destination", "destination_label", "geometry",
+                         "eta_minutes", "position", "accuracy_m", "updated_at", "expires_at"}
 
-    assert move(client, journey["id"], DESTINATION)["status"] == "arrived"
-    assert client.get(f"/track/{token}").json()["status"] == "arrived"
+    reached = move(client, journey["id"], DESTINATION)
+    assert reached["status"] == "arrived" and reached["sharing"] is True  # asked, not ended
+    arrived = client.get(f"/track/{token}").json()
+    assert arrived["status"] == "arrived" and arrived["position"] is not None and not arrived["call_suggested"]
 
     assert client.post(f"/journeys/{journey['id']}/stop", headers=TRAVELLER).json()["status"] == "stopped"
     gone = client.get(f"/track/{token}")
     assert gone.status_code == 404 and gone.json() == {"detail": "This journey is not being shared"}
-    assert all(s.position is None and s.revoked_at for s in memory_store.shares.values())
+    assert not memory_store.shares and not memory_store.journeys  # nothing is kept
 
 
-def test_sharing_can_stop_without_ending_the_journey(client) -> None:
+@pytest.mark.parametrize("metres_north,accuracy,arrived", [
+    (20, 10, True), (50, 5, False), (20, 80, False), (20, None, True),
+])
+def test_arrival_needs_to_be_close_and_precise(client, metres_north: float, accuracy, arrived: bool) -> None:
+    journey = start_journey(client)
+    client.post("/share-sessions", headers=TRAVELLER, json={"journey_id": journey["id"]})
+    point = {"lat": DESTINATION[0] + metres_north / 111_320, "lng": DESTINATION[1]}
+    response = client.post(f"/journeys/{journey['id']}/location", headers=TRAVELLER,
+                           json={"location": point, "accuracy_m": accuracy}).json()
+    assert (response["status"] == "arrived") is arrived
+    assert response["sharing"] is True
+
+
+def _shared_arrival(client) -> tuple[dict, str]:
+    journey = start_journey(client)
+    share = client.post("/share-sessions", headers=TRAVELLER, json={"journey_id": journey["id"]}).json()
+    assert move(client, journey["id"], DESTINATION)["status"] == "arrived"
+    return journey, share["token"]
+
+
+def _answer(client, journey: dict, confirmed: bool):
+    return client.post(f"/journeys/{journey['id']}/arrival", headers=TRAVELLER, json={"confirmed": confirmed})
+
+
+def _minutes_left(client, token: str) -> float:
+    expires = datetime.fromisoformat(client.get(f"/track/{token}").json()["expires_at"])
+    return (expires - datetime.now(UTC)).total_seconds() / 60
+
+
+def test_an_unanswered_arrival_keeps_the_position_for_an_hour_then_stops(client) -> None:
+    from dataclasses import replace
+
+    _, token = _shared_arrival(client)
+    assert 59 <= _minutes_left(client, token) <= 60
+    # Four minutes unanswered: the contact is told to call, and still sees the dot.
+    key, share = next(iter(memory_store.shares.items()))
+    memory_store.shares[key] = replace(share, expires_at=share.expires_at - timedelta(minutes=4))
+    seen = client.get(f"/track/{token}").json()
+    assert seen["call_suggested"] and seen["position"] is not None
+    memory_store.shares[key] = replace(share, expires_at=datetime.now(UTC) - timedelta(seconds=1))
+    assert client.get(f"/track/{token}").status_code == 404
+
+
+def test_confirming_arrival_deletes_the_position_and_leaves_a_short_notice(client) -> None:
+    journey, token = _shared_arrival(client)
+    answered = _answer(client, journey, True).json()
+    assert answered["status"] == "stopped" and answered["sharing"] is False and answered["share_expires_at"]
+    seen = client.get(f"/track/{token}").json()
+    assert seen["status"] == "confirmed" and seen["position"] is None and not seen["call_suggested"]
+    assert 29 <= _minutes_left(client, token) <= 30
+    assert next(iter(memory_store.shares.values())).position is None
+    assert client.post(f"/journeys/{journey['id']}/location", headers=TRAVELLER,
+                       json={"location": {"lat": ORIGIN[0], "lng": ORIGIN[1]}}).status_code == 409
+    memory_store.purge_expired(datetime.now(UTC) + timedelta(minutes=31))
+    assert not memory_store.shares and not memory_store.journeys
+
+
+def test_keeping_sharing_restores_the_link_and_does_not_ask_again(client) -> None:
+    journey, token = _shared_arrival(client)
+    kept = _answer(client, journey, False).json()
+    assert kept["status"] == "active" and kept["sharing"] is True
+    assert _minutes_left(client, token) > 60  # the journey's own lifetime again
+    again = client.post(f"/journeys/{journey['id']}/location", headers=TRAVELLER, json={
+        "location": {"lat": DESTINATION[0], "lng": DESTINATION[1]}, "accuracy_m": 8, "detect_arrival": False})
+    assert again.json()["status"] == "active" and client.get(f"/track/{token}").json()["status"] == "active"
+
+
+def test_stopping_sharing_deletes_the_saved_journey(client) -> None:
     journey = start_journey(client)
     share = client.post("/share-sessions", headers=TRAVELLER, json={"journey_id": journey["id"]}).json()
     assert client.post(f"/share-sessions/{share['id']}/stop", headers=TRAVELLER).status_code == 200
     assert client.get(f"/track/{share['token']}").status_code == 404
-    assert move(client, journey["id"], ORIGIN)["sharing"] is False
+    assert not memory_store.journeys and not memory_store.shares
+    assert client.post(f"/journeys/{journey['id']}/location", headers=TRAVELLER,
+                       json={"location": {"lat": ORIGIN[0], "lng": ORIGIN[1]}}).status_code == 404
 
 
 def test_a_new_link_replaces_the_old_one(client) -> None:
@@ -417,12 +588,18 @@ def test_expired_share_is_indistinguishable_from_unknown(client) -> None:
     assert expired.status_code == unknown.status_code == 404 and expired.json() == unknown.json()
 
 
-def test_share_default_expiry_is_thirty_minutes(client) -> None:
-    from datetime import datetime
-    journey = start_journey(client)
-    share = client.post("/share-sessions", headers=TRAVELLER, json={"journey_id": journey["id"]}).json()
+@pytest.mark.parametrize("eta,requested,minutes", [
+    (25, None, 85), (0, None, 60), (144, None, 204), (600, None, 240), (25, 45, 45),
+])
+def test_a_link_lasts_the_journey_and_an_hour_within_the_maximum(client, eta, requested, minutes) -> None:
+    journey = client.post("/journeys/start", headers=TRAVELLER, json={
+        "route_id": "route-1", "mode": "walk", "destination": {"lat": DESTINATION[0], "lng": DESTINATION[1]},
+        "destination_label": "x", "eta_minutes": eta,
+        "geometry": [{"lat": ORIGIN[0], "lng": ORIGIN[1]}, {"lat": DESTINATION[0], "lng": DESTINATION[1]}]}).json()
+    share = client.post("/share-sessions", headers=TRAVELLER, json={
+        "journey_id": journey["id"], **({"expires_minutes": requested} if requested else {})}).json()
     created = next(iter(memory_store.shares.values())).created_at
-    assert round((datetime.fromisoformat(share["expires_at"]) - created).total_seconds()) == 30 * 60
+    assert round((datetime.fromisoformat(share["expires_at"]) - created).total_seconds() / 60) == minutes
 
 
 def test_another_traveller_cannot_touch_the_journey(client) -> None:
@@ -513,9 +690,15 @@ def test_purge_removes_expired_positions_journeys_and_old_advice() -> None:
     for case_id, expires in (("old", past), ("kept", now + timedelta(days=1))):
         store.put_advice(AdviceRecord(case_id=case_id, country="lk", region="lk", status="ready",
                                       created_at=now, expires_at=expires))
+    for ident, age in (("fresh", timedelta()), ("unshared", timedelta(minutes=3))):
+        store.create_journey(JourneyRecord(
+            id=ident, user_id="u", country="lk", region="lk", mode="walk", status="active", destination=(6.9, 79.8),
+            destination_label="", geometry=[(6.9, 79.8), (6.91, 79.81)], eta_minutes=5,
+            started_at=now - age, expires_at=now + timedelta(hours=1)))
     store.purge_expired(now)
-    assert store.get_share("s").position is None
-    assert store.get_journey("j").status == "stopped"
+    assert store.get_share("s") is None and store.get_journey("j") is None
+    # A journey about to be shared stays; one left without a link does not.
+    assert store.get_journey("fresh") is not None and store.get_journey("unshared") is None
     assert store.get_advice("old") is None and store.get_advice("kept") is not None
 
 
@@ -559,3 +742,64 @@ def test_tracking_page_text_comes_from_the_locale_files(language: str) -> None:
         if language != "en":
             assert locale[f"tracking_{key}"] != english[f"tracking_{key}"], (language, key)
     assert locale["tracking_updated"] in tracking_page.render()[0]
+
+
+# --- backup place search ----------------------------------------------------------------------
+
+def _search(client: TestClient, query: str = "Colombo", lang: str = "si"):
+    return client.post("/journeys/search-places", json={"query": query, "lang": lang})
+
+
+def _providers(monkeypatch, *, photon_ok: bool, key: bool = True) -> list[httpx.URL]:
+    seen: list[httpx.URL] = []
+
+    def reply(request: httpx.Request) -> httpx.Response:
+        seen.append(request.url)
+        if "geoapify" in request.url.host:
+            return httpx.Response(200, json={"results": [
+                {"name": "කොළඹ", "lat": 6.93, "lon": 79.85, "city": "Colombo", "state": "Western Province"},
+                {"address_line1": "Outside", "lat": 13.0, "lon": 80.2}]})
+        if not photon_ok:
+            raise httpx.ConnectError("refused")
+        return httpx.Response(200, json={"features": [{"properties": {"name": "Colombo"},
+                                                       "geometry": {"coordinates": [79.85, 6.93]}}]})
+
+    monkeypatch.setattr(places, "transport", httpx.MockTransport(reply))
+    if key:
+        monkeypatch.setenv("GEOAPIFY_API_KEY", "fictional-key")
+    get_journey_settings.cache_clear()
+    return seen
+
+
+def test_photon_is_used_while_it_answers_and_repeats_are_not_asked_again(client, monkeypatch) -> None:
+    seen = _providers(monkeypatch, photon_ok=True)
+    first, again = _search(client), _search(client)
+    assert first.json() == again.json() and first.json()["places"][0]["attribution"] is None
+    assert [url.host for url in seen] == ["photon.komoot.io"]
+
+
+def test_backup_answers_when_photon_refuses_with_attribution(client, monkeypatch) -> None:
+    seen = _providers(monkeypatch, photon_ok=False)
+    found = _search(client).json()["places"]
+    assert [p["name"] for p in found] == ["කොළඹ"]                  # outside the country is dropped
+    assert found[0]["attribution"].startswith("Powered by Geoapify")
+    backup = seen[-1].params
+    assert backup["lang"] == "si" and backup["filter"] == "rect:79.5,5.8,82.0,9.9"
+    # Photon is left alone for a while after refusing.
+    _search(client, "Kandy")
+    assert [url.host for url in seen] == ["photon.komoot.io", "api.geoapify.com", "api.geoapify.com"]
+
+
+def test_without_a_backup_key_a_refusal_is_reported_and_nothing_leaks(client, monkeypatch, caplog) -> None:
+    seen = _providers(monkeypatch, photon_ok=False, key=False)
+    with caplog.at_level("DEBUG"):
+        assert _search(client, "secret-place").status_code == 503
+    assert [url.host for url in seen] == ["photon.komoot.io"]
+    assert "secret-place" not in caplog.text
+
+
+def test_the_backup_key_is_never_logged(client, monkeypatch, caplog) -> None:
+    _providers(monkeypatch, photon_ok=False)
+    with caplog.at_level("DEBUG"):
+        assert _search(client, "Colombo").status_code == 200
+    assert "fictional-key" not in caplog.text

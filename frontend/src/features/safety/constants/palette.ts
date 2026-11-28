@@ -32,3 +32,10 @@ export const palette = {
 // so no font has to be bundled; Sinhala and Tamil fall back to the system's
 // own faces for those scripts.
 export const displayFont = Platform.select({ ios: 'Georgia', android: 'serif', default: undefined });
+
+// The fixed tab at the foot of the screen casts its shadow upwards, onto the
+// content it sits over; the shared shadows fall downwards, where nothing shows.
+export const dockShadow = {
+  shadowColor: colors.navy, shadowOffset: { width: 0, height: -6 }, shadowOpacity: 0.16, shadowRadius: 14,
+  elevation: 16,
+} as const;
