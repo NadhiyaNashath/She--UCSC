@@ -201,24 +201,25 @@ describe('route reasoning and AI advice', () => {
     jest.restoreAllMocks();
   });
 
-  it('sends the extra time the traveller accepts with the comparison', async () => {
-    const spy = jest.spyOn(testServices.safetyMap, 'compareRoutes');
-    const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
-    await screen.findByText('About this information');
-    await pick('planner-origin', 'Kollupitiya Railway', 'Kollupitiya Railway Station');
-    await pick('planner-destination', 'Fort', 'Colombo Fort Railway Station');
-    await fireEvent.press(screen.getByText('Compare routes'));
-    await waitFor(() => { expect(spy).toHaveBeenCalledTimes(1); });
-    expect(spy.mock.calls[0][0]).not.toHaveProperty('maxExtraMinutes');
+  // EXTRA TIME LIMIT (removed for now):
+  // it('sends the extra time the traveller accepts with the comparison', async () => {
+    // const spy = jest.spyOn(testServices.safetyMap, 'compareRoutes');
+    // const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
+    // await screen.findByText('About this information');
+    // await pick('planner-origin', 'Kollupitiya Railway', 'Kollupitiya Railway Station');
+    // await pick('planner-destination', 'Fort', 'Colombo Fort Railway Station');
+    // await fireEvent.press(screen.getByText('Compare routes'));
+    // await waitFor(() => { expect(spy).toHaveBeenCalledTimes(1); });
+    // expect(spy.mock.calls[0][0]).not.toHaveProperty('maxExtraMinutes');
 
-    await fireEvent.press(screen.getByLabelText('Extra time I will accept for fewer reported areas'));
-    await fireEvent.press(screen.getByLabelText('Up to 10 extra minutes'));
-    await fireEvent.press(screen.getByText('Compare routes'));
-    await waitFor(() => { expect(spy).toHaveBeenCalledTimes(2); });
-    expect(spy.mock.calls[1][0]).toMatchObject({ maxExtraMinutes: 10, language: 'en' });
-    queryClient.clear();
-    jest.restoreAllMocks();
-  });
+    // await fireEvent.press(screen.getByLabelText('Extra time I will accept for fewer reported areas'));
+    // await fireEvent.press(screen.getByLabelText('Up to 10 extra minutes'));
+    // await fireEvent.press(screen.getByText('Compare routes'));
+    // await waitFor(() => { expect(spy).toHaveBeenCalledTimes(2); });
+    // expect(spy.mock.calls[1][0]).toMatchObject({ maxExtraMinutes: 10, language: 'en' });
+    // queryClient.clear();
+    // jest.restoreAllMocks();
+  // });
 });
 
 describe('reported areas list', () => {

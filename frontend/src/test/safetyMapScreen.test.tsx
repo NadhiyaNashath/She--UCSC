@@ -155,7 +155,7 @@ describe('travel mode', () => {
     await screen.findByText('Fastest route');
     const walking = screen.getAllByText(/^\d+ min$/).map((node) => node.props.children);
 
-    await fireEvent.press(screen.getByText('Drive'));
+    await fireEvent.press(screen.getByLabelText('Drive'));
     await fireEvent.press(screen.getByText('Compare routes'));
     await waitFor(() => {
       const driving = screen.getAllByText(/^\d+ min$/).map((node) => node.props.children);
@@ -222,6 +222,19 @@ describe('floating places', () => {
       .toBeTruthy();
     await scrollTo(0);
     expect(screen.queryByTestId('floating-trip')).toBeNull();
+    queryClient.clear();
+  });
+
+  it('drops routes compared for places that have since changed', async () => {
+    const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
+    await screen.findByText('About this information');
+    await searchAndPick('planner-origin', 'Bamba', 'Bambalapitiya Railway Station');
+    await searchAndPick('planner-destination', 'Majestic', 'Majestic City');
+    await fireEvent.press(screen.getByText('Compare routes'));
+    await screen.findByText('Fastest route');
+
+    await fireEvent.press(screen.getByLabelText('Swap'));
+    await waitFor(() => { expect(screen.queryByText('Fastest route')).toBeNull(); });
     queryClient.clear();
   });
 });

@@ -51,7 +51,8 @@ export function SafetyMapScreen() {
   const [selectedHotspot, setSelectedHotspot] = useState<Hotspot | null>(null);
   const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
   const [travelMode, setTravelMode] = useState<TravelMode>('walk');
-  const [maxExtraMinutes, setMaxExtraMinutes] = useState<number | null>(null);
+  // EXTRA TIME LIMIT (removed for now):
+  // const [maxExtraMinutes, setMaxExtraMinutes] = useState<number | null>(null);
   // Extra map detail stays folded: one open at a time keeps the tab short.
   const [mapDetail, setMapDetail] = useState<'list' | 'about' | null>(null);
   const toggleDetail = useCallback((detail: 'list' | 'about') =>
@@ -77,10 +78,19 @@ export function SafetyMapScreen() {
   // A mode the country does not offer is never sent: its first mode stands in.
   const mode = travelModes.includes(travelMode) ? travelMode : travelModes[0];
 
+  // Routes compared for places that have since changed are not shown. (A live
+  // journey keeps the route it started with.)
+  const { reset: resetComparison } = comparison;
+  const dropComparison = useCallback(() => {
+    resetComparison();
+    setSelectedRouteId(null);
+  }, [resetComparison]);
+
   const setPoint = useCallback((target: PlannerTarget, point: PlannerPoint) => {
+    dropComparison();
     if (target === 'origin') setOrigin(point);
     else setDestination(point);
-  }, []);
+  }, [dropComparison]);
 
   const handleSelectPlace = useCallback(
     (target: PlannerTarget, place: PlaceSuggestion) => {
@@ -92,8 +102,8 @@ export function SafetyMapScreen() {
   const handleClearPoint = useCallback((target: PlannerTarget) => {
     if (target === 'origin') setOrigin(null);
     else setDestination(null);
-    setSelectedRouteId(null);
-  }, []);
+    dropComparison();
+  }, [dropComparison]);
 
   // Always the starting point: that is what a current position is for, and
   // there is no longer a selected field for it to land in.
@@ -113,16 +123,18 @@ export function SafetyMapScreen() {
         travelMode: mode,
         // Route Risk drafts, and Integrity audits, in the language on screen.
         language: adviceLanguage(i18n.language),
-        ...(maxExtraMinutes === null ? {} : { maxExtraMinutes }),
+        // EXTRA TIME LIMIT (removed for now):
+        // ...(maxExtraMinutes === null ? {} : { maxExtraMinutes }),
       },
       { onSuccess: (result) => setSelectedRouteId(result.recommendedRouteId ?? result.routes[0].id) },
     );
-  }, [comparison, destination, i18n.language, maxExtraMinutes, mode, origin, timePeriod]);
+  }, [comparison, destination, i18n.language, mode, origin, timePeriod]);
 
   const handleSwap = useCallback(() => {
     setOrigin(destination);
     setDestination(origin);
-  }, [destination, origin]);
+    dropComparison();
+  }, [destination, dropComparison, origin]);
 
   const currentPeriod = useMemo(() => currentTimePeriod(), []);
   const hotspots = hotspotsQuery.data?.hotspots ?? [];
@@ -151,6 +163,7 @@ export function SafetyMapScreen() {
     <ScreenContainer
       scrollRef={scrollRef}
       onScroll={handleScroll}
+      belowHeader
       floating={pastPlanner ? (
         <FloatingTrip origin={origin?.label ?? null} destination={destination?.label ?? null}
           onPress={() => scrollRef.current?.scrollTo({ y: 0, animated: true })} />
@@ -163,8 +176,9 @@ export function SafetyMapScreen() {
         travelMode={mode}
         travelModes={travelModes}
         onSelectTravelMode={setTravelMode}
-        maxExtraMinutes={maxExtraMinutes}
-        onSelectMaxExtraMinutes={setMaxExtraMinutes}
+        // EXTRA TIME LIMIT (removed for now):
+        // maxExtraMinutes={maxExtraMinutes}
+        // onSelectMaxExtraMinutes={setMaxExtraMinutes}
         isLocating={location.status === 'loading'}
         locationProblem={location.status === 'denied' ? 'planner.locationDenied'
           : location.status === 'unavailable' ? 'planner.locationUnavailable' : null}
@@ -241,6 +255,11 @@ export function SafetyMapScreen() {
           ) : null}
         </View>
 
+        {/* Beside the map it is about, and only when there is an area to tap. */}
+        {hotspots.length > 0 ? (
+          <Text variant="bodySmall" style={styles.mapHint}>{t('planner.hint')}</Text>
+        ) : null}
+
         <MapLegend showRoutes={routes.length > 0} showLive={journey.position !== null} />
 
         {hotspotsQuery.data && hotspots.length === 0 ? <EmptyAreasNotice /> : null}
@@ -310,6 +329,7 @@ const styles = StyleSheet.create({
   mapBadgeText: { color: palette.navy, fontWeight: '700' },
   areaDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: palette.coral },
   mapSection: { gap: tokens.spacing.md },
+  mapHint: { color: tokens.colors.textSecondary, textAlign: 'center' },
   mapLoading: {
     position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center',
     backgroundColor: 'rgba(254,252,247,0.6)', borderRadius: tokens.radii.md,

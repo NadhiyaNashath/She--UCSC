@@ -211,7 +211,8 @@ export interface RouteComparisonRequest {
   destination: Coordinate;
   timePeriod: TimePeriodFilter;
   travelMode: TravelMode;
-  maxExtraMinutes?: number;
+  // EXTRA TIME LIMIT (removed for now):
+  // maxExtraMinutes?: number;
   language?: AdviceLanguage;
 }
 
