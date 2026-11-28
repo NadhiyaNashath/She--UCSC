@@ -21,6 +21,7 @@ from app.modules.hotspots.service import hotspot_areas
 from app.modules.journeys.cleanup import journey_purge_loop
 from app.modules.journeys.router import router as journeys_router
 from app.modules.reports.router import router as reports_router
+from app.agents.integrity.jobs import report_integrity_loop
 from app.modules.reports.cleanup import report_analysis_sweep_loop, report_purge_loop
 from app.modules.sos.router import router as sos_router
 from app.modules.sos.router import location_router
@@ -59,7 +60,8 @@ def country_config(code: str) -> CountryResponse:
 async def lifespan(application: FastAPI):
     settings = get_settings()
     settings.validate_startup()
-    stop = asyncio.Event()
+     stop = asyncio.Event()
+
     tasks = (
         [
             asyncio.create_task(report_purge_loop(stop)),
@@ -67,8 +69,15 @@ async def lifespan(application: FastAPI):
         ]
         if settings.report_purge_enabled else []
     )
-    # Owner A: expired journey data is deleted, and hotspot areas are precomputed.
-    tasks += [asyncio.create_task(journey_purge_loop(stop)), asyncio.create_task(hotspot_refresh_loop(stop))]
+
+    if settings.report_integrity_enabled:
+        tasks.append(asyncio.create_task(report_integrity_loop(stop)))
+
+    tasks += [
+        asyncio.create_task(journey_purge_loop(stop)),
+        asyncio.create_task(hotspot_refresh_loop(stop)),
+    ]
+
     try:
         yield
     finally:
