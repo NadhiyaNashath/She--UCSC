@@ -232,6 +232,13 @@ def test_a_thin_pattern_along_a_road_is_kept_whole() -> None:
     assert clusters[0].radius_m > MAX_AREA_RADIUS_M
 
 
+@pytest.mark.parametrize("busy", [3, 7, 9])
+def test_one_stray_report_does_not_widen_a_busy_square(busy: int) -> None:
+    # Narrower than the general limit, yet only the stray makes it wide.
+    clusters, withheld = find_hotspots(along(busy, 1))
+    assert [(c.report_count, c.radius_m) for c in clusters] == [(busy, 500.0)] and withheld == 1
+
+
 def test_a_compact_area_over_neighbouring_squares_is_left_alone() -> None:
     clusters, withheld = find_hotspots(along(3, 2))
     assert [c.report_count for c in clusters] == [5] and withheld == 0
@@ -375,17 +382,25 @@ def _analysis(report_id: str, state: str = "completed") -> dict:
             "severity": "medium" if done else None, "confidence": "0.80" if done else None}
 
 
-def test_only_classified_and_undismissed_reports_are_clustered(monkeypatch) -> None:
+def test_only_accepted_reports_are_clustered(monkeypatch) -> None:
     _database(monkeypatch,
               [_analysis("a"), _analysis("b"), _analysis("c"), _analysis("d"), _analysis("e", "pending"),
                _analysis("f", "failed")],
-              [{"report_id": "d", "state": "dismissed"}, {"report_id": "c", "state": "open"}])
+              [{"report_id": "d", "state": "dismissed"}, {"report_id": "c", "state": "confirmed"}])
     reports = repository._supabase_reports(_query())
-    assert len(reports) == 3                       # a, b, c: not pending, failed or dismissed
+    # a and b needed no review, c was confirmed; not dismissed, pending or failed.
+    assert len(reports) == 3
     assert {r.incident_category for r in reports} == {"verbal_harassment"}
     assert {(r.severity, r.confidence) for r in reports} == {("medium", 0.8)}
     area = find_hotspots(reports)[0][0]
     assert area.incident_categories == ["verbal_harassment"] and area.mean_confidence == 0.8
+
+
+@pytest.mark.parametrize("state,counted", [
+    ("open", False), ("in_review", False), ("info_requested", False), ("dismissed", False), ("confirmed", True)])
+def test_a_report_awaiting_review_is_not_on_the_map(monkeypatch, state: str, counted: bool) -> None:
+    _database(monkeypatch, [_analysis(i) for i in "abcd"], [{"report_id": "d", "state": state}])
+    assert len(repository._supabase_reports(_query())) == (4 if counted else 3)
 
 
 def test_unreadable_classifications_never_fall_back_to_unclassified_reports(monkeypatch) -> None:

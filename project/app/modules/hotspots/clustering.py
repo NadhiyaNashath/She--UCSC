@@ -36,6 +36,8 @@ CLUSTER_EPS_M = 1_100.0
 # A few stray reports in neighbouring cells can chain onto a busy one and stretch
 # its circle across a district. Past this radius such an area is redrawn.
 MAX_AREA_RADIUS_M = 1_500.0
+# Single stray reports are enough to redraw an area already past this radius.
+STRAY_AREA_RADIUS_M = 1_000.0
 
 # Half a cell: the furthest a report can be from its own cell centre along an axis.
 HALF_CELL_M = 500.0
@@ -177,17 +179,21 @@ def _shape(members: list[EligibleReport]) -> tuple[tuple[float, float], float]:
 def _without_stretch(members: list[EligibleReport]) -> tuple[list[list[EligibleReport]], set[tuple[float, float]]]:
     """The areas one DBSCAN group is published as, and the cells it leaves out.
 
-    A group wider than ``MAX_AREA_RADIUS_M`` becomes one area per cell holding
-    enough reports to be one on its own. With no such cell it stays whole:
-    reports spread thinly along a road are still a pattern worth showing.
+    A group wider than ``MAX_AREA_RADIUS_M``, or wider than
+    ``STRAY_AREA_RADIUS_M`` only because of single stray reports, becomes one area
+    per cell holding enough reports to be one on its own. With no such cell it
+    stays whole: reports spread thinly along a road are still a pattern worth showing.
     """
-    if _shape(members)[1] <= MAX_AREA_RADIUS_M:
+    radius = _shape(members)[1]
+    if radius <= STRAY_AREA_RADIUS_M:
         return [members], set()
     cells: dict[tuple[float, float], list[EligibleReport]] = {}
     for member in members:
         cells.setdefault((member.latitude, member.longitude), []).append(member)
     busy = [inside for inside in cells.values() if len(inside) >= MIN_REPORTS_PER_HOTSPOT]
-    if not busy:
+    others = [inside for inside in cells.values() if len(inside) < MIN_REPORTS_PER_HOTSPOT]
+    strays_only = bool(others) and all(len(inside) == 1 for inside in others)
+    if not busy or (radius <= MAX_AREA_RADIUS_M and not strays_only):
         return [members], set()
     return busy, {cell for cell, inside in cells.items() if len(inside) < MIN_REPORTS_PER_HOTSPOT}
 
