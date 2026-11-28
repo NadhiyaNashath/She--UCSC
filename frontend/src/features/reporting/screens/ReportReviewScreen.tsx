@@ -570,18 +570,19 @@ export function ReportReviewScreen({ navigation }: Props) {
       ) : null}
       <Portal>
         <Dialog visible={Boolean(repetitionWarning && repetitionWarning === repetitionContextKey)}
+          style={styles.repetitionDialog}
           onDismiss={() => { setRepetitionWarning(undefined); }}>
-          <Dialog.Title>{t('review.repetitionTitle')}</Dialog.Title>
+          <Dialog.Title style={styles.repetitionDialogTitle}>{t('review.repetitionTitle')}</Dialog.Title>
           <Dialog.Content>
-            <Text>{t('review.repetitionMessage')}</Text>
+            <Text style={styles.repetitionDialogText}>{t('review.repetitionMessage')}</Text>
           </Dialog.Content>
-          <Dialog.Actions>
-            <AppButton mode="text" onPress={() => {
+          <Dialog.Actions style={styles.repetitionDialogActions}>
+            <AppButton mode="text" style={styles.repetitionDialogButton} onPress={() => {
               setRepetitionWarning(undefined);
               confirmedRepetition.current = undefined;
               navigation.navigate('ReportDescribe');
             }}>{t('review.repetitionEdit')}</AppButton>
-            <AppButton mode="contained" disabled={isSubmitting} onPress={() => {
+            <AppButton mode="contained" style={styles.repetitionDialogButton} disabled={isSubmitting} onPress={() => {
               confirmedRepetition.current = repetitionWarning;
               setRepetitionWarning(undefined);
               void handleSubmit();
@@ -594,6 +595,11 @@ export function ReportReviewScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
+  repetitionDialog: { borderRadius: tokens.radii.md },
+  repetitionDialogTitle: { fontSize: 22, lineHeight: 28, flexShrink: 1 },
+  repetitionDialogText: { color: tokens.colors.textPrimary, fontSize: 16, lineHeight: 24, flexShrink: 1 },
+  repetitionDialogActions: { flexDirection: 'column', alignItems: 'stretch', gap: tokens.spacing.sm },
+  repetitionDialogButton: { width: '100%', marginRight: 0 },
   flex: { flex: 1 },
   content: { gap: tokens.spacing.md },
   preparing: { flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.md, paddingVertical: tokens.spacing.lg },
