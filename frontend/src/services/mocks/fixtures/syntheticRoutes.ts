@@ -165,5 +165,9 @@ export function buildSyntheticComparison(
     reasonCodes,
     reasoning: '',
     advice: { caseId: 'mock-advice', status: 'unavailable' },
+    // The demo draws lines, not streets: there is no extra time to choose.
+    extraTime: 'default',
+    extraTimeLimits: null,
+    hiddenRoute: null,
   };
 }

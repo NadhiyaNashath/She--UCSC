@@ -122,6 +122,11 @@ export interface HotspotsRequest {
 export const travelModeSchema = z.enum(['walk', 'drive']);
 export const routeRoleSchema = z.enum(['fastest', 'lower-exposure', 'alternative', 'avoids-all']);
 
+// How much longer the traveller accepts to pass fewer reported areas. What each
+// choice means in minutes depends on the trip, and comes back with the routes.
+export const extraTimeSchema = z.enum(['default', 'more', 'any']);
+
+export type ExtraTime = z.infer<typeof extraTimeSchema>;
 export type RouteRole = z.infer<typeof routeRoleSchema>;
 export type TravelMode = z.infer<typeof travelModeSchema>;
 
@@ -186,6 +191,11 @@ export const routeComparisonResultSchema = z
     reason_codes: z.array(reasonCodeSchema),
     reasoning: z.string(),
     advice: z.object({ case_id: z.string().min(1), status: z.enum(['pending', 'unavailable']) }),
+    extra_time: extraTimeSchema.default('default'),
+    extra_time_limits: z.object({ default: z.number().min(0), more: z.number().min(0) }).nullable().default(null),
+    // A route passing fewer areas that needs more extra time than was chosen.
+    hidden_route: z.object({ extra_minutes: z.number().min(1), extra_time: extraTimeSchema })
+      .nullable().default(null),
   })
   .transform((result) => ({
     routes: result.routes,
@@ -202,6 +212,11 @@ export const routeComparisonResultSchema = z
     reasonCodes: result.reason_codes,
     reasoning: result.reasoning,
     advice: { caseId: result.advice.case_id, status: result.advice.status },
+    extraTime: result.extra_time,
+    extraTimeLimits: result.extra_time_limits,
+    hiddenRoute: result.hidden_route
+      ? { extraMinutes: result.hidden_route.extra_minutes, extraTime: result.hidden_route.extra_time }
+      : null,
   }));
 
 export type RouteComparisonResult = z.infer<typeof routeComparisonResultSchema>;
@@ -211,8 +226,7 @@ export interface RouteComparisonRequest {
   destination: Coordinate;
   timePeriod: TimePeriodFilter;
   travelMode: TravelMode;
-  // EXTRA TIME LIMIT (removed for now):
-  // maxExtraMinutes?: number;
+  extraTime?: ExtraTime;
   language?: AdviceLanguage;
 }
 

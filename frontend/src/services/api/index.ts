@@ -130,8 +130,7 @@ export const apiServices: Omit<AppServices, 'auth'> = {
           to: toWireCoordinate(request.destination),
           mode: request.travelMode,
           time_period: request.timePeriod,
-          // EXTRA TIME LIMIT (removed for now):
-          // ...(request.maxExtraMinutes === undefined ? {} : { max_extra_minutes: request.maxExtraMinutes }),
+          ...(request.extraTime === undefined ? {} : { extra_time: request.extraTime }),
           ...(request.language === undefined ? {} : { language: request.language }),
         },
       });
