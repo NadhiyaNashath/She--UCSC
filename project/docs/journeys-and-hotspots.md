@@ -12,7 +12,7 @@ How the journey planner, live journey, location sharing, hotspot clustering and 
 | `not_sure` time | `unknown` (same as `reports.time_period`) | One vocabulary |
 | Raw report points, eps 150 m, radius ≥150 m | ~1 km coarsened cell centres, eps 1,100 m, radius ≥500 m | Rule 8.2: only coarse locations reach clustering |
 | Category/severity/confidence from `incident_ai_analyses` | Optional; null until `report_analysis` exists | New reporting tables have no analysis yet |
-| In-process journey store, owner key header | Supabase tables (migration 007, proposed) + signed-in owner; memory store only in dev/test | Stateless API, Supabase auth |
+| In-process journey store, owner key header | Supabase tables (migration 012) + signed-in owner; memory store only in dev/test | Stateless API, Supabase auth |
 | Share link shows the journey for up to 2 h | Default 30 min, max 240 | Section 12: expires (default 30 minutes) |
 | Web tracking page | Backend-served page at `/t/{token}` | Contacts need no app or account |
 | Deterministic reasoning only | + Route Risk agent draft, audited by Integrity, in the background | Section 6.5 route graph |
@@ -37,7 +37,7 @@ Withheld places (distinct cells whose reports formed no area) are counted in `su
 
 **Contract to journeys.** Modules cannot import each other, so hotspots publishes `HotspotArea` (`app/shared/schemas/hotspots.py`, an additive shared file that needs all-owner agreement), and `main.py` injects `hotspots.service.hotspot_areas` as `app.state.hotspot_source`.
 
-**Precomputed areas.** `app/modules/hotspots/job.py` clusters each country every 15 minutes, and within a minute of a report being withdrawn or deleted (`hotspot_invalidate` events in `report_outbox`, which it then marks delivered). Areas are stored by geohash cell and region (migration `009_hotspot_areas.sql`). The API serves the stored snapshot only while it is current: if the tables are missing, the job is behind, a withdrawal is pending, or a different window or region is asked for, it clusters live as before. One refresh by hand: `python -m app.modules.hotspots.job`.
+**Precomputed areas.** `app/modules/hotspots/job.py` clusters each country every 15 minutes, and within a minute of a report being withdrawn or deleted (`hotspot_invalidate` events in `report_outbox`, which it then marks delivered). Areas are stored by geohash cell and region (migration `014_hotspot_areas.sql`). The API serves the stored snapshot only while it is current: if the tables are missing, the job is behind, a withdrawal is pending, or a different window or region is asked for, it clusters live as before. One refresh by hand: `python -m app.modules.hotspots.job`.
 
 ## 3. Journey planner (`app/modules/journeys`)
 
@@ -103,7 +103,7 @@ Privacy rules held in code: 256-bit tokens stored only as SHA-256; only the late
 
 **Place search** uses Photon, not Nominatim: the public Nominatim service does not permit search-as-you-type. Photon returns names in English or the local default only.
 
-**Replay.** The route job stores the whole case record beside the advice (`route_advice.case_record`, migration `008_route_advice_case_record.sql`). A recorded journey can be replayed through one agent, with the orchestrator's own boundary checks and nothing written back:
+**Replay.** The route job stores the whole case record beside the advice (`route_advice.case_record`, migration `013_route_advice_case_record.sql`). A recorded journey can be replayed through one agent, with the orchestrator's own boundary checks and nothing written back:
 
 ```
 python -m app.modules.journeys.replay <case_id> integrity_corridor | route_risk | integrity_audit
@@ -111,7 +111,7 @@ python -m app.modules.journeys.replay <case_id> integrity_corridor | route_risk 
 
 Replay works while the advice row is kept (until it expires).
 
-**Storage.** `app/db/migrations/007_journeys_sharing.sql` is **proposed for owner B and has not been executed.** `SupabaseJourneyStore` is written against it but is untested against a live database. In `APP_ENV=dev|test` without Supabase, an in-process store is used (lost on restart, single worker only).
+**Storage.** `app/db/migrations/012_journeys_sharing.sql` was applied to the project database as 007; it needs owner B's review. `SupabaseJourneyStore` is written against it. In `APP_ENV=dev|test` without Supabase, an in-process store is used (lost on restart, single worker only).
 
 ## 6. Mobile (`frontend/src/features/safety`)
 
@@ -129,11 +129,11 @@ Interface decisions kept from before: the time filter defaults to the current pe
 
 ## 7. Configuration
 
-Names are in `.env.example`: `OSRM_BASE_URL`, `OSRM_FOOT_PROFILE_AVAILABLE`, `OSRM_TIMEOUT_SECONDS`, `PHOTON_BASE_URL`, `PHOTON_TIMEOUT_SECONDS`, `TRACKING_PAGE_BASE_URL` (public origin for links; empty uses the request origin, fine on a LAN), `JOURNEY_PURGE_MINUTES`, `ROUTE_TRACE_RETENTION_DAYS`, `OSRM_REGIONS`, `JOURNEY_STORE` (`memory` keeps journeys in-process in dev even with Supabase configured, until migration 007 is applied), `SHARE_DEFAULT_MINUTES`, `SHARE_MAX_MINUTES`, `JOURNEY_MAX_HOURS`, `ROUTE_ADVICE_LLM_ENABLED`, `ROUTE_ADVICE_MODEL`, `ROUTE_AUDIT_LLM_ENABLED`, `HOTSPOT_AREA_NAMES_ENABLED`.
+Names are in `.env.example`: `OSRM_BASE_URL`, `OSRM_FOOT_PROFILE_AVAILABLE`, `OSRM_TIMEOUT_SECONDS`, `PHOTON_BASE_URL`, `PHOTON_TIMEOUT_SECONDS`, `TRACKING_PAGE_BASE_URL` (public origin for links; empty uses the request origin, fine on a LAN), `JOURNEY_PURGE_MINUTES`, `ROUTE_TRACE_RETENTION_DAYS`, `OSRM_REGIONS`, `JOURNEY_STORE` (`memory` keeps journeys in-process in dev even with Supabase configured, until migration 012 is applied), `SHARE_DEFAULT_MINUTES`, `SHARE_MAX_MINUTES`, `JOURNEY_MAX_HOURS`, `ROUTE_ADVICE_LLM_ENABLED`, `ROUTE_ADVICE_MODEL`, `ROUTE_AUDIT_LLM_ENABLED`, `HOTSPOT_AREA_NAMES_ENABLED`.
 
 ## 8. Known limits
 
-1. Migrations 007, 008 and 009 have not been applied, so `SupabaseJourneyStore` and the stored hotspot snapshot are untested against Supabase. The `hotspot_eligible_reports` read has been run against it.
+1. Migrations 012-014 are applied (as 007-009, their numbers before a renumbering), but saving a journey and share through `SupabaseJourneyStore` has not been tested end to end. The `hotspot_eligible_reports` read has been run against it.
 2. Public OSRM and Photon are demo services (rate-limited, no foot profile). Production needs the self-hosted OSRM in `infra/osrm`.
 3. Hotspots have no categories, severity or confidence until Incident Analysis stores `report_analysis`; Integrity duplicate/anomaly flags are not yet applied to eligibility.
 4. Every received report with a coarse point counts towards hotspots; there is no verification status yet, so "only verified reports" cannot be enforced. Live location is sent only while the app is open.
