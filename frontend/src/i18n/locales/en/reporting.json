@@ -100,7 +100,18 @@
       "unsure": "Not sure"
     }
   },
+  "context": {
+    "title": "Required details",
+    "timeQuestion": "Roughly when did this happen? (required)",
+    "lightingQuestion": "What was the street-light condition? (required)",
+    "periods": {
+      "late_night": "Late night (12 am–4:59 am)", "morning": "Morning (5 am–11:59 am)",
+      "afternoon": "Afternoon (12 pm–4:59 pm)", "evening": "Evening (5 pm–8:59 pm)", "night": "Night (9 pm–11:59 pm)"
+    },
+    "lighting": { "working": "Working", "dim": "Dim", "off_or_broken": "Off or broken", "no_streetlights": "No streetlights" }
+  },
   "review": {
+    "followUpRequired": "Please answer the required time and street-light questions before submitting.",
     "repetitionTitle": "Check your report",
     "repetitionMessage": "Your report contains repeated text. Adding a short description of what happened may help. You can edit it or submit it as it is.",
     "repetitionEdit": "Edit report",

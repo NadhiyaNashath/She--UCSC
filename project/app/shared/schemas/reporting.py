@@ -293,6 +293,29 @@ class PreparedText(ReportingModel):
         return self
 
 
+StreetLighting = Literal["working", "dim", "off_or_broken", "no_streetlights"]
+KnownTimePeriod = Literal["morning", "afternoon", "evening", "night", "late_night"]
+
+
+class ReportContextAssessment(ReportingModel):
+    status: Literal["assessed", "unavailable"] = "unavailable"
+    clock_time: Annotated[str, StringConstraints(pattern=r"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$")] | None = None
+    period: KnownTimePeriod | None = None
+    street_lighting: StreetLighting | None = None
+
+    @model_validator(mode="after")
+    def valid_assessment(self):
+        if self.status == "unavailable" and any((self.clock_time, self.period, self.street_lighting)):
+            raise ValueError("unavailable_context_has_findings")
+        if self.clock_time:
+            hour = int(self.clock_time[:2])
+            period = ("late_night" if hour < 5 else "morning" if hour < 12 else
+                      "afternoon" if hour < 17 else "evening" if hour < 21 else "night")
+            if self.period != period:
+                raise ValueError("clock_period_mismatch")
+        return self
+
+
 class PreparationResponse(PreparedText, ReportScope):
     preparation_id: Id
     draft_id: Id
@@ -302,6 +325,7 @@ class PreparationResponse(PreparedText, ReportScope):
     expires_at: UtcTimestamp
     location_kind: LocationKind | None = None
     location: StoredLocation | None = None
+    integrity_context: ReportContextAssessment | None = None
 
     @model_validator(mode="after")
     def expiry_order(self):
@@ -334,6 +358,7 @@ class CreateReportRequest(ReportScope):
     consent_notice_version: ShortText
     notice_locale: VoiceLanguage
     identity_sharing: ConsentChoice = "anonymous"
+    street_lighting: StreetLighting | None = None
 
 
 class ReportReceipt(PreparedText, ReportScope):

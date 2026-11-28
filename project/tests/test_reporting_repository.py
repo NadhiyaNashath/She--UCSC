@@ -147,7 +147,8 @@ def test_eight_rpc_argument_sets_match_applied_sql(setup):
     repository.withdraw_report(SCOPE, R, idempotency_key=K, notice_version="fictional-v1", notice_locale="en")
     repository.delete_report(SCOPE, R, idempotency_key=K)
     repo.purge_expired_report_data(client=client)
-    sql = (Path(__file__).parents[1] / "app/db/migrations/005_reporting_functions.sql").read_text()
+    sql = "\n".join((Path(__file__).parents[1] / "app/db/migrations" / name).read_text()
+        for name in ("005_reporting_functions.sql", "010_required_report_context.sql"))
     for name, args in client.calls:
         match = re.search(r"function public\." + name + r"\((.*?)\)\s*returns", sql, re.S)
         check(match is not None)
@@ -166,7 +167,8 @@ def test_fixed_database_errors(setup, code):
     client.results = [error("P0001", code)]
     with pytest.raises(repo.ReportRepositoryError) as caught:
         repository.delete_report(SCOPE, R, idempotency_key=K)
-    check(caught.value.code == code and str(caught.value) == code)
+    expected = "repository_invalid_input" if code == "follow_up_required" else code
+    check(caught.value.code == expected and str(caught.value) == expected)
     if code == "report_not_found":
         check(caught.value.status_code == 404)
 

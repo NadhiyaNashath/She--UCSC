@@ -63,6 +63,7 @@ function preparation(request: PrepareReportRequest, overrides: Partial<Preparati
     language: 'si',
     language_source: 'detected',
     translation_status: 'translated',
+    integrity_context: { status: 'assessed', period: 'morning', clock_time: '10:00', street_lighting: null },
     ...overrides,
   };
 }

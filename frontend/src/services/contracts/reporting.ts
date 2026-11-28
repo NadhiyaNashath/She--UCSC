@@ -125,6 +125,20 @@ const withLocationDiscriminator = <T extends { location_kind?: 'district' | 'coa
   }
 });
 
+export const streetLightingSchema = z.enum(['working', 'dim', 'off_or_broken', 'no_streetlights']);
+export const reportContextSchema = z.strictObject({
+  status: z.enum(['assessed', 'unavailable']),
+  clock_time: z.string().regex(/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/).nullable(),
+  period: z.enum(['morning', 'afternoon', 'evening', 'night', 'late_night']).nullable(),
+  street_lighting: streetLightingSchema.nullable(),
+}).superRefine((value, context) => {
+  if (value.status === 'unavailable' && (value.clock_time || value.period || value.street_lighting)) {
+    context.addIssue({ code: 'custom', message: 'Unavailable assessment cannot contain findings.' });
+  }
+});
+export type StreetLighting = z.infer<typeof streetLightingSchema>;
+export type ReportContextAssessment = z.infer<typeof reportContextSchema>;
+
 export const preparationResponseSchema = withLocationDiscriminator(
   preparedTextSchema.extend({
     preparation_id: uuidSchema,
@@ -137,6 +151,7 @@ export const preparationResponseSchema = withLocationDiscriminator(
     expires_at: utcTimestampSchema,
     location_kind: locationKindSchema.nullable().optional(),
     location: storedLocationSchema.nullable().optional(),
+    integrity_context: reportContextSchema.nullable().optional(),
   }).strict().superRefine((value, context) => {
     if (Date.parse(value.expires_at) <= Date.parse(value.created_at)) {
       context.addIssue({ code: 'custom', path: ['expires_at'], message: 'Expiry must follow creation.' });
@@ -145,6 +160,7 @@ export const preparationResponseSchema = withLocationDiscriminator(
 );
 
 export const createReportRequestSchema = reportScopeSchema.extend({
+  street_lighting: streetLightingSchema.nullable().optional(),
   preparation_id: uuidSchema,
   source_revision: revisionSchema,
   subject: reportSubjectSchema,
