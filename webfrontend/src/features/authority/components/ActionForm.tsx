@@ -5,13 +5,14 @@ import { Link } from 'react-router-dom'
 
 import { type AuthorityCase, MAX_REASON_LENGTH, type OfficerDecision, officerDecisions } from '../../../services/authority/types'
 import { Button } from '../../../shared/components/Button'
+import { caseLabel } from '../caseId'
 import { useConsole } from '../consoleContext'
 import { submitErrorKey } from '../errors'
 import { useSessionGuard } from '../hooks/useSessionGuard'
 import { decisionIcons } from '../decisionIcons'
 
 type Step = 'edit' | 'review'
-type Outcome = 'stored' | 'sample' | 'stub'
+type Outcome = 'stored' | 'sample'
 
 interface ActionFormProps {
   target: AuthorityCase
@@ -33,6 +34,9 @@ export function ActionForm({ target, closed, onRecorded }: ActionFormProps) {
   const [pending, setPending] = useState(false)
   const [failure, setFailure] = useState<string | undefined>()
   const [outcome, setOutcome] = useState<Outcome | undefined>()
+  // Made when the officer reviews an action and kept for retries of that same action, so the server can
+  // tell a repeat from a new action. Editing the action and reviewing again makes a new one.
+  const [idempotencyKey, setIdempotencyKey] = useState('')
   const submitting = useRef(false)
   const reviewHeading = useRef<HTMLParagraphElement>(null)
   const success = useRef<HTMLDivElement>(null)
@@ -47,6 +51,7 @@ export function ActionForm({ target, closed, onRecorded }: ActionFormProps) {
     if (next.decision || next.reason) return
     setOutcome(undefined)
     setFailure(undefined)
+    setIdempotencyKey(crypto.randomUUID())
     setStep('review')
   }
 
@@ -56,8 +61,8 @@ export function ActionForm({ target, closed, onRecorded }: ActionFormProps) {
     setPending(true)
     setFailure(undefined)
     try {
-      const result = await source.recordAction(target, { decision, reason: reason.trim() })
-      setOutcome(result.stored ? 'stored' : source.mode === 'mock' ? 'sample' : 'stub')
+      const result = await source.recordAction(target, { decision, reason: reason.trim(), idempotencyKey })
+      setOutcome(result.stored ? 'stored' : 'sample')
       setDecision(undefined)
       setReason('')
       setStep('edit')
@@ -92,15 +97,11 @@ export function ActionForm({ target, closed, onRecorded }: ActionFormProps) {
 
   if (closed) return layout(null)
 
-  const unsent = source.sendsDecision ? null : (
-    <p className="m-0 rounded-md border-2 border-dashed border-warning px-4 py-3 text-[0.9375rem] font-medium">{t('action.decisionNotSent')}</p>
-  )
-
   if (step === 'review' && decision) {
     return layout(
       <div className="flex flex-col gap-4 rounded-md border-2 border-navy p-4">
         <p ref={reviewHeading} tabIndex={-1} className="m-0 text-lg font-bold">
-          {t('action.reviewTitle', { id: target.id })}
+          {t('action.reviewTitle', { id: caseLabel(target) })}
         </p>
         <dl className="m-0 flex flex-col gap-3">
           <div>
@@ -113,7 +114,6 @@ export function ActionForm({ target, closed, onRecorded }: ActionFormProps) {
           </div>
         </dl>
         <p className="m-0 text-sm text-ink-muted">{t('action.permanent')}</p>
-        {unsent}
         {failure ? <p role="alert" className="m-0 rounded-md bg-danger/10 px-4 py-3 font-medium text-danger">{t(failure)}</p> : null}
         <div className="flex flex-wrap gap-3">
           <Button onClick={() => { void record() }} loading={pending}>{t('action.record')}</Button>
@@ -179,7 +179,6 @@ export function ActionForm({ target, closed, onRecorded }: ActionFormProps) {
         {errors.reason ? <p id={`${reasonId}-error`} role="alert" className="m-0 text-sm font-medium text-danger">{t('action.reasonRequired')}</p> : null}
       </div>
 
-      {unsent}
       <Button type="submit" className="self-start">{t('action.review')}</Button>
     </form>
   )

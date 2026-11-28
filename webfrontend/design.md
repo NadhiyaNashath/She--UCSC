@@ -36,8 +36,11 @@ hand-drawn coral underline on the one phrase that matters in the hero.
 | SOS red | `sos` | `#A62532` | SOS and errors only, so red keeps its meaning |
 | Status | `info` `success` `warning` `unknown` | `#245A89` `#25633C` `#785500` `#535E68` | Always paired with an icon or words |
 
-Reported-activity ramp (map and list): pale navy `#C9D6E2` → `#5B7C99` → `#133148`, "not enough data" is
-white and dashed. Never red or green: a pale area is not "safe".
+Hotspot map, as in the mobile app's safety palette: reported areas are coral `#E9736B` (fill, opacity from
+intensity) with a deep-coral `#AF5650` outline; count labels and issue icons use the mobile issue groups (deep coral
+for conduct, navy for behaviour, deep mint `#5B7D74` for concerns, slate `#4A5C6C` for unclear); chips sit on
+`#E8EEF3` and the count circle on `#FBE7E4`. "Not enough data" is white and dashed. Never red or green: a quiet
+area is not "safe".
 
 ### Contrast (measured, WCAG 2.2)
 
@@ -86,13 +89,21 @@ Same tokens and shapes as the rest of the site, laid out for review work rather 
 - **Queue and case** sit side by side from 1024px; below that an open case replaces the list.
 - **Badges** always pair an icon with words. Higher severity uses the warning colour and a heavier border, not red.
   Unknown severity is dashed and never looks like "low".
-- **Map** drills down from district circles (white with a double ring, since activity bands are defined per cell)
-  to cells in the navy activity ramp, each with its count written on it, then to what was reported in one cell. A
+- **Map** drills down from province circles (white with a double ring) to hotspot areas drawn exactly as on the
+  mobile Safety Map: coral circles at their published radius, shaded by intensity (the mobile formula), a thin
+  deep-coral outline, and the count in a white circle bordered in the colour of the area's main issue group. The area
+  panel follows the mobile area card: count in a coral circle, issue chips with the mobile icons' groups and colours,
+  then the facts on a mint wash. Wording shared with the app (time of day, "Reported area", the report count, "this
+  area is approximate", issue labels) is copied from the app's language files. A
   breadcrumb shows the level. The legend is always visible, and the panel beside the map (below it on phones) does
   everything the map does for keyboard and screen-reader users. Selection adds a coral ring.
 - **Decisions** are three equal choices with no pre-selection and a navy button, so the interface does not nudge
   the officer. A review step comes before anything is logged.
+- **Area switch:** two pill buttons under the page title, "My area" first. The wider view says it is read-only, and
+  cases outside the officer's area carry a dashed "Outside your area" badge.
 - **Header:** just the title and section tabs. The site header hides its "Console" link inside the console.
+- **Case names:** the reference code the reporter was given; links use the case ID. High priority has its own
+  badge (flag icon, navy), and warning signs sit in a warning-coloured box.
 - **Honesty:** AI summaries are labelled as estimates, missing data reads
   "Not provided", and the UI says when something was not sent or saved.
 
@@ -120,7 +131,7 @@ alone (icons, text, dashed vs solid, heavier borders); live regions for progress
 ## Honesty rules in the UI
 
 - SOS only places a phone call from the device and says so; SafeStep alerts no one.
-- Map levels describe *amount of reported activity*, never danger. Few reports does not mean safe; many
+- Map shading describes *reported activity* (recent and serious reports, relative to the busiest area), never danger. Few reports does not mean safe; many
   reports may reflect more people or more reporting.
 - AI output is always labelled an estimate and kept apart from the user's own words; unknown is never
   shown as low.

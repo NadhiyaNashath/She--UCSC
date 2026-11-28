@@ -5,17 +5,8 @@ import { useEffect, useRef } from 'react'
 
 import { baseMap } from '../../../config/maps'
 import type { CountryConfig } from '../../../services/api/countries'
-import { bandFor } from '../activity'
 import type { Point } from '../hotspotAreas'
-
-const KM_PER_DEGREE = 111.32
-
-// An approximate square for the published grid cell, drawn around its centre.
-function cellBounds({ lat, lng }: Point, sizeKm: number): L.LatLngBoundsExpression {
-  const halfLat = sizeKm / 2 / KM_PER_DEGREE
-  const halfLng = halfLat / Math.cos((lat * Math.PI) / 180)
-  return [[lat - halfLat, lng - halfLng], [lat + halfLat, lng + halfLng]]
-}
+import { areaFillOpacity } from '../issueTypes'
 
 // The whole country, from its configured bounds, so it fits a phone as well as a wide screen.
 function countryBounds({ bounding_box: box }: CountryConfig['map_region']): L.LatLngBoundsExpression {
@@ -25,13 +16,16 @@ function countryBounds({ bounding_box: box }: CountryConfig['map_region']): L.La
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
 
 export interface MapMarker {
-  // A district group opens into its cells; a cell is one published grid square.
-  kind: 'district' | 'cell'
+  // A region group opens into its areas; an area is one published hotspot area (centre and radius).
+  kind: 'region' | 'area'
   id: string
   count: number
   centre: Point
   label: string
-  sizeKm?: number
+  radiusM?: number
+  // Areas only, as in the mobile app: shading from intensity, count colour from the main issue group.
+  intensity?: number
+  color?: string
   selected?: boolean
 }
 
@@ -84,21 +78,23 @@ export default function HotspotMapCanvas({ region, markers, focus, onSelect, lab
     for (const item of markers) {
       const { kind, id, count, centre, selected } = item
       const open = () => { select.current({ kind, id }) }
-      const band = bandFor(count)
-      if (kind === 'cell') {
-        L.rectangle(cellBounds(centre, item.sizeKm ?? 1), {
-          color: 'var(--color-navy)', weight: selected ? 4 : 2, fillColor: band.color, fillOpacity: 0.55,
+      if (kind === 'area') {
+        // Drawn like the mobile Safety Map: coral at the published radius (never smaller than half a grid cell),
+        // shaded by intensity, with a thin deep-coral outline. Selection thickens the outline.
+        L.circle([centre.lat, centre.lng], {
+          radius: item.radiusM ?? 500, color: 'var(--color-coral-deep)', weight: selected ? 3 : 1,
+          fillColor: 'var(--color-coral)', fillOpacity: areaFillOpacity(item.intensity ?? 0),
         }).on('click', open).addTo(group)
       }
 
-      // A fixed-size count marker stays visible and keyboard reachable at any zoom. Activity shading is
-      // defined per cell, so district groups are drawn plain.
-      const size = kind === 'district' ? 48 : 36
-      const style = kind === 'district' ? 'console-district-marker' : `console-cell-marker-${band.key}`
+      // A fixed-size count marker stays visible and keyboard reachable at any zoom. Region groups are a console
+      // level the mobile app does not have, so they keep their own plain double ring.
+      const size = kind === 'region' ? 48 : 32
+      const style = kind === 'region' ? 'console-district-marker' : 'console-area-marker'
       const marker = L.marker([centre.lat, centre.lng], {
         title: item.label,
         keyboard: true,
-        // Where markers overlap, the selected cell and then the larger count stay on top.
+        // Where markers overlap, the selected area and then the larger count stay on top.
         zIndexOffset: selected ? 1_000_000 : count * 1000,
         icon: L.divIcon({
           className: `console-count-marker ${style}${selected ? ' is-selected' : ''}`,
@@ -108,6 +104,7 @@ export default function HotspotMapCanvas({ region, markers, focus, onSelect, lab
       }).on('click', open).addTo(group)
       const element = marker.getElement()
       element?.setAttribute('aria-label', item.label)
+      if (item.color) element?.style.setProperty('--marker-color', item.color)
       // Leaflet does not turn Enter or Space into a click, so keyboard users need this to open a marker.
       element?.addEventListener('keydown', (event) => {
         if (event.key !== 'Enter' && event.key !== ' ') return

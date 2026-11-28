@@ -88,7 +88,8 @@ def create_app() -> FastAPI:
     application.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins,
                                allow_credentials=False,
                                allow_methods=["GET", "POST", "PATCH", "DELETE"],
-                               allow_headers=["Content-Type", "Authorization", "X-Dev-Role"],
+                               # Idempotency-Key: the authority console sends one with each recorded action.
+                               allow_headers=["Content-Type", "Authorization", "X-Dev-Role", "Idempotency-Key"],
                                expose_headers=["X-Request-ID"])
     application.add_middleware(RequestIdMiddleware)
     application.add_api_route("/", root, methods=["GET"], response_model=RootResponse)

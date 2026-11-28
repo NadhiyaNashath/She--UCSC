@@ -1,52 +1,50 @@
 import { useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import type { HotspotCell } from '../../../services/authority/types'
+import type { HotspotArea } from '../../../services/authority/types'
 import type { MapMarker } from '../components/HotspotMapCanvas'
 import { useFormat } from '../format'
-import { type DistrictGroup, centresOf, middleOf } from '../hotspotAreas'
+import { type RegionGroup, centresOf, middleOf } from '../hotspotAreas'
+import { areaMarkerColor } from '../issueTypes'
 import { useGroupSummary } from './useGroupSummary'
 
-export function useCellNames() {
+// Areas are ranked within their region by the hotspot clustering ("western/hotspot-2" is the second largest).
+export function useAreaNames() {
   const { t } = useTranslation('console')
-  const { district } = useFormat()
-  const cellName = useCallback((item: HotspotCell) => t('area.cell', { cell: item.cellId }), [t])
-  const fullCellName = useCallback((item: HotspotCell) => (item.districtId
-    ? t('area.cellInDistrict', { district: district(item.districtId), cell: item.cellId })
-    : cellName(item)), [cellName, district, t])
-  return { cellName, fullCellName }
+  const { region } = useFormat()
+  const areaName = useCallback((item: HotspotArea) => {
+    const number = /(\d+)$/.exec(item.id)?.[1]
+    return number ? t('area.numbered', { number }) : t('area.unnamed')
+  }, [t])
+  const fullAreaName = useCallback((item: HotspotArea) =>
+    t('area.inRegion', { region: region(item.region), area: areaName(item) }), [areaName, region, t])
+  return { areaName, fullAreaName }
 }
 
-// What the map draws at each level: district groups, one district's cells, or an open cell with no district.
+// What the map draws at each level: region groups, or one region's areas (with the open one selected).
 // Memoised so the markers are only redrawn when what they show changes.
-export function useMapMarkers(
-  cells: HotspotCell[],
-  groups: DistrictGroup[],
-  ungrouped: HotspotCell[],
-  openDistrict: string | undefined,
-  openCell: string | undefined,
-): MapMarker[] {
+export function useMapMarkers(groups: RegionGroup[], openRegion: string | undefined, openArea: string | undefined): MapMarker[] {
   const { t } = useTranslation('console')
-  const { district } = useFormat()
-  const { fullCellName } = useCellNames()
+  const { region } = useFormat()
+  const { fullAreaName } = useAreaNames()
   const summary = useGroupSummary()
 
   return useMemo(() => {
-    const cellMarker = (item: HotspotCell): MapMarker[] => (item.centre ? [{
-      kind: 'cell', id: item.cellId, count: item.reportCount, centre: item.centre, sizeKm: item.gridSizeKm,
-      selected: item.cellId === openCell,
-      label: t('map.cellMarkerLabel', { name: fullCellName(item), count: item.reportCount }),
-    }] : [])
-    const opened = groups.find((item) => item.districtId === openDistrict)
-    if (opened) return opened.cells.flatMap(cellMarker)
-    if (openCell) return cells.filter((item) => item.cellId === openCell).flatMap(cellMarker)
-    const districts = groups.flatMap((item): MapMarker[] => {
-      const centre = middleOf(centresOf(item.cells))
+    const opened = groups.find((item) => item.region === openRegion)
+    if (opened) {
+      return opened.areas.map((item): MapMarker => ({
+        kind: 'area', id: item.id, count: item.reportCount, centre: item.centre, radiusM: item.radiusM,
+        intensity: item.intensity, color: areaMarkerColor(item),
+        selected: item.id === openArea,
+        label: t('map.areaMarkerLabel', { name: fullAreaName(item), count: item.reportCount }),
+      }))
+    }
+    return groups.flatMap((item): MapMarker[] => {
+      const centre = middleOf(centresOf(item.areas))
       return centre ? [{
-        kind: 'district', id: item.districtId, count: item.reportCount, centre,
-        label: t('map.districtMarkerLabel', { name: district(item.districtId), summary: summary(item) }),
+        kind: 'region', id: item.region, count: item.reportCount, centre,
+        label: t('map.regionMarkerLabel', { name: region(item.region), summary: summary(item) }),
       }] : []
     })
-    return [...districts, ...ungrouped.flatMap(cellMarker)]
-  }, [cells, groups, ungrouped, openDistrict, openCell, fullCellName, district, summary, t])
+  }, [groups, openRegion, openArea, fullAreaName, region, summary, t])
 }

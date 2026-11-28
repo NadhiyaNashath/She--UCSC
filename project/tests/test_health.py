@@ -31,14 +31,12 @@ ENDPOINTS: list[tuple[str, str, dict[str, object] | None]] = [
     ("GET", "/sos/nearby-police", None), ("GET", "/sos/emergency-numbers", None),
     ("POST", "/reports/stub-id/followup", {**SCOPE, "text": "STUB follow-up"}),
     ("POST", "/reports/stub-id/consent", {**SCOPE, "consent": True}),
-    ("GET", "/authority/cases", None),
-    ("GET", "/authority/cases/stub-id", None),
-    ("POST", "/authority/cases/stub-id/actions", {**SCOPE, "reason": "STUB review"}),
-    ("GET", "/authority/hotspots", None), ("GET", "/authority/actions", None),
 ]
 # Owner A: journeys, sharing and hotspots are live (no longer stubs). They are
 # exercised in test_journeys.py / test_hotspots.py; counted here for the schema.
 OWNER_A_LIVE_OPERATIONS = 11
+# Authority routes are real now (tests/test_authority_api.py): seven operations, none of them stubs.
+AUTHORITY_OPERATIONS = 7
 
 
 @pytest.mark.parametrize("method,path,payload", ENDPOINTS)
@@ -64,14 +62,17 @@ def test_preserved_health_root_and_docs(client: TestClient) -> None:
     assert set(specification["paths"]["/sos/call-target/{contact_id}"]) == {"get"}
     assert set(specification["paths"]["/emergency-location-shares"]) == {"post"}
     assert set(specification["paths"]["/emergency-location-shares/{share_id}"]) == {"get", "patch", "delete"}
-    # Auth, reporting, contacts, SOS and owner A's live operations are not stubs.
+    # Auth, reporting, contacts, SOS, authority and owner A's live operations are not stubs.
     assert sum(len(operations) for operations in specification["paths"].values()) == (
-        len(ENDPOINTS) + 17 + OWNER_A_LIVE_OPERATIONS)
+        len(ENDPOINTS) + 17 + OWNER_A_LIVE_OPERATIONS + AUTHORITY_OPERATIONS)
     route_input = specification["components"]["schemas"]["RoutesRequest"]["properties"]
     assert {"from", "to", "mode"} <= route_input.keys()
 
 
-@pytest.mark.parametrize("path", ["/authority/cases", "/authority/cases/stub-id", "/authority/hotspots", "/authority/actions"])
+CASE = "00000000-0000-4000-8000-000000000001"
+
+
+@pytest.mark.parametrize("path", ["/authority/cases", f"/authority/cases/{CASE}", "/authority/hotspots", "/authority/actions"])
 def test_authority_get_guards(client: TestClient, path: str, monkeypatch: pytest.MonkeyPatch) -> None:
     assert client.get(path).status_code == 401
     assert client.get(path, headers={"X-Dev-Role": "traveller"}).status_code == 403
@@ -80,13 +81,16 @@ def test_authority_get_guards(client: TestClient, path: str, monkeypatch: pytest
 
 
 def test_authority_action_guard_and_reason(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
-    path = "/authority/cases/stub-id/actions"
-    assert client.post(path, json={**SCOPE, "reason": "STUB"}).status_code == 401
-    headers = {"X-Dev-Role": "officer"}
-    for payload in (SCOPE, {**SCOPE, "reason": ""}, {**SCOPE, "reason": "   "}):
+    path = f"/authority/cases/{CASE}/actions"
+    valid = {"decision": "confirm", "reason": "Fictional reason"}
+    assert client.post(path, json=valid).status_code == 401
+    headers = {"X-Dev-Role": "officer", "Idempotency-Key": CASE}
+    # Rejected before any storage access: missing/blank reason, no decision, or caller-chosen scope.
+    for payload in ({"decision": "confirm"}, {**valid, "reason": ""}, {**valid, "reason": "   "},
+                    {"reason": "Fictional reason"}, {**valid, **SCOPE}):
         assert client.post(path, json=payload, headers=headers).status_code == 422
     monkeypatch.setenv("APP_ENV", "staging")
-    assert client.post(path, json={**SCOPE, "reason": "STUB"}, headers=headers).status_code == 401
+    assert client.post(path, json=valid, headers=headers).status_code == 401
 
 
 def test_validation_and_identity_rejection(client: TestClient) -> None:
@@ -107,9 +111,7 @@ def test_request_ids_cors_and_no_report_reflection(client: TestClient) -> None:
     assert "private fictional text" not in response.text
 
 
-def test_jurisdiction_query_and_stateless_tracking(client: TestClient) -> None:
-    response = client.get("/authority/cases?country=lk&region=other-fictional-region", headers={"X-Dev-Role": "officer"})
-    assert response.json()["cases"][0]["region"] == "other-fictional-region"
+def test_stateless_tracking(client: TestClient) -> None:
     # Owner A: an unknown token is never resolvable, and a location post for a
     # journey that does not exist neither creates one nor changes that answer.
     before = client.get("/track/unknown-token-000000000000")

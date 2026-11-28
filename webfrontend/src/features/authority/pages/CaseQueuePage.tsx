@@ -4,8 +4,10 @@ import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router-dom'
 
 import type { AuthorityCase } from '../../../services/authority/types'
-import { SeverityBadge, StatusBadge } from '../components/Badges'
-import { ResourceState, StubNotice } from '../components/Notices'
+import { OutsideAreaBadge, PriorityBadge, SeverityBadge, StatusBadge } from '../components/Badges'
+import { ResourceState, TruncatedNotice } from '../components/Notices'
+import { ScopeSwitch } from '../components/ScopeSwitch'
+import { caseLabel } from '../caseId'
 import { useConsole } from '../consoleContext'
 import { useFormat } from '../format'
 import { useResource } from '../hooks/useResource'
@@ -25,18 +27,18 @@ function QueueItem({ item, selected }: { item: AuthorityCase; selected: boolean 
         }`}
       >
         <span className="flex items-center justify-between gap-3">
-          <span className="font-bold">{t('case.name', { id: item.id })}</span>
+          <span className="font-bold">{t('case.name', { id: caseLabel(item) })}</span>
           <ChevronRight className="size-5 shrink-0 text-navy" aria-hidden />
         </span>
         <span className="flex flex-wrap gap-2">
           <StatusBadge status={item.status} />
+          <PriorityBadge priority={item.priority} />
           <SeverityBadge severity={item.severity} />
+          <OutsideAreaBadge inJurisdiction={item.inJurisdiction} />
         </span>
-        <span>{item.incidentType ? t(`incidentTypes.${item.incidentType}`) : format.caseText(item).summary}</span>
-        {item.escalationReasons?.length ? (
-          <span className="text-sm text-ink-muted">
-            {t('queue.escalated', { reasons: item.escalationReasons.map((reason) => t(`escalation.${reason}.short`)).join(', ') })}
-          </span>
+        <span>{item.incidentType ? t(`incidentTypes.${item.incidentType}`) : t('queue.noType')}</span>
+        {item.reason ? (
+          <span className="text-sm text-ink-muted">{t('queue.escalated', { reason: t(`reasons.${item.reason}.short`) })}</span>
         ) : null}
         {item.area || item.receivedAt ? (
           <span className="text-sm text-ink-muted">
@@ -52,17 +54,18 @@ function QueueItem({ item, selected }: { item: AuthorityCase; selected: boolean 
 
 export function CaseQueuePage() {
   const { t } = useTranslation('console')
-  const { source } = useConsole()
+  const { source, scope } = useConsole()
   const { caseId } = useParams()
   const [filter, setFilter] = useState<QueueFilter>('review')
-  const cases = useResource('cases', () => source.listCases())
+  const cases = useResource(`cases:${scope}`, () => source.listCases(scope))
   const all = cases.data?.items ?? []
   const visible = sortQueue(all.filter((item) => matchesFilter(item, filter)))
 
   return (
     <div className="flex flex-col gap-4">
       <h2 className="text-2xl">{t('queue.title')}</h2>
-      <StubNotice show={source.mode === 'api' && cases.data?.stub === true} />
+      <ScopeSwitch />
+      <TruncatedNotice show={cases.data?.truncated === true} />
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         {/* On small screens an open case replaces the list; from 1024px they sit side by side. */}

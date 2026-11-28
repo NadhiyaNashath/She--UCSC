@@ -26,6 +26,9 @@ export function useFormat() {
     return names?.[i18n.language] ?? names?.en ?? titleCase(id)
   }, [districts, i18n.language])
 
+  // Reporting regions (provinces). Names live in the language files; an unlisted region keeps a readable id.
+  const region = useCallback((id: string) => t(`regions.${id}`, { defaultValue: titleCase(id.replace(/-/g, '_')) }), [t])
+
   const area = useCallback((value: CaseArea | undefined) => {
     if (!value) return t('notProvided')
     if (value.kind === 'district') return t('area.districtOnly', { district: district(value.districtId) })
@@ -53,5 +56,5 @@ export function useFormat() {
     () => (country.data ? t(`countries.${country.data.code.toLowerCase()}`, { defaultValue: country.data.name }) : undefined),
     [country.data, t])
 
-  return { timestamp, district, area, when, caseText, actionText, countryName }
+  return { timestamp, district, region, area, when, caseText, actionText, countryName }
 }

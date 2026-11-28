@@ -2,33 +2,107 @@ import { z } from 'zod'
 
 import { officerAuth } from '../auth/officerAuth'
 import { ApiRequestError, apiGet, apiPost } from '../api/client'
-import { type AuthoritySource, type CaseStatus, MIN_HOTSPOT_REPORTS } from './types'
+import {
+  type AuthorityAction, type AuthorityCase, type AuthoritySource, type Listing, MAX_LIST_ITEMS, MIN_HOTSPOT_REPORTS,
+} from './types'
 
-// Mirrors project/app/modules/authority/schemas.py as it is today. zod drops every key not listed here, so
-// an unexpected field (report text, identity, coordinates) can never reach the screen. Extend these schemas
-// only after the backend contract changes.
+// Mirrors project/app/modules/authority/schemas.py (contract: project/docs/authority-api.md). zod drops every
+// key not listed here, so an unexpected field (report text, identity, coordinates) can never reach the screen.
 const scope = { country: z.string(), region: z.string() }
+const live = { stub: z.literal(false) }
+const text = z.string().min(1)
 
-// Only statuses the backend actually returns. Add new ones here when it does; unknown values fail loudly.
-const backendStatus: Record<'stub_hold', CaseStatus> = { stub_hold: 'hold' }
+const area = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('district'), district_id: text })
+    .transform(({ district_id }) => ({ kind: 'district' as const, districtId: district_id })),
+  z.object({ kind: z.literal('coarse_point'), grid_id: text })
+    .transform(({ grid_id }) => ({ kind: 'coarse_point' as const, gridId: grid_id })),
+])
 
-const caseSchema = z.object({
+const caseFields = z.object({
   ...scope,
-  id: z.string().min(1),
-  status: z.literal('stub_hold').transform((value) => backendStatus[value]),
-  summary: z.string(),
+  id: text,
+  reference_code: text,
+  status: z.enum(['open', 'in_review', 'info_requested', 'confirmed', 'dismissed']),
+  priority: z.enum(['high', 'standard']),
+  reason: z.enum(['high_severity', 'red_flag', 'low_confidence', 'unknown_severity', 'analysis_failed',
+    'reviewer_disagreement']),
+  analysis: z.enum(['pending', 'completed', 'failed']),
+  incident_type: z.enum(['verbal_harassment', 'physical_harassment', 'stalking', 'indecent_exposure', 'sexual_assault',
+    'assault', 'threat', 'theft', 'unsafe_environment', 'other', 'unknown']).nullable(),
+  severity: z.enum(['low', 'medium', 'high', 'unknown']).nullable(),
+  confidence: z.number().min(0).max(1).nullable(),
+  red_flags: z.array(z.enum(['sexual_violence', 'weapon', 'injury', 'threat_to_life', 'minor_involved',
+    'repeated_offender', 'in_danger_now'])),
+  missing_details: z.array(z.enum(['time', 'location', 'offender_description', 'what_happened', 'witnesses'])),
+  summary: text.nullable(),
+  subject: z.enum(['me', 'someone_else']),
+  area: area.nullable(),
+  time_period: z.enum(['morning', 'afternoon', 'evening', 'night', 'late_night', 'unknown']),
+  incident_date: z.string().nullish(),
+  received_at: text,
+  language: z.enum(['si', 'ta', 'en', 'si_en', 'ta_en', 'unknown']),
+  in_jurisdiction: z.boolean(),
 })
-const casesSchema = z.object({ stub: z.boolean(), cases: z.array(caseSchema) })
 
-const actionSchema = z
-  .object({ ...scope, id: z.string().min(1), case_id: z.string().min(1), reason: z.string() })
-  .transform(({ case_id, ...rest }) => ({ ...rest, caseId: case_id }))
-const actionsSchema = z.object({ stub: z.boolean(), actions: z.array(actionSchema) })
+const toCase = (item: z.output<typeof caseFields>): AuthorityCase => ({
+  country: item.country,
+  region: item.region,
+  id: item.id,
+  referenceCode: item.reference_code,
+  status: item.status,
+  priority: item.priority,
+  reason: item.reason,
+  analysis: item.analysis,
+  summary: item.summary ?? undefined,
+  // Null when the analysis failed: shown as "not provided", never guessed.
+  incidentType: item.incident_type ?? undefined,
+  severity: item.severity ?? undefined,
+  confidence: item.confidence ?? undefined,
+  redFlags: item.red_flags,
+  missingDetails: item.missing_details,
+  subject: item.subject,
+  area: item.area ?? undefined,
+  period: item.time_period,
+  incidentDate: item.incident_date ?? undefined,
+  receivedAt: item.received_at,
+  language: item.language,
+  inJurisdiction: item.in_jurisdiction,
+})
 
-const cellSchema = z
-  .object({ ...scope, cell_id: z.string().min(1), report_count: z.number().int() })
-  .transform(({ cell_id, report_count, ...rest }) => ({ ...rest, cellId: cell_id, reportCount: report_count }))
-const hotspotsSchema = z.object({ stub: z.boolean(), cells: z.array(cellSchema) })
+const actionSchema = z.object({
+  ...scope, id: text, case_id: text, reference_code: text, decision: z.enum(['confirm', 'dismiss', 'request_info']),
+  reason: text, officer: text, recorded_at: text,
+}).transform(({ case_id, reference_code, recorded_at, ...rest }): AuthorityAction => ({
+  ...rest, caseId: case_id, referenceCode: reference_code, recordedAt: recorded_at,
+}))
+
+const identity = z.discriminatedUnion('state', [
+  z.object({ state: z.literal('anonymous') }),
+  z.object({ state: z.literal('shared'), name: text.nullish(), email: text })
+    .transform(({ name, email }) => ({ state: 'shared' as const, email, ...(name ? { name } : {}) })),
+])
+
+const casesPage = z.object({ ...live, cases: z.array(caseFields), next_cursor: z.string().nullable() })
+const caseDetail = caseFields.extend({ identity, actions: z.array(actionSchema) })
+const actionsPage = z.object({ ...live, actions: z.array(actionSchema), next_cursor: z.string().nullable() })
+const actionResult = z.object({ ...live, case_status: z.string(), replayed: z.boolean() })
+
+const count = z.number().int().min(MIN_HOTSPOT_REPORTS)
+const hotspotsSchema = z.object({
+  ...live,
+  scope: z.enum(['mine', 'all']),
+  window_days: z.number().int().positive(),
+  areas: z.array(z.object({
+    ...scope, id: text, report_count: count, in_jurisdiction: z.boolean(),
+    centre: z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) }),
+    radius_m: z.number().positive(),
+    intensity: z.number().min(0).max(1),
+    incident_categories: z.array(text),
+    safety_concerns: z.array(text),
+  })),
+  district_totals: z.array(z.object({ ...scope, district_id: text, report_count: count, in_jurisdiction: z.boolean() })),
+})
 
 function parse<Schema extends z.ZodType>(schema: Schema, body: unknown): z.output<Schema> {
   const result = schema.safeParse(body)
@@ -41,47 +115,65 @@ async function get(path: string) {
   return apiGet(path, await officerAuth.getAccessToken())
 }
 
-// No query parameters: authority list routes may only ever take limit and cursor, and jurisdiction must come
-// from the officer's verified authorization, not from caller-chosen country/region filters.
+// The only query parameters are limit and cursor (reporting contract section 21). Jurisdiction comes from the
+// officer's verified account on the server, never from this client. The whole-country view is its own fixed route.
+const prefix = (scope: 'mine' | 'all') => (scope === 'all' ? '/authority/all' : '/authority')
+async function loadAll<Item, Page extends { next_cursor: string | null }>(
+  path: string, schema: z.ZodType<Page>, items: (page: Page) => Item[],
+): Promise<Listing<Item>> {
+  const loaded: Item[] = []
+  let cursor: string | null = null
+  do {
+    const query: URLSearchParams = new URLSearchParams({ limit: '100', ...(cursor ? { cursor } : {}) })
+    const page: Page = parse(schema, await get(`${path}?${query.toString()}`))
+    loaded.push(...items(page))
+    cursor = page.next_cursor
+  } while (cursor && loaded.length < MAX_LIST_ITEMS)
+  return { stub: false, items: loaded, truncated: Boolean(cursor) }
+}
+
 export function createApiSource(): AuthoritySource {
   return {
     mode: 'api',
-    sendsDecision: false,
 
-    async listCases() {
-      const { stub, cases } = parse(casesSchema, await get('/authority/cases'))
-      return { stub, items: cases }
-    },
+    listCases: (scope = 'mine') => loadAll(`${prefix(scope)}/cases`, casesPage, (page) => page.cases.map(toCase)),
 
     async getCase(id) {
-      return parse(caseSchema, await get(`/authority/cases/${encodeURIComponent(id)}`))
+      const body = parse(caseDetail, await get(`/authority/cases/${encodeURIComponent(id)}`))
+      return { ...toCase(body), identity: body.identity }
+    },
+
+    async caseHistory(id) {
+      return parse(caseDetail, await get(`/authority/cases/${encodeURIComponent(id)}`)).actions
     },
 
     async recordAction(target, input) {
       const token = await officerAuth.getAccessToken()
-      // ActionRequest forbids extra fields, so the decision cannot be sent yet.
-      const body = await apiPost(`/authority/cases/${encodeURIComponent(target.id)}/actions`, token, {
-        country: target.country,
-        region: target.region,
-        reason: input.reason,
-      })
-      const action = parse(actionSchema, body)
-      const stub = (body as { stub?: unknown }).stub === true
-      return { action, stored: !stub }
+      // Scope is not sent: the server takes it from the case and the officer's jurisdiction.
+      const body = await apiPost(`/authority/cases/${encodeURIComponent(target.id)}/actions`, token,
+        { decision: input.decision, reason: input.reason }, { 'Idempotency-Key': input.idempotencyKey })
+      parse(actionResult, body)
+      return { action: parse(actionSchema, body), stored: true }
     },
 
-    async getHotspots() {
-      const { stub, cells } = parse(hotspotsSchema, await get('/authority/hotspots'))
-      // The backend enforces the minimum; dropping smaller cells here too means a fault cannot publish one.
-      return { stub, cells: cells.filter((cell) => cell.reportCount >= MIN_HOTSPOT_REPORTS), districtTotals: null }
+    async getHotspots(scope = 'mine') {
+      const body = parse(hotspotsSchema, await get(`${prefix(scope)}/hotspots`))
+      return {
+        stub: false,
+        windowDays: body.window_days,
+        areas: body.areas.map((item) => ({
+          id: item.id, country: item.country, region: item.region, reportCount: item.report_count,
+          centre: item.centre, radiusM: item.radius_m, intensity: item.intensity,
+          incidentCategories: item.incident_categories, safetyConcerns: item.safety_concerns,
+          inJurisdiction: item.in_jurisdiction,
+        })),
+        districtTotals: body.district_totals.map((total) => ({
+          districtId: total.district_id, region: total.region, reportCount: total.report_count,
+          inJurisdiction: total.in_jurisdiction,
+        })),
+      }
     },
 
-    // The backend has no route for this yet, so nothing is requested.
-    async getCellDetail() { return null },
-
-    async listActions() {
-      const { stub, actions } = parse(actionsSchema, await get('/authority/actions'))
-      return { stub, items: actions }
-    },
+    listActions: () => loadAll('/authority/actions', actionsPage, (page) => page.actions),
   }
 }

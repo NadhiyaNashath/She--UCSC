@@ -1,28 +1,37 @@
 {
   "notProvided": "Not provided",
   "data": {
-    "stub": "The backend is returning fictional placeholder records. Details it does not send yet show as “Not provided”."
+    "truncated": "Only the newest {{count}} are shown."
   },
-  "tabs": { "label": "Console sections", "queue": "Case queue", "map": "Hotspot map", "log": "Action log" },
+  "tabs": {
+    "label": "Console sections",
+    "queue": "Case queue",
+    "map": "Hotspot map",
+    "log": "Action log"
+  },
   "queue": {
     "title": "Case queue",
     "listLabel": "Cases",
     "filterLabel": "Show cases",
-    "filters": { "review": "Needs review", "waiting": "Waiting for information", "closed": "Closed", "all": "All" },
-    "order": "Higher severity first, then unknown. Within each, the longest waiting comes first.",
+    "filters": {
+      "review": "Needs review",
+      "waiting": "Waiting for information",
+      "closed": "Closed",
+      "all": "All"
+    },
+    "order": "High priority first, then higher severity, then unknown severity. Within each, the longest waiting comes first.",
     "empty": "No cases in this view.",
-    "escalated": "Escalated: {{reasons}}",
+    "escalated": "Sent to a person: {{reason}}",
     "received": "Received {{time}}",
-    "selectPrompt": "Select a case to read its summary and record a decision."
+    "selectPrompt": "Select a case to read its summary and record a decision.",
+    "noType": "Incident type not available"
   },
   "case": {
     "name": "Case {{id}}",
     "back": "Back to the queue",
     "backToMap": "Back to the hotspot map",
-    "escalationTitle": "Why this was escalated",
     "summaryTitle": "Case summary",
     "estimate": "AI estimate, not a verified fact",
-    "evidenceTitle": "Evidence quality",
     "detailsTitle": "Incident details",
     "type": "Incident type (AI estimate)",
     "severity": "Severity (AI estimate)",
@@ -33,7 +42,15 @@
     "unknownSeverity": "There is not enough information to estimate severity. Unknown does not mean low.",
     "withheld": "The original report text, agent traces and exact location are not shown in this console.",
     "history": "Actions on this case",
-    "noHistory": "No actions have been recorded for this case."
+    "noHistory": "No actions have been recorded for this case.",
+    "reasonTitle": "Why this case was sent to you",
+    "redFlags": "Warning signs the analysis found (AI estimate)",
+    "confidence": "Analysis confidence",
+    "subject": "Who it happened to",
+    "missing": "Details the report does not give (AI estimate):",
+    "analysisFailed": "The automatic analysis did not finish, so there is no summary or incident type for this case.",
+    "noSummary": "No summary is available yet.",
+    "englishOnly": "The automatic summary is written in English only."
   },
   "identity": {
     "title": "Reporter",
@@ -56,22 +73,29 @@
     "record": "Record action",
     "backToEdit": "Back to edit",
     "closed": "This case has a final decision. No further actions are offered.",
-    "decisionNotSent": "The backend accepts only the reason for now. Your chosen decision will not be sent or saved.",
     "viewLog": "View the action log",
     "outcome": {
       "stored": "The action was recorded.",
-      "sample": "Added to the sample action log. Nothing was sent or saved.",
-      "stub": "The backend accepted the reason, but it is a placeholder: nothing was saved, and the decision was not sent."
+      "sample": "Added to the sample action log. Nothing was sent or saved."
     }
   },
   "decisions": {
-    "confirm": { "label": "Confirm", "hint": "You accept the case after review. Any real-world action is your decision; SafeStep takes none." },
-    "dismiss": { "label": "Dismiss", "hint": "You reject the case after review." },
-    "request_info": { "label": "Request more information", "hint": "Marks that the case needs more before you decide. This does not message the reporter." }
+    "confirm": {
+      "label": "Confirm",
+      "hint": "You accept the case after review. Any real-world action is your decision; SafeStep takes none."
+    },
+    "dismiss": {
+      "label": "Dismiss",
+      "hint": "You reject the case after review."
+    },
+    "request_info": {
+      "label": "Request more information",
+      "hint": "Marks that the case needs more before you decide. This does not message the reporter."
+    }
   },
   "status": {
-    "pending": "Needs review",
-    "hold": "On hold",
+    "open": "Needs review",
+    "in_review": "In review",
     "info_requested": "Waiting for information",
     "confirmed": "Confirmed",
     "dismissed": "Dismissed"
@@ -82,17 +106,16 @@
     "low": "Lower severity",
     "unknown": "Severity unknown"
   },
-  "escalation": {
-    "high_severity": { "short": "higher severity", "long": "The severity estimate is high. High-severity cases always go to a person." },
-    "disputed": { "short": "disputed", "long": "The case is disputed: the automated checks could not settle it." }
-  },
   "incidentTypes": {
     "verbal_harassment": "Verbal harassment",
-    "following": "Being followed",
-    "physical_assault": "Physical assault or threat",
+    "physical_harassment": "Physical harassment",
+    "stalking": "Stalking or being followed",
+    "indecent_exposure": "Indecent exposure",
+    "sexual_assault": "Sexual assault",
+    "assault": "Assault",
+    "threat": "Threat",
     "theft": "Theft or snatching",
-    "unsafe_conditions": "Unsafe conditions (dark, isolated)",
-    "transport_issue": "Transport-related issue",
+    "unsafe_environment": "Unsafe environment (dark, isolated)",
     "other": "Other",
     "unknown": "Incident type unknown"
   },
@@ -102,7 +125,7 @@
     "evening": "Evening",
     "night": "Night",
     "late_night": "Late night",
-    "unknown": "Time of day unknown"
+    "unknown": "Time not given"
   },
   "languages": {
     "si": "Sinhala",
@@ -115,72 +138,179 @@
   "area": {
     "districtOnly": "{{district}} district (no map point)",
     "cell": "Grid cell {{cell}}",
-    "cellInDistrict": "{{district}} · grid cell {{cell}}"
+    "cellInDistrict": "{{district}} · grid cell {{cell}}",
+    "numbered": "Area {{number}}",
+    "unnamed": "Area",
+    "inRegion": "{{region}} · {{area}}"
   },
-  "countries": { "lk": "Sri Lanka" },
+  "countries": {
+    "lk": "Sri Lanka"
+  },
   "map": {
     "title": "Hotspot map",
-    "canvasLabel": "Map of reported-activity grid cells in {{country}}",
+    "canvasLabel": "Map of reported-activity areas in {{country}}",
     "loadingMap": "Loading the map…",
     "zoomIn": "Zoom in",
     "zoomOut": "Zoom out",
     "legendTitle": "Reported activity",
     "bands": {
-      "fewer": "3–5 reports",
-      "more": "6–9 reports",
-      "most": "10 or more reports",
       "insufficient": "Not enough data"
     },
-    "honesty": "Shading shows how many reports there are, not how dangerous a place is. A cell appears only with at least {{minimum}} reports. Unshaded places have not enough data, which does not mean nothing happens there.",
-    "jurisdiction": "Areas are not yet limited by your verified jurisdiction. The backend’s area filter is a placeholder.",
-    "listTitle": "Areas",
+    "honesty": "Shading is not a measure of how dangerous a place is. An area appears only with at least {{minimum}} reports. Places without an area have not enough data, which does not mean nothing happens there.",
+    "listTitle": "Provinces",
     "wholeCountry": "Whole country",
     "trailLabel": "Map level",
-    "districtMarker": "District circle: total of its cells. Select it to zoom in.",
-    "districtMarkerLabel": "{{name}}: {{summary}}. Open to see the cells.",
-    "cellMarkerLabel_one": "{{name}}: {{count}} report. Open to see what was reported.",
-    "cellMarkerLabel_other": "{{name}}: {{count}} reports. Open to see what was reported.",
-    "cellCount_one": "{{count}} mapped cell",
-    "cellCount_other": "{{count}} mapped cells",
-    "pickCell": "Select a cell to see what was reported there.",
     "reportedTitle": "What was reported here",
-    "countsEstimate": "Counts based on AI estimates",
-    "byType": "Type of incident",
-    "byPeriod": "Time of day",
-    "noBreakdown": "The backend does not yet provide what was reported in a cell.",
     "casesTitle": "Escalated cases",
     "casesNote": "Only cases escalated to a person can be opened one by one. Other reports appear only in counts. Original report text and exact locations are never shown.",
-    "noCellCases": "No case from this cell has been escalated.",
     "noDistrictCases": "No district-only case here has been escalated.",
-    "casesUnknown": "The backend does not yet say which area each case is in.",
     "openCase": "Open case {{id}}",
     "districtOnly_one": "{{count}} report gave only this district. It is not on the map.",
     "districtOnly_other": "{{count}} reports gave only this district. They are not on the map.",
     "reportCount_one": "{{count}} report",
     "reportCount_other": "{{count}} reports",
-    "noPosition": "no map position",
-    "unmapped_one": "{{count}} cell has no map position in the data received, so it is listed but not drawn.",
-    "unmapped_other": "{{count}} cells have no map position in the data received, so they are listed but not drawn.",
-    "empty": "Not enough data to show any hotspot cell.",
+    "empty": "Not enough data to show any hotspot area.",
     "districtTitle": "District totals (not mapped)",
-    "districtNote": "From reports that gave only a district. They are counted here and are never drawn as points or included in hotspot cells."
+    "districtNote": "From reports that gave only a district. They are counted here and are never drawn as points or included in hotspot cells.",
+    "regionMarker": "Province circle: total of its areas. Select it to zoom in.",
+    "regionMarkerLabel": "{{name}}: {{summary}}. Open to see the areas.",
+    "areaMarkerLabel_one": "{{name}}: {{count}} report. Open to see what was reported.",
+    "areaMarkerLabel_other": "{{name}}: {{count}} reports. Open to see what was reported.",
+    "areaCount_one": "{{count}} area",
+    "areaCount_other": "{{count}} areas",
+    "pickArea": "Select an area to see what was reported there.",
+    "noRegionCases": "No case in this province has been sent to a person.",
+    "radius": "Covers about {{km}} km around its centre. An area is never drawn tighter than half a 1 km grid cell.",
+    "mostCommon": "The most common types among this area's reports (AI estimates). Counts per type are not shown.",
+    "notRecorded": "Incident types are not yet recorded for map areas, so only the number of reports is known.",
+    "sameAsTravellers": "These are the same areas travellers see on the SafeStep app's Safety Map. Cases are not linked to areas: open them from their province or the case queue.",
+    "legendArea": "Reported area",
+    "reportCountDays_one": "{{count}} report in the last {{days}} days",
+    "reportCountDays_other": "{{count}} reports in the last {{days}} days",
+    "approximate": "This area is approximate. It never shows the exact place an incident was reported.",
+    "shading": "As on the travellers' Safety Map, stronger shading means more recent and more serious reports, compared with the busiest area."
   },
   "log": {
     "title": "Action log",
     "tableLabel": "Recorded authority actions",
-    "columns": { "when": "When", "who": "Who", "case": "Case", "action": "Action", "why": "Why" },
+    "columns": {
+      "when": "When",
+      "who": "Who",
+      "case": "Case",
+      "action": "Action",
+      "why": "Why"
+    },
     "byAt": "{{officer}} · {{time}}",
     "empty": "No actions have been recorded."
   },
   "errors": {
     "load": "This could not be loaded. Please try again.",
     "network": "We couldn’t connect. Check your connection and try again.",
-    "forbidden": "Your account is not permitted to do this.",
+    "forbidden": "Your account cannot see this. If no area is assigned to your officer account, ask your administrator.",
     "notFound": "This case was not found. It may have been withdrawn or deleted.",
     "configuration": "The backend address is not configured. Check webfrontend/.env.",
     "unexpected": "The backend sent a response this console does not understand, so nothing is shown.",
     "conflict": "This case already has a final decision. Reload to see its current state.",
     "rejected": "The backend did not accept this action. Check the reason and try again.",
     "uncertain": "We couldn’t confirm whether this was recorded. Check the action log before trying again."
+  },
+  "priority": {
+    "high": "High priority"
+  },
+  "reasons": {
+    "high_severity": {
+      "short": "higher severity",
+      "long": "The severity estimate is high. High-severity cases always go to a person."
+    },
+    "red_flag": {
+      "short": "warning sign",
+      "long": "The analysis found a serious warning sign, such as a weapon, an injury or someone in danger now. These always go to a person."
+    },
+    "low_confidence": {
+      "short": "uncertain analysis",
+      "long": "The analysis was not confident in its own estimate, so a person should check it."
+    },
+    "unknown_severity": {
+      "short": "severity unknown",
+      "long": "There is not enough information to estimate severity. Unknown is never treated as low."
+    },
+    "analysis_failed": {
+      "short": "analysis did not finish",
+      "long": "The automatic analysis did not finish, so a person reviews the report instead."
+    },
+    "reviewer_disagreement": {
+      "short": "checks disagreed",
+      "long": "The automated review did not agree with the analysis, even after a revision."
+    }
+  },
+  "redFlags": {
+    "sexual_violence": "Sexual violence",
+    "weapon": "A weapon",
+    "injury": "Injury",
+    "threat_to_life": "Threat to life",
+    "minor_involved": "A child may be involved",
+    "repeated_offender": "The same person may have done this before",
+    "in_danger_now": "Someone may be in danger now"
+  },
+  "missingDetails": {
+    "time": "When it happened",
+    "location": "Where it happened",
+    "offender_description": "A description of the person",
+    "what_happened": "What happened",
+    "witnesses": "Witnesses"
+  },
+  "confidence": {
+    "high": "High",
+    "moderate": "Moderate",
+    "low": "Low",
+    "unknown": "Not available"
+  },
+  "subjects": {
+    "me": "The reporter",
+    "someone_else": "Someone else"
+  },
+  "regions": {
+    "western": "Western Province",
+    "central": "Central Province",
+    "southern": "Southern Province",
+    "northern": "Northern Province",
+    "eastern": "Eastern Province",
+    "north-western": "North Western Province",
+    "north-central": "North Central Province",
+    "uva": "Uva Province",
+    "sabaragamuwa": "Sabaragamuwa Province"
+  },
+  "issues": {
+    "incident": {
+      "UNWANTED_FOLLOWING": "Someone followed",
+      "VERBAL_SEXUAL_HARASSMENT": "Verbal sexual harassment",
+      "UNWANTED_PHYSICAL_CONTACT": "Unwanted physical contact",
+      "THREATENING_BEHAVIOUR": "Threatening behaviour",
+      "UNCOMFORTABLE_STARING": "Uncomfortable staring",
+      "OTHER": "Other reported incident",
+      "UNCLEAR": "Unclear from the report",
+      "UNKNOWN": "Other reported incident"
+    },
+    "concern": {
+      "POOR_STREET_LIGHTING": "Poor street lighting",
+      "ISOLATED_OR_DESERTED_ROAD": "Isolated or deserted road",
+      "UNSAFE_BUS_STOP": "Bus stop felt unsafe",
+      "FEELING_UNSAFE_WITHOUT_CONFIRMED_INCIDENT": "Felt unsafe, no incident confirmed",
+      "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION": "Earlier concerns at this place",
+      "OTHER": "Other safety concern",
+      "UNCLEAR": "Unclear from the report",
+      "UNKNOWN": "Other safety concern"
+    }
+  },
+  "scope": {
+    "label": "Which area to show",
+    "mine": "My area",
+    "all": "All of {{country}}",
+    "country": "the country",
+    "allNote": "Showing every region, read-only. You can record decisions only on cases in your own area, and reporter contact details are shown only to that area's officers.",
+    "outsideBadge": "Outside your area",
+    "outsideRegion": "Outside your area: view only.",
+    "identityOutside": "Contact details are shown only to officers responsible for this area, even when the reporter has agreed to share them.",
+    "viewOnly": "This case is in {{region}}, outside your area. You can read it, but only that area's officers can record actions."
   }
 }
