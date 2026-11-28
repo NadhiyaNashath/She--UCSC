@@ -1,0 +1,30 @@
+{
+  "source_id": "3dcd18c7-83ff-4797-8043-d2fbdc2b13eb",
+  "title": "DEMO Synthetic Demo Rule - indecent_exposure - Tamil - SYNTHETIC DEMO RULE, NOT REAL LAW",
+  "jurisdiction": "LK",
+  "citation": "DEMO - SYNTHETIC DEMO RULE, NOT REAL LAW (indecent_exposure, ta)",
+  "source_url": "https://example.com/demo-not-real",
+  "language": "ta",
+  "version": "demo-1",
+  "version_date": "2026-11-28",
+  "retrieved_at": "2026-11-28T00:00:00+00:00",
+  "verified_by": "Synthetic demo data, not verified, not law",
+  "verified_at": "2026-11-28T00:00:00+00:00",
+  "reverify_by": "2027-05-28T00:00:00+00:00",
+  "active": true,
+  "legal_categories": [
+    "reporting_procedure",
+    "personal_safety"
+  ],
+  "incident_types": [
+    "indecent_exposure"
+  ],
+  "red_flags": [],
+  "subjects": [
+    "me",
+    "someone_else"
+  ],
+  "authority_types": [
+    "police"
+  ]
+}

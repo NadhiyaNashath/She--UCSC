@@ -1,0 +1,31 @@
+{
+  "source_id": "b46aa81d-d931-479e-aa37-c0ad8b4c09dd",
+  "title": "Online Safety Act, No. 9 of 2024",
+  "jurisdiction": "LK",
+  "citation": "Online Safety Act, No. 9 of 2024",
+  "source_url": "https://www.parliament.lk/...",
+  "language": "en",
+  "version": "As enacted 2024",
+  "version_date": "2024-01-01",
+  "retrieved_at": "2026-11-28T00:00:00+00:00",
+  "verified_by": "Team proofread against official source (prototype)",
+  "verified_at": "2026-11-28T00:00:00+00:00",
+  "reverify_by": "2027-05-28T00:00:00+00:00",
+  "active": false,
+  "legal_categories": [
+    "harassment",
+    "reporting_procedure",
+    "personal_safety"
+  ],
+  "incident_types": [
+    "other"
+  ],
+  "red_flags": [],
+  "subjects": [
+    "me",
+    "someone_else"
+  ],
+  "authority_types": [
+    "police"
+  ]
+}

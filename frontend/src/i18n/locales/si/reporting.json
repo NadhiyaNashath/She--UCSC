@@ -116,7 +116,8 @@
     "timezoneLabel": "වේලාව සඳහා Asia/Colombo වේලා කලාපය භාවිත වේ.",
     "invalidDate": "වලංගු දින දර්ශන දිනයක් ඇතුළත් කරන්න.",
     "futureDate": "අද හෝ ඊට පෙර දිනයක් තෝරන්න.",
-    "invalidClock": "පැය 24 ආකෘතියෙන් වේලාවක් ඇතුළත් කරන්න; උදාහරණයක් ලෙස 17:30."
+    "invalidClock": "පැය 24 ආකෘතියෙන් වේලාවක් ඇතුළත් කරන්න; උදාහරණයක් ලෙස 17:30.",
+    "pickLocation": "Pick incident location (needs review)"
   },
   "details": {
     "title": "තවත් යමක් තිබේද?",
@@ -204,6 +205,7 @@
     "copyFailed": "යොමු කේතය පිටපත් කළ නොහැකි විය. එය තෝරා පිටපත් කළ හැක.",
     "receivedAt": "ලැබුණු වේලාව: {{time}}",
     "demoOnly": "DEMO ONLY: මෙය නියැදි වාර්තාවකි. සැබෑ වාර්තාවක් යැවීම හෝ සුරැකීම සිදු නොවේ.",
+    "seeWhatNext": "See what you can do next",
     "demoAction": "DEMO ONLY: මෙම ක්‍රියාව සැබෑ වාර්තාවක් වෙනස් කළේ නැත.",
     "openSos": "SOS විකල්ප විවෘත කරන්න",
     "identitySharing": "අනන්‍යතාව බෙදාගැනීම",
@@ -339,5 +341,13 @@
     "uncertain": "යැවීම තහවුරු කළ නොහැකි විය. වාර්තාව දැනටමත් සුරැකී තිබිය හැක. නැවත යැවීමෙන් අනුපිටපතක් සෑදිය හැක.",
     "accountChanged": "ගිණුම වෙනස් වී ඇත. වත්මන් ගිණුමෙන් වාර්තාව සමාලෝචනය කරන්න.",
     "generic": "වාර්තාව යැවිය නොහැකි විය. පිවිසී සිටින තෙක් කෙටුම්පත ලබා ගත හැක."
+  },
+  "guidance": {
+    "title": "Guidance",
+    "loading": "Analysing...",
+    "tryAgain": "Try again",
+    "retry": "Retry",
+    "unavailable": "මෙම වාර්තාව සඳහා අමතර සහාය හෝ නීතිමය තොරතුරු නොමැත. ඔබ අනතුරක සිටී නම්, ප්‍රදේශීය හදිසි සේවා අමතන්න.",
+    "noEmergencyListed": "Emergency help is not listed for this report."
   }
 }

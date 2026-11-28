@@ -60,10 +60,10 @@
           "title": "Who can know it was you?",
           "intro": "This is your choice. You can change it later.",
           "option_anonymous_label": "Stay anonymous",
-          "option_anonymous_text": "Your report helps keep others safe. No one reviewing it will see your name or email.",
+          "option_anonymous_text": "No one reviewing it will see your name or email.",
           "option_share_label": "Share my identity",
-          "option_share_text": "The officer reviewing your report can see your email and the name on your account (if you gave one), so they can follow up with you if needed.",
-          "footer": "You can change this choice, withdraw your report or delete it at any time from the confirmation screen."
+          "option_share_text": "The officer reviewing your report can see your email and the name on your account.",
+          "footer": "You can change this at any time."
         },
         "si": {
           "published": true, "text_needs_native_review": true,

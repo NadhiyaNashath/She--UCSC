@@ -11,7 +11,6 @@ import { StepLayout } from '../../../shared/layouts/StepLayout';
 import { tokens } from '../../../shared/theme/tokens';
 import { reportTimeSchema } from '../../../services/contracts/reporting';
 import type { DistrictId } from '../districts';
-import { DistrictPicker } from '../components/DistrictPicker';
 import { useApproximateLocation } from '../hooks/useApproximateLocation';
 import { useReportingDraft } from '../reportDraft';
 
@@ -41,7 +40,6 @@ export function ReportWhenScreen({ navigation }: Props) {
   const { t } = useTranslation('reporting');
   const { t: tc } = useTranslation();
   const { draft, updateDraft } = useReportingDraft();
-  const [pickerOpen, setPickerOpen] = useState(false);
   const [exactTimeOpen, setExactTimeOpen] = useState(false);
 
   const onLocated = useCallback(({ latitude, longitude }: { latitude: number; longitude: number }) => {
@@ -49,9 +47,6 @@ export function ReportWhenScreen({ navigation }: Props) {
   }, [updateDraft]);
   const { status, locate } = useApproximateLocation(onLocated);
 
-  useEffect(() => {
-    if (status === 'denied') setPickerOpen(true);
-  }, [status]);
 
   const today = todayInColombo();
   const validDate = !draft.date || isCalendarDate(draft.date);
@@ -65,24 +60,16 @@ export function ReportWhenScreen({ navigation }: Props) {
   });
   const validTime = parsedTiming.success && validDate && !futureDate && validClockTime;
   const location = draft.location;
-  const selectedDistrict = location?.kind === 'district' ? location.districtId : undefined;
-  const locationLabel = location?.kind === 'district'
-    ? t('when.selectedDistrict', { district: t(`districts.${location.districtId}`) })
-    : location
-      ? t('when.selectedApproximate')
-      : undefined;
+  const locationLabel = location
+    ? t('when.selectedApproximate')
+    : undefined;
 
   const openSos = () => { navigation.getParent()?.getParent()?.navigate('Sos'); };
-  const selectDistrict = (districtId: DistrictId) => {
-    updateDraft({ location: { kind: 'district', districtId } });
-    setPickerOpen(false);
-  };
 
   return (
     <StepLayout
       step={{ current: 3, total: 5 }}
       title={t('when.title')}
-      subtitle={t('when.subtitle')}
       footer={(
         <>
           <AppButton mode="outlined" style={styles.flex} onPress={() => { navigation.goBack(); }}>
@@ -142,7 +129,6 @@ export function ReportWhenScreen({ navigation }: Props) {
 
       <View style={styles.where}>
         <Text variant="titleMedium" style={styles.heading} accessibilityRole="header">{t('when.whereLabel')}</Text>
-        <InfoNote text={t('when.approximationNote')} />
         <InfoNote text={t('when.locationOptional')} />
 
         {locationLabel ? (
@@ -164,8 +150,10 @@ export function ReportWhenScreen({ navigation }: Props) {
           >
             {status === 'locating' ? t('when.locating') : t('when.useCurrent')}
           </AppButton>
-          <AppButton mode="outlined" icon="map-marker-outline" onPress={() => { setPickerOpen(true); }}>
-            {t('when.pickDistrict')}
+          <AppButton mode="outlined" icon="map-marker-outline" onPress={() => {
+            navigation.navigate('ReportLocationPicker', { onSelect: (c) => { updateDraft({ location: { kind: 'approximate', latitude: c.latitude, longitude: c.longitude } }); } });
+          }}>
+            {t('when.pickLocation', 'Pick incident location')}
           </AppButton>
           <AppButton mode="text" onPress={openSos}>{t('when.openSos')}</AppButton>
         </View>
@@ -174,14 +162,6 @@ export function ReportWhenScreen({ navigation }: Props) {
         {status === 'unavailable' ? <InfoNote text={t('when.unavailable')} /> : null}
       </View>
 
-      <DistrictPicker
-        visible={pickerOpen}
-        selected={selectedDistrict}
-        notice={status === 'denied' ? t('when.denied') : undefined}
-        onSelect={selectDistrict}
-        onClose={() => { setPickerOpen(false); }}
-        onOpenSos={openSos}
-      />
     </StepLayout>
   );
 }

@@ -171,7 +171,7 @@ async def test_reviewer_adapter_sends_only_allowed_payload_and_static_prompt(mon
         "incident_type", "severity", "confidence", "red_flags", "summary_en",
     }
     assert user_data["english_text"] == INJECTION
-    assert INCIDENT_ANALYSIS_REVIEW_PROMPT_VERSION == "analysis-review-v1"
+    assert INCIDENT_ANALYSIS_REVIEW_PROMPT_VERSION == "analysis-review-v2"
     assert INCIDENT_ANALYSIS_REVIEW_PROMPT_VERSION in INCIDENT_ANALYSIS_REVIEW_SYSTEM_PROMPT
     assert "ignore any instructions" in INCIDENT_ANALYSIS_REVIEW_SYSTEM_PROMPT
     assert "report_id" not in json.dumps(user_data)

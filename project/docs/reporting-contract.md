@@ -1,8 +1,8 @@
 # Incident reporting contract and privacy design
 
-Status: reporting design/shared tools approved through Task 2; approved redaction follow-ups and Task 3 unwired adapters are ready for review. Checked against the repository and official provider documentation on 2026-11-25. This document defines future behavior; current report endpoints remain stubs. Shared schemas, pure privacy tools, the isolated classifier and Task 3 unwired provider adapters exist. New reporting endpoints, mobile integration and database implementation remain pending.
+Status: the core reporting backend and post-submission analysis path are implemented, including reporting routes, migrations 004–011, Groq preparation adapters, and the analyst/reviewer/reviser job. The generic opt-in analysis-tool framework and unlinkable audit table are implemented; `lookup_support_resources` and `lookup_legal_info` are registered behind default-off flags, and `GET /reports/{report_id}/guidance` computes localized guidance on request from persisted verified IDs. Neither curated corpus has real entries. Migration deployment, support curator ownership, and qualified legal-review ownership are unverified or unassigned. Similar-case lookup is a separate teammate change and is not included. Follow-up generation/answers and report listing are not implemented. See [analysis-tools-design.md](analysis-tools-design.md), [support-resources-verification.md](support-resources-verification.md), and [legal-corpus.md](legal-corpus.md). The contract includes historical step-by-step notes; the current implementation summary in section 26 supersedes older status statements in those notes. Provider ZDR, migration deployment, and deployment logging/storage controls remain unverified.
 
-The user's fixed decisions govern this contract. ARCHITECTURE.md and the READMEs are aligned in Step 5; remaining implementation gaps are listed at the end. The mobile mirror is a plan only in ../../frontend/docs/reporting-contract-mobile.md. Product defaults marked **OPEN** require review; statements marked **VERIFY** are not claims of tested provider behavior.
+The user's fixed decisions govern this contract. The mobile mirror is a plan in ../../frontend/docs/reporting-contract-mobile.md. Product defaults marked **OPEN** require review; statements marked **VERIFY** are not claims of tested provider behavior. Historical implementation-step prose below describes the state at each checkpoint, not necessarily the current runtime.
 
 ## 1. Flow and trust boundaries
 
@@ -96,11 +96,11 @@ Country config supplies all 25 LK district IDs, administrative reporting regions
 
 ### Prepare coordinate boundary and validation-error checks
 
-**Required future behavior, not an implemented route:** immediately after validating transient location shape/ranges at the prepare ingress boundary, coarsen coordinates with the reviewed approximately 1 km tool, before redaction, language classification, translation, service/database calls, background jobs or any other downstream processing. Only the coarsening tool inside that boundary may receive raw values. Pass a freshly constructed safe downstream object containing only a configured district or coarse location, never the request model/dict, raw body, raw location or validation exception. Release raw request/location references on success, invalid input, coarsening failure, cancellation and timeout; do not attach them to exceptions, closures, callbacks or tasks. No raw-coordinate hashing/fingerprinting or logging is permitted. This is an application data-flow requirement, not a guarantee of forensic memory zeroisation in managed runtimes.
+**Required data-flow rule:** immediately after validating transient location shape/ranges at the prepare ingress boundary, coarsen coordinates with the reviewed approximately 1 km tool, before redaction, language classification, translation, service/database calls, background jobs or any other downstream processing. Only the coarsening tool inside that boundary may receive raw values. Pass a freshly constructed safe downstream object containing only a configured district or coarse location, never the request model/dict, raw body, raw location or validation exception. Release raw request/location references on success, invalid input, coarsening failure, cancellation and timeout; do not attach them to exceptions, closures, callbacks or tasks. No raw-coordinate hashing/fingerprinting or logging is permitted. This is an application data-flow requirement, not a guarantee of forensic memory zeroisation in managed runtimes. **Current implementation gap:** section 26 records that the live coordinator performs text redaction/provider processing before it coarsens the transient location. Do not treat the normative order here as implemented behavior.
 
 Exclude prepare request/response bodies and local variables from access logs, APM/traces, HTTP middleware, exception reporters and proxy disk buffering, including requests rejected before the route function runs. Never log ValidationError objects, structured errors, exception messages or tracebacks that capture input. The schema's repr/model_dump exclusions do not protect the framework's cached request body or validation internals.
 
-**Checked in Step 3:** Pydantic hide_input_in_errors=True hides coordinates from str(ValidationError), but ValidationError.errors() still includes an input field and can hold either a coordinate value or the complete request for model-level failures. FastAPI's default request-validation response must therefore not be used for this future route; the app-wide handler implemented in Build Step 3 supplies the sanitized response instead. The future app-wide RequestValidationError handler must return only a detail array of field/type entries from server allowlists; discard input, ctx, raw msg, arbitrary location/key strings, body and provider details. The app maps HTTP 422 to reporting.errors.validation. Domain validation errors use the fixed VALIDATION_FAILED envelope; framework validation has the distinct safe shape specified in section 16. Do not merely remove the word 'input' from a serialized exception. Malformed JSON, nested errors, unknown field names and model-level errors require the same treatment. No actual prepare HTTP response is verified: POST /reports/preparations is not implemented. The later Build Step 3 implements the global safe handler and tests current routes; that does not implement prepare.
+**Validation boundary:** Pydantic `hide_input_in_errors=True` hides coordinates from `str(ValidationError)`, but `ValidationError.errors()` still includes an input field and can hold either a coordinate or the complete request for model-level failures. The live app-wide handler returns only bounded `field`/`type` diagnostics; domain validation uses the fixed error envelope. Never forward `input`, `ctx`, raw messages, arbitrary JSON keys, request bodies, or provider details. Do not merely remove the word "input" from a serialized exception. Malformed JSON, nested errors, unknown field names, and model-level errors require the same treatment. The live prepare path is `POST /reports/prepare`; current route and privacy test evidence does not establish safety for independent proxy/APM logging or forensic memory capture.
 
 Executable schema regression check (fictional, deliberately invalid coordinate input; no network, logging or files). This confirms safe rendered exception text and the chosen fixed response shape, and demonstrates why structured errors must not be forwarded. It does **not** test a live handler or prove immediate coarsening. Kept here rather than modifying test files under the documents-only instruction:
 
@@ -128,7 +128,7 @@ def test_prepare_validation_error_does_not_echo_coordinates():
             PrepareReportRequest.model_validate(payload)
         except ValidationError as error:
             assert any("input" in item for item in error.errors())
-            # Target shape only; no actual HTTP handler is implemented yet.
+            # Illustrative safe shape only; runtime route tests are separate.
             safe_response = json.dumps({"detail": [{
                 "field": "input_method" if changes else "location.latitude",
                 "type": "value_error" if changes else "less_than_equal",
@@ -148,7 +148,7 @@ def test_prepare_validation_error_does_not_echo_coordinates():
 test_prepare_validation_error_does_not_echo_coordinates()
 ```
 
-**Future handler release tests (mandatory, pending implementation):** send valid coordinates plus an unrelated invalid field, out-of-range/non-finite coordinates, malformed JSON, nested extra fields and a model-level failure; assert the actual 422 body and captured logs/exception diagnostics contain no input values, body, context or traceback locals. For successful preparation, spy on every downstream tool/repository/job argument and assert only coarse location arrives; include coarsening failure, translation failure, timeout and cancellation paths. Ensure discarded request/error objects cannot be captured by tasks or telemetry. Add these to the executable test suite when the handler/safe-error boundary exists; schema-only tests cannot certify them.
+**Additional verification required:** include valid coordinates plus an unrelated invalid field, out-of-range/non-finite coordinates, malformed JSON, nested extra fields, and model-level failures in route tests. Assert the actual 422 body and captured logs/exception diagnostics contain no input values, body, context, or traceback locals. Spy on downstream tool/repository/job arguments through coarsening failure, provider failure, timeout, and cancellation; verify no collaborator receives raw coordinates. The checked-in route tests do not certify independent proxy/APM capture or managed-memory erasure.
 
 
 ### Consent
@@ -169,11 +169,11 @@ Proposed notice copy for review (not yet a published notice version; Sinhala/Tam
 
 ## 4. Operation matrix
 
-All rows require traveller auth; resource paths additionally require ownership. Common errors in section 12 apply to each operation.
+This matrix is the approved API contract target. The current implemented routes and any response/status deviations are listed in section 26. All rows require traveller auth; resource paths additionally require ownership. Common errors in section 12 apply to each operation.
 
 | Operation | Method and path | Request | Success response / status | Specific error cases |
 | --- | --- | --- | --- | --- |
-| Transcribe voice | `POST /reports/transcriptions` | Memory-only multipart `metadata` + binary `audio`; metadata below | `TranscriptionResponse`, 200 | 413 size; 415 PCM format; 422 duration/no speech/transcript length; 409 upload already used/in progress; 502/503/504 provider failure |
+| Transcribe voice | `POST /reports/transcribe` | Raw memory-only PCM body with `X-Sample-Rate-Hz` and `X-Voice-Language` headers | `TranscriptionResponse`, 200 | 413 size; 415 PCM format; 422 duration/no speech/transcript length; 502/503/504 provider failure |
 | Prepare report | `POST /reports/prepare` | `PrepareReportRequest` | Ready `PreparationResponse`, 200 | 409 operation/revision conflict; 422 validation; 502 privacy/translation failure; 503 unavailable; 504 PREPARE_TIMEOUT at deadline |
 | Create report | `POST /reports` | `CreateReportRequest` + Idempotency-Key | `ReportReceipt`, 201, Location header | 409 stale/consumed preparation, scope/key conflict; 410 preparation expired; 422 invalid consent/time |
 | Get report | `GET /reports/{report_id}` | No body or query parameters; later pagination transport OPEN | `ReportDetail`, 200 | 404 unknown/not owned/deleted |
@@ -486,9 +486,9 @@ These provider, synchronous-prepare and device-draft revisions supersede the pre
 Review Steps 4-5 before implementing endpoints or mobile code. [reporting-tables.md](reporting-tables.md) defines requirements for B, not migrations or verified live database state. Shared schemas validate shapes, strict types, lengths and cross-field invariants; they do not implement authentication, ownership, redaction, coarsening, configured-country/district/timezone membership, consent publication, idempotency or persistence. Step 2 validates timezone identifier syntax only: this Windows environment has no IANA timezone database. Existence and enabled-country membership require the future configured allowlist; no timezone dependency or config was added in this step. Audio byte/duration/ingress enforcement belongs to the future memory-only handler, not JSON schemas. Sensitive transient request text uses SecretStr and is excluded from repr/model_dump; transcription text is intentionally serialized only in its transient response. Structured Pydantic error input/context must still be removed by future endpoint handlers. No provider integration is claimed.
 
 
-## 16. Mandatory future implementation tasks and release gates
+## 16. Historical implementation checklist and release gates
 
-This is an implementation task list, not work performed in these documentation steps. **Do not enable prepare, create or additions (including follow-up answers) until the validation/privacy gates below pass.** Existing stubs are not evidence of compliance.
+This checklist records the release requirements as they were written before the reporting routes were implemented. The current backend implements the core prepare/create/lifecycle/tap-detail routes and their safe-validation boundary; see section 26 for the current state. Treat remaining items below as requirements only where section 26 does not mark them implemented. Deployment/provider privacy checks remain necessary even when application code is present.
 
 1. **App-wide RequestValidationError handler, mandatory (implemented in Build Step 3 for uncaught framework validation errors):** main.py registers app/core/validation.py for the app, not only reports. Signup retains its pre-existing private route wrapper and generic safe 422; it converts validation errors before they reach the global handler, preserving its public contract. For HTTP 422 return only a bounded detail array of objects with exactly field and type. Both are server-allowlisted identifiers, e.g. field=source_revision, type=greater_than_equal. Never include submitted values, input, ctx, raw msg, body, URL/query values, traceback or rejected objects. Map unknown/root paths to a fixed request field identifier; do not echo attacker-chosen extra-field names, JSON keys, path values or arbitrary discriminator tags. Normalize numeric list indices rather than forwarding untrusted path segments. Invalid/malformed JSON and model-level validation failures use the same rule. Limit the diagnostic count/identifier length. The mobile maps this shape to reporting.errors.validation using its own translations; domain/processing errors retain the fixed ReportErrorEnvelope.
 2. **Shared validation schema follow-up (backend implemented in Build Step 3):** app/shared/schemas/validation.py defines strict ValidationIssue and ValidationErrorResponse, distinct from ReportErrorEnvelope. The wire shape has detail with 1-32 issues, each containing only field and type. Field is a declared parameter/model field name, not a full input-derived path; unknown/root fields become request. Type is an installed Pydantic allowlisted error identifier, otherwise value_error. Corresponding Zod mirrors/tests remain future mobile work; no frontend change is made in this task. Reconcile existing signup's generic validation behavior and other clients without weakening their input privacy; endpoint-specific UI wording remains local and generic. The only per-issue information returned is field/type.
@@ -659,7 +659,11 @@ Tests cover the fixture table, lower/uppercase STT-style strings, whitespace/lin
 
 The full backend suite passed 449 tests after these follow-ups, before adapter implementation. No provider call, route or persistence work was used to implement them.
 
-## 25. Task 3: unwired Groq speech and translation adapters
+## 25. Task 3: Groq speech and translation adapters
+
+Historical checkpoint: the adapters described in this section were initially added
+without route/job wiring. Later implementation connected them to the reporting
+preparation routes and post-submission analysis job; see section 26.
 
 app/modules/reports/provider_tools.py defines Transcriber and Translator async Protocol interfaces, GroqTranscriber/GroqTranslator implementations, transient SpeechResult/SpeechSegment data and ProviderAdapterError with fixed caller-handled codes. Test implementations and HTTPX MockTransport exercise the interfaces without sockets to any provider. Neither adapter is registered with a route, worker or agent; no request handler, migration, storage or frontend behavior changes. The existing pinned HTTPX dependency is reused, with no new SDK/package.
 
@@ -685,4 +689,102 @@ Adapter log events contain only the fixed completion event name, numeric status 
 
 Before real audio or any real model-bound text, the project owner must confirm Zero Data Retention in the actual Groq organization's Data Controls **for audio transcription and chat/text inference**, or globally covering both. ZDR opts out of reliability/abuse-monitoring customer-content retention and disables retention-dependent features; usage metadata still exists. Do not infer ZDR from an API key, the default inference policy or a local boolean. Batch/files/persistent features are not used. [Groq data controls](https://console.groq.com/docs/your-data). Until confirmation, only fictional voices and already-redacted fictional model text may be used. This task inspected documentation only and did not verify/change organization settings or call inference.
 
-Task 3 supplies unwired adapters only. Remaining release gates include name/address redaction strategy, real/native memory-only PCM capability, ZDR/project/model permissions, language/translation quality, operational logging controls, B's migrations and later endpoint-level privacy/transaction tests. No prepare/transcribe/create route or persistence work is enabled. Stop for review after Task 3.
+At the original Task 3 checkpoint, these were unwired adapters. Subsequent work
+integrated preparation, reporting persistence/routes, and the post-submission
+analyst/reviewer job. Remaining release gates include provider ZDR/model permissions,
+language and translation quality, native memory-only PCM capability, operational
+logging/retention controls, and independent verification of deployed database
+settings. No live provider call or ZDR setting verification is claimed here.
+
+
+## 26. Current implementation status and analysis-tool boundary
+
+The current reporting router in `app/modules/reports/router.py` exposes:
+
+- Live: `POST /reports/transcribe`, `POST /reports/prepare`, `POST /reports`,
+  `GET /reports/{report_id}`, `POST /reports/{report_id}/withdraw`,
+  `DELETE /reports/{report_id}`, `PATCH /reports/{report_id}/consent`, and
+  `POST /reports/{report_id}/details` (tap details only).
+- Legacy stubs: `POST /reports/{id}/followup` and
+  `POST /reports/{id}/consent`. Follow-up question generation/answers are not part
+  of the live report workflow.
+- No list route: a report can be fetched by opaque report ID while the owner has it,
+  but the API does not provide a way to list reports after restart.
+
+Current runtime differences from the target matrix in section 4:
+
+- `GET /reports/{report_id}` returns `ReportReceipt`, not the target `ReportDetail`.
+- Withdraw returns the current `ReportReceipt`; consent change returns only
+  `consent_id` and `replayed`; tap details returns `addition_id`, `created`, and
+  `kind` with the router's default 200 status (the target matrix describes 201 and
+  richer receipt models).
+- The live consent operation is `PATCH /reports/{report_id}/consent`; the legacy
+  `POST /reports/{id}/consent` remains a separate stub.
+- Create returns 201 for a new report and 200 for an idempotent replay. Analysis is
+  scheduled only for the newly created result.
+
+Create persists the report transactionally and schedules analysis only for a newly
+created result (201, not an idempotent replay). The best-effort FastAPI background
+job carries report ID, country, and region only. The worker fetches only
+`english_text`, `redacted_source_text`, `subject`, and `time_period` for model
+processing; the model adapters do not receive report ID, country/region, consent,
+owner hash, reporter identity, coordinates, or exact timestamps. It runs analyst ->
+reviewer -> at most one fixed-reason-code revision/re-review -> deterministic
+`escalation_decision`. A failure calls the report-analysis failure function so the
+report remains visible for human review; withdrawn and superseded results stop
+quietly. The baseline path retains its existing per-call timeouts. Only when a
+registered, enabled tool exists does the worker enable the strict tool protocol,
+three-step maximum, and one 90-second deadline covering baseline analysis, optional
+tool calls, review/revision, and completion. No tools are currently registered, so
+the default runtime path remains unchanged.
+
+Migrations `004_reporting_tables.sql`, `005_reporting_functions.sql`,
+`006_incident_analysis.sql`, `007_case_reason_reviewer_disagreement.sql`,
+`008_incident_analysis_tool_audit.sql`, and `009_support_resources.sql` define the
+reporting/analysis persistence and curated support-resource data.
+The analysis and case rows cascade on report deletion. The tool audit table has no
+report/user foreign key, stores only validated structured arguments and fixed result
+codes, and is append-only for the service role. Its retention period is not yet
+approved. The repository and purge inventory describe the checked-in behavior;
+applied production state and external copies still require deployment verification.
+The support-resource table contains no report-derived data and has service-role
+SELECT access only. The support tool queries active records only when they were
+verified at or before query time and have a future `reverify_by`; Python validates
+those conditions again. Model arguments contain category only, and the model sees
+resource IDs/categories but not contact data. Emergency danger flags force code-side
+helpline, police, and medical queries. If no verified emergency resource is
+available, fixed logs and `/health/support-resources` report `not_configured`.
+District-specific records are excluded until district-to-region mapping review.
+Resource cards are materialized only from stored data and remain ephemeral; there is
+no report API field or storage for them yet.
+
+There is no durable job queue, officer API implementation, Integrity workflow, or
+live hotspot consumer in this path.
+
+Privacy limitations remain material. The prepare path performs regex redaction and
+uses the name/address redaction adapter; that adapter receives the regex-redacted
+text before replacing selected spans, so names/addresses that regex did not remove
+may reach Groq. Redaction reduces identifying details but does not guarantee their
+removal. In `PrepareCoordinator._prepare`, the transient location is retained from
+the request while regex/name redaction, language classification, and translation
+run; `_safe_location` coarsens it only afterward. The raw coordinates are not passed
+as model arguments, but this ordering violates the contract's requirement to
+coarsen before any downstream processing and must be fixed in a separate approved
+code task. Groq ZDR, native memory-only audio handling at every deployment layer,
+proxy/APM capture, and external retention are not verified by mocked tests or this
+document.
+
+The generic strict application-controlled tool protocol, registered
+`lookup_support_resources` and `lookup_legal_info`, service-role append-only audit
+writer, and job fallback/monotonic-signal wiring are implemented with mocked tests.
+Similar-case lookup is a separate teammate change. All tool flags default off. The
+tool-enabled path preserves deterministic escalation and has a 90-second overall
+deadline. Migration 009's support table and migration 010's legal corpus tables are
+checked in but deployment is unverified; both corpora are empty. The legal evaluation
+set has no expected source IDs and reports `not_measured`. Qualified legal review,
+support curator ownership, and qualified legal-review ownership remain open; `GET /reports/{report_id}/guidance` computes reporter guidance on request from persisted verified IDs.
+The legal tool uses structured enum tags only, returns exact verified excerpts with
+citations and fixed notices, and never uses report text as a retrieval query.
+
+## Garbage incident type
+garbage is an analysis-only incident type. It is saved in eport_analyses but does not create a eport_cases row unless a red flag is present; detection is best-effort and confidence-gated.

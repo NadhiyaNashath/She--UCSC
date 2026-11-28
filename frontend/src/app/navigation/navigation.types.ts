@@ -9,6 +9,8 @@ export type ReportStackParamList = {
   ReportDetails: undefined;
   ReportReview: undefined;
   ReportSubmitted: { demo?: boolean } | undefined;
+  ReportGuidance: { reportId: string };
+  ReportLocationPicker: { onSelect: (coord: { latitude: number; longitude: number }) => void };
 };
 
 export type MainTabParamList = {

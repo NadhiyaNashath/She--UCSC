@@ -1,0 +1,30 @@
+{
+  "source_id": "8d7b8c8e-e1ce-41b1-bc7c-7b79a25289cf",
+  "title": "DEMO Synthetic Demo Rule - threat - Sinhala - SYNTHETIC DEMO RULE, NOT REAL LAW",
+  "jurisdiction": "LK",
+  "citation": "DEMO - SYNTHETIC DEMO RULE, NOT REAL LAW (threat, si)",
+  "source_url": "https://example.com/demo-not-real",
+  "language": "si",
+  "version": "demo-1",
+  "version_date": "2026-11-28",
+  "retrieved_at": "2026-11-28T00:00:00+00:00",
+  "verified_by": "Synthetic demo data, not verified, not law",
+  "verified_at": "2026-11-28T00:00:00+00:00",
+  "reverify_by": "2027-05-28T00:00:00+00:00",
+  "active": true,
+  "legal_categories": [
+    "reporting_procedure",
+    "personal_safety"
+  ],
+  "incident_types": [
+    "threat"
+  ],
+  "red_flags": [],
+  "subjects": [
+    "me",
+    "someone_else"
+  ],
+  "authority_types": [
+    "police"
+  ]
+}

@@ -61,6 +61,7 @@ def test_preserved_health_root_and_docs(client: TestClient) -> None:
     assert "/reports/prepare" in specification["paths"]
     assert set(specification["paths"]["/reports/history"]) == {"post"}
     assert "/reports/transcribe" in specification["paths"]
+    assert "/health/support-resources" in specification["paths"]
     assert set(specification["paths"]["/emergency-contacts"]) == {"get", "post"}
     assert set(specification["paths"]["/sos/call-target/{contact_id}"]) == {"get"}
     assert set(specification["paths"]["/emergency-location-shares"]) == {"post"}

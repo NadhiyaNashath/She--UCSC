@@ -25,7 +25,6 @@ export function ReportWhoScreen({ navigation }: Props) {
     <StepLayout
       step={{ current: 2, total: 5 }}
       title={t('who.title')}
-      subtitle={t('who.subtitle')}
       footer={(
         <>
           <AppButton mode="outlined" style={styles.flex} onPress={() => { navigation.goBack(); }}>

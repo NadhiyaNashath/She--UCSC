@@ -7,6 +7,8 @@ import { SosPill } from '../emergency';
 import { ReportDescribeScreen } from './screens/ReportDescribeScreen';
 import { ReportConsentScreen } from './screens/ReportConsentScreen';
 import { ReportReviewScreen } from './screens/ReportReviewScreen';
+import { ReportGuidanceScreen } from './screens/ReportGuidanceScreen';
+import { ReportLocationPickerScreen } from './screens/ReportLocationPickerScreen';
 import { ReportSubmittedScreen } from './screens/ReportSubmittedScreen';
 import { ReportWhenScreen } from './screens/ReportWhenScreen';
 import { ReportWhoScreen } from './screens/ReportWhoScreen';
@@ -40,6 +42,8 @@ export function ReportNavigator() {
           component={ReportSubmittedScreen}
           options={{ headerBackVisible: false, gestureEnabled: false }}
         />
+        <Stack.Screen name="ReportGuidance" component={ReportGuidanceScreen} />
+        <Stack.Screen name="ReportLocationPicker" component={ReportLocationPickerScreen} />
       </Stack.Navigator>
   );
 }

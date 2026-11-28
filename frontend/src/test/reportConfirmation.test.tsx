@@ -595,4 +595,28 @@ describe('report confirmation screen', () => {
     expect(screen.getByText('Open SOS options')).toBeTruthy();
     expect(screen.getByLabelText('SOS emergency help')).toBeTruthy();
   });
+
+  it('opens reporter guidance from the receipt support button', async () => {
+    mockServices();
+    jest.spyOn(global, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        status: 'unavailable',
+        language: 'en',
+        resources: [],
+        legal_passages: [],
+        notice: { si: '', ta: '', en: '' },
+        localized_notice: 'General information only; not legal advice.',
+      }),
+    } as unknown as Response);
+    const navigationRef = createNavigationContainerRef<RootStackParamList>();
+    await enterReview(navigationRef);
+    await fireEvent.press(screen.getByRole('button', { name: 'Submit' }));
+    await screen.findByText('Your report was received');
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Support' }));
+
+    await waitFor(() => { expect(navigationRef.getCurrentRoute()?.name).toBe('ReportGuidance'); });
+    expect(await screen.findByText(/No additional support or legal information/)).toBeTruthy();
+  });
 });

@@ -263,7 +263,26 @@ export function ReportSubmittedScreen({ navigation, route }: Props) {
       title={t('submitted.receivedTitle')}
       subtitle={t('submitted.subtitle')}
       footer={(
-        <AppButton mode="contained" onPress={() => { finish('Home'); }}>{tc('done')}</AppButton>
+        <View style={styles.footerButtons}>
+          {receipt ? (
+            <AppButton
+              mode="contained"
+              style={styles.footerButton}
+              onPress={() => {
+                navigation.navigate('ReportGuidance', { reportId: receipt.reportId });
+              }}
+            >
+              {t('submitted.seeWhatNext', 'Support Options')}
+            </AppButton>
+          ) : null}
+          <AppButton
+            mode="contained"
+            style={styles.footerButton}
+            onPress={() => { finish('Home'); }}
+          >
+            {tc('done')}
+          </AppButton>
+        </View>
       )}
     >
       {receipt ? (
@@ -460,6 +479,15 @@ export function ReportSubmittedScreen({ navigation, route }: Props) {
 
 const styles = StyleSheet.create({
   content: { gap: tokens.spacing.md },
+  footerButtons: {
+    flexDirection: 'row',
+    gap: tokens.spacing.sm,
+    width: '100%',
+  },
+  footerButton: {
+    flex: 1,
+    minWidth: 0,
+  },
   reference: { color: tokens.colors.navy, fontWeight: '700' },
   received: { color: tokens.colors.textPrimary },
   secondary: { color: tokens.colors.textSecondary },

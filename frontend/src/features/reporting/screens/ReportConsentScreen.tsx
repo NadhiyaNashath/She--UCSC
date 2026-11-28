@@ -83,7 +83,6 @@ export function ReportConsentScreen({ navigation }: Props) {
     <StepLayout
       step={{ current: 4, total: 5 }}
       title={t('consent.title')}
-      subtitle={t('consent.subtitle')}
       footer={(
         <>
           <AppButton mode="outlined" style={styles.flex} onPress={() => { navigation.goBack(); }}>
@@ -169,8 +168,6 @@ export function ReportConsentScreen({ navigation }: Props) {
               </View>
             </Pressable>
           </View>
-
-          <Text variant="bodyMedium" style={styles.noticeFooter}>{notice.footer}</Text>
         </View>
       ) : null}
     </StepLayout>
