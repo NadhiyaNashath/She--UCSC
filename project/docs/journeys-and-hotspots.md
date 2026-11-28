@@ -135,14 +135,7 @@ The model client waits once when Groq answers "rate limited" with 10 seconds or 
 
 **Own routing server (optional).** Without it the app uses the public OSRM, which routes cars only, so walking follows roads. `infra/osrm` runs a Sri Lanka car router and foot router instead, on the computer that runs the backend (the app on a phone needs nothing). The foot profile also walks trunk roads (`prepare.sh` adds them): the stock profile leaves them out, and many Colombo main roads are tagged that way.
 
-Needs Docker running, `curl` and about 2 GB of disk. On Windows use WSL.
-
-1. `cd project/infra/osrm && ./prepare.sh` (once: downloads the map, about 145 MB, and builds both graphs).
-2. `docker compose up -d` (ports 5100 for driving and 5101 for walking, this computer only; they start again with Docker).
-3. In `project/.env`: `OSRM_REGIONS={"lk": {"drive": "http://localhost:5100", "walk": "http://localhost:5101"}}`
-4. Restart the backend.
-
-Check: `curl "http://localhost:5101/route/v1/foot/79.8613,6.9022;79.8545,6.8915?overview=false"` prints `"code":"Ok"`. If the routers are not running, the shared one is used. To refresh the map: `docker compose down`, then steps 1 and 2. The instance is chosen by the country record's `routing_region`.
+Setup, testing and troubleshooting for each team member's computer: [own-routing-server.md](own-routing-server.md). The instance is chosen by the country record's `routing_region`.
 
 **Place search** uses Photon, not Nominatim: the public Nominatim service does not permit search-as-you-type. Photon returns names in English or the local default only.
 
