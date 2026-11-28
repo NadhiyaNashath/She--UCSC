@@ -8,6 +8,7 @@ import {
   deleteReport,
   getConsentNotice,
   getReport,
+  listReports,
   prepareReport,
   updateConsent,
   withdrawReport,
@@ -127,6 +128,26 @@ describe('reporting API adapters', () => {
     Object.assign(env, originalEnvironment);
     jest.restoreAllMocks();
     jest.useRealTimers();
+  });
+
+  it('fetches owner history with an authenticated POST and a body cursor', async () => {
+    const page = { items: [{ report_id: REPORT, reference_code: receipt.reference_code,
+      country: 'lk', region: 'lk', received_at: receipt.received_at, status: 'received',
+      redacted_source_text: TEXT, severity: 'high', analysis_state: 'completed', integrity_state: 'pending' }], next_cursor: null };
+    const fetch = jest.spyOn(global, 'fetch').mockResolvedValueOnce(response(page));
+    await expect(listReports({ cursor: 'private-cursor', limit: 20 }, undefined, OWNER)).resolves.toEqual(page);
+    const [url, options] = fetch.mock.calls[0];
+    expect(url).toBe('https://reports.example.invalid/reports/history');
+    expect(options?.method).toBe('POST');
+    expect(JSON.parse(options?.body as string)).toEqual({ cursor: 'private-cursor', limit: 20 });
+    expect((options?.headers as Headers).get('Authorization')).toBe('Bearer test-user-access');
+    await expect(listReports({ limit: 51 })).rejects.toMatchObject({ kind: 'validation' });
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects history with unexpected private fields', async () => {
+    jest.spyOn(global, 'fetch').mockResolvedValueOnce(response({ items: [], next_cursor: null, owner_hash: 'private' }));
+    await expect(listReports({})).rejects.toMatchObject({ kind: 'invalid-response' });
   });
 
   it('uses the live route paths, methods, auth token and idempotency headers', async () => {

@@ -167,6 +167,15 @@ const demoReports: ReportService = {
     await wait(mockLatencyMs);
     return demoResult(demoReceipt());
   },
+  async listReports() {
+    await wait(mockLatencyMs);
+    const receipt = demoReceipt();
+    return demoResult({ items: [{ report_id: receipt.report_id, reference_code: receipt.reference_code,
+      country: receipt.country, region: receipt.region, received_at: receipt.received_at,
+      status: receipt.status, redacted_source_text: receipt.redacted_source_text,
+      severity: 'medium' as const,
+      analysis_state: 'completed' as const, integrity_state: 'completed' as const }], next_cursor: null });
+  },
   async withdrawReport() {
     await wait(mockLatencyMs);
     return demoResult(demoReceipt(undefined, 'withdrawn'));

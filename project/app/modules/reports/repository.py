@@ -7,6 +7,7 @@ Never join private ownership to officer queries, agents, cases or analytics.
 """
 
 from dataclasses import dataclass
+import base64
 from datetime import datetime, timedelta, timezone
 import hashlib
 import hmac
@@ -28,6 +29,7 @@ from app.shared.schemas.reporting import (
     FollowupAnswersPayload, FollowupQuestion, FollowupSkippedPayload, PreparedText, ReportingModel,
     Id, UtcTimestamp, ReferenceCode, PreparationResponse, ReportReceipt, ReportScope, TapDetailsRequest,
     ReportContextAssessment,
+    ReportHistoryItem, ReportHistoryRequest, ReportHistoryResponse,
 )
 
 
@@ -40,6 +42,15 @@ FIXED_DATABASE_ERRORS = frozenset({
     "question_set_not_found", "question_set_closed", "question_set_mismatch",
     "analysis_superseded",
 })
+
+
+class HistoryBatch(ReportingModel):
+    items: list[ReportHistoryItem] = Field(max_length=51)
+
+
+class HistoryCursor(ReportingModel):
+    received_at: UtcTimestamp
+    report_id: Id
 
 
 class PrepareClaimResult(ReportingModel):
@@ -82,6 +93,7 @@ class DeleteResult(ReportingModel):
 
 
 _RESULT_MODELS = {
+    "list_owned_reports": HistoryBatch,
     "publish_report_preparation_with_context": PublishResult,
     "create_report_with_context": CreateResult,
     "accept_prepare_operation": PrepareClaimResult, "publish_report_preparation": PublishResult,
@@ -491,6 +503,32 @@ class ReportRepository:
             raise
         except Exception:
             raise ReportRepositoryError("repository_unavailable") from None
+
+    def list_owned_reports(self, request: ReportHistoryRequest) -> ReportHistoryResponse:
+        request = _validated(request, ReportHistoryRequest)
+        cursor = None
+        if request.cursor:
+            try:
+                raw = base64.b64decode(request.cursor + '=' * (-len(request.cursor) % 4), altchars=b'-_', validate=True)
+                values = json.loads(raw)
+                if not isinstance(values, list) or len(values) != 2:
+                    raise ValueError
+                cursor = HistoryCursor.model_validate({"received_at": values[0], "report_id": values[1]})
+            except Exception:
+                raise ReportRepositoryError("repository_invalid_input") from None
+        batch = self._rpc("list_owned_reports", {
+            "p_owner_hash": self._owner, "p_limit": request.limit + 1,
+            "p_before_received_at": cursor.received_at.isoformat() if cursor else None,
+            "p_before_id": str(cursor.report_id) if cursor else None,
+        })
+        items = [ReportHistoryItem.model_validate(item) for item in batch["items"]]
+        selected = items[:request.limit]
+        next_cursor = None
+        if len(items) > request.limit and selected:
+            last = selected[-1]
+            value = json.dumps([last.received_at.isoformat(), str(last.report_id)], separators=(',', ':'))
+            next_cursor = base64.urlsafe_b64encode(value.encode()).decode().rstrip('=')
+        return ReportHistoryResponse(items=selected, next_cursor=next_cursor)
 
     def get_owned_report_receipt(self, report_id: UUID) -> ReportReceipt:
         scope = self.get_owned_report_scope(report_id)

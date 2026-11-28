@@ -199,6 +199,28 @@ export const reportReceiptSchema = withLocationDiscriminator(
 // ReportDetail response is not wired to that route yet.
 export const getReportResponseSchema = reportReceiptSchema;
 
+export const reportHistoryRequestSchema = z.strictObject({
+  cursor: z.string().min(1).max(256).nullable().optional(),
+  limit: z.number().int().min(1).max(50).default(20),
+});
+export const reportHistoryResponseSchema = z.strictObject({
+  items: z.array(z.strictObject({
+    report_id: uuidSchema,
+    reference_code: z.string().regex(/^[A-Z0-9-]{8,32}$/),
+    country: countrySchema,
+    region: shortTextSchema,
+    received_at: utcTimestampSchema,
+    status: z.enum(['received', 'escalated', 'in_review', 'info_requested', 'confirmed', 'dismissed', 'withdrawn']),
+    severity: z.enum(['low', 'medium', 'high']).nullable().default(null),
+    redacted_source_text: reportTextSchema,
+    analysis_state: z.enum(['pending', 'completed', 'failed']).nullable(),
+    integrity_state: z.enum(['pending', 'processing', 'completed', 'partial', 'blocked', 'failed', 'cancelled']).nullable(),
+  })).max(50),
+  next_cursor: z.string().min(1).max(256).nullable(),
+});
+export type ReportHistoryRequest = z.input<typeof reportHistoryRequestSchema>;
+export type ReportHistoryResponse = z.infer<typeof reportHistoryResponseSchema>;
+
 export const consentChangeRequestSchema = z.strictObject({
   share_identity: z.boolean(),
   notice_version: shortTextSchema,

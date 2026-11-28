@@ -22,6 +22,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
     if (currentUser.current?.id !== user?.id || !user) {
       void queryClient.cancelQueries({ queryKey: queryKeys.contacts });
       queryClient.removeQueries({ queryKey: queryKeys.contacts });
+      void queryClient.cancelQueries({ queryKey: queryKeys.reportHistory });
+      queryClient.removeQueries({ queryKey: queryKeys.reportHistory });
     }
     currentUser.current = user;
     setState({ status: 'ready', user, error: error ? toAuthError(error) : null });
