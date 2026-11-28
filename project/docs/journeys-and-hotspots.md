@@ -27,8 +27,7 @@ How the journey planner, live journey, location sharing, hotspot clustering and 
 |---|---|---|
 | `min_samples` | 3 | Same as the publication floor, so an area too small to publish is never formed |
 | `CLUSTER_EPS_M` | 1,100 m | Joins edge-adjacent 1 km cells (~1,000 m) but never diagonal ones (~1,414 m), so an area cannot snake across a city |
-| `MIN_HOTSPOT_RADIUS_M` | 500 m | Half a cell: the data cannot say where inside a cell a report was |
-| `MAX_AREA_RADIUS_M` | 1,500 m | A few stray reports in neighbouring cells can chain onto a busy one and stretch its circle across a district. A wider area is redrawn as one circle per cell with 3+ reports, and the rest are withheld. The same happens above 1,000 m (`STRAY_AREA_RADIUS_M`) when everything outside the busy cells is single reports. With no busy cell it stays whole, so a thin pattern along a road is not lost |
+| `MIN_HOTSPOT_RADIUS_M` | 500 m | The radius of every area. Half a cell: the data cannot say where inside a cell a report was. A DBSCAN group becomes one circle on each of its cells with 3+ reports, and its other cells are withheld. With no such cell it is one circle on its fullest cell, counting all its reports, so a thin pattern along a road is not lost; some of those reports are in a neighbouring cell outside the circle |
 | Centre rounding | 3 decimals | On top of grid quantisation |
 | Weight | severity × confidence × 0.5^(age/30 d) | Neutral (0.5) until analysis exists; confidence discounts, never deletes |
 

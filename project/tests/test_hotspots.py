@@ -15,7 +15,6 @@ from app.core.countries import get_country
 from app.modules.hotspots import area_names, job, repository, service
 from app.modules.hotspots import store as store_module
 from app.modules.hotspots.clustering import (
-    MAX_AREA_RADIUS_M,
     EligibleReport,
     find_hotspots,
     geohash,
@@ -203,7 +202,7 @@ def test_dev_can_keep_synthetic_areas_while_supabase_is_configured(monkeypatch) 
     assert not repository.uses_synthetic_data()
 
 
-# --- stretched areas -------------------------------------------------------------------------------
+# --- one size of area -------------------------------------------------------------------------------
 
 KILOMETRE = 0.009  # degrees of latitude
 
@@ -227,23 +226,22 @@ def test_each_busy_square_of_a_stretched_area_gets_its_own_circle() -> None:
     assert withheld == 2 and clusters[0].intensity == 1.0 > clusters[1].intensity
 
 
-def test_a_thin_pattern_along_a_road_is_kept_whole() -> None:
-    clusters, withheld = find_hotspots(along(2, 2, 2, 2))
-    assert len(clusters) == 1 and clusters[0].report_count == 8 and withheld == 0
-    assert clusters[0].radius_m > MAX_AREA_RADIUS_M
+def test_a_thin_pattern_along_a_road_is_one_circle_on_its_fullest_square() -> None:
+    clusters, withheld = find_hotspots(along(1, 2, 1, 1))
+    assert [(c.report_count, c.radius_m) for c in clusters] == [(5, 500.0)] and withheld == 0
+    assert clusters[0].latitude == pytest.approx(6.9 + KILOMETRE, abs=0.001)
 
 
 @pytest.mark.parametrize("busy", [3, 7, 9])
 def test_one_stray_report_does_not_widen_a_busy_square(busy: int) -> None:
-    # Narrower than the general limit, yet only the stray makes it wide.
     clusters, withheld = find_hotspots(along(busy, 1))
     assert [(c.report_count, c.radius_m) for c in clusters] == [(busy, 500.0)] and withheld == 1
 
 
-def test_a_compact_area_over_neighbouring_squares_is_left_alone() -> None:
-    clusters, withheld = find_hotspots(along(3, 2))
-    assert [c.report_count for c in clusters] == [5] and withheld == 0
-    assert 500 < clusters[0].radius_m <= MAX_AREA_RADIUS_M
+@pytest.mark.parametrize("counts", [(2, 1), (3, 2), (3, 3), (1, 1, 1), (2, 2, 2, 2), (6, 1, 1)])
+def test_every_area_is_the_same_size(counts: tuple[int, ...]) -> None:
+    clusters, _ = find_hotspots(along(*counts))
+    assert clusters and {c.radius_m for c in clusters} == {MIN_HOTSPOT_RADIUS_M}
 
 
 # --- the precompute job ---------------------------------------------------------------------------
