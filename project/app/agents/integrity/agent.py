@@ -76,10 +76,12 @@ class IntegrityAgent(Agent):
         # Owner A: route advice audit (ARCHITECTURE 6.5). Fixed reason codes only.
         context = case_record.route_context
         language = context.language if context else "en"
-        limit = context.max_extra_minutes if context else None
+        # EXTRA TIME LIMIT (removed for now):
+        # limit = context.max_extra_minutes if context else None
         rows = [t.model_dump(include=AUDIT_FIELDS) for t in case_record.route_tools]
         advice = case_record.route_risk.advice  # type: ignore[union-attr]
-        passed, reason = audit_route_advice(advice, rows, language, limit)
+        # EXTRA TIME LIMIT (removed for now): limit was the fourth argument
+        passed, reason = audit_route_advice(advice, rows, language)
         if passed and self._route_llm is not None and not self._faithful(advice, rows):
             passed, reason = False, "unfaithful_claim"
         return self._message(case_record, IntegrityOutput(

@@ -299,7 +299,8 @@ def _duration_s(geometry: list[Point], osrm_duration_s: float, mode: str, street
 
 def compare_routes(candidates: list[Candidate], areas: list[HotspotArea], mode: str, *,
                    avoidable: list[HotspotArea] | None = None, street_network: bool = True,
-                   max_extra_seconds: int | None = None, foot_profile: bool | None = None) -> Comparison:
+                   # EXTRA TIME LIMIT (removed for now): max_extra_seconds: int | None = None,
+                   foot_profile: bool | None = None) -> Comparison:
     """Score every candidate and give three separate answers.
 
     * recommended: a real improvement worth a modest detour (often none);
@@ -350,8 +351,10 @@ def compare_routes(candidates: list[Candidate], areas: list[HotspotArea], mode: 
     if clear is not None:
         mark(clear.id, "avoids-all")
 
-    allowance = (max_extra_seconds if max_extra_seconds is not None
-                 else max(MAX_EXTRA_SECONDS, int(fastest.duration_s * MAX_EXTRA_FRACTION)))
+    # EXTRA TIME LIMIT (removed for now):
+    # allowance = (max_extra_seconds if max_extra_seconds is not None
+                 # else max(MAX_EXTRA_SECONDS, int(fastest.duration_s * MAX_EXTRA_FRACTION)))
+    allowance = max(MAX_EXTRA_SECONDS, int(fastest.duration_s * MAX_EXTRA_FRACTION))
     eligible = [
         r for r in scored
         if r.id != fastest.id

@@ -5,7 +5,8 @@ LANGUAGE_NAMES: dict[str, str] = {"en": "English", "si": "Sinhala", "ta": "Tamil
 SYSTEM_PROMPT: str = (
     "You advise a traveller choosing between route options. You receive JSON only: for each route its id, "
     "time in minutes, distance in km and exposure_count (how many reported-incident areas it passes); the "
-    "traveller's situation (travel mode, time of day, the most extra minutes they accept, whether the start or "
+    # EXTRA TIME LIMIT (removed for now): the situation also listed "the most extra minutes they accept"
+    "traveller's situation (travel mode, time of day, whether the start or "
     "destination is inside a reported area); evidence_quality from the integrity check (insufficient, limited "
     "or sufficient); and the language to write in with its approved phrases.\n"
     "The route scorer has already decided: suggested_route_id is the only route you may suggest. When it is "

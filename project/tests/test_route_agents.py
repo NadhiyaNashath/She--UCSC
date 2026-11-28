@@ -59,11 +59,12 @@ def corridor(*counts: int, weight: float = 1.0, avoidable: bool = True) -> list[
                          avoidable=avoidable) for i, c in enumerate(counts, 1)]
 
 
-def journey_case(rows=ROW_SETS[2], *, language: str = "en", limit: float | None = None,
+# EXTRA TIME LIMIT (removed for now): also took limit: float | None = None
+def journey_case(rows=ROW_SETS[2], *, language: str = "en",
                  areas: list[CorridorArea] | None = None) -> CaseRecord:
     return CaseRecord(id="j-41", country="lk", region="lk", route_tools=tools(*rows),
                       route_context=RouteContext(country="lk", region="lk", mode="walk", time_period="night",
-                                                 max_extra_minutes=limit, language=language),
+                                                 language=language),
                       route_corridor=corridor(7) if areas is None else areas)
 
 
@@ -175,12 +176,19 @@ def test_drafts_are_in_the_viewers_language() -> None:
     assert "Route 2" in draft_advice(tools(*ROW_SETS[2]), language="en")[0]
 
 
-def test_the_travellers_own_limit_changes_the_advice() -> None:
+# EXTRA TIME LIMIT (removed for now):
+# def test_the_travellers_own_limit_changes_the_advice() -> None:
+    # rows = (("route-1", 10, 3), ("route-2", 18, 0))  # 8 more minutes
+    # assert "suggested option" in draft_advice(tools(*rows, suggested="route-2", lowest="route-2"),
+                                              # max_extra_minutes=10)[0]
+    # assert "No route is suggested" in draft_advice(tools(*rows), max_extra_minutes=10)[0]
+    # assert "more than the extra time you accept" in draft_advice(tools(*rows), max_extra_minutes=5)[0]
+
+
+def test_a_long_detour_is_stated_as_a_trade_off() -> None:
     rows = (("route-1", 10, 3), ("route-2", 18, 0))  # 8 more minutes
-    assert "suggested option" in draft_advice(tools(*rows, suggested="route-2", lowest="route-2"),
-                                              max_extra_minutes=10)[0]
-    assert "No route is suggested" in draft_advice(tools(*rows), max_extra_minutes=10)[0]
-    assert "more than the extra time you accept" in draft_advice(tools(*rows), max_extra_minutes=5)[0]
+    assert "suggested option" in draft_advice(tools(*rows, suggested="route-2", lowest="route-2"))[0]
+    assert "a long detour" in draft_advice(tools(*rows))[0]
 
 
 @pytest.mark.parametrize("quality,phrase", [
@@ -194,10 +202,10 @@ def test_draft_states_integritys_evidence_quality(quality: str, phrase: str) -> 
 
 def test_model_prompt_carries_situation_and_language_but_no_coordinates() -> None:
     llm = FakeLLM("{}")
-    case = journey_case(language="si", limit=10).model_copy(update={"evidence_quality": "limited"})
+    case = journey_case(language="si").model_copy(update={"evidence_quality": "limited"})
     RouteRiskAgent(llm).run(case)
     payload = json.loads(llm.prompts[0])
-    assert payload["situation"] == {"mode": "walk", "time_of_day": "night", "max_extra_minutes": 10,
+    assert payload["situation"] == {"mode": "walk", "time_of_day": "night",
                                     "start_or_destination_in_reported_area": False}
     assert payload["evidence_quality"] == "limited"
     assert payload["language"]["write_in"] == "Sinhala"
@@ -332,13 +340,13 @@ def test_routes_endpoint_advice_in_sinhala_with_trace(monkeypatch) -> None:
     with TestClient(app) as client:
         body = client.post("/journeys/routes", json={
             "from": {"lat": 6.88, "lng": 79.85}, "to": {"lat": 6.94, "lng": 79.85}, "mode": "walk",
-            "language": "si", "max_extra_minutes": 20}).json()
+            "language": "si"}).json()
         advice = client.get(f"/journeys/routes/{body['advice']['case_id']}/advice").json()
     assert advice["status"] == "ready" and advice["language"] == "si"
     assert advice["evidence_quality"] == "limited"
     assert valid_route_wording(advice["advice"], "si")
     record = memory_store.get_advice(body["advice"]["case_id"])
-    assert record.context["max_extra_minutes"] == 20 and record.corridor[0]["report_count"] == 4
+    assert "max_extra_minutes" not in record.context and record.corridor[0]["report_count"] == 4
     assert [e["sender"] for e in record.trace if e["sender"] != "orchestrator"][0] == "integrity"
     assert not any(key in json.dumps(e) for e in record.trace for key in ('"lat"', '"lng"', "79.85"))
     # The whole case record is kept for replay, still free of coordinates.

@@ -156,7 +156,8 @@ async def plan_routes(payload: RoutesRequest, source: HotspotSource | None,
 
     comparison = routing.compare_routes(
         candidates, areas, payload.mode, avoidable=avoidable, street_network=street_network,
-        max_extra_seconds=None if payload.max_extra_minutes is None else payload.max_extra_minutes * 60,
+        # EXTRA TIME LIMIT (removed for now):
+        # max_extra_seconds=None if payload.max_extra_minutes is None else payload.max_extra_minutes * 60,
         foot_profile=router.own_profile if payload.mode == "walk" else None,
     )
     pedestrian = routing.router_for(region, "walk").own_profile
@@ -192,7 +193,8 @@ async def plan_routes(payload: RoutesRequest, source: HotspotSource | None,
             # the route agents. Aggregates only: no coordinates, no identity.
             context=RouteContext(
                 country=payload.country, region=payload.region, mode=payload.mode, time_period=payload.time_period,
-                max_extra_minutes=payload.max_extra_minutes, language=payload.language,
+                # EXTRA TIME LIMIT (removed for now): max_extra_minutes=payload.max_extra_minutes,
+                language=payload.language,
                 unavoidable_areas=len(unavoidable)),
             corridor=[CorridorArea(country=payload.country, region=payload.region, area_id=a.id,
                                    report_count=a.report_count, weight=a.weight, avoidable=a.id not in unavoidable)

@@ -53,9 +53,10 @@ class RoutesRequest(JourneyScope):
     mode: TravelMode
     # The app defaults this to the period the traveller is in now.
     time_period: TimePeriodFilter = "all"
-    # How much longer the traveller will accept for lower reported exposure.
-    # Omitted: max(5 minutes, 30% of the fastest route).
-    max_extra_minutes: int | None = Field(default=None, ge=0, le=120)
+    # EXTRA TIME LIMIT (removed for now):
+    # # How much longer the traveller will accept for lower reported exposure.
+    # # Omitted: max(5 minutes, 30% of the fastest route).
+    # max_extra_minutes: int | None = Field(default=None, ge=0, le=120)
     # The viewer's language: Route Risk drafts and Integrity audits in it.
     # Must be one of the country's enabled languages.
     language: Language = "en"

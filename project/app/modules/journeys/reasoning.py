@@ -197,7 +197,8 @@ def _number_forms(values: Iterable[float]) -> set[str]:
     return forms
 
 
-def supported_numbers(route_tools: list[dict], max_extra_minutes: float | None = None) -> set[str]:
+# EXTRA TIME LIMIT (removed for now): also took max_extra_minutes: float | None = None
+def supported_numbers(route_tools: list[dict]) -> set[str]:
     """Every number a faithful draft could quote: ids, counts, times, differences."""
     values: list[float] = [len(route_tools)]
     times = [float(row["time_minutes"]) for row in route_tools if "time_minutes" in row]
@@ -210,8 +211,9 @@ def supported_numbers(route_tools: list[dict], max_extra_minutes: float | None =
             values.append(float(row["distance_km"]))
     values += times
     values += [abs(a - b) for a in times for b in times]
-    if max_extra_minutes is not None:
-        values.append(max_extra_minutes)
+    # EXTRA TIME LIMIT (removed for now):
+    # if max_extra_minutes is not None:
+        # values.append(max_extra_minutes)
     return _number_forms(values)
 
 
@@ -242,8 +244,8 @@ def follows_decision(advice: str, route_tools: list[dict], language: str = "en")
     return True
 
 
-def audit_route_advice(advice: str, route_tools: list[dict], language: str = "en",
-                       max_extra_minutes: float | None = None) -> tuple[bool, str]:
+# EXTRA TIME LIMIT (removed for now): also took max_extra_minutes: float | None = None
+def audit_route_advice(advice: str, route_tools: list[dict], language: str = "en") -> tuple[bool, str]:
     """Deterministic checks the Integrity agent applies to a Route Risk draft.
 
     Returns (passed, fixed reason code). Checks that the draft:
@@ -271,7 +273,7 @@ def audit_route_advice(advice: str, route_tools: list[dict], language: str = "en
     if any(int(n) not in counts for n in _AREA_COUNT.findall(advice)):
         return False, "count_mismatch"
     if any("time_minutes" in row for row in route_tools):
-        allowed = supported_numbers(route_tools, max_extra_minutes)
+        allowed = supported_numbers(route_tools)
         if any(f"{float(n):g}" not in allowed for n in _NUMBER.findall(advice)):
             return False, "unsupported_number"
     if route_tools and counts == {0} and t("not_enough_data", language).lower() not in advice.lower():

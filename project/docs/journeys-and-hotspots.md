@@ -43,7 +43,7 @@ Withheld places (distinct cells whose reports formed no area) are counted in `su
 
 `POST /journeys/search-places` proxies Photon, bounded by the country record's bounding box (no hard-coded Sri Lanka box).
 
-`POST /journeys/routes` with `{from, to, mode, time_period, max_extra_minutes?}`:
+`POST /journeys/routes` with `{from, to, mode, time_period}` (the traveller's own extra-time limit, `max_extra_minutes`, is commented out for now; the default allowance applies):
 
 1. Read published areas around the journey (±0.03°). If they cannot be read, routes are still compared on time and `hotspot_data_available: false` says so.
 2. OSRM candidates (alternatives, then side waypoints for distinct streets). OSRM unreachable means bent lines with `uses_street_network: false`.
