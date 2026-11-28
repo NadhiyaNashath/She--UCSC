@@ -230,6 +230,9 @@ export const routeAdviceSchema = z
     language: z.enum(['en', 'si', 'ta']).default('en'),
     // Integrity's assessment of the reported areas near the journey.
     evidence_quality: z.enum(['insufficient', 'limited', 'sufficient']).nullable().default(null),
+    // The route recommended with this advice, and whether the AI or the rules chose it.
+    recommended_route_id: z.string().nullable().default(null),
+    picked_by: z.enum(['ai', 'rules']).nullable().default(null),
   })
   .transform((advice) => ({
     caseId: advice.case_id,
@@ -238,6 +241,8 @@ export const routeAdviceSchema = z
     source: advice.source,
     language: advice.language,
     evidenceQuality: advice.evidence_quality,
+    recommendedRouteId: advice.recommended_route_id,
+    pickedBy: advice.picked_by,
   }));
 
 export type RouteAdvice = z.infer<typeof routeAdviceSchema>;

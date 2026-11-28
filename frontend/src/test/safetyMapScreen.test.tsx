@@ -43,6 +43,8 @@ describe('safety map screen', () => {
     // Each route is explained, not only ranked.
     expect(screen.getAllByText(/Passes|min/).length).toBeGreaterThan(0);
     expect(screen.getByText(/No route is guaranteed to be safe/)).toBeTruthy();
+    // One general disclaimer, no separate box about nothing being reported.
+    expect(screen.queryByText('No reported areas on these routes')).toBeNull();
     queryClient.clear();
   });
 
@@ -160,13 +162,68 @@ describe('place inputs', () => {
   });
 });
 
-describe('map caveat', () => {
+describe('route options', () => {
   beforeEach(async () => { await i18n.changeLanguage('en'); });
 
-  it('says in the open that a blank space on the map is not a sign of safety', async () => {
+  it('selects the quickest route when nothing is reported, wherever it is in the list', async () => {
+    const compare = testServices.safetyMap.compareRoutes.bind(testServices.safetyMap);
+    jest.spyOn(testServices.safetyMap, 'compareRoutes').mockImplementation(async (request) => {
+      const result = await compare(request);
+      // The first route is the slow one; nothing is reported on any of them.
+      const routes = result.routes.map((route, index) => ({
+        ...route, durationSeconds: index === 0 ? 3000 : 600 * index, hotspotsPassed: 0,
+      }));
+      return { ...result, recommendedRouteId: null, routes };
+    });
+    const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
+    await screen.findByText('About this information');
+    await searchAndPick('planner-origin', 'Bamba', 'Bambalapitiya Railway Station');
+    await searchAndPick('planner-destination', 'Fort', 'Colombo Fort Railway Station');
+    await fireEvent.press(screen.getByText('Compare routes'));
+
+    const quickest = await screen.findByLabelText(/\. 10 min$/);
+    await waitFor(() => { expect(quickest.props.accessibilityState.selected).toBe(true); });
+    expect(screen.getByLabelText(/\. 50 min$/).props.accessibilityState.selected).toBe(false);
+    // Cards run from the fastest to the slowest, whatever order they arrived in.
+    const times = screen.getAllByLabelText(/\. \d+ min$/).map((card) =>
+      Number(/(\d+) min$/.exec(card.props.accessibilityLabel)![1]));
+    expect(times).toEqual([...times].sort((x, y) => x - y));
+    expect(times[times.length - 1]).toBe(50);
+    queryClient.clear();
+    jest.restoreAllMocks();
+  });
+
+  it('chooses the route swiped to', async () => {
+    const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
+    await screen.findByText('About this information');
+    await searchAndPick('planner-origin', 'Bamba', 'Bambalapitiya Railway Station');
+    await searchAndPick('planner-destination', 'Fort', 'Colombo Fort Railway Station');
+    await fireEvent.press(screen.getByText('Compare routes'));
+    await screen.findByText('Fastest route');
+    const cards = () => screen.getAllByLabelText(
+      /^(Fastest route|Another route|Fewer reported areas|Avoids all reported areas)\. \d+ min/);
+    const chosen = () => cards().findIndex((card) => card.props.accessibilityState.selected);
+    expect(cards().length).toBeGreaterThan(1);
+
+    const target = chosen() === 0 ? cards().length - 1 : 0;
+    // An offset past the end settles on the last card.
+    await fireEvent(screen.getByTestId('route-carousel'), 'momentumScrollEnd',
+      { nativeEvent: { contentOffset: { x: target === 0 ? 0 : 100_000 } } });
+    await waitFor(() => { expect(chosen()).toBe(target); });
+    queryClient.clear();
+  });
+});
+
+describe('map notes', () => {
+  beforeEach(async () => { await i18n.changeLanguage('en'); });
+
+  it('keeps the tap hint under the map and the blank-space caveat under "About"', async () => {
     const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
     await screen.findByText('About this information');
     await fireEvent.press(screen.getByText('Any time'));
+    expect(await screen.findByText(/Tap a marked area on the map/)).toBeTruthy();
+    expect(screen.queryByText(/A blank space doesn.t mean it.s safe/)).toBeNull();
+    await fireEvent.press(screen.getByLabelText('About this information'));
     expect(await screen.findByText(/A blank space doesn.t mean it.s safe/)).toBeTruthy();
     queryClient.clear();
   });
@@ -239,18 +296,6 @@ describe('foldable sections', () => {
     await waitFor(() =>
       expect(screen.queryByText(/not where harassment actually occurs/)).toBeNull(),
     );
-    queryClient.clear();
-  });
-
-  it('keeps one detail open at a time under the map', async () => {
-    const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
-    await screen.findByText('About this information');
-
-    await fireEvent.press(screen.getByLabelText('About this information'));
-    expect(await screen.findByText(/not where harassment actually occurs/)).toBeTruthy();
-    await fireEvent.press(screen.getByLabelText('Reported areas'));
-    expect(await screen.findByTestId('area-list')).toBeTruthy();
-    expect(screen.queryByText(/not where harassment actually occurs/)).toBeNull();
     queryClient.clear();
   });
 

@@ -4,7 +4,7 @@ import { Icon, IconButton, Text } from 'react-native-paper';
 
 import type { Hotspot } from '../../../services/contracts';
 import { tokens } from '../../../shared/theme/tokens';
-import { confidenceLabelKey, hotspotIssues } from '../constants/issueTypes';
+import { hotspotIssues } from '../constants/issueTypes';
 import { displayFont, palette } from '../constants/palette';
 
 interface HotspotDetailCardProps {
@@ -14,17 +14,17 @@ interface HotspotDetailCardProps {
 }
 
 // What was reported in the tapped area, shown on the map itself: a coral header
-// with the count, the kinds of report as pills, then a few short facts.
+// with the count, the kinds of report as pills, then when. How areas are drawn
+// and how far to trust them is under "About this information".
 export function HotspotDetailCard({ hotspot, windowDays, onClose }: HotspotDetailCardProps) {
   const { t } = useTranslation('safety');
   const issues = hotspotIssues(hotspot);
+  const days = hotspot.mostRecentReportDaysAgo;
   const facts = [
-    { icon: 'calendar-clock', text: t('map.recency', { days: hotspot.mostRecentReportDaysAgo }) },
+    { icon: 'calendar-clock', text: days === 0 ? t('map.recencyToday') : t('map.recency', { days }) },
     ...(hotspot.peakTimePeriod
       ? [{ icon: 'clock-outline', text: t('map.peakTime', { bucket: t(`timePeriod.${hotspot.peakTimePeriod}`) }) }]
       : []),
-    { icon: 'chart-bar', text: t(`evidence.${hotspot.evidenceLevel}`) },
-    { icon: 'robot-outline', text: t(confidenceLabelKey(hotspot.meanConfidence)) },
   ];
 
   return (
@@ -64,8 +64,6 @@ export function HotspotDetailCard({ hotspot, windowDays, onClose }: HotspotDetai
           </View>
         ))}
 
-        {/* Stated here too; a single area must not read as fact. */}
-        <Text variant="bodySmall" style={styles.muted}>{t('map.areaApproximate')}</Text>
       </ScrollView>
     </View>
   );
@@ -95,5 +93,4 @@ const styles = StyleSheet.create({
   fact: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   flex: { flex: 1 },
   text: { color: palette.text },
-  muted: { color: palette.muted, marginTop: 2 },
 });

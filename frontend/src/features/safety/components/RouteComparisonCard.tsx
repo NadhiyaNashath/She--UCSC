@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import { Icon, Text, TouchableRipple } from 'react-native-paper';
@@ -8,6 +8,7 @@ import { tokens } from '../../../shared/theme/tokens';
 import { routeIssues } from '../constants/issueTypes';
 import { displayFont, palette } from '../constants/palette';
 import { useRouteAdvice } from '../hooks/useRouteAdvice';
+import { RouteCarousel } from './RouteCarousel';
 import { Disclosure, EvidenceMeter, InfoRow, Panel, Pill } from './SafetyUi';
 
 // Codes with their own sentence here. Endpoint and geometry codes already have
@@ -21,7 +22,8 @@ interface RouteComparisonCardProps {
   comparison: RouteComparisonResult;
   selectedRouteId: string | null;
   onSelectRoute: (routeId: string) => void;
-  mapHasNoAreas?: boolean;
+  // Called when the advice names the route it recommends.
+  onRecommendation?: (routeId: string) => void;
 }
 
 function minutes(seconds: number) {
@@ -32,10 +34,19 @@ export function RouteComparisonCard({
   comparison,
   selectedRouteId,
   onSelectRoute,
-  mapHasNoAreas = false,
+  onRecommendation,
 }: RouteComparisonCardProps) {
   const { t } = useTranslation('safety');
   const [showWhy, setShowWhy] = useState(false);
+  // The agent's pick arrives with its advice and replaces the rules' suggestion,
+  // so the label, the advice and the selected card never disagree.
+  const adviceState = useRouteAdvice(comparison.advice.caseId, comparison.advice.status);
+  const ready = adviceState.query.data?.status === 'ready' ? adviceState.query.data : null;
+  const picked = comparison.routes.find((route) => route.id === ready?.recommendedRouteId)?.id ?? null;
+  const recommendedId = picked ?? comparison.recommendedRouteId;
+  useEffect(() => {
+    if (picked) onRecommendation?.(picked);
+  }, [onRecommendation, picked]);
 
   // No recommendation arrives for three different reasons, and they need
   // different answers: nothing was reported on these routes; every route
@@ -44,6 +55,8 @@ export function RouteComparisonCard({
     (best, route) => (route.durationSeconds < best.durationSeconds ? route : best), comparison.routes[0]);
   const nothingToAvoid = quickest.hotspotsPassed === 0 || comparison.reasonCodes.includes('fastest_already_clear');
   const notice = nothingToAvoid ? 'nothingToAvoid' : comparison.clearRouteId === null ? 'noClearRoute' : 'noAlternative';
+  // Swiped through from the fastest to the slowest.
+  const byTime = [...comparison.routes].sort((a, b) => a.durationSeconds - b.durationSeconds);
   const reasons = REASONS.filter((code) => comparison.reasonCodes.includes(code));
 
   return (
@@ -67,8 +80,9 @@ export function RouteComparisonCard({
           <InfoRow icon="map-marker-alert-outline" text={t('routes.destinationInArea')} color={palette.coralDeep} />
         ) : null}
 
-        {comparison.recommendedRouteId === null && comparison.hotspotDataAvailable
-        && !(nothingToAvoid && mapHasNoAreas) ? (
+        {/* Nothing reported on these routes needs no box of its own: the line at
+            the foot says what that does and does not mean. */}
+        {recommendedId === null && comparison.hotspotDataAvailable && !nothingToAvoid ? (
           <View style={styles.notice}>
             <Icon source="information-outline" size={22} color={palette.navy} />
             <View style={styles.noticeText}>
@@ -80,34 +94,37 @@ export function RouteComparisonCard({
           </View>
         ) : null}
 
-        {comparison.routes.map((route) => (
-          <RouteRow
-            key={route.id}
-            route={route}
-            selected={route.id === selectedRouteId}
-            recommended={route.id === comparison.recommendedRouteId}
-            // Marked even without a recommendation, so there is always a
-            // route to act on rather than only "nothing qualified".
-            lowestExposure={
-              comparison.recommendedRouteId === null &&
-              comparison.clearRouteId === null &&
-              route.id === comparison.lowestExposureRouteId &&
-              comparison.routes.length > 1 &&
-              // "Fewest of these" says nothing when none of them passes any.
-              !nothingToAvoid
-            }
-            // A route through nothing at all, however long it takes.
-            clear={route.id === comparison.clearRouteId}
-            onPress={() => onSelectRoute(route.id)}
-          />
-        ))}
+        <RouteCarousel ids={byTime.map((route) => route.id)} selectedId={selectedRouteId}
+          onSelect={onSelectRoute}>
+          {byTime.map((route) => (
+            <RouteRow
+              key={route.id}
+              route={route}
+              selected={route.id === selectedRouteId}
+              recommended={route.id === recommendedId}
+              // Marked even without a recommendation, so there is always a
+              // route to act on rather than only "nothing qualified".
+              lowestExposure={
+                recommendedId === null &&
+                comparison.clearRouteId === null &&
+                route.id === comparison.lowestExposureRouteId &&
+                comparison.routes.length > 1 &&
+                // "Fewest of these" says nothing when none of them passes any.
+                !nothingToAvoid
+              }
+              // A route through nothing at all, however long it takes.
+              clear={route.id === comparison.clearRouteId}
+              onPress={() => onSelectRoute(route.id)}
+            />
+          ))}
+        </RouteCarousel>
 
         <RouteAdvicePanel
-          caseId={comparison.advice.caseId}
           initialStatus={comparison.advice.status}
-          route={comparison.routes.find((route) => route.id === (comparison.recommendedRouteId
+          state={adviceState}
+          route={comparison.routes.find((route) => route.id === (recommendedId
             ?? comparison.lowestExposureRouteId)) ?? quickest}
-          suggested={comparison.recommendedRouteId !== null}
+          suggested={recommendedId !== null}
         />
 
         {/* Why: the tool reasoning and the routing caveats, one tap away. */}
@@ -148,11 +165,11 @@ export function RouteComparisonCard({
 // estimate. The layout itself says these are two different things. The advice
 // arrives in the language on screen: Route Risk drafts in it and Integrity
 // audits it there, falling back to a localised template.
-function RouteAdvicePanel({ caseId, initialStatus, route, suggested }: {
-  caseId: string; initialStatus: 'pending' | 'unavailable'; route: Route; suggested: boolean;
+function RouteAdvicePanel({ state, initialStatus, route, suggested }: {
+  state: ReturnType<typeof useRouteAdvice>; initialStatus: 'pending' | 'unavailable'; route: Route; suggested: boolean;
 }) {
   const { t } = useTranslation('safety');
-  const { query, timedOut } = useRouteAdvice(caseId, initialStatus);
+  const { query, timedOut } = state;
   const advice = query.data;
   const unavailable = initialStatus === 'unavailable' || query.isError || timedOut || advice?.status === 'unavailable';
 
@@ -184,7 +201,8 @@ function RouteAdvicePanel({ caseId, initialStatus, route, suggested }: {
       <View style={styles.ticketBottom}>
       <View style={styles.adviceHeader}>
         <Icon source="robot-outline" size={20} color={palette.navy} />
-        <Text variant="titleSmall" style={[styles.navyText, styles.flex]}>{t('routes.advice.title')}</Text>
+        <Text variant="titleSmall" style={[styles.navyText, styles.flex]}>{t(advice?.pickedBy === 'rules' ? 'routes.advice.rulesTitle' : 'routes.advice.title')}
+        </Text>
         {/* Decorative restatement of the estimate label in the title. */}
         <View style={styles.stamp} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           <Text style={styles.stampText}>{t('routes.advice.stamp')}</Text>
@@ -203,7 +221,9 @@ function RouteAdvicePanel({ caseId, initialStatus, route, suggested }: {
             <Icon source={advice.source === 'route_risk_agent' ? 'shield-check-outline' : 'file-document-outline'}
               size={16} color={palette.mintDeep} />
             <Text variant="bodySmall" style={[styles.muted, styles.flex]}>
-              {t(advice.source === 'route_risk_agent' ? 'routes.advice.agent' : 'routes.advice.template')}
+              {/* Said plainly when no AI model chose or worded it. */}
+              {t(advice.source !== 'route_risk_agent' ? 'routes.advice.template'
+                : advice.pickedBy === 'rules' ? 'routes.advice.rules' : 'routes.advice.agent')}
             </Text>
           </View>
         </>
@@ -302,7 +322,7 @@ function RouteRow({
 
 const styles = StyleSheet.create({
   route: {
-    borderWidth: 1, borderColor: palette.border, borderRadius: tokens.radii.md,
+    flexGrow: 1, borderWidth: 1, borderColor: palette.border, borderRadius: tokens.radii.md,
     backgroundColor: palette.surface, overflow: 'hidden',
   },
   routeSelected: { borderColor: palette.navy, borderWidth: 2, backgroundColor: palette.navySoft },

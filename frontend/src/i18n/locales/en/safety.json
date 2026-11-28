@@ -5,7 +5,6 @@
   "estimateDescription": "AI classifications, hotspots, and route indicators will be estimates. No route can be guaranteed safe.",
   "map": {
     "areaTitle": "About this area",
-    "areaApproximate": "This area is approximate. It never shows the exact place an incident was reported.",
     "legendTitle": "What these areas mean",
     "legendDescription": "Each shaded area covers a place where several incidents were reported. Areas are approximate and never show an exact incident location.",
     "reportCount_one": "{{count}} report in the last {{days}} days",
@@ -17,14 +16,7 @@
     "disclaimer": "These areas show where incidents were reported, not where harassment actually occurs. Reporting is uneven, so busy areas may show more reports.",
     "loading": "Loading reported areas",
     "loadFailed": "Reported areas could not be loaded. Please try again.",
-    "confidence": {
-      "high": "The AI read these reports clearly",
-      "moderate": "The AI was moderately sure of these reports",
-      "low": "The AI was unsure of these reports, so this area counts for less",
-      "unknown": "These reports have not been analysed yet"
-    },
     "syntheticData": "Demo data: these areas are invented for testing. They are not real reports.",
-    "listTitle": "Reported areas",
     "gridNote": "Reports are located only to about 1 km, so areas are drawn large.",
     "heroSubtitle": "See where incidents were reported, compare routes, and share your trip with someone you trust.",
     "areaCount_one": "{{count}} reported area",
@@ -35,7 +27,8 @@
     "blankNote": "Shaded areas show reported incidents. A blank space doesn't mean it's safe.",
     "privacyTitle": "Privacy and sharing",
     "emptyShort": "No reports for this time. That doesn't mean it's safe.",
-    "showAnyTime": "Show any time"
+    "showAnyTime": "Show any time",
+    "recencyToday": "Most recent report today"
   },
   "planner": {
     "title": "Plan a journey",
@@ -77,7 +70,17 @@
       "UNCOMFORTABLE_STARING": "Uncomfortable staring",
       "OTHER": "Other reported incident",
       "UNCLEAR": "Unclear from the report",
-      "UNKNOWN": "Other reported incident"
+      "UNKNOWN": "Other reported incident",
+      "verbal_harassment": "Verbal harassment",
+      "physical_harassment": "Physical harassment",
+      "stalking": "Being followed",
+      "indecent_exposure": "Indecent exposure",
+      "sexual_assault": "Sexual assault",
+      "assault": "Physical assault",
+      "threat": "Threatening behaviour",
+      "theft": "Theft or snatching",
+      "unsafe_environment": "Unsafe surroundings",
+      "other": "Other reported incident"
     },
     "concern": {
       "POOR_STREET_LIGHTING": "Poor street lighting",
@@ -106,9 +109,9 @@
     "hotspotsPassed_other": "Passes {{count}} reported areas",
     "noReportedIssues": "No reported issues along this route",
     "noAlternativeTitle": "No clearly better route",
-    "noAlternativeDescription": "A detour isn't worth the extra time. The fewest is marked below.",
+    "noAlternativeDescription": "No other route passes fewer. It is marked below.",
     "loadFailed": "Routes could not be compared. Please try again.",
-    "disclaimer": "Route comparisons are estimates based on reported incidents. No route is guaranteed to be safe. Use your own judgement.",
+    "disclaimer": "Estimates based on reports. No route is guaranteed to be safe, even where nothing was reported.",
     "approximateGeometry": "These paths are approximate. The routing service could not be reached, so they do not follow real streets.",
     "lowestExposure": "Fewest reported areas of these",
     "roadNetworkWalking": "Walking paths follow the road network: the routing service has no separate pedestrian profile. Check crossings and footpaths yourself.",
@@ -116,16 +119,14 @@
     "clearRouteNote": "This route enters no reported area. It is offered however long it takes, so check the extra time before choosing it.",
     "originInArea": "Your starting point is inside a reported area, so no route can avoid it.",
     "destinationInArea": "Your destination is inside a reported area, so no route can avoid it.",
-    "nothingToAvoidTitle": "No reported areas on these routes",
-    "nothingToAvoidDescription": "Nothing to detour around. This doesn't mean they're safe.",
     "noClearRouteTitle": "No route avoids every reported area",
     "noClearRouteDescription": "The route with the fewest is marked below.",
     "noHotspotData": "Reported areas could not be loaded, so these routes are compared on time only.",
     "reasonsTitle": "Why these routes",
     "reasons": {
-      "recommended_lower_exposure": "The suggested route passes fewer reported areas, for a little extra time.",
+      "recommended_lower_exposure": "The suggested route passes fewer reported areas. It may take longer: reported areas come first.",
       "fastest_already_clear": "The fastest route passes no reported area you could avoid, so there is no reason to travel further.",
-      "no_better_route": "No route lowered reported exposure enough to be worth the extra time.",
+      "no_better_route": "No other route passes fewer reported areas.",
       "clear_route_available": "A longer route that avoids every reported area it can is also shown.",
       "no_reported_areas_nearby": "Not enough data: no reported areas are published near this journey. That says nothing about actual conditions."
     },
@@ -142,7 +143,9 @@
       },
       "stamp": "Estimate · not a verdict",
       "basedOnSuggested": "The suggested route",
-      "basedOn": "The route compared"
+      "basedOn": "The route compared",
+      "rulesTitle": "Route advice (estimate)",
+      "rules": "Chosen by fixed rules and checked by the integrity agent. No AI model was used. It is an estimate, not a guarantee."
     },
     "distance": "{{km}} km"
   },

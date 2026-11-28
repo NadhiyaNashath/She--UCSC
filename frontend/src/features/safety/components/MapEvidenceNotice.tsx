@@ -15,6 +15,7 @@ export function MapEvidenceNotice({ result }: { result: HotspotsResult }) {
     <View style={styles.content} testID="evidence-card">
       <Text variant="titleSmall" style={styles.heading}>{t('map.legendTitle')}</Text>
       <Text variant="bodyMedium" style={styles.text}>{t('map.legendDescription')}</Text>
+      <Text variant="bodyMedium" style={styles.text}>{t('map.blankNote')}</Text>
       <Line icon="chart-bar" text={t(`evidence.${result.evidenceLevel}`)} />
       {result.suppressedAreaCount > 0 ? (
         <Line icon="eye-off-outline" text={t('map.suppressed', { count: result.suppressedAreaCount })} />

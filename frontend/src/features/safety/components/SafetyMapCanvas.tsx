@@ -6,6 +6,7 @@ import { mapsConfig, type MapConfiguration } from '../../../config/maps';
 import type { Coordinate, Hotspot, Route } from '../../../services/contracts';
 import { tokens } from '../../../shared/theme/tokens';
 import { hotspotFill, hotspotMarkerColor } from '../constants/issueTypes';
+import { frameAreas } from '../utils/frameAreas';
 import { HotspotCountLabel, LivePositionDot, RouteDurationLabel } from './MapLabels';
 
 interface SafetyMapCanvasProps {
@@ -49,8 +50,9 @@ export function SafetyMapCanvas({
   // The country's view arrives after mount. Move to it once, but only while
   // nothing else has framed the map: routes always take over the camera.
   const hasRoutes = routes.length > 0;
+  const framedAreas = useRef(false);
   useEffect(() => {
-    if (!hasRoutes) mapRef.current?.animateToRegion?.(initialRegion, 0);
+    if (!hasRoutes && !framedAreas.current) mapRef.current?.animateToRegion?.(initialRegion, 0);
   }, [initialRegion, hasRoutes]);
   // A marker with custom contents must redraw while it mounts, then stop:
   // leaving tracking on re-rasterises every label on each frame and stutters.
@@ -67,11 +69,11 @@ export function SafetyMapCanvas({
 
   // Open framed on the reported areas rather than a fixed centre that leaves
   // most of them off screen. Once only: after that the viewer is in charge.
-  const framedAreas = useRef(false);
   useEffect(() => {
-    if (framedAreas.current || hotspots.length === 0 || routes.length > 0) return;
+    const frame = frameAreas(hotspots);
+    if (framedAreas.current || !frame || routes.length > 0) return;
     framedAreas.current = true;
-    mapRef.current?.fitToCoordinates?.(hotspots.map((hotspot) => hotspot.center), {
+    mapRef.current?.fitToCoordinates?.(frame, {
       edgePadding: { top: 48, right: 48, bottom: 48, left: 48 },
       animated: false,
     });
