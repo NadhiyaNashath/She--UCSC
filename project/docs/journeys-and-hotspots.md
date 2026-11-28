@@ -65,7 +65,7 @@ Withheld places (distinct cells whose reports formed no area) are counted in `su
 | More | 60 % | 10–30 min | 10–20 min |
 | Any | none | no limit | no limit |
 
-Driving routes more than 50 % longer in distance than the fastest also need Any. The response carries this trip's minutes (`extra_time_limits`) and, when a route passing fewer areas is beyond the choice, `hidden_route` (its extra minutes and the choice that shows it), which the app offers with "Show it".
+Driving routes more than 50 % longer in distance than the fastest also need Any. The response carries this trip's minutes (`extra_time_limits`) and, when a route passing fewer areas is beyond the choice, `hidden_route` (its extra minutes and the choice that shows it), which the app offers with "Show it". The app has no up-front choice: a longer limit is offered only when it would change something, with its real cost, and "Back to shorter routes" returns. Every new comparison starts at Default. A change of the time filter compares again after 800 ms of rest, and an answer already received is reused for 10 minutes, which spares the model's allowance.
 
 Timing: drive uses OSRM duration; walk uses distance ÷ 1.35 m/s, because the public OSRM has only the car profile (`pedestrian_profile_available: false` unless `OSRM_FOOT_PROFILE_AVAILABLE=true` on a self-hosted foot profile).
 
@@ -142,7 +142,7 @@ Replay works while the advice row is kept (until it expires).
 |---|---|
 | `screens/SafetyMapScreen.tsx` | Composition |
 | `components/JourneyPlanner.tsx`, `PlaceSearchField.tsx` | From/To search (debounced; "search unavailable" distinct from "no results"), walk/drive |
-| `components/RouteComparisonCard.tsx` | Routes, Suggested badge, three-way "no recommendation" notice, extra-time choice, AI advice panel |
+| `components/RouteComparisonCard.tsx` | Routes, Suggested badge, three-way "no recommendation" notice, hidden longer-route line and the way back, AI advice panel |
 | `components/SafetyMapCanvas.tsx` | Areas, labels, routes, **moving position dot** with accuracy ring, camera follow, opens framed on areas |
 | `components/JourneyPanel.tsx`, `hooks/useLiveJourney.ts` | Start/end, time and distance left, "you are in a reported area", share to the primary emergency contact (SMS draft) or the share sheet, stop sharing, arrival question, resume after the app was closed |
 | `storage/journeyMemory.ts` | The journey in progress, encrypted on the device |
