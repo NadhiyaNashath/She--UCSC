@@ -57,6 +57,8 @@ export function SafetyMapScreen() {
   // The comparison being replaced while another extra time is worked out.
   const [previous, setPrevious] = useState<RouteComparisonResult | null>(null);
   const [showAbout, setShowAbout] = useState(false);
+  // Compared routes fold the inputs away until the traveller asks to change them.
+  const [editingTrip, setEditingTrip] = useState(false);
 
   // The whole country, always: areas are clustered from every report in the
   // requested box, so a small or zoomed box would make areas shrink or vanish.
@@ -70,9 +72,12 @@ export function SafetyMapScreen() {
   const [plannerHeight, setPlannerHeight] = useState(0);
   const [pastPlanner, setPastPlanner] = useState(false);
   const compared = comparison.data ?? previous ?? undefined;
+  const summarised = compared !== undefined && !editingTrip && origin !== null && destination !== null;
   const handleScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    setPastPlanner(plannerHeight > 0 && event.nativeEvent.contentOffset.y > plannerHeight * 0.55);
-  }, [plannerHeight]);
+    // The compact card is short: float a copy only once it has nearly gone.
+    const gone = summarised ? plannerHeight - 24 : plannerHeight * 0.55;
+    setPastPlanner(plannerHeight > 0 && event.nativeEvent.contentOffset.y > gone);
+  }, [plannerHeight, summarised]);
   const config = useJourneyConfig().data;
   const travelModes = useMemo<TravelMode[]>(
     () => (config && config.travelModes.length > 0 ? config.travelModes : ['walk', 'drive']), [config]);
@@ -153,6 +158,7 @@ export function SafetyMapScreen() {
     // Out of the way, so the map and the routes can be seen.
     Keyboard.dismiss();
     setPrevious(null);
+    setEditingTrip(false);
     runComparison(extraTime);
   }, [extraTime, runComparison]);
 
@@ -205,7 +211,10 @@ export function SafetyMapScreen() {
       ) : null}
       floating={pastPlanner ? (
         <FloatingTrip origin={origin?.label ?? null} destination={destination?.label ?? null}
-          onPress={() => scrollRef.current?.scrollTo({ y: 0, animated: true })} />
+          onPress={() => {
+            setEditingTrip(true);
+            scrollRef.current?.scrollTo({ y: 0, animated: true });
+          }} />
       ) : null}
     >
       <View onLayout={(event) => setPlannerHeight(event.nativeEvent.layout.height)} testID="planner-area">
@@ -231,6 +240,8 @@ export function SafetyMapScreen() {
         onUseCurrentLocation={handleUseCurrentLocation}
         onSwap={handleSwap}
         onCompare={handleCompare}
+        summarised={summarised}
+        onEdit={() => setEditingTrip(true)}
       />
       </View>
 

@@ -5,10 +5,11 @@ import { Icon, Text, TouchableRipple } from 'react-native-paper';
 import { tokens } from '../../../shared/theme/tokens';
 import { palette } from '../constants/palette';
 
-// The two places of the journey, floating over the screen once the planner has
-// scrolled away, so the map is always read against them. Tapping goes back.
-export function FloatingTrip({ origin, destination, onPress }: {
-  origin: string | null; destination: string | null; onPress: () => void;
+// The two places of the journey in a compact card: in the planner once routes
+// are compared, and floating over the screen after it has scrolled away, so the
+// map is always read against them. Tapping opens the inputs again.
+export function FloatingTrip({ origin, destination, onPress, testID = 'floating-trip' }: {
+  origin: string | null; destination: string | null; onPress: () => void; testID?: string;
 }) {
   const { t } = useTranslation('safety');
   const places = [
@@ -16,7 +17,7 @@ export function FloatingTrip({ origin, destination, onPress }: {
     { key: 'end', name: destination, fallback: t('planner.end') },
   ] as const;
   return (
-    <View style={styles.card} testID="floating-trip">
+    <View style={styles.card} testID={testID}>
       <TouchableRipple onPress={onPress} accessibilityRole="button"
         accessibilityLabel={`${t('planner.editTrip')}. ${t('planner.start')}: ${origin ?? '-'}. ${t('planner.end')}: ${destination ?? '-'}`}>
         <View style={styles.row}>

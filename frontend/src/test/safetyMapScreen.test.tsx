@@ -294,12 +294,38 @@ describe('travel mode', () => {
     await screen.findByText('Fastest route');
     const walking = screen.getAllByText(/^\d+ min$/).map((node) => node.props.children);
 
+    // The inputs are folded away after comparing: open them to change the mode.
+    await fireEvent.press(screen.getByLabelText(/^Change start or destination/));
     await fireEvent.press(screen.getByLabelText('Drive'));
     await fireEvent.press(screen.getByText('Compare routes'));
     await waitFor(() => {
       const driving = screen.getAllByText(/^\d+ min$/).map((node) => node.props.children);
       expect(driving).not.toEqual(walking);
     });
+    queryClient.clear();
+  });
+});
+
+describe('the places once routes are compared', () => {
+  beforeEach(async () => { await i18n.changeLanguage('en'); });
+
+  it('fold into the compact card, and open again to be changed', async () => {
+    const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
+    await screen.findByTestId('about-map');
+    await searchAndPick('planner-origin', 'Bamba', 'Bambalapitiya Railway Station');
+    await searchAndPick('planner-destination', 'Majestic', 'Majestic City');
+    expect(screen.queryByTestId('trip-summary')).toBeNull();
+
+    await fireEvent.press(screen.getByText('Compare routes'));
+    expect(await screen.findByTestId('trip-summary')).toBeTruthy();
+    expect(screen.queryByTestId('planner-origin')).toBeNull();
+    expect(screen.queryByText('Compare routes')).toBeNull();
+
+    await fireEvent.press(screen.getByLabelText(/^Change start or destination/));
+    expect(screen.getByTestId('planner-origin')).toBeTruthy();
+    expect(screen.getByText('Compare routes')).toBeTruthy();
+    // The routes stay until a place actually changes.
+    expect(screen.getByText('Fastest route')).toBeTruthy();
     queryClient.clear();
   });
 });
@@ -394,6 +420,7 @@ describe('floating places', () => {
     await fireEvent.press(screen.getByText('Compare routes'));
     await screen.findByText('Fastest route');
 
+    await fireEvent.press(screen.getByLabelText(/^Change start or destination/));
     await fireEvent.press(screen.getByLabelText('Swap'));
     await waitFor(() => { expect(screen.queryByText('Fastest route')).toBeNull(); });
     queryClient.clear();

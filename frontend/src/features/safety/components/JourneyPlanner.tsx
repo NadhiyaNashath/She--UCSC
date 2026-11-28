@@ -6,6 +6,7 @@ import type { PlaceSuggestion, TravelMode } from '../../../services/contracts';
 import { tokens } from '../../../shared/theme/tokens';
 import { displayFont, palette } from '../constants/palette';
 import { RoadArt, type JourneyProgress } from './RoadArt';
+import { FloatingTrip } from './FloatingTrip';
 import { ModeToggle } from './ModeToggle';
 import { TripFields } from './TripFields';
 
@@ -34,6 +35,9 @@ interface JourneyPlannerProps {
   onUseCurrentLocation: () => void;
   onSwap: () => void;
   onCompare: () => void;
+  // Routes are on screen: show the places compactly, with a way back to them.
+  summarised?: boolean;
+  onEdit?: () => void;
 }
 
 export function JourneyPlanner({
@@ -51,6 +55,8 @@ export function JourneyPlanner({
   onUseCurrentLocation,
   onSwap,
   onCompare,
+  summarised = false,
+  onEdit,
 }: JourneyPlannerProps) {
   const { t } = useTranslation('safety');
 
@@ -63,42 +69,50 @@ export function JourneyPlanner({
         <Text variant="headlineMedium" style={styles.title} accessibilityRole="header">{t('planner.title')}</Text>
         <RoadArt done={progress} style={styles.road} />
       </View>
-      {/* Walk or drive sits at the top right of the places it applies to. */}
-      <View style={styles.places}>
-        <View style={styles.askRow}>
-          <Text variant="bodyMedium" style={styles.subtitle}>{t('planner.subtitle')}</Text>
-          {travelModes.length > 1 ? (
-            <ModeToggle value={travelMode} modes={travelModes} onChange={onSelectTravelMode} />
+      {/* Once routes are compared the inputs fold into the compact card. */}
+      {summarised ? (
+        <FloatingTrip testID="trip-summary" origin={origin?.label ?? null} destination={destination?.label ?? null}
+          onPress={() => onEdit?.()} />
+      ) : (
+        <>
+          {/* Walk or drive sits at the top right of the places it applies to. */}
+          <View style={styles.places}>
+            <View style={styles.askRow}>
+              <Text variant="bodyMedium" style={styles.subtitle}>{t('planner.subtitle')}</Text>
+              {travelModes.length > 1 ? (
+                <ModeToggle value={travelMode} modes={travelModes} onChange={onSelectTravelMode} />
+              ) : null}
+            </View>
+            <TripFields
+              origin={origin}
+              destination={destination}
+              isLocating={isLocating}
+              onSelectPlace={onSelectPlace}
+              onClearPoint={onClearPoint}
+              onUseCurrentLocation={onUseCurrentLocation}
+              onSwap={onSwap}
+            />
+          </View>
+
+          {locationProblem ? (
+            <Text variant="bodyMedium" style={styles.problem}>{t(locationProblem)}</Text>
           ) : null}
-        </View>
-        <TripFields
-          origin={origin}
-          destination={destination}
-          isLocating={isLocating}
-          onSelectPlace={onSelectPlace}
-          onClearPoint={onClearPoint}
-          onUseCurrentLocation={onUseCurrentLocation}
-          onSwap={onSwap}
-        />
-      </View>
 
-      {locationProblem ? (
-        <Text variant="bodyMedium" style={styles.problem}>{t(locationProblem)}</Text>
-      ) : null}
-
-      <Button
-        mode="contained"
-        icon="directions"
-        buttonColor={palette.navy}
-        textColor={palette.onNavy}
-        contentStyle={styles.compareContent}
-        labelStyle={styles.compareLabel}
-        loading={isComparing}
-        disabled={!origin || !destination || isComparing}
-        onPress={onCompare}
-      >
-        {t('planner.compare')}
-      </Button>
+          <Button
+            mode="contained"
+            icon="directions"
+            buttonColor={palette.navy}
+            textColor={palette.onNavy}
+            contentStyle={styles.compareContent}
+            labelStyle={styles.compareLabel}
+            loading={isComparing}
+            disabled={!origin || !destination || isComparing}
+            onPress={onCompare}
+          >
+            {t('planner.compare')}
+          </Button>
+        </>
+      )}
     </View>
   );
 }
