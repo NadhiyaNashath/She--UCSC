@@ -1,42 +1,48 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, View } from 'react-native';
-import { ActivityIndicator, Card, Icon, Text } from 'react-native-paper';
+import { StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from 'react-native';
+import { ActivityIndicator, Icon, Text } from 'react-native-paper';
 
 import type {
+  AdviceLanguage,
   Hotspot,
   HotspotsRequest,
   PlaceSuggestion,
   TimePeriodFilter,
   TravelMode,
 } from '../../../services/contracts';
-import { LanguageSwitcher } from '../../../shared/components/LanguageSwitcher';
-import { SectionCard } from '../../../shared/components/SectionCard';
 import { useCurrentLocation } from '../../../shared/hooks/useCurrentLocation';
 import { ScreenContainer } from '../../../shared/layouts/ScreenContainer';
 import { tokens } from '../../../shared/theme/tokens';
+import { useContacts } from '../../account/hooks/useContacts';
+import { FloatingTrip } from '../components/FloatingTrip';
 import { HotspotDetailCard } from '../components/HotspotDetailCard';
+import { JourneyPanel } from '../components/JourneyPanel';
 import {
   JourneyPlanner,
   type PlannerPoint,
   type PlannerTarget,
 } from '../components/JourneyPlanner';
-import { MapEvidenceNotice } from '../components/MapEvidenceNotice';
+import { EmptyAreasNotice, MapEvidenceNotice } from '../components/MapEvidenceNotice';
+import { MapLegend } from '../components/MapLegend';
 import { RouteComparisonCard } from '../components/RouteComparisonCard';
+import { SafetyAreaList } from '../components/SafetyAreaList';
 import { SafetyMapCanvas } from '../components/SafetyMapCanvas';
+import { Disclosure } from '../components/SafetyUi';
 import { TimePeriodSelector } from '../components/TimePeriodSelector';
 import { useHotspots } from '../hooks/useHotspots';
+import { useJourneyConfig } from '../hooks/useJourneyConfig';
+import { useLiveJourney } from '../hooks/useLiveJourney';
+import { palette } from '../constants/palette';
 import { currentTimePeriod } from '../utils/currentTimePeriod';
 import { useRouteComparison } from '../hooks/useRouteComparison';
 
-// Western Sri Lanka overview. Not a user's or an incident's location.
-const defaultBounds: HotspotsRequest['bounds'] = {
-  southWest: { latitude: 6.78, longitude: 79.8 },
-  northEast: { latitude: 7.0, longitude: 79.95 },
-};
+function adviceLanguage(language: string): AdviceLanguage {
+  return (['si', 'ta', 'en'] as const).find((code) => language.startsWith(code)) ?? 'en';
+}
 
 export function SafetyMapScreen() {
-  const { t } = useTranslation('safety');
+  const { t, i18n } = useTranslation('safety');
   // Defaults to the period you are actually travelling in; every other
   // period, and "any time", stay one tap away.
   const [timePeriod, setTimePeriod] = useState<TimePeriodFilter>(() => currentTimePeriod());
@@ -44,15 +50,32 @@ export function SafetyMapScreen() {
   const [destination, setDestination] = useState<PlannerPoint | null>(null);
   const [selectedHotspot, setSelectedHotspot] = useState<Hotspot | null>(null);
   const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
-  const [travelMode, setTravelMode] = useState<TravelMode>('walking');
+  const [travelMode, setTravelMode] = useState<TravelMode>('walk');
+  const [maxExtraMinutes, setMaxExtraMinutes] = useState<number | null>(null);
+  // Extra map detail stays folded: one open at a time keeps the tab short.
+  const [mapDetail, setMapDetail] = useState<'list' | 'about' | null>(null);
+  const toggleDetail = useCallback((detail: 'list' | 'about') =>
+    setMapDetail((open) => (open === detail ? null : detail)), []);
 
-  const request = useMemo<HotspotsRequest>(
-    () => ({ bounds: defaultBounds, timePeriod }),
-    [timePeriod],
-  );
+  // The whole country, always: areas are clustered from every report in the
+  // requested box, so a small or zoomed box would make areas shrink or vanish.
+  const request = useMemo<HotspotsRequest>(() => ({ timePeriod }), [timePeriod]);
   const hotspotsQuery = useHotspots(request);
   const comparison = useRouteComparison();
   const location = useCurrentLocation();
+  // The From and To fields sit in the top half of the planner: once that has
+  // scrolled away, the two places float over the screen instead.
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const [plannerHeight, setPlannerHeight] = useState(0);
+  const [pastPlanner, setPastPlanner] = useState(false);
+  const handleScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    setPastPlanner(plannerHeight > 0 && event.nativeEvent.contentOffset.y > plannerHeight * 0.55);
+  }, [plannerHeight]);
+  const config = useJourneyConfig().data;
+  const travelModes = useMemo<TravelMode[]>(
+    () => (config && config.travelModes.length > 0 ? config.travelModes : ['walk', 'drive']), [config]);
+  // A mode the country does not offer is never sent: its first mode stands in.
+  const mode = travelModes.includes(travelMode) ? travelMode : travelModes[0];
 
   const setPoint = useCallback((target: PlannerTarget, point: PlannerPoint) => {
     if (target === 'origin') setOrigin(point);
@@ -87,11 +110,14 @@ export function SafetyMapScreen() {
         origin: origin.coordinate,
         destination: destination.coordinate,
         timePeriod,
-        travelMode,
+        travelMode: mode,
+        // Route Risk drafts, and Integrity audits, in the language on screen.
+        language: adviceLanguage(i18n.language),
+        ...(maxExtraMinutes === null ? {} : { maxExtraMinutes }),
       },
       { onSuccess: (result) => setSelectedRouteId(result.recommendedRouteId ?? result.routes[0].id) },
     );
-  }, [comparison, destination, origin, timePeriod, travelMode]);
+  }, [comparison, destination, i18n.language, maxExtraMinutes, mode, origin, timePeriod]);
 
   const handleSwap = useCallback(() => {
     setOrigin(destination);
@@ -101,70 +127,155 @@ export function SafetyMapScreen() {
   const currentPeriod = useMemo(() => currentTimePeriod(), []);
   const hotspots = hotspotsQuery.data?.hotspots ?? [];
   const routes = comparison.data?.routes ?? [];
+  const selectedRoute = routes.find((route) => route.id === selectedRouteId) ?? null;
+  const journeyDestination = useMemo(
+    () => (destination ? { label: destination.label, coordinate: destination.coordinate } : null),
+    [destination],
+  );
+  const journey = useLiveJourney(selectedRoute, journeyDestination, comparison.data?.travelMode ?? mode,
+    hotspots);
+  const contacts = useContacts();
+  const primaryContact = contacts.data?.[0] ?? null;
+
+  const windowDays = hotspotsQuery.data?.windowDays ?? 30;
+  const journeyPanel = comparison.data || journey.active ? (
+    <JourneyPanel
+      journey={journey}
+      canStart={selectedRoute !== null && destination !== null}
+      destinationLabel={journey.destinationLabel || destination?.label || ''}
+      contact={primaryContact}
+    />
+  ) : null;
 
   return (
-    <ScreenContainer>
-      <View style={styles.brand}>
-        <Icon source="map-marker-radius-outline" size={32} color={tokens.colors.primary} />
-        <View style={styles.brandText}>
-          <Text variant="titleLarge" style={styles.heading} accessibilityRole="header">
-            {t('title')}
-          </Text>
-          <Text variant="bodyMedium" style={styles.muted}>{t('map.title')}</Text>
-        </View>
-      </View>
-      <LanguageSwitcher />
-
+    <ScreenContainer
+      scrollRef={scrollRef}
+      onScroll={handleScroll}
+      floating={pastPlanner ? (
+        <FloatingTrip origin={origin?.label ?? null} destination={destination?.label ?? null}
+          onPress={() => scrollRef.current?.scrollTo({ y: 0, animated: true })} />
+      ) : null}
+    >
+      <View onLayout={(event) => setPlannerHeight(event.nativeEvent.layout.height)} testID="planner-area">
       <JourneyPlanner
         origin={origin}
         destination={destination}
-        travelMode={travelMode}
+        travelMode={mode}
+        travelModes={travelModes}
         onSelectTravelMode={setTravelMode}
+        maxExtraMinutes={maxExtraMinutes}
+        onSelectMaxExtraMinutes={setMaxExtraMinutes}
         isLocating={location.status === 'loading'}
+        locationProblem={location.status === 'denied' ? 'planner.locationDenied'
+          : location.status === 'unavailable' ? 'planner.locationUnavailable' : null}
         isComparing={comparison.isPending}
+        progress={{
+          plan: origin !== null && destination !== null,
+          // A comparison left over from places since cleared does not count.
+          compare: origin !== null && destination !== null && comparison.data !== undefined,
+          travel: journey.active,
+          share: journey.share !== null,
+        }}
         onSelectPlace={handleSelectPlace}
         onClearPoint={handleClearPoint}
         onUseCurrentLocation={handleUseCurrentLocation}
         onSwap={handleSwap}
         onCompare={handleCompare}
       />
+      </View>
 
-      {location.status === 'denied' ? (
-        <Text variant="bodyMedium" style={styles.muted}>{t('planner.locationDenied')}</Text>
-      ) : null}
-      {location.status === 'unavailable' ? (
-        <Text variant="bodyMedium" style={styles.muted}>{t('planner.locationUnavailable')}</Text>
+      {/* While travelling, the live card comes first after the planner. */}
+      {journey.active ? journeyPanel : null}
+
+      <View style={styles.mapSection} testID="map-panel">
+        <TimePeriodSelector value={timePeriod} currentPeriod={currentPeriod} onChange={setTimePeriod} />
+
+        {hotspotsQuery.isError ? (
+          <View style={styles.errorBox}>
+            <Icon source="cloud-alert" size={20} color={tokens.colors.status.error} />
+            <Text variant="bodyMedium" style={styles.flex}>{t('map.loadFailed')}</Text>
+          </View>
+        ) : null}
+
+        <View>
+          <SafetyMapCanvas
+            hotspots={hotspots}
+            routes={routes}
+            selectedRouteId={selectedRouteId}
+            origin={origin?.coordinate ?? null}
+            destination={destination?.coordinate ?? null}
+            originLabel={origin?.label ?? t('planner.start')}
+            destinationLabel={destination?.label ?? t('planner.end')}
+            hotspotLabel={(hotspot) => t('map.reportCount', { count: hotspot.reportCount, days: windowDays })}
+            routeLabel={(route) =>
+              `${t(`routes.role.${route.role}`)} · ${t('routes.hotspotsPassed', { count: route.hotspotsPassed })}`
+            }
+            onHotspotPress={setSelectedHotspot}
+            onRoutePress={setSelectedRouteId}
+            livePosition={journey.position}
+            liveAccuracyMeters={journey.accuracyMeters}
+            liveLabel={t('journey.youAreHere')}
+            initialRegion={config?.initialRegion}
+          />
+          {/* Floating on the map, like the web map's pills: how many areas, and whether they are demo data. */}
+          {hotspotsQuery.data ? (
+            <View style={styles.mapBadges} pointerEvents="none">
+              <View style={styles.mapBadge}>
+                <View style={styles.areaDot} />
+                <Text variant="labelMedium" style={styles.mapBadgeText}>
+                  {t('map.areaCount', { count: hotspots.length })}
+                </Text>
+              </View>
+              {hotspotsQuery.data.dataSource === 'synthetic' ? (
+                <View style={styles.mapBadge}>
+                  <Icon source="flask-outline" size={14} color={palette.navy} />
+                  <Text variant="labelMedium" style={styles.mapBadgeText}>{t('map.demoBadge')}</Text>
+                </View>
+              ) : null}
+            </View>
+          ) : null}
+          {hotspotsQuery.isPending ? (
+            <View style={styles.mapLoading}>
+              <ActivityIndicator color={palette.navy} accessibilityLabel={t('map.loading')} />
+            </View>
+          ) : null}
+        </View>
+
+        <MapLegend showRoutes={routes.length > 0} showLive={journey.position !== null} />
+
+        {hotspotsQuery.data && hotspots.length === 0 ? <EmptyAreasNotice /> : null}
+
+        {hotspots.length > 0 ? (
+          <Disclosure label={t('map.listTitle')} icon="map-marker-alert" count={hotspots.length} tone="coral"
+            open={mapDetail === 'list'} onToggle={() => toggleDetail('list')}>
+            <SafetyAreaList
+              hotspots={hotspots}
+              windowDays={windowDays}
+              selectedId={selectedHotspot?.id ?? null}
+              onSelect={setSelectedHotspot}
+            />
+          </Disclosure>
+        ) : null}
+
+        {hotspotsQuery.data ? (
+          <Disclosure label={t('map.aboutTitle')} icon="information-outline" tone="mint"
+            open={mapDetail === 'about'} onToggle={() => toggleDetail('about')}>
+            <MapEvidenceNotice result={hotspotsQuery.data} />
+          </Disclosure>
+        ) : null}
+      </View>
+
+      {selectedHotspot ? (
+        <HotspotDetailCard hotspot={selectedHotspot} windowDays={windowDays}
+          onClose={() => setSelectedHotspot(null)} />
       ) : null}
 
-      <SafetyMapCanvas
-        hotspots={hotspots}
-        routes={routes}
-        selectedRouteId={selectedRouteId}
-        origin={origin?.coordinate ?? null}
-        destination={destination?.coordinate ?? null}
-        originLabel={origin?.label ?? t('planner.start')}
-        destinationLabel={destination?.label ?? t('planner.end')}
-        hotspotLabel={(hotspot) =>
-          t('map.reportCount', {
-            count: hotspot.reportCount,
-            days: hotspotsQuery.data?.windowDays ?? 30,
-          })
-        }
-        routeLabel={(route) =>
-          `${t(`routes.role.${route.role}`)} · ${t('routes.hotspotsPassed', {
-            count: route.hotspotsPassed,
-          })}`
-        }
-        onHotspotPress={setSelectedHotspot}
-        onRoutePress={setSelectedRouteId}
-      />
 
       {comparison.isError ? (
-        <Card mode="outlined" style={styles.errorCard}>
-          <Card.Content>
-            <Text variant="bodyLarge">{t('routes.loadFailed')}</Text>
-          </Card.Content>
-        </Card>
+        <View style={styles.errorBox}>
+          <Icon source="alert-circle-outline" size={20} color={tokens.colors.status.error} />
+          <Text variant="bodyMedium" style={styles.flex}>{t('routes.loadFailed')}</Text>
+        </View>
       ) : null}
 
       {comparison.data ? (
@@ -175,47 +286,32 @@ export function SafetyMapScreen() {
         />
       ) : null}
 
-      {selectedHotspot ? (
-        <HotspotDetailCard
-          hotspot={selectedHotspot}
-          windowDays={hotspotsQuery.data?.windowDays ?? 30}
-        />
-      ) : null}
+      {journey.active ? null : journeyPanel}
 
-      <TimePeriodSelector
-        value={timePeriod}
-        currentPeriod={currentPeriod}
-        onChange={setTimePeriod}
-      />
-
-      {hotspotsQuery.isPending ? (
-        <ActivityIndicator accessibilityLabel={t('map.loading')} />
-      ) : null}
-
-      {hotspotsQuery.isError ? (
-        <Card mode="outlined" style={styles.errorCard}>
-          <Card.Content>
-            <Text variant="bodyLarge">{t('map.loadFailed')}</Text>
-          </Card.Content>
-        </Card>
-      ) : null}
-
-      {hotspotsQuery.data ? <MapEvidenceNotice result={hotspotsQuery.data} /> : null}
-
-      {/* Folded by default; the heading carries the caveat on its own. The
-          route card states its own limits where a route is actually chosen. */}
-      <SectionCard title={t('estimateTitle')} icon="shield-alert-outline" defaultOpen={false}>
-        <Text variant="bodyLarge">{t('estimateDescription')}</Text>
-      </SectionCard>
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  brand: { flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.md },
-  brandText: { flex: 1, gap: tokens.spacing.xs },
-  heading: { color: tokens.colors.primaryDark },
   muted: { color: tokens.colors.textSecondary },
-  card: { borderColor: tokens.colors.border, borderRadius: tokens.radii.lg, ...tokens.shadows.card },
-  errorCard: { borderColor: tokens.colors.status.error },
+  flex: { flex: 1, color: tokens.colors.textPrimary },
+  errorBox: {
+    flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.sm, padding: tokens.spacing.md,
+    borderRadius: tokens.radii.md, backgroundColor: tokens.colors.status.errorContainer,
+  },
+  mapBadges: {
+    position: 'absolute', top: tokens.spacing.sm, left: tokens.spacing.sm, right: tokens.spacing.sm,
+    flexDirection: 'row', flexWrap: 'wrap', gap: tokens.spacing.xs,
+  },
+  mapBadge: {
+    flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 4,
+    borderRadius: tokens.radii.pill, backgroundColor: palette.surface, ...tokens.shadows.card,
+  },
+  mapBadgeText: { color: palette.navy, fontWeight: '700' },
+  areaDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: palette.coral },
+  mapSection: { gap: tokens.spacing.md },
+  mapLoading: {
+    position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: 'rgba(254,252,247,0.6)', borderRadius: tokens.radii.md,
+  },
 });

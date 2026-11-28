@@ -3,7 +3,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
-import { ActivityIndicator, Card, Text } from 'react-native-paper';
+import { ActivityIndicator, Card, Dialog, Portal, Text } from 'react-native-paper';
 
 import type { ReportStackParamList } from '../../../app/navigation/navigation.types';
 import { ApiError, type ApiValidationIssue } from '../../../services/api/ApiError';
@@ -22,6 +22,7 @@ import {
   type ReportingReceiptSummary,
 } from '../reportDraftState';
 import { useReportingDraft } from '../reportDraft';
+import { hasReportRepetition } from '../reportRepetition';
 
 type Props = NativeStackScreenProps<ReportStackParamList, 'ReportReview'>;
 const REPORT_COUNTRY = 'lk';
@@ -301,13 +302,21 @@ export function ReportReviewScreen({ navigation }: Props) {
   ]));
 
   const prepared = getUsablePreparedResult(draft);
+  const hasHiddenPersonalDetails = Boolean(prepared
+    && /\[(?:PHONE|EMAIL|ID|PERSON|ADDRESS|PLATE|HANDLE)_[1-9][0-9]*\]/u.test(prepared.redactedText));
   const ready = preparation.phase === 'ready' && Boolean(prepared);
+  const repetitionDetected = hasReportRepetition(draft.confirmedText)
+    || Boolean(prepared && hasReportRepetition(prepared.redactedText));
   const showPreparing = preparation.phase === 'preparing' || (!prepared && preparation.phase !== 'error');
   const cannotSubmit = !ready || isSubmitting || !draft.subject
     || !draft.consentNoticeVersion || !draft.consentNoticeLocale;
   const editDisabled = isSubmitting || draft.createAttemptStatus === 'uncertain' || draft.createAttemptStatus === 'pending';
   const submitAfterPrepare = useRef(false);
   const expiredRedactedText = useRef<string | undefined>(undefined);
+  const [repetitionWarning, setRepetitionWarning] = useState<string | undefined>(undefined);
+  const confirmedRepetition = useRef<string | undefined>(undefined);
+
+  const repetitionContextKey = [user?.id, draft.draftId, draft.sourceRevision, prepared?.preparationId].join(':');
 
   const handleSubmit = async () => {
     if (submitLatch.current || isSubmitting) return;
@@ -340,6 +349,13 @@ export function ReportReviewScreen({ navigation }: Props) {
     } catch (error) {
       if (!(error instanceof ApiError)) throw error;
       setSubmitErrorKey('review.submitValidation');
+      return;
+    }
+
+    const repetitionKey = [ownerId, snapshot.draftId, snapshot.sourceRevision, usablePrepared.preparationId].join(':');
+    if ((hasReportRepetition(snapshot.confirmedText) || hasReportRepetition(usablePrepared.redactedText))
+      && confirmedRepetition.current !== repetitionKey) {
+      setRepetitionWarning(repetitionKey);
       return;
     }
 
@@ -489,12 +505,14 @@ export function ReportReviewScreen({ navigation }: Props) {
           <Card mode="outlined" style={styles.card}>
             <Card.Content style={styles.cardContent}>
               <Text variant="titleMedium" style={styles.cardTitle} accessibilityRole="header">
-                {t('review.redactedTitle')}
+                {t(hasHiddenPersonalDetails ? 'review.redactedTitle' : 'review.textTitle')}
               </Text>
               <Text selectable variant="bodyLarge" style={styles.line}>{prepared.redactedText}</Text>
             </Card.Content>
           </Card>
-          <InfoNote text={t('review.checkPrompt')} />
+          {repetitionDetected ? (
+            <InfoNote tone="error" icon="alert-circle-outline" text={t('review.repetitionMessage')} />
+          ) : null}
           <AppButton
             mode="outlined"
             disabled={editDisabled}
@@ -550,11 +568,38 @@ export function ReportReviewScreen({ navigation }: Props) {
       {submitErrorKey ? (
         <InfoNote tone="error" icon="alert-circle-outline" text={t(submitErrorKey)} />
       ) : null}
+      <Portal>
+        <Dialog visible={Boolean(repetitionWarning && repetitionWarning === repetitionContextKey)}
+          style={styles.repetitionDialog}
+          onDismiss={() => { setRepetitionWarning(undefined); }}>
+          <Dialog.Title style={styles.repetitionDialogTitle}>{t('review.repetitionTitle')}</Dialog.Title>
+          <Dialog.Content>
+            <Text style={styles.repetitionDialogText}>{t('review.repetitionMessage')}</Text>
+          </Dialog.Content>
+          <Dialog.Actions style={styles.repetitionDialogActions}>
+            <AppButton mode="text" style={styles.repetitionDialogButton} onPress={() => {
+              setRepetitionWarning(undefined);
+              confirmedRepetition.current = undefined;
+              navigation.navigate('ReportDescribe');
+            }}>{t('review.repetitionEdit')}</AppButton>
+            <AppButton mode="contained" style={styles.repetitionDialogButton} disabled={isSubmitting} onPress={() => {
+              confirmedRepetition.current = repetitionWarning;
+              setRepetitionWarning(undefined);
+              void handleSubmit();
+            }}>{t('review.repetitionSubmit')}</AppButton>
+          </Dialog.Actions>
+        </Dialog>
+      </Portal>
     </StepLayout>
   );
 }
 
 const styles = StyleSheet.create({
+  repetitionDialog: { borderRadius: tokens.radii.md },
+  repetitionDialogTitle: { fontSize: 22, lineHeight: 28, flexShrink: 1 },
+  repetitionDialogText: { color: tokens.colors.textPrimary, fontSize: 16, lineHeight: 24, flexShrink: 1 },
+  repetitionDialogActions: { flexDirection: 'column', alignItems: 'stretch', gap: tokens.spacing.sm },
+  repetitionDialogButton: { width: '100%', marginRight: 0 },
   flex: { flex: 1 },
   content: { gap: tokens.spacing.md },
   preparing: { flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.md, paddingVertical: tokens.spacing.lg },

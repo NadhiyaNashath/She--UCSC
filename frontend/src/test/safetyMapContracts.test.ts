@@ -20,7 +20,8 @@ describe('safety map contract', () => {
     expect(result.hotspots.length).toBeGreaterThan(0);
     for (const hotspot of result.hotspots) {
       expect(hotspot.reportCount).toBeGreaterThanOrEqual(result.minReportsPerHotspot);
-      expect(hotspot.radiusM).toBeGreaterThanOrEqual(150);
+      // Reports are coarsened to a ~1 km grid, so no area is tighter than half a cell.
+      expect(hotspot.radiusM).toBeGreaterThanOrEqual(500);
       // No raw report content may reach the map.
       expect(Object.keys(hotspot)).not.toContain('description');
     }
@@ -55,7 +56,7 @@ describe('safety map contract', () => {
       origin: { latitude: 6.8872, longitude: 79.8597 },
       destination: { latitude: 6.8951, longitude: 79.8541 },
       timePeriod: 'night',
-      travelMode: 'walking',
+      travelMode: 'walk',
     });
 
     const fastest = result.routes.find((route) => route.role === 'fastest');
@@ -74,7 +75,7 @@ describe('safety map contract', () => {
       origin: { latitude: 6.8872, longitude: 79.8597 },
       destination: { latitude: 6.8951, longitude: 79.8541 },
       timePeriod: 'all',
-      travelMode: 'walking',
+      travelMode: 'walk',
     });
 
     if (result.recommendedRouteId === null) return;
@@ -99,7 +100,7 @@ describe('safety map contract', () => {
     const origin = { latitude: 6.89, longitude: 79.855 };
     const destination = { latitude: 6.892, longitude: 79.857 };
     const area = {
-      id: 'a', center: { latitude: 6.891, longitude: 79.856 }, radiusM: 400,
+      id: 'a', center: { latitude: 6.891, longitude: 79.856 }, areaName: null, radiusM: 500,
       reportCount: 9, intensity: 0.8, topIncidentCategories: ['UNWANTED_FOLLOWING'],
       topSafetyConcerns: [], peakTimePeriod: null, mostRecentReportDaysAgo: 1,
       meanConfidence: 0.9, evidenceLevel: 'moderate' as const,
@@ -145,7 +146,7 @@ describe('route recommendation restraint', () => {
     const destination = { latitude: 6.81, longitude: 79.81 };
     // A reported area nowhere near any candidate route.
     const faraway = {
-      id: 'far', center: { latitude: 7.5, longitude: 80.5 }, radiusM: 200,
+      id: 'far', center: { latitude: 7.5, longitude: 80.5 }, areaName: null, radiusM: 500,
       reportCount: 9, intensity: 0.9, topIncidentCategories: ['UNWANTED_FOLLOWING'],
       topSafetyConcerns: [], peakTimePeriod: null, mostRecentReportDaysAgo: 1,
       meanConfidence: 0.9, evidenceLevel: 'moderate' as const,
@@ -164,7 +165,7 @@ describe('clear route', () => {
     const origin = { latitude: 6.8872, longitude: 79.8597 };
     const destination = { latitude: 6.8951, longitude: 79.8541 };
     const onTheDirectLine = {
-      id: 'mid', center: { latitude: 6.89115, longitude: 79.8569 }, radiusM: 200,
+      id: 'mid', center: { latitude: 6.89115, longitude: 79.8569 }, areaName: null, radiusM: 500,
       reportCount: 9, intensity: 0.9, topIncidentCategories: ['UNWANTED_FOLLOWING'],
       topSafetyConcerns: [], peakTimePeriod: null, mostRecentReportDaysAgo: 1,
       meanConfidence: 0.9, evidenceLevel: 'moderate' as const,

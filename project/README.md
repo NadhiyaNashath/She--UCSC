@@ -1,6 +1,6 @@
 # SafeStep Phase 1 backend
 
-Owner D: backend setup and shared integration documentation. SafeStep is a safety platform for women travelling alone, starting in Sri Lanka. Traveller authentication and the core traveller reporting backend are implemented, including reporting storage, preparation, consent/lifecycle operations, Groq-backed preparation and a background analyst/reviewer job. Follow-up generation/answers, journey routing, hotspot clustering, full authority workflows and several other modules remain stubs. Provider ZDR and deployment logging/storage controls are not verified by this code.
+Owner D: backend setup and shared integration documentation. SafeStep is a safety platform for women travelling alone, starting in Sri Lanka. Traveller authentication uses Supabase Auth and profiles. Owner A's journeys, sharing and hotspots modules are live: OSRM routing, Photon place search, exposure scoring, DBSCAN hotspots, tokenised share links and the Route Risk agent with its Integrity audit (see [docs/journeys-and-hotspots.md](docs/journeys-and-hotspots.md)). The other feature modules remain working stubs; reports, SOS events and authority actions are fictional and never persisted. Reporting shared schemas and an isolated classifier tool are implemented, while the new reporting API, storage and mobile integration are approved designs awaiting implementation.
 
 ## Run locally
 
@@ -176,17 +176,16 @@ Each owner implements behind shared schemas and service/agent signatures. Coordi
 
 ## API contracts
 
-Use Swagger for complete Pydantic request and response models. Report intake, consent, follow-ups, SOS triggers, and authority actions require `country` and `region`. Journey stub requests default to `lk` / `stub-region`; filterable GET endpoints expose country/region query parameters.
+Use Swagger for complete Pydantic request and response models. Report intake, consent, follow-ups, SOS triggers, and authority actions require `country` and `region`. Journey requests default to `lk` / `lk`; filterable GET endpoints expose country/region query parameters.
 
 | Area | Endpoints |
 | --- | --- |
 | Core | `GET /`, `GET /health`, `GET /config/country/{code}` |
-| Journeys | `POST /journeys/search-places`, `POST /journeys/routes`, `POST /journeys/start`, `POST /journeys/{id}/location`, `POST /journeys/{id}/stop` |
-| Sharing | `POST /share-sessions`, `GET /track/{token}` |
+| Journeys (live) | `POST /journeys/search-places`, `POST /journeys/routes`, `GET /journeys/routes/{case_id}/advice`, `POST /journeys/start`, `POST /journeys/{id}/location`, `POST /journeys/{id}/stop` |
+| Sharing (live) | `POST /share-sessions`, `POST /share-sessions/{id}/stop`, `GET /track/{token}`, tracking page `GET /t/{token}` (HTML, not in the schema) |
 | SOS | `GET /sos/call-target/{contact_id}`, `POST /sos/trigger`, `GET /sos/nearby-police`, `GET /sos/emergency-numbers` |
-| Reports (live) | `POST /reports/transcribe`, `POST /reports/prepare`, `POST /reports`, `GET /reports/{report_id}`, `POST /reports/{report_id}/withdraw`, `DELETE /reports/{report_id}`, `PATCH /reports/{report_id}/consent`, `POST /reports/{report_id}/details` |
-| Reports (legacy stubs) | `POST /reports/{id}/followup`, `POST /reports/{id}/consent`; follow-up generation/answers are not implemented |
-| Hotspots | `GET /hotspots` |
+| Reports (current legacy stubs) | `POST /reports`, `POST /reports/{id}/followup`, `POST /reports/{id}/consent`; incompatible with the planned reporting contract below |
+| Hotspots (live) | `GET /hotspots` |
 | Authority | `GET /authority/cases`, `GET /authority/cases/{id}`, `POST /authority/cases/{id}/actions`, `GET /authority/hotspots`, `GET /authority/actions` |
 
 ### SOS emergency-contact calls
@@ -262,7 +261,7 @@ Supabase HTTP. `scripts/test_emergency_location_shares.mjs` executes migration
 Install `@electric-sql/pglite` separately for that script or set `PGLITE_MODULE`
 to its absolute `dist/index.js` path. No actual SMS is sent by automated tests.
 
-Route input uses `from` and `to` coordinate objects and `mode: "walk"` or `"drive"`. Output fields include `time_minutes`, `distance_km`, `exposure_count`, `recommended`, and `reasoning`. Zero exposure is fictional and conveys no measurement. Tracking returns a fixed placeholder even for unknown tokens; it never exposes a live location. SOS trigger does not send alerts or dispatch anyone. Emergency numbers come from country configuration; police `119` is the explicitly required Sri Lanka configuration value.
+Route input uses `from` and `to` coordinate objects and `mode: "walk"` or `"drive"`. Output fields include `time_minutes`, `distance_km`, `exposure_count`, `recommended`, and `reasoning`, plus geometry, reason codes and a background advice ticket. Tracking returns 404 for unknown, expired or stopped tokens and exposes a position only while the traveller is sharing; see [docs/journeys-and-hotspots.md](docs/journeys-and-hotspots.md). SOS trigger does not send alerts or dispatch anyone. Emergency numbers come from country configuration; police `119` is the explicitly required Sri Lanka configuration value.
 
 Every authority endpoint requires an `officer` access token. For explicit `APP_ENV=dev` only, `X-Dev-Role: officer` supplies a fictional principal. Invalid/missing tokens return 401; wrong roles return 403. The authority country/region query is a placeholder filter, not verified jurisdiction authorization. Action reasons are mandatory and cannot be blank.
 

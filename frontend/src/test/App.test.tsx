@@ -4,6 +4,7 @@ import { RootNavigator } from '../app/navigation/RootNavigator';
 import i18n from '../i18n';
 import { renderWithProviders } from './renderWithProviders';
 
+
 describe('navigation shell', () => {
   beforeEach(async () => { await i18n.changeLanguage('en'); });
 
@@ -29,21 +30,19 @@ describe('navigation shell', () => {
   it('opens the Safety Map tab, keeps its limits visible, and keeps SOS one tap away', async () => {
     const { queryClient } = await renderWithProviders(<RootNavigator />);
     await fireEvent.press(screen.getByLabelText('Safety Map tab'));
-    expect(await screen.findByText('Explore your journey')).toBeTruthy();
-    // The caveat is a section heading; its detail sits one tap inside.
-    expect(screen.getByText('Safety information has limits')).toBeTruthy();
+    expect(await screen.findByText('Plan a journey')).toBeTruthy();
+    // The caveat sits one tap inside "About this information", under the map.
+    await fireEvent.press(await screen.findByLabelText('About this information'));
+    expect(await screen.findByText('Safety information has limits')).toBeTruthy();
     expect(screen.getAllByLabelText('SOS emergency help').length).toBeGreaterThan(0);
     queryClient.clear();
   });
 
-  it('offers Tamil in the map screen\'s own language switcher too', async () => {
+  it('leaves the language choice to Home, not the map tab', async () => {
     const { queryClient } = await renderWithProviders(<RootNavigator />);
     await fireEvent.press(screen.getByLabelText('Safety Map tab'));
-    await screen.findByText('Explore your journey');
-    expect(screen.getByLabelText('English')).toBeTruthy();
-    expect(screen.getByLabelText('සිංහල')).toBeTruthy();
-    await fireEvent.press(screen.getByLabelText('தமிழ்'));
-    expect(await screen.findByLabelText('கணக்கு தாவல்')).toBeTruthy();
+    await screen.findByText('Plan a journey');
+    expect(screen.queryByLabelText('தமிழ்')).toBeNull();
     queryClient.clear();
   });
 

@@ -226,7 +226,7 @@ def test_recipient_page_is_public_private_and_separate_from_journey_tracking(sha
     assert f'<script nonce="{nonce}">' in response.text
     assert '__NONCE__' not in response.text
     assert api.get("/track/emergency/not-valid").status_code == 404
-    assert api.get("/track/stub-token").json()["stub"] is True
+    assert api.get("/track/stub-token").status_code == 404  # journey tracking, a separate route
     assert calls == []
 
 

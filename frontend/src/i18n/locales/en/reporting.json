@@ -101,6 +101,10 @@
     }
   },
   "review": {
+    "repetitionTitle": "Check your report",
+    "repetitionMessage": "Your report contains repeated text. Adding a short description of what happened may help. You can edit it or submit it as it is.",
+    "repetitionEdit": "Edit report",
+    "repetitionSubmit": "Submit anyway",
     "title": "Review and submit",
     "subtitle": "Check your report before you send it.",
     "what": "What happened",
@@ -125,6 +129,7 @@
     "validationCode": "Server validation code: {{code}}",
     "validationRejected": "The server rejected this request (HTTP 422); no field details were returned.",
     "redactedTitle": "Your text with personal details hidden",
+    "textTitle": "Your text",
     "checkPrompt": "Check for names or numbers we may have missed. You can edit your text if anything is still visible.",
     "editText": "Edit my text",
     "machineTranslated": "Machine translated",

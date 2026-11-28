@@ -73,6 +73,17 @@ def can_revise(completed_revisions: int) -> bool:
     return completed_revisions < MAX_AGENT_REVISIONS
 
 
-def valid_route_wording(advice: str) -> bool:
-    """Require the exposure phrase and reject the forbidden assurance in code."""
-    return "lowest reported exposure" in advice.lower() and re.search(r"\bsafe\b", advice, re.IGNORECASE) is None
+def valid_route_wording(advice: str, language: str = "en") -> bool:
+    """Require the exposure phrase and reject the forbidden assurance in code.
+
+    Owner A: other languages use their approved phrase and forbidden terms from
+    the shared locale files; English "safe" is rejected in every language.
+    """
+    if re.search(r"\bsafe\b", advice, re.IGNORECASE) is not None:
+        return False
+    if language == "en":
+        return "lowest reported exposure" in advice.lower()
+    from app.core.i18n import t
+
+    terms = [term.strip() for term in t("safety_claim_terms", language).split(",") if term.strip()]
+    return t("lowest_reported_exposure", language) in advice and not any(term in advice for term in terms)

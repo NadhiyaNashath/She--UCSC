@@ -99,7 +99,9 @@ export function hotspotMarkerColor(hotspot: Hotspot) {
 
 // Reported as a band, not a percentage: a mean of AI confidence scores does not
 // justify two-decimal precision in the interface.
-export function confidenceLabelKey(meanConfidence: number) {
+export function confidenceLabelKey(meanConfidence: number | null) {
+  // Not yet analysed is unknown, never low.
+  if (meanConfidence === null) return 'map.confidence.unknown';
   if (meanConfidence >= 0.75) return 'map.confidence.high';
   if (meanConfidence >= 0.5) return 'map.confidence.moderate';
   return 'map.confidence.low';

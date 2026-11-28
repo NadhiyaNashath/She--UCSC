@@ -27,22 +27,18 @@ SCOPE = {"country": "lk", "region": "stub-region"}
 POINT = {"lat": 7.87, "lng": 80.77}
 ENDPOINTS: list[tuple[str, str, dict[str, object] | None]] = [
     ("GET", "/", None), ("GET", "/health", None), ("GET", "/config/country/lk", None),
-    ("POST", "/journeys/search-places", {"query": "STUB fictional place"}),
-    ("POST", "/journeys/routes", {"from": POINT, "to": POINT, "mode": "walk"}),
-    ("POST", "/journeys/start", {"route_id": "stub-route"}),
-    ("POST", "/journeys/stub-id/location", {"location": POINT}),
-    ("POST", "/journeys/stub-id/stop", None),
-    ("POST", "/share-sessions", {"journey_id": "stub-journey"}),
-    ("GET", "/track/stub-token", None),
     ("POST", "/sos/trigger", {**SCOPE, "location": POINT}),
     ("GET", "/sos/nearby-police", None), ("GET", "/sos/emergency-numbers", None),
     ("POST", "/reports/stub-id/followup", {**SCOPE, "text": "STUB follow-up"}),
     ("POST", "/reports/stub-id/consent", {**SCOPE, "consent": True}),
-    ("GET", "/hotspots", None), ("GET", "/authority/cases", None),
+    ("GET", "/authority/cases", None),
     ("GET", "/authority/cases/stub-id", None),
     ("POST", "/authority/cases/stub-id/actions", {**SCOPE, "reason": "STUB review"}),
     ("GET", "/authority/hotspots", None), ("GET", "/authority/actions", None),
 ]
+# Owner A: journeys, sharing and hotspots are live (no longer stubs). They are
+# exercised in test_journeys.py / test_hotspots.py; counted here for the schema.
+OWNER_A_LIVE_OPERATIONS = 11
 
 
 @pytest.mark.parametrize("method,path,payload", ENDPOINTS)
@@ -69,8 +65,9 @@ def test_preserved_health_root_and_docs(client: TestClient) -> None:
     assert set(specification["paths"]["/sos/call-target/{contact_id}"]) == {"get"}
     assert set(specification["paths"]["/emergency-location-shares"]) == {"post"}
     assert set(specification["paths"]["/emergency-location-shares/{share_id}"]) == {"get", "patch", "delete"}
-    # Auth, reporting (including guidance), contacts, and SOS call-target operations are not stubs.
-    assert sum(len(operations) for operations in specification["paths"].values()) == len(ENDPOINTS) + 19
+    # Auth, reporting, contacts, SOS and owner A's live operations are not stubs.
+    assert sum(len(operations) for operations in specification["paths"].values()) == (
+        len(ENDPOINTS) + 17 + OWNER_A_LIVE_OPERATIONS)
     route_input = specification["components"]["schemas"]["RoutesRequest"]["properties"]
     assert {"from", "to", "mode"} <= route_input.keys()
 
@@ -114,9 +111,13 @@ def test_request_ids_cors_and_no_report_reflection(client: TestClient) -> None:
 def test_jurisdiction_query_and_stateless_tracking(client: TestClient) -> None:
     response = client.get("/authority/cases?country=lk&region=other-fictional-region", headers={"X-Dev-Role": "officer"})
     assert response.json()["cases"][0]["region"] == "other-fictional-region"
-    before = client.get("/track/stub-token").json()
-    client.post("/journeys/stub-id/location", json={"location": POINT})
-    assert client.get("/track/stub-token").json() == before
+    # Owner A: an unknown token is never resolvable, and a location post for a
+    # journey that does not exist neither creates one nor changes that answer.
+    before = client.get("/track/unknown-token-000000000000")
+    assert client.post("/journeys/unknown-id/location", json={"location": POINT},
+                       headers={"X-Dev-Role": "traveller"}).status_code == 404
+    after = client.get("/track/unknown-token-000000000000")
+    assert before.status_code == after.status_code == 404 and before.json() == after.json()
 
 
 @pytest.mark.asyncio

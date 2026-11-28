@@ -46,6 +46,7 @@ class Settings(BaseSettings):
     groq_review_no_speech_prob: float = Field(default=0.6, ge=0, le=1, allow_inf_nan=False)
     # Enabled by default in running deployments; tests disable it explicitly.
     report_purge_enabled: bool = True
+    report_integrity_enabled: bool = True
     report_analysis_tools_enabled: bool = False
     report_tool_similar_cases_enabled: bool = False
     report_tool_legal_info_enabled: bool = False

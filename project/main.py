@@ -15,9 +15,13 @@ from app.core.validation import request_validation_error_handler
 from app.modules.authority.router import router as authority_router
 from app.modules.auth.router import router as auth_router
 from app.modules.emergency_contacts.router import router as emergency_contacts_router
+from app.modules.hotspots.job import hotspot_refresh_loop
 from app.modules.hotspots.router import router as hotspots_router
+from app.modules.hotspots.service import hotspot_areas
+from app.modules.journeys.cleanup import journey_purge_loop
 from app.modules.journeys.router import router as journeys_router
 from app.modules.reports.router import router as reports_router
+from app.agents.integrity.jobs import report_integrity_loop
 from app.modules.reports.cleanup import report_analysis_sweep_loop, report_purge_loop
 from app.modules.sos.router import router as sos_router
 from app.modules.sos.router import location_router
@@ -57,7 +61,8 @@ def country_config(code: str) -> CountryResponse:
 async def lifespan(application: FastAPI):
     settings = get_settings()
     settings.validate_startup()
-    stop = asyncio.Event()
+     stop = asyncio.Event()
+
     tasks = (
         [
             asyncio.create_task(report_purge_loop(stop)),
@@ -65,11 +70,20 @@ async def lifespan(application: FastAPI):
         ]
         if settings.report_purge_enabled else []
     )
+
+    if settings.report_integrity_enabled:
+        tasks.append(asyncio.create_task(report_integrity_loop(stop)))
+
+    tasks += [
+        asyncio.create_task(journey_purge_loop(stop)),
+        asyncio.create_task(hotspot_refresh_loop(stop)),
+    ]
+
     try:
         yield
     finally:
+        stop.set()
         for task in tasks:
-            stop.set()
             task.cancel()
             with suppress(asyncio.CancelledError):
                 await task
@@ -102,6 +116,9 @@ def create_app() -> FastAPI:
         support_resources_router,
     ):
         application.include_router(router)
+    # Owner A: journeys scores routes against published hotspot areas through the
+    # shared HotspotSource contract, so neither module imports the other.
+    application.state.hotspot_source = hotspot_areas
     return application
 
 

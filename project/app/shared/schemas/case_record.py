@@ -1,5 +1,7 @@
 """Owner D: identity-free CaseRecord exchanged by all agent workflows."""
 
+from typing import Literal
+
 from pydantic import Field
 
 from app.shared.schemas.agent_message import (
@@ -30,6 +32,40 @@ class RouteToolOutput(CountryRegion, StubResponse):
     time_minutes: float = Field(ge=0)
     distance_km: float = Field(ge=0)
     exposure_count: int = Field(ge=0)
+    # Owner A: the route scorer's decision, which advice must follow. At most
+    # one route is suggested; none is when no detour is worth recommending.
+    suggested: bool = False
+    lowest_exposure: bool = False
+
+
+class RouteContext(CountryRegion, StubResponse):
+    """Owner A: orchestrator-owned journey request context for the route graph.
+
+    What the traveller asked for, without who or where they are: no
+    coordinates, no identity. Route Risk weighs time against exposure with it.
+    """
+
+    mode: Literal["walk", "drive"]
+    time_period: str = Field(default="all", max_length=16)
+    # The traveller's own extra-time limit; None means the default allowance.
+    max_extra_minutes: float | None = Field(default=None, ge=0, le=120)
+    # The viewer's language: advice is drafted and audited in it.
+    language: str = Field(default="en", pattern=r"^[a-z]{2}$")
+    # An area around the start or destination is crossed by every route.
+    unavoidable_areas: int = Field(default=0, ge=0)
+
+
+class CorridorArea(CountryRegion, StubResponse):
+    """Owner A: area report-count lookup for areas near the journey (tool output).
+
+    Aggregates only: an area id, how many reports formed it and how much it
+    should move a decision. Integrity assesses evidence quality from these.
+    """
+
+    area_id: str = Field(min_length=1, max_length=64)
+    report_count: int = Field(ge=0)
+    weight: float = Field(default=1.0, ge=0, le=1)
+    avoidable: bool = True
 
 
 class CaseRecord(CountryRegion, StubResponse):
@@ -41,6 +77,9 @@ class CaseRecord(CountryRegion, StubResponse):
     integrity: IntegrityOutput | None = None
     route_risk: RouteRiskOutput | None = None
     route_tools: list[RouteToolOutput] = Field(default_factory=list)
+    # Owner A: set for journey cases only; report cases leave both empty.
+    route_context: RouteContext | None = None
+    route_corridor: list[CorridorArea] = Field(default_factory=list)
     final_route_advice: str | None = None
     evidence_quality: str = "STUB: unassessed"
     decision: Decision = "hold"

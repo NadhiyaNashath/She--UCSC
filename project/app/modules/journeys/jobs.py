@@ -1,0 +1,61 @@
+"""Owner A: background job running the route graph.
+
+Integrity assesses corridor evidence -> Route Risk drafts -> Integrity audits -> one
+revision -> fixed template. Scheduled after the /journeys/routes response is
+sent; never inside a request. Reads and writes only the route_advice record
+(reference id, aggregate tool output, journey situation), and stores the
+graph's trace and the final case record with the result, so the journey can be
+replayed through a single agent (see replay.py). Logs carry the job name and outcome code only.
+"""
+
+import logging
+from dataclasses import replace
+
+from app.modules.journeys.store import StoreUnavailable, get_store
+from app.shared.schemas.case_record import CaseRecord
+
+logger = logging.getLogger("safestep.jobs")
+
+
+def run_route_advice(case_id: str) -> None:
+    # Imported here: the orchestrator imports journeys tools, so a module-level
+    # import would be circular, and request handlers must not load agents.
+    from app.agents.integrity.agent import IntegrityAgent
+    from app.agents.orchestrator.graphs import build_route_graph
+    from app.agents.route_risk.agent import RouteRiskAgent
+    from app.shared.schemas.case_record import CorridorArea, RouteContext
+
+    try:
+        store = get_store()
+        record = store.get_advice(case_id)
+    except StoreUnavailable:
+        logger.warning("route advice job skipped", extra={"job_name": "route_advice", "outcome": "store_unavailable"})
+        return
+    if record is None or record.status != "pending":
+        return
+    try:
+        context = RouteContext.model_validate(record.context) if record.context else None
+        case = CaseRecord(id=case_id, country=record.country, region=record.region, route_tools=record.route_tools,
+                          route_context=context,
+                          route_corridor=[CorridorArea.model_validate(a) for a in record.corridor])
+        result = build_route_graph(RouteRiskAgent.from_settings(), IntegrityAgent.from_settings()).invoke(
+            {"case": case})["case"]
+        approved = bool(result.integrity and result.integrity.passed and result.route_risk
+                        and result.final_route_advice == result.route_risk.advice)
+        language = context.language if context else "en"
+        # Fallback: the graph's template from tool output, in the viewer's
+        # language. In English the journey summary is the richer template.
+        fallback = record.summary if language == "en" and record.summary else result.final_route_advice
+        advice, source = (result.final_route_advice, "route_risk_agent") if approved else (fallback, "template")
+        quality = result.evidence_quality if result.evidence_quality in ("insufficient", "limited", "sufficient") \
+            else None
+        store.put_advice(replace(record, status="ready", advice=advice, source=source, evidence_quality=quality,
+                                 trace=[entry.model_dump(mode="json") for entry in result.trace],
+                                 case_record=result.model_dump(mode="json")))
+        logger.info("route advice job finished", extra={"job_name": "route_advice", "outcome": source})
+    except Exception:
+        try:
+            store.put_advice(replace(record, status="unavailable"))
+        except StoreUnavailable:
+            pass
+        logger.warning("route advice job failed", extra={"job_name": "route_advice", "outcome": "failed"})
