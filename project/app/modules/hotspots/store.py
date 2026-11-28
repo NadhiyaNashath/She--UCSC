@@ -1,4 +1,4 @@
-"""Owner A: precomputed hotspot areas, stored by grid cell (migration 009).
+"""Owner A: precomputed hotspot areas, stored by grid cell (migration 014).
 
 Aggregates only. Withdrawal must reach the map at once, so a snapshot older than
 any undelivered ``hotspot_invalidate`` outbox event is never served.

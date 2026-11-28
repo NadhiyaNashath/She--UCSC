@@ -11,11 +11,17 @@ type ScreenContainerProps = PropsWithChildren<{
   floating?: ReactNode;
   onScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
   scrollRef?: Ref<ScrollViewInstance>;
+  /** Fixed below the scrolling content, which ends above it. */
+  docked?: ReactNode;
+  /** Set under a navigator header, which already clears the status bar. */
+  belowHeader?: boolean;
 }>;
 
-export function ScreenContainer({ children, floating, onScroll, scrollRef }: ScreenContainerProps) {
+export function ScreenContainer({
+  children, floating, onScroll, scrollRef, belowHeader, docked,
+}: ScreenContainerProps) {
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+    <SafeAreaView style={styles.safeArea} edges={belowHeader ? ['left', 'right'] : ['top', 'left', 'right']}>
       <View style={styles.body}>
         <ScrollView ref={scrollRef} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled"
           onScroll={onScroll} scrollEventThrottle={onScroll ? 64 : undefined} testID="screen-scroll">
@@ -23,6 +29,7 @@ export function ScreenContainer({ children, floating, onScroll, scrollRef }: Scr
         </ScrollView>
         {floating ? <View style={styles.floating} pointerEvents="box-none">{floating}</View> : null}
       </View>
+      {docked}
     </SafeAreaView>
   );
 }

@@ -133,3 +133,11 @@ see consenting reporters' identity only in their own regions; officer decisions 
 select and insert log entries, and a trigger refuses edits and any delete other than a cascade. Apply after
 004–007. `scripts/test_authority_console.mjs` runs 004–007 and 012 in PGlite, opening cases through the analysis
 worker's own functions, to check these rules. See [docs/authority-api.md](../../docs/authority-api.md).
+
+`012_journeys_sharing.sql` (journeys, share links, shared position and route
+advice), `013_route_advice_case_record.sql` (the case record kept with advice)
+and `014_hotspot_areas.sql` (precomputed hotspot areas) add new tables only and
+need no earlier migration beyond 001-005. They were first named 007-009: if the
+database already has those tables, skip them. Renumbering changed only the file
+names.
+

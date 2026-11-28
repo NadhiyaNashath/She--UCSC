@@ -13,5 +13,9 @@ ROUTE_AUDIT_PROMPT: str = (
     "Sinhala or Tamil. Decide whether every claim in the draft is supported by the tool output. Reject a draft "
     "that implies a route is free of risk or guaranteed, invents places, people, causes or current conditions, "
     "misstates which route is faster or passes fewer reported areas, or hides that reports reflect reporting.\n"
+    "These are supported and must not be rejected: saying the recommended route has the lowest reported exposure "
+    "when no allowed route has a smaller exposure_count; saying there is not enough data when every "
+    "exposure_count is 0; and cautions that the evidence is limited (evidence_quality) or that reports say nothing "
+    "certain about current conditions.\n"
     'Reply with JSON only: {"faithful": true|false, "reason": "short reason code"}'
 )

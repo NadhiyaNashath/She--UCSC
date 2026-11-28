@@ -7,11 +7,10 @@ import { tokens } from '../../../shared/theme/tokens';
 import { openSmsDraft } from '../../emergency/sms';
 import { palette } from '../constants/palette';
 import type { LiveJourney } from '../hooks/useLiveJourney';
-import { InfoRow, Panel } from './SafetyUi';
 
+// The live journey, once started (the start button itself floats on the map).
 interface JourneyPanelProps {
   journey: LiveJourney;
-  canStart: boolean;
   destinationLabel: string;
   // The primary emergency contact (first in the list), if there is one.
   contact: EmergencyContact | null;
@@ -21,7 +20,7 @@ function minutes(seconds: number) {
   return Math.max(1, Math.round(seconds / 60));
 }
 
-export function JourneyPanel({ journey, canStart, destinationLabel, contact }: JourneyPanelProps) {
+export function JourneyPanel({ journey, destinationLabel, contact }: JourneyPanelProps) {
   const { t, i18n } = useTranslation('safety');
   const clock = (iso: string) => new Date(iso).toLocaleTimeString(i18n.language, { hour: '2-digit', minute: '2-digit' });
   const message = (share: ShareSession) => t('journey.shareMessage', {
@@ -42,69 +41,46 @@ export function JourneyPanel({ journey, canStart, destinationLabel, contact }: J
     if (created && contact) await sendToContact(created);
   };
 
-  if (!journey.active) {
-    return (
-      <Panel title={t('journey.title')} subtitle={t('journey.subtitle')} icon="navigation-variant-outline"
-        iconTone="mint" testID="journey-card">
-        {journey.status === 'denied' ? <InfoRow icon="map-marker-off-outline" text={t('journey.locationDenied')} /> : null}
-        {journey.status === 'unavailable' ? <InfoRow icon="crosshairs-question" text={t('journey.locationUnavailable')} /> : null}
-        {journey.status === 'failed' ? (
-          <Text variant="bodyMedium" style={styles.error}>{t('journey.startFailed')}</Text>
-        ) : null}
-        <Button mode="contained" icon="navigation-variant" disabled={!canStart}
-          buttonColor={palette.navy} textColor={palette.onNavy} contentStyle={styles.bigButton}
-          labelStyle={styles.bigLabel}
-          loading={journey.status === 'starting'} onPress={() => { void journey.start(); }}>
-          {t('journey.start')}
-        </Button>
-        {!canStart ? <Text variant="bodySmall" style={styles.muted}>{t('journey.chooseRouteFirst')}</Text> : null}
-        <InfoRow icon="lock-outline" text={t('journey.privacyNote')} />
-      </Panel>
-    );
-  }
-
   const { share } = journey;
+  // Metres up close; from a kilometre on, kilometres to one decimal.
+  const metres = journey.remainingMeters === null ? null : Math.round(journey.remainingMeters);
+  const distance = journey.arrived || metres === null ? null
+    : metres >= 1000 ? t('journey.remainingKm', { distance: (metres / 1000).toFixed(1) })
+      : t('journey.remaining', { distance: metres });
+
   return (
     <View style={styles.live} testID="journey-live-card">
-      <View style={styles.liveHeader}>
-        <View style={styles.liveBadge}>
-          <View style={styles.liveDot} />
-          <Text variant="labelMedium" style={styles.liveBadgeText}>{t('journey.liveBadge')}</Text>
+      {/* Time left and the way to stop, side by side. */}
+      <View style={styles.row}>
+        <View style={styles.flex} accessibilityLiveRegion="polite">
+          <View style={styles.row}>
+            <Text variant="titleMedium" style={styles.big}>
+              {journey.arrived
+                ? t('journey.arrived')
+                : journey.remainingSeconds === null
+                  ? t('journey.locating')
+                  : t('journey.remainingTime', { minutes: minutes(journey.remainingSeconds) })}
+            </Text>
+            <View style={styles.liveBadge}>
+              <View style={styles.liveDot} />
+              <Text variant="labelSmall" style={styles.liveBadgeText}>{t('journey.liveBadge')}</Text>
+            </View>
+          </View>
+          {distance ? <Text variant="bodySmall" style={styles.onNavy}>{distance}</Text> : null}
         </View>
-        <Text variant="titleMedium" style={styles.liveTitle} accessibilityRole="header">
-          {journey.arrived ? t('journey.arrivedLabel') : t('journey.walkingLabel')}
-        </Text>
-      </View>
-
-      {destinationLabel ? (
-        <View style={styles.row}>
-          <Icon source="map-marker" size={18} color={palette.coral} />
-          <Text variant="bodyLarge" style={styles.onNavy} numberOfLines={1}>{destinationLabel}</Text>
-        </View>
-      ) : null}
-
-      <View style={styles.headline} accessibilityLiveRegion="polite">
-        <Text variant="displaySmall" style={styles.big}>
-          {journey.arrived
-            ? t('journey.arrived')
-            : journey.remainingSeconds === null
-              ? t('journey.locating')
-              : t('journey.remainingTime', { minutes: minutes(journey.remainingSeconds) })}
-        </Text>
-        {!journey.arrived && journey.remainingMeters !== null ? (
-          <Text variant="bodyMedium" style={styles.onNavyMuted}>
-            {t('journey.remaining', { distance: Math.round(journey.remainingMeters) })}
-          </Text>
-        ) : null}
+        <Button mode="outlined" compact icon="stop-circle-outline" textColor={palette.onNavy} style={styles.endButton}
+          labelStyle={styles.buttonLabel} onPress={() => { void journey.stop(); }}>
+          {t('journey.stop')}
+        </Button>
       </View>
 
       {/* The point of travelling with the app open: say it while it matters. */}
       {journey.insideAreas.length > 0 ? (
         <View style={styles.warning} accessibilityRole="alert">
-          <Icon source="alert-outline" size={22} color={palette.coralDeep} />
+          <Icon source="alert-outline" size={20} color={palette.coralDeep} />
           <View style={styles.flex}>
             <Text variant="labelLarge" style={styles.navyText}>{t('journey.inAreaTitle')}</Text>
-            <Text variant="bodyMedium" style={styles.text}>
+            <Text variant="bodySmall" style={styles.text}>
               {journey.insideAreas[0].areaName
                 ? t('journey.inAreaNamed', { area: journey.insideAreas[0].areaName })
                 : t('journey.inArea')}
@@ -114,91 +90,77 @@ export function JourneyPanel({ journey, canStart, destinationLabel, contact }: J
       ) : null}
 
       {journey.shareProblem === 'failed' ? (
-        <Text variant="bodyMedium" style={styles.errorOnNavy}>{t('journey.shareFailed')}</Text>
+        <Text variant="bodySmall" style={styles.errorOnNavy}>{t('journey.shareFailed')}</Text>
       ) : null}
       {journey.shareProblem === 'needs-backend' ? (
-        <Text variant="bodyMedium" style={styles.onNavyMuted}>{t('journey.shareNeedsBackend')}</Text>
+        <Text variant="bodySmall" style={styles.onNavyMuted}>{t('journey.shareNeedsBackend')}</Text>
       ) : null}
 
       {share ? (
         <View style={styles.sharing} testID="sharing-on">
           <View style={styles.row}>
-            <Icon source="access-point" size={22} color={palette.mintDeep} />
-            <Text variant="titleSmall" style={styles.navyText}>{t('journey.sharingOn')}</Text>
+            <Icon source="access-point" size={18} color={palette.mintDeep} />
+            <Text variant="labelLarge" style={styles.navyText}>{t('journey.sharingOn')}</Text>
           </View>
-          <Text variant="bodyMedium" style={styles.text}>{t('journey.sharingUntil', { time: clock(share.expiresAt) })}</Text>
+          <Text variant="bodySmall" style={styles.text}>{t('journey.sharingUntil', { time: clock(share.expiresAt) })}</Text>
           {contact ? (
-            <Button mode="contained" icon="message-text-outline" buttonColor={palette.navy} textColor={palette.onNavy}
-              onPress={() => { void sendToContact(share); }}>
+            <Button mode="contained" compact icon="message-text-outline" buttonColor={palette.navy}
+              textColor={palette.onNavy} labelStyle={styles.buttonLabel} onPress={() => { void sendToContact(share); }}>
               {t('journey.sendTo', { name: contact.name })}
             </Button>
           ) : <Text variant="bodySmall" style={styles.muted}>{t('journey.noContact')}</Text>}
           <View style={styles.buttonRow}>
-            <Button mode="outlined" icon="share-variant" textColor={palette.navy} style={styles.flex}
+            <Button mode="text" compact icon="share-variant" textColor={palette.navy} labelStyle={styles.buttonLabel}
               onPress={() => { void shareElsewhere(share); }}>
               {t('journey.shareOther')}
             </Button>
-            <Button mode="text" icon="access-point-off" textColor={palette.navy}
+            <Button mode="text" compact icon="access-point-off" textColor={palette.navy} labelStyle={styles.buttonLabel}
               onPress={() => { void journey.stopSharing(); }}>
               {t('journey.stopSharing')}
             </Button>
           </View>
-          <Text variant="bodySmall" style={styles.muted}>{t('journey.shareExpiry')}</Text>
         </View>
       ) : (
         <Button mode="contained" icon="account-heart-outline" loading={journey.sharing}
-          buttonColor={palette.mintLight} textColor={palette.navy} contentStyle={styles.bigButton}
-          labelStyle={styles.bigLabel}
+          buttonColor={palette.mintLight} textColor={palette.navy} labelStyle={styles.buttonLabel}
           disabled={journey.sharing} onPress={() => { void startSharing(); }}>
           {contact ? t('journey.sendTo', { name: contact.name }) : t('journey.share')}
         </Button>
       )}
-
-      <Button mode="outlined" icon="stop-circle-outline" textColor={palette.onNavy} style={styles.endButton}
-        onPress={() => { void journey.stop(); }}>
-        {t('journey.stop')}
-      </Button>
-      <View style={styles.row}>
-        <Icon source="lock-outline" size={16} color={palette.onNavyMuted} />
-        <Text variant="bodySmall" style={[styles.onNavyMuted, styles.flex]}>{t('journey.privacyNote')}</Text>
-      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  bigButton: { height: 52 },
-  bigLabel: { fontSize: 16, fontWeight: '700' },
   muted: { color: palette.muted },
   text: { color: palette.text },
   navyText: { color: palette.navy, fontWeight: '700' },
-  error: { color: tokens.colors.status.error },
   errorOnNavy: { color: '#FFD7DB' },
   flex: { flex: 1 },
   row: { flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.sm },
-  buttonRow: { flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs },
+  buttonRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
+  // Docked under the screen's content, so it is always in reach while travelling.
   live: {
-    backgroundColor: palette.navy, borderRadius: tokens.radii.lg, padding: tokens.spacing.lg,
-    gap: tokens.spacing.md, ...tokens.shadows.lift,
+    backgroundColor: palette.navy, borderTopLeftRadius: tokens.radii.lg, borderTopRightRadius: tokens.radii.lg,
+    paddingHorizontal: tokens.spacing.md, paddingVertical: 11, gap: 8, ...tokens.shadows.lift,
   },
-  liveHeader: { flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.sm },
   liveBadge: {
-    flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 4,
+    flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8, paddingVertical: 2,
     borderRadius: tokens.radii.pill, backgroundColor: 'rgba(255,255,255,0.14)',
   },
   liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: palette.mint },
   liveBadgeText: { color: palette.onNavy, fontWeight: '700' },
-  liveTitle: { color: palette.onNavy, fontWeight: '700', flex: 1 },
-  onNavy: { color: palette.onNavy, flex: 1 },
+  onNavy: { color: palette.onNavy },
   onNavyMuted: { color: palette.onNavyMuted },
-  headline: { gap: 2 },
   big: { color: palette.onNavy, fontWeight: '800' },
   warning: {
-    flexDirection: 'row', gap: tokens.spacing.sm, alignItems: 'flex-start', padding: tokens.spacing.md,
+    flexDirection: 'row', gap: tokens.spacing.sm, alignItems: 'flex-start', padding: tokens.spacing.sm,
     borderRadius: tokens.radii.md, backgroundColor: palette.coralSoft,
   },
   sharing: {
-    gap: tokens.spacing.sm, padding: tokens.spacing.md, borderRadius: tokens.radii.md, backgroundColor: palette.mintSoft,
+    gap: 4, paddingHorizontal: tokens.spacing.sm, paddingVertical: 8, borderRadius: tokens.radii.md,
+    backgroundColor: palette.mintSoft,
   },
   endButton: { borderColor: 'rgba(255,255,255,0.5)' },
+  buttonLabel: { fontSize: 13, marginVertical: 7 },
 });

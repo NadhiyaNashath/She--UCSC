@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import { SafetyMapScreen } from '../features/safety';
 import i18n from '../i18n';
+import { testServices } from './fakes/services';
 import { renderWithProviders } from './renderWithProviders';
 
 
@@ -41,7 +42,12 @@ describe('safety map screen', () => {
     await waitFor(() => expect(screen.getAllByText('Another route').length).toBeGreaterThan(0));
     // Each route is explained, not only ranked.
     expect(screen.getAllByText(/Passes|min/).length).toBeGreaterThan(0);
-    expect(screen.getByText(/No route is guaranteed to be safe/)).toBeTruthy();
+    // The general disclaimer sits under "About this information", not under the routes.
+    expect(screen.queryByText(/No route is guaranteed to be safe/)).toBeNull();
+    await fireEvent.press(screen.getByLabelText('About this information'));
+    expect(await screen.findByText(/No route is guaranteed to be safe/)).toBeTruthy();
+    // One general disclaimer, no separate box about nothing being reported.
+    expect(screen.queryByText('No reported areas on these routes')).toBeNull();
     queryClient.clear();
   });
 
@@ -114,6 +120,118 @@ describe('current location as the start', () => {
   });
 });
 
+describe('privacy and sharing terms', () => {
+  beforeEach(async () => { await i18n.changeLanguage('en'); });
+
+  it('are kept under "About this information"', async () => {
+    const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
+    await fireEvent.press(await screen.findByLabelText('About this information'));
+    expect(await screen.findByText('Privacy and sharing')).toBeTruthy();
+    expect(screen.getByText(/Your location stays on this device unless you share it/)).toBeTruthy();
+    expect(screen.getByText(/The link stops working when you end the journey/)).toBeTruthy();
+    queryClient.clear();
+  });
+});
+
+describe('nothing reported for the chosen time', () => {
+  beforeEach(async () => { await i18n.changeLanguage('en'); });
+  afterEach(() => { jest.restoreAllMocks(); });
+
+  it('says it once, in one line, and offers to show any time', async () => {
+    const hotspots = testServices.safetyMap.getHotspots.bind(testServices.safetyMap);
+    jest.spyOn(testServices.safetyMap, 'getHotspots').mockImplementation(async (request) => {
+      const result = await hotspots(request);
+      return request.timePeriod === 'all' ? result : { ...result, hotspots: [] };
+    });
+    const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
+    expect(await screen.findByText(/No reports for this time/)).toBeTruthy();
+    await fireEvent.press(screen.getByText('Show any time'));
+    await waitFor(() => { expect(screen.queryByTestId('empty-areas')).toBeNull(); });
+    queryClient.clear();
+  });
+});
+
+describe('place inputs', () => {
+  beforeEach(async () => { await i18n.changeLanguage('en'); });
+
+  it('show a visible cursor although they have no underline', async () => {
+    const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
+    await screen.findByText('About this information');
+    for (const id of ['planner-origin', 'planner-destination']) {
+      expect(screen.getByTestId(id).props.selectionColor).toBe('#133148');
+      expect(screen.getByTestId(id).props.cursorColor).toBe('#133148');
+    }
+    queryClient.clear();
+  });
+});
+
+describe('route options', () => {
+  beforeEach(async () => { await i18n.changeLanguage('en'); });
+
+  it('selects the quickest route when nothing is reported, wherever it is in the list', async () => {
+    const compare = testServices.safetyMap.compareRoutes.bind(testServices.safetyMap);
+    jest.spyOn(testServices.safetyMap, 'compareRoutes').mockImplementation(async (request) => {
+      const result = await compare(request);
+      // The first route is the slow one; nothing is reported on any of them.
+      const routes = result.routes.map((route, index) => ({
+        ...route, durationSeconds: index === 0 ? 3000 : 600 * index, hotspotsPassed: 0,
+      }));
+      return { ...result, recommendedRouteId: null, routes };
+    });
+    const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
+    await screen.findByText('About this information');
+    await searchAndPick('planner-origin', 'Bamba', 'Bambalapitiya Railway Station');
+    await searchAndPick('planner-destination', 'Fort', 'Colombo Fort Railway Station');
+    await fireEvent.press(screen.getByText('Compare routes'));
+
+    const quickest = await screen.findByLabelText(/\. 10 min$/);
+    await waitFor(() => { expect(quickest.props.accessibilityState.selected).toBe(true); });
+    expect(screen.getByLabelText(/\. 50 min$/).props.accessibilityState.selected).toBe(false);
+    // Cards run from the fastest to the slowest, whatever order they arrived in.
+    const times = screen.getAllByLabelText(/\. \d+ min$/).map((card) =>
+      Number(/(\d+) min$/.exec(card.props.accessibilityLabel)![1]));
+    expect(times).toEqual([...times].sort((x, y) => x - y));
+    expect(times[times.length - 1]).toBe(50);
+    queryClient.clear();
+    jest.restoreAllMocks();
+  });
+
+  it('chooses the route swiped to', async () => {
+    const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
+    await screen.findByText('About this information');
+    await searchAndPick('planner-origin', 'Bamba', 'Bambalapitiya Railway Station');
+    await searchAndPick('planner-destination', 'Fort', 'Colombo Fort Railway Station');
+    await fireEvent.press(screen.getByText('Compare routes'));
+    await screen.findByText('Fastest route');
+    const cards = () => screen.getAllByLabelText(
+      /^(Fastest route|Another route|Fewer reported areas|Avoids all reported areas)\. \d+ min/);
+    const chosen = () => cards().findIndex((card) => card.props.accessibilityState.selected);
+    expect(cards().length).toBeGreaterThan(1);
+
+    const target = chosen() === 0 ? cards().length - 1 : 0;
+    // An offset past the end settles on the last card.
+    await fireEvent(screen.getByTestId('route-carousel'), 'momentumScrollEnd',
+      { nativeEvent: { contentOffset: { x: target === 0 ? 0 : 100_000 } } });
+    await waitFor(() => { expect(chosen()).toBe(target); });
+    queryClient.clear();
+  });
+});
+
+describe('map notes', () => {
+  beforeEach(async () => { await i18n.changeLanguage('en'); });
+
+  it('keeps the tap hint under the map and the blank-space caveat under "About"', async () => {
+    const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
+    await screen.findByText('About this information');
+    await fireEvent.press(screen.getByText('Any time'));
+    expect(await screen.findByText(/Tap a marked area on the map/)).toBeTruthy();
+    expect(screen.queryByText(/A blank space doesn.t mean it.s safe/)).toBeNull();
+    await fireEvent.press(screen.getByLabelText('About this information'));
+    expect(await screen.findByText(/A blank space doesn.t mean it.s safe/)).toBeTruthy();
+    queryClient.clear();
+  });
+});
+
 describe('on-map labels', () => {
   beforeEach(async () => { await i18n.changeLanguage('en'); });
 
@@ -155,7 +273,7 @@ describe('travel mode', () => {
     await screen.findByText('Fastest route');
     const walking = screen.getAllByText(/^\d+ min$/).map((node) => node.props.children);
 
-    await fireEvent.press(screen.getByText('Drive'));
+    await fireEvent.press(screen.getByLabelText('Drive'));
     await fireEvent.press(screen.getByText('Compare routes'));
     await waitFor(() => {
       const driving = screen.getAllByText(/^\d+ min$/).map((node) => node.props.children);
@@ -181,18 +299,6 @@ describe('foldable sections', () => {
     await waitFor(() =>
       expect(screen.queryByText(/not where harassment actually occurs/)).toBeNull(),
     );
-    queryClient.clear();
-  });
-
-  it('keeps one detail open at a time under the map', async () => {
-    const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
-    await screen.findByText('About this information');
-
-    await fireEvent.press(screen.getByLabelText('About this information'));
-    expect(await screen.findByText(/not where harassment actually occurs/)).toBeTruthy();
-    await fireEvent.press(screen.getByLabelText('Reported areas'));
-    expect(await screen.findByTestId('area-list')).toBeTruthy();
-    expect(screen.queryByText(/not where harassment actually occurs/)).toBeNull();
     queryClient.clear();
   });
 
@@ -222,6 +328,19 @@ describe('floating places', () => {
       .toBeTruthy();
     await scrollTo(0);
     expect(screen.queryByTestId('floating-trip')).toBeNull();
+    queryClient.clear();
+  });
+
+  it('drops routes compared for places that have since changed', async () => {
+    const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
+    await screen.findByText('About this information');
+    await searchAndPick('planner-origin', 'Bamba', 'Bambalapitiya Railway Station');
+    await searchAndPick('planner-destination', 'Majestic', 'Majestic City');
+    await fireEvent.press(screen.getByText('Compare routes'));
+    await screen.findByText('Fastest route');
+
+    await fireEvent.press(screen.getByLabelText('Swap'));
+    await waitFor(() => { expect(screen.queryByText('Fastest route')).toBeNull(); });
     queryClient.clear();
   });
 });

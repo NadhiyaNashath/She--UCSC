@@ -11,6 +11,7 @@ def owner_a_offline(monkeypatch):
     Tests that need provider answers replace these transports themselves.
     A developer's local ``.env`` with Supabase keys must not send journey or
     hotspot tests to a live database: they use the memory store and fixture.
+    Nor may it switch the route agents' live model on.
     """
     from app.core import config
     from app.modules.hotspots import area_names, repository
@@ -18,6 +19,8 @@ def owner_a_offline(monkeypatch):
     from app.modules.journeys.config import get_journey_settings
     from app.modules.journeys.store import memory_store
 
+    monkeypatch.setenv("ROUTE_ADVICE_LLM_ENABLED", "false")
+    monkeypatch.setenv("ROUTE_AUDIT_LLM_ENABLED", "false")
     offline = httpx.MockTransport(lambda request: httpx.Response(503))
     for module in (routing, places, area_names):
         monkeypatch.setattr(module, "transport", offline)

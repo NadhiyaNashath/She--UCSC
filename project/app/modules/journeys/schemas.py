@@ -53,9 +53,10 @@ class RoutesRequest(JourneyScope):
     mode: TravelMode
     # The app defaults this to the period the traveller is in now.
     time_period: TimePeriodFilter = "all"
-    # How much longer the traveller will accept for lower reported exposure.
-    # Omitted: max(5 minutes, 30% of the fastest route).
-    max_extra_minutes: int | None = Field(default=None, ge=0, le=120)
+    # EXTRA TIME LIMIT (removed for now):
+    # # How much longer the traveller will accept for lower reported exposure.
+    # # Omitted: max(5 minutes, 30% of the fastest route).
+    # max_extra_minutes: int | None = Field(default=None, ge=0, le=120)
     # The viewer's language: Route Risk drafts and Integrity audits in it.
     # Must be one of the country's enabled languages.
     language: Language = "en"
@@ -123,6 +124,10 @@ class RouteAdviceResponse(SharedModel):
     # route_risk_agent: drafted by Route Risk and passed the Integrity audit.
     # template: the audit did not pass, so the fixed tool-output template is used.
     source: Literal["route_risk_agent", "template"] | None = None
+    # The route recommended with this advice, and who chose it: the model, or
+    # the rules (no model, or its draft did not pass).
+    recommended_route_id: str | None = None
+    picked_by: Literal["ai", "rules"] | None = None
     estimate: Literal[True] = True
 
 

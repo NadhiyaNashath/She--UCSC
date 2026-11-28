@@ -57,7 +57,7 @@ def cluster_hotspots(
 
 # A snapshot older than this means the job is not keeping up.
 MAX_SNAPSHOT_AGE = timedelta(minutes=REFRESH_MINUTES * 3)
-# After a failed read (for example before migration 009), do not retry on every request.
+# After a failed read (for example before migration 014), do not retry on every request.
 RETRY_AFTER_SECONDS = 300.0
 _retry_at = 0.0
 
