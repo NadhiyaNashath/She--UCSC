@@ -9,7 +9,7 @@
   "route_advice_no_routes": "Not enough data: no routes were compared, so there is no lowest reported exposure to name.",
   "route_advice_none": "Not enough data to tell these routes apart: none passes a reported area, so {fastest}, the fastest at about {minutes} min, also has the lowest reported exposure. No reports is not evidence about current conditions.",
   "route_advice_same": "{fastest} is the fastest and also has the lowest reported exposure (reported areas passed: {count}).",
-  "route_advice_suggest": "{lowest} has the lowest reported exposure (reported areas passed: {count}, against {fastest_count} on {fastest}) for about {extra} more min, a modest detour, so it is the suggested option.",
+  "route_advice_suggest": "{lowest} has the lowest reported exposure (reported areas passed: {count}, against {fastest_count} on {fastest}) for about {extra} more min, so it is the suggested option.",
   "route_advice_tradeoff": "{lowest} has the lowest reported exposure (reported areas passed: {count}) but takes about {extra} more min than {fastest} (reported areas passed: {fastest_count}), a long detour. Choose based on how much extra time suits you.",
   "route_advice_unavoidable": "Your start or destination is inside a reported area, so every route passes it.",
   "route_evidence_insufficient": "There is not enough data in this corridor to show a pattern.",

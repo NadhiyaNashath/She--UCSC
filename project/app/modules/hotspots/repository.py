@@ -5,7 +5,9 @@ Two sources, one shape:
 * Supabase ``public.hotspot_eligible_reports`` (migration 004). The view owns
   eligibility (received, not withdrawn, coarse_point only), so this code cannot
   widen it by accident. District-only reports are never in it and are never
-  turned into points here.
+  turned into points here. Of those, only reports Incident Analysis has
+  classified (``report_analyses``, completed) are used, and none whose case a
+  reviewer dismissed. This code narrows the view and never widens it.
 * A committed **fictional** fixture, only when ``APP_ENV`` is ``dev`` or
   ``test`` and Supabase is not configured, so the map is demonstrable offline.
 
@@ -28,6 +30,8 @@ from app.shared.schemas.hotspots import HotspotQuery
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "synthetic_eligible_reports.json"
 TIME_PERIODS = {"morning", "afternoon", "evening", "night", "late_night", "unknown"}
 MAX_ROWS = 5_000
+# Ids per lookup, so a request URL stays short.
+LOOKUP_BATCH = 200
 
 
 class MapDataError(RuntimeError):
@@ -79,14 +83,30 @@ def _fixture_reports(query: HotspotQuery) -> list[EligibleReport]:
     return reports
 
 
+def _classifications(client, ids: list[str]) -> dict[str, dict]:
+    """Completed analyses of these reports, without any dismissed by a reviewer."""
+    found: dict[str, dict] = {}
+    dismissed: set[str] = set()
+    for start in range(0, len(ids), LOOKUP_BATCH):
+        batch = ids[start:start + LOOKUP_BATCH]
+        analyses = (client.table("report_analyses").select("report_id,incident_type,severity,confidence")
+                    .eq("state", "completed").in_("report_id", batch).execute().data)
+        cases = (client.table("report_cases").select("report_id")
+                 .eq("state", "dismissed").in_("report_id", batch).execute().data)
+        found.update({str(row["report_id"]): row for row in analyses})
+        dismissed.update(str(row["report_id"]) for row in cases)
+    return {report_id: row for report_id, row in found.items() if report_id not in dismissed}
+
+
 def _supabase_reports(query: HotspotQuery) -> list[EligibleReport]:
     from app.core.db import get_admin_client
 
     since = datetime.now(UTC) - timedelta(days=query.window_days)
     try:
+        client = get_admin_client()
         request = (
-            get_admin_client().table("hotspot_eligible_reports")
-            .select("region,centroid_latitude,centroid_longitude,time_period,received_at")
+            client.table("hotspot_eligible_reports")
+            .select("report_id,region,centroid_latitude,centroid_longitude,time_period,received_at")
             .eq("country", query.country)
             .gte("centroid_latitude", query.south).lte("centroid_latitude", query.north)
             .gte("centroid_longitude", query.west).lte("centroid_longitude", query.east)
@@ -96,15 +116,21 @@ def _supabase_reports(query: HotspotQuery) -> list[EligibleReport]:
         if query.region:
             request = request.eq("region", query.region)
         rows = request.execute().data
+        if not isinstance(rows, list):
+            raise MapDataError("eligible_reports_unavailable")
+        analyses = _classifications(client, [str(row["report_id"]) for row in rows])
     except Exception:  # noqa: BLE001 - provider errors must not leak details
+        # Without the classifications nothing can be shown to be classified.
         raise MapDataError("eligible_reports_unavailable") from None
-    if not isinstance(rows, list):
-        raise MapDataError("eligible_reports_unavailable")
 
     now = datetime.now(UTC)
     reports = []
     for row in rows:
+        analysis = analyses.get(str(row.get("report_id")))
+        if analysis is None:
+            continue  # not classified (yet), or dismissed
         try:
+            confidence = analysis.get("confidence")
             received = datetime.fromisoformat(str(row["received_at"]).replace("Z", "+00:00"))
             period = row.get("time_period") or "unknown"
             report = EligibleReport(
@@ -113,6 +139,9 @@ def _supabase_reports(query: HotspotQuery) -> list[EligibleReport]:
                 time_period=period if period in TIME_PERIODS else "unknown",
                 age_days=max(0, (now - received).days),
                 region=row.get("region"),
+                incident_category=analysis.get("incident_type"),
+                severity=analysis.get("severity"),
+                confidence=None if confidence is None else float(confidence),
             )
         except (KeyError, TypeError, ValueError):
             continue  # a malformed row is skipped rather than failing the map

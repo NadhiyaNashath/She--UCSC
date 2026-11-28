@@ -36,6 +36,8 @@ class RouteToolOutput(CountryRegion, StubResponse):
     # one route is suggested; none is when no detour is worth recommending.
     suggested: bool = False
     lowest_exposure: bool = False
+    # One of the routes Route Risk may recommend: the fewest reported areas.
+    allowed: bool = False
 
 
 class RouteContext(CountryRegion, StubResponse):

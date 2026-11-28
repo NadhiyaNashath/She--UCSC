@@ -37,6 +37,8 @@ Withheld places (distinct cells whose reports formed no area) are counted in `su
 
 **Contract to journeys.** Modules cannot import each other, so hotspots publishes `HotspotArea` (`app/shared/schemas/hotspots.py`, an additive shared file that needs all-owner agreement), and `main.py` injects `hotspots.service.hotspot_areas` as `app.state.hotspot_source`.
 
+**Classified reports only.** The map uses a report only once Incident Analysis has completed it (`report_analyses`), and never when its case was dismissed. Open review cases and Integrity's duplicate flags do not exclude a report yet.
+
 **Precomputed areas.** `app/modules/hotspots/job.py` clusters each country every 15 minutes, and within a minute of a report being withdrawn or deleted (`hotspot_invalidate` events in `report_outbox`, which it then marks delivered). Areas are stored by geohash cell and region (migration `014_hotspot_areas.sql`). The API serves the stored snapshot only while it is current: if the tables are missing, the job is behind, a withdrawal is pending, or a different window or region is asked for, it clusters live as before. One refresh by hand: `python -m app.modules.hotspots.job`.
 
 ## 3. Journey planner (`app/modules/journeys`)
@@ -95,7 +97,7 @@ Privacy rules held in code: 256-bit tokens stored only as SHA-256; only the late
 
 **Country config.** `GET /journeys/config?country=lk` returns the country record's map bounds, default centre and zoom, enabled travel modes and languages. The mobile Safety Map reads it at start-up for its start view and Walk/Drive choices (a single enabled mode hides the toggle), so another country is a config row, not a code change.
 
-**The scorer decides, the agent explains.** Only the route scorer suggests a route (`suggested` on the tool output). Route Risk words that decision and the Integrity audit rejects any advice that suggests another (`recommendation_mismatch`).
+**The rules narrow, the agent recommends.** Reported exposure comes first: only routes passing the fewest avoidable reported areas are `allowed` (when that is none, only the quickest of them). The scorer's `suggested` route is the default among those. With `ROUTE_ADVICE_LLM_ENABLED=true` and `GROQ_API_KEY`, Route Risk's model picks one allowed route and gives its reason; Integrity rejects a pick outside the allowed set (`pick_not_allowed`) or advice recommending any other route. If the model is off, fails or breaks a rule, the rules' choice is used. `GET /journeys/routes/{case_id}/advice` returns `recommended_route_id` and `picked_by` (`ai` or `rules`), and the app marks that route and says when no AI was used. The traveller's own extra-time limit is commented out for now.
 
 **Retention and expiry.** The app can fetch an advice for one hour. The row, with its case record and trace, is kept `ROUTE_TRACE_RETENTION_DAYS` (30). The API deletes expired positions, journeys and advice every `JOURNEY_PURGE_MINUTES` (5).
 
@@ -135,7 +137,7 @@ Names are in `.env.example`: `OSRM_BASE_URL`, `OSRM_FOOT_PROFILE_AVAILABLE`, `OS
 
 1. Migrations 012-014 are applied (as 007-009, their numbers before a renumbering), but saving a journey and share through `SupabaseJourneyStore` has not been tested end to end. The `hotspot_eligible_reports` read has been run against it.
 2. Public OSRM and Photon are demo services (rate-limited, no foot profile). Production needs the self-hosted OSRM in `infra/osrm`.
-3. Hotspots have no categories, severity or confidence until Incident Analysis stores `report_analysis`; Integrity duplicate/anomaly flags are not yet applied to eligibility.
+3. Integrity duplicate/spam flags and open review cases are not yet applied to hotspot eligibility.
 4. Every received report with a coarse point counts towards hotspots; there is no verification status yet, so "only verified reports" cannot be enforced. Live location is sent only while the app is open.
 5. Route advice runs on FastAPI `BackgroundTasks` directly, because `core.db.enqueue_job` only accepts the `report_analysis` stub today.
 6. New Sinhala/Tamil strings (mobile reasons, sharing, tracking page, route advice phrases in `shared/locales`) need fluent review.

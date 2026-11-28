@@ -17,7 +17,7 @@ from app.core.auth import CurrentUser
 from app.core.countries import get_country
 from app.modules.journeys import places, routing
 from app.modules.journeys.config import get_journey_settings
-from app.modules.journeys.reasoning import explain
+from app.modules.journeys.reasoning import explain, rules_pick
 from app.modules.journeys.schemas import (
     AdviceTicket, ExposureScore, JourneyConfigResponse, JourneyMapRegion, JourneyResponse, LocationRequest,
     MapBounds, Place, RouteAdviceResponse, RouteOption,
@@ -171,6 +171,7 @@ async def plan_routes(payload: RoutesRequest, source: HotspotSource | None,
         country=payload.country, region=payload.region, route_id=r.id, time_minutes=round(r.duration_s / 60, 1),
         distance_km=round(r.distance_m / 1000, 2), exposure_count=r.hotspots_passed,
         suggested=r.id == comparison.recommended_id, lowest_exposure=r.id == comparison.lowest_exposure_id,
+        allowed=r.id in comparison.allowed_ids,
     ) for r in comparison.routes]
 
     return RoutesResponse(
@@ -224,6 +225,16 @@ def _schedule_advice(payload: RoutesRequest, tools: list[RouteToolOutput], summa
     return AdviceTicket(case_id=case_id, status="pending")
 
 
+def _recommendation(record: AdviceRecord) -> tuple[str | None, str | None]:
+    """The audited agent's pick; the rules' choice whenever its draft was not used."""
+    if record.status != "ready":
+        return None, None
+    drafted = record.case_record.get("route_risk") or {}
+    if record.source == "route_risk_agent" and drafted.get("recommended_route_id"):
+        return drafted["recommended_route_id"], "ai" if drafted.get("by_model") else "rules"
+    return rules_pick(record.route_tools), "rules"
+
+
 def route_advice(case_id: str) -> RouteAdviceResponse:
     try:
         record = get_store().get_advice(case_id)
@@ -233,7 +244,9 @@ def route_advice(case_id: str) -> RouteAdviceResponse:
     if record is None or min(record.expires_at, record.created_at + ADVICE_TTL) <= _now():
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Route advice not found")
     language = record.context.get("language", "en")
+    pick, picked_by = _recommendation(record)
     return RouteAdviceResponse(case_id=case_id, status=record.status, advice=record.advice, source=record.source,
+                               recommended_route_id=pick, picked_by=picked_by,
                                language=language if language in ("en", "si", "ta") else "en",
                                evidence_quality=record.evidence_quality)
 

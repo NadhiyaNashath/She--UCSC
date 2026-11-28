@@ -74,21 +74,28 @@ def test_no_recommendation_when_fastest_already_avoids_everything() -> None:
     assert result.lowest_exposure_id == "route-1"
 
 
-def test_detour_recommended_only_for_a_real_drop_within_allowance() -> None:
+def test_a_route_passing_fewer_reported_areas_is_recommended() -> None:
     result = routing.compare_routes([(DIRECT, 0), (DETOUR, 0)], [MIDDLE_AREA], "walk")
-    assert result.recommended_id == "route-2"
+    assert result.recommended_id == "route-2" and result.allowed_ids == ("route-2",)
     roles = {r.id: r.role for r in result.routes}
-    assert roles == {"route-1": "fastest", "route-2": "lower-exposure"}
-    # EXTRA TIME LIMIT (removed for now):
-    # tight = routing.compare_routes([(DIRECT, 0), (DETOUR, 0)], [MIDDLE_AREA], "walk", max_extra_seconds=10)
-    # assert tight.recommended_id is None and tight.lowest_exposure_id == "route-2"
+    assert roles == {"route-1": "fastest", "route-2": "avoids-all"}
 
 
-def test_clear_route_offered_however_long() -> None:
+def test_reported_exposure_comes_before_time_however_long_the_detour() -> None:
     result = routing.compare_routes([(DIRECT, 0), (LONG_DETOUR, 0)], [MIDDLE_AREA], "walk")
-    assert result.recommended_id is None
-    assert result.clear_id == "route-2"
+    assert result.recommended_id == "route-2" and result.clear_id == "route-2"
+    assert result.lowest_exposure_id == "route-2" and result.allowed_ids == ("route-2",)
     assert next(r for r in result.routes if r.id == "route-2").role == "avoids-all"
+
+
+def test_routes_passing_the_same_fewest_areas_are_all_allowed() -> None:
+    result = routing.compare_routes([(DIRECT, 0), (list(DIRECT), 0)], [MIDDLE_AREA], "walk")
+    assert result.allowed_ids == ("route-1", "route-2") and result.recommended_id is None
+
+
+def test_with_nothing_reported_only_the_fastest_is_allowed() -> None:
+    result = routing.compare_routes([(LONG_DETOUR, 0), (DIRECT, 0)], [], "walk")
+    assert result.allowed_ids == ("route-2",) and result.recommended_id is None
 
 
 def test_endpoint_areas_are_unavoidable_and_detected() -> None:
@@ -180,10 +187,14 @@ class FakeLLM:
 
 
 def test_model_draft_used_only_when_it_passes() -> None:
-    case = CaseRecord(id="c1", country="lk", region="lk", route_tools=tools(("route-1", 10, 3), ("route-2", 13, 0)))
+    rows = [r.model_copy(update={"allowed": r.route_id == "route-2"})
+            for r in tools(("route-1", 10, 3), ("route-2", 13, 0))]
+    case = CaseRecord(id="c1", country="lk", region="lk", route_tools=rows)
     good = "Route 2 has the lowest reported exposure for 3 more minutes; reports reflect reporting, not certainty."
-    assert RouteRiskAgent(FakeLLM(json.dumps({"advice": good}))).run(case).content.advice == good
-    unsafe = RouteRiskAgent(FakeLLM(json.dumps({"advice": "Route 2 is safe."}))).run(case).content.advice
+    picked = {"advice": good, "recommended_route_id": "route-2"}
+    output = RouteRiskAgent(FakeLLM(json.dumps(picked))).run(case).content
+    assert (output.advice, output.recommended_route_id, output.by_model) == (good, "route-2", True)
+    unsafe = RouteRiskAgent(FakeLLM(json.dumps({**picked, "advice": "Route 2 is safe."}))).run(case).content.advice
     assert unsafe == draft_advice(case.route_tools)[0]
     assert RouteRiskAgent(FakeLLM("not json")).run(case).content.advice == draft_advice(case.route_tools)[0]
 
@@ -192,7 +203,7 @@ def test_model_prompt_carries_only_aggregate_tool_output() -> None:
     llm = FakeLLM("{}")
     RouteRiskAgent(llm).run(CaseRecord(id="c1", country="lk", region="lk", route_tools=tools(("route-1", 10, 1))))
     assert set(json.loads(llm.prompts[0])["routes"][0]) == {
-        "route_id", "time_minutes", "distance_km", "exposure_count", "suggested", "lowest_exposure"}
+        "route_id", "time_minutes", "distance_km", "exposure_count", "suggested", "lowest_exposure", "allowed"}
 
 
 def test_route_graph_finishes_with_audited_agent_advice() -> None:

@@ -10,8 +10,9 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
+from app.core import db as app_db
 from app.core.countries import get_country
-from app.modules.hotspots import area_names, job, service
+from app.modules.hotspots import area_names, job, repository, service
 from app.modules.hotspots.clustering import EligibleReport, find_hotspots, geohash, overall_evidence
 from app.modules.hotspots.schemas import Hotspot
 from app.modules.hotspots.store import Snapshot
@@ -234,3 +235,62 @@ def test_snapshot_areas_are_limited_to_the_requested_box(monkeypatch) -> None:
 
 def test_geohash_matches_the_published_reference_value() -> None:
     assert geohash(57.64911, 10.40744, 11) == "u4pruydqqvj"
+
+
+# --- only classified reports reach the map --------------------------------------------------------
+
+class FakeQuery:
+    def __init__(self, rows: list[dict], fail: bool = False) -> None:
+        self.rows, self.fail = rows, fail
+
+    def __getattr__(self, name):
+        def step(*args, **kwargs):
+            if name == "eq" and args[0] == "state":
+                self.rows = [r for r in self.rows if r["state"] == args[1]]
+            if name == "in_":
+                self.rows = [r for r in self.rows if r[args[0]] in args[1]]
+            return self
+        return step
+
+    def execute(self):
+        if self.fail:
+            raise RuntimeError("table unavailable")
+        return type("Result", (), {"data": list(self.rows)})()
+
+
+def _database(monkeypatch, analyses, cases=(), *, broken: str | None = None):
+    point = cell()
+    now = datetime.now(UTC).isoformat()
+    tables = {
+        "hotspot_eligible_reports": [
+            {"report_id": i, "region": "western", "centroid_latitude": point[0], "centroid_longitude": point[1],
+             "time_period": "night", "received_at": now} for i in "abcdef"],
+        "report_analyses": list(analyses), "report_cases": list(cases),
+    }
+    client = type("Client", (), {"table": lambda self, name: FakeQuery(tables[name], name == broken)})()
+    monkeypatch.setattr(app_db, "get_admin_client", lambda: client)
+
+
+def _analysis(report_id: str, state: str = "completed") -> dict:
+    done = state == "completed"
+    return {"report_id": report_id, "state": state, "incident_type": "verbal_harassment" if done else None,
+            "severity": "medium" if done else None, "confidence": "0.80" if done else None}
+
+
+def test_only_classified_and_undismissed_reports_are_clustered(monkeypatch) -> None:
+    _database(monkeypatch,
+              [_analysis("a"), _analysis("b"), _analysis("c"), _analysis("d"), _analysis("e", "pending"),
+               _analysis("f", "failed")],
+              [{"report_id": "d", "state": "dismissed"}, {"report_id": "c", "state": "open"}])
+    reports = repository._supabase_reports(_query())
+    assert len(reports) == 3                       # a, b, c: not pending, failed or dismissed
+    assert {r.incident_category for r in reports} == {"verbal_harassment"}
+    assert {(r.severity, r.confidence) for r in reports} == {("medium", 0.8)}
+    area = find_hotspots(reports)[0][0]
+    assert area.incident_categories == ["verbal_harassment"] and area.mean_confidence == 0.8
+
+
+def test_unreadable_classifications_never_fall_back_to_unclassified_reports(monkeypatch) -> None:
+    _database(monkeypatch, [_analysis(i) for i in "abc"], broken="report_analyses")
+    with pytest.raises(repository.MapDataError):
+        repository._supabase_reports(_query())

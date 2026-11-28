@@ -12,9 +12,11 @@ from string import Formatter
 from threading import Barrier
 from typing import ClassVar
 
+import httpx
 import pytest
 
 from app.agents.base import Agent
+from app.agents.groq_client import GroqChatClient
 from app.agents.integrity.agent import IntegrityAgent
 from app.agents.orchestrator.graphs import build_route_graph
 from app.agents.orchestrator.rules import valid_route_wording
@@ -50,7 +52,7 @@ ROUTE_KEYS = ("lowest_reported_exposure", "not_enough_data", "safety_claim_terms
 def tools(*rows: tuple[str, float, int], suggested: str | None = None,
           lowest: str | None = None) -> list[RouteToolOutput]:
     return [RouteToolOutput(country="lk", region="lk", route_id=r, time_minutes=m, distance_km=1.2, exposure_count=e,
-                            suggested=r == suggested, lowest_exposure=r == lowest)
+                            suggested=r == suggested, lowest_exposure=r == lowest, allowed=r == suggested)
             for r, m, e in rows]
 
 
@@ -265,6 +267,48 @@ def test_model_faithfulness_check_can_only_reject() -> None:
         assert IntegrityAgent(FakeLLM(reply)).run(case).content.passed is passed
 
 
+# --- the agent's own pick, within hard limits -------------------------------------------------------
+
+def _tied_case() -> CaseRecord:
+    """Routes 2 and 3 pass the same fewest areas; route 2 is the rules' choice."""
+    rows = [r.model_copy(update={"allowed": r.route_id != "route-1"}) for r in
+            tools(("route-1", 10, 3), ("route-2", 13, 1), ("route-3", 15, 1),
+                  suggested="route-2", lowest="route-2")]
+    return journey_case().model_copy(update={"route_tools": rows})
+
+
+def _reply(route: int, advice: str | None = None) -> str:
+    text = advice or f"We recommend Route {route}, with the lowest reported exposure for a few more minutes."
+    return json.dumps({"advice": text, "recommended_route_id": f"route-{route}"})
+
+
+def test_model_may_pick_another_of_the_allowed_routes() -> None:
+    llm = FakeLLM(_reply(3))
+    result = build_route_graph(RouteRiskAgent(llm), IntegrityAgent()).invoke({"case": _tied_case()})["case"]
+    assert result.integrity.passed
+    assert (result.route_risk.recommended_route_id, result.route_risk.by_model) == ("route-3", True)
+    payload = json.loads(llm.prompts[0])
+    assert payload["allowed_route_ids"] == ["route-2", "route-3"] and payload["rules_choice"] == "route-2"
+
+
+def test_a_pick_with_more_reported_areas_is_never_used() -> None:
+    result = RouteRiskAgent(FakeLLM(_reply(1))).run(_tied_case()).content
+    assert (result.recommended_route_id, result.by_model) == ("route-2", False)  # the rules stand in
+
+
+def test_integrity_rejects_a_pick_outside_the_allowed_routes() -> None:
+    forced = RouteRiskOutput(advice="Route 1 has the lowest reported exposure.", recommended_route_id="route-1")
+    output = IntegrityAgent().run(_tied_case().model_copy(update={"route_risk": forced})).content
+    assert output.verdict == "reject" and output.reasons == ["pick_not_allowed"]
+
+
+def test_advice_must_not_recommend_a_route_other_than_the_one_picked() -> None:
+    forced = RouteRiskOutput(advice="We recommend Route 2, with the lowest reported exposure.",
+                             recommended_route_id="route-3")
+    output = IntegrityAgent().run(_tied_case().model_copy(update={"route_risk": forced})).content
+    assert output.reasons == ["recommendation_mismatch"]
+
+
 # --- orchestrated graph ---------------------------------------------------------------------------
 
 def test_graph_runs_corridor_evidence_in_parallel_and_traces_every_message() -> None:
@@ -293,8 +337,11 @@ def test_graph_runs_corridor_evidence_in_parallel_and_traces_every_message() -> 
 
 def test_revision_carries_integritys_required_fix_to_the_model() -> None:
     fixed = "Route 2 has the lowest reported exposure for 3 more minutes; reports reflect reporting, not certainty."
-    llm = FakeLLM(json.dumps({"advice": "Route 2 is safe."}), json.dumps({"advice": fixed}))
-    result = build_route_graph(UnsafeFirstDraft(llm), IntegrityAgent()).invoke({"case": journey_case()})
+    llm = FakeLLM(*(json.dumps({"advice": text, "recommended_route_id": "route-2"})
+                    for text in ("Route 2 is safe.", fixed)))
+    case = journey_case().model_copy(update={"route_tools": tools(*ROW_SETS[2], suggested="route-2",
+                                                                 lowest="route-2")})
+    result = build_route_graph(UnsafeFirstDraft(llm), IntegrityAgent()).invoke({"case": case})
     assert result["route_revisions"] == 1
     assert "Required:" in llm.prompts[1] and "unsafe_claim" in llm.prompts[1]
     assert result["case"].final_route_advice == fixed
@@ -343,6 +390,8 @@ def test_routes_endpoint_advice_in_sinhala_with_trace(monkeypatch) -> None:
             "language": "si"}).json()
         advice = client.get(f"/journeys/routes/{body['advice']['case_id']}/advice").json()
     assert advice["status"] == "ready" and advice["language"] == "si"
+    allowed = [r["route_id"] for r in memory_store.get_advice(body["advice"]["case_id"]).route_tools if r["allowed"]]
+    assert advice["recommended_route_id"] in allowed and advice["picked_by"] == "rules"  # no model here
     assert advice["evidence_quality"] == "limited"
     assert valid_route_wording(advice["advice"], "si")
     record = memory_store.get_advice(body["advice"]["case_id"])
@@ -407,3 +456,27 @@ def test_journey_config_comes_from_the_country_record() -> None:
     assert body["map_region"]["bounding_box"]["south"] == country.map_region.bounding_box.south
     assert body["enabled_languages"] == country.enabled_languages
     assert missing.status_code == 404
+
+
+# --- the model client and language of model drafts -----------------------------------------------
+
+def test_model_client_leaves_room_for_the_answer_after_reasoning() -> None:
+    sent: list[dict] = []
+
+    def reply(request: httpx.Request) -> httpx.Response:
+        sent.append(json.loads(request.content))
+        return httpx.Response(200, json={"choices": [{"message": {"content": "{}"}}]})
+
+    for model in ("openai/gpt-oss-20b", "another-model"):
+        GroqChatClient("key", model, "system", transport=httpx.MockTransport(reply)).complete("prompt")
+    assert all(body["max_completion_tokens"] >= 1_000 for body in sent)
+    assert sent[0]["reasoning_effort"] == "low" and "reasoning_effort" not in sent[1]
+
+
+@pytest.mark.parametrize("lang,advice", [
+    ("si", "මාර්ගය 1 has the same exposure as මාර්ගය 3 but takes less time. අඩුම වාර්තාගත නිරාවරණය."),
+    ("ta", "Reports reflect reporting, not certainty about now. மிகக் குறைந்த அறிக்கையிடப்பட்ட வெளிப்பாடு."),
+])
+def test_advice_partly_in_english_is_rejected_for_sinhala_and_tamil(lang: str, advice: str) -> None:
+    rows = [r.model_dump() for r in tools(*ROW_SETS[2])]
+    assert audit_route_advice(advice, rows, lang) == (False, "wrong_language")

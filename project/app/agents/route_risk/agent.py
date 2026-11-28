@@ -28,7 +28,8 @@ from app.agents.route_risk.prompts import LANGUAGE_NAMES, REVISION_NOTE, SYSTEM_
 from app.core.i18n import t
 from app.modules.journeys.reasoning import (
     AUDIT_FIELDS,
-    audit_route_advice,
+    audit_route_pick,
+    rules_pick,
     label_route,
     template_advice,
 )
@@ -137,17 +138,23 @@ class RouteRiskAgent(Agent):
             advice, _ = draft_advice(tools, language=language,
                                      evidence_quality=case_record.evidence_quality,
                                      unavoidable_areas=context.unavoidable_areas if context else 0)
+        pick, by_model = rules_pick([r.model_dump() for r in tools]), False
         if self._llm is not None and tools:
             # EXTRA TIME LIMIT (removed for now): limit was passed here
-            advice = self._model_draft(case_record, language, revising) or advice
-        return self._message(case_record, RouteRiskOutput(advice=advice))
+            drafted = self._model_draft(case_record, language, revising)
+            if drafted is not None:
+                (advice, pick), by_model = drafted, True
+        return self._message(case_record, RouteRiskOutput(
+            advice=advice, recommended_route_id=pick, by_model=by_model))
 
     # EXTRA TIME LIMIT (removed for now): also took limit: float | None
-    def _model_draft(self, case_record: CaseRecord, language: str, revising: bool) -> str | None:
+    def _model_draft(self, case_record: CaseRecord, language: str, revising: bool) -> tuple[str, str] | None:
+        """The model's advice and route pick, or None when either breaks the rules."""
         tool_rows = [r.model_dump(include=AUDIT_FIELDS) for r in case_record.route_tools]
-        suggested = next((r.route_id for r in case_record.route_tools if r.suggested), None)
+        rules = rules_pick(tool_rows)
+        allowed = [r.route_id for r in case_record.route_tools if r.allowed] or [rules]
         context = case_record.route_context
-        payload: dict[str, object] = {"routes": tool_rows, "suggested_route_id": suggested}
+        payload: dict[str, object] = {"routes": tool_rows, "allowed_route_ids": allowed, "rules_choice": rules}
         if context is not None:
             payload["situation"] = {
                 "mode": context.mode, "time_of_day": context.time_period,
@@ -162,7 +169,6 @@ class RouteRiskAgent(Agent):
             "approved_phrase": t("lowest_reported_exposure", language),
             "not_enough_data_phrase": t("not_enough_data", language),
             "route_label": t("route_label", language).format(n="N"),
-            "no_suggestion_phrase": t("route_no_suggestion", language),
         }
         prompt = json.dumps(payload, ensure_ascii=False)
         audit = case_record.integrity
@@ -175,9 +181,9 @@ class RouteRiskAgent(Agent):
             declared = reply.get("recommended_route_id")
         except Exception:
             return None
-        # A draft built on a different decision than the scorer's is discarded.
-        if declared not in (None, suggested):
+        # The model chooses, but only among the allowed routes.
+        if declared not in allowed:
             return None
         # EXTRA TIME LIMIT (removed for now): limit was the fourth argument
-        passed, _ = audit_route_advice(advice, tool_rows, language)
-        return advice if passed else None
+        passed, _ = audit_route_pick(advice, tool_rows, declared, language)
+        return (advice, declared) if passed else None

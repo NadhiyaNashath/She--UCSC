@@ -124,6 +124,10 @@ class RouteAdviceResponse(SharedModel):
     # route_risk_agent: drafted by Route Risk and passed the Integrity audit.
     # template: the audit did not pass, so the fixed tool-output template is used.
     source: Literal["route_risk_agent", "template"] | None = None
+    # The route recommended with this advice, and who chose it: the model, or
+    # the rules (no model, or its draft did not pass).
+    recommended_route_id: str | None = None
+    picked_by: Literal["ai", "rules"] | None = None
     estimate: Literal[True] = True
 
 
