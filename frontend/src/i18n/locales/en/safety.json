@@ -142,8 +142,6 @@
         "sufficient": "Evidence: repeated reports"
       },
       "stamp": "Estimate · not a verdict",
-      "basedOnSuggested": "The suggested route",
-      "basedOn": "The route compared",
       "rulesTitle": "Route advice (estimate)",
       "rules": "Chosen by fixed rules and checked by the integrity agent. No AI model was used. It is an estimate, not a guarantee."
     },

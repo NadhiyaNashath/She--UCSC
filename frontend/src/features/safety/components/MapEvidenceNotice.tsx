@@ -25,6 +25,7 @@ export function MapEvidenceNotice({ result }: { result: HotspotsResult }) {
       <Text variant="titleSmall" style={styles.heading}>{t('estimateTitle')}</Text>
       <Text variant="bodyMedium" style={styles.text}>{t('estimateDescription')}</Text>
       <Text variant="bodyMedium" style={styles.text}>{t('map.disclaimer')}</Text>
+      <Text variant="bodyMedium" style={styles.text}>{t('routes.disclaimer')}</Text>
       {/* The journey's privacy and sharing terms live here, not on the live card. */}
       <Text variant="titleSmall" style={styles.heading}>{t('map.privacyTitle')}</Text>
       <Line icon="lock-outline" text={t('journey.privacyNote')} />

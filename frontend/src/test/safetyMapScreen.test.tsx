@@ -42,7 +42,10 @@ describe('safety map screen', () => {
     await waitFor(() => expect(screen.getAllByText('Another route').length).toBeGreaterThan(0));
     // Each route is explained, not only ranked.
     expect(screen.getAllByText(/Passes|min/).length).toBeGreaterThan(0);
-    expect(screen.getByText(/No route is guaranteed to be safe/)).toBeTruthy();
+    // The general disclaimer sits under "About this information", not under the routes.
+    expect(screen.queryByText(/No route is guaranteed to be safe/)).toBeNull();
+    await fireEvent.press(screen.getByLabelText('About this information'));
+    expect(await screen.findByText(/No route is guaranteed to be safe/)).toBeTruthy();
     // One general disclaimer, no separate box about nothing being reported.
     expect(screen.queryByText('No reported areas on these routes')).toBeNull();
     queryClient.clear();

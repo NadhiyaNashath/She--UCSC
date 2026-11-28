@@ -122,9 +122,6 @@ export function RouteComparisonCard({
         <RouteAdvicePanel
           initialStatus={comparison.advice.status}
           state={adviceState}
-          route={comparison.routes.find((route) => route.id === (recommendedId
-            ?? comparison.lowestExposureRouteId)) ?? quickest}
-          suggested={recommendedId !== null}
         />
 
         {/* Why: the tool reasoning and the routing caveats, one tap away. */}
@@ -155,18 +152,15 @@ export function RouteComparisonCard({
 
         </Disclosure>
 
-        <InfoRow icon="shield-alert-outline" text={t('routes.disclaimer')} />
     </Panel>
   );
 }
 
-// The advice as a ticket, like the report ticket on the web: the route facts
-// on top, a perforated tear, then the AI's reading below, stamped as an
-// estimate. The layout itself says these are two different things. The advice
-// arrives in the language on screen: Route Risk drafts in it and Integrity
+// AI output is kept apart from the tool reasoning and stamped as an estimate.
+// It arrives in the language on screen: Route Risk drafts in it and Integrity
 // audits it there, falling back to a localised template.
-function RouteAdvicePanel({ state, initialStatus, route, suggested }: {
-  state: ReturnType<typeof useRouteAdvice>; initialStatus: 'pending' | 'unavailable'; route: Route; suggested: boolean;
+function RouteAdvicePanel({ state, initialStatus }: {
+  state: ReturnType<typeof useRouteAdvice>; initialStatus: 'pending' | 'unavailable';
 }) {
   const { t } = useTranslation('safety');
   const { query, timedOut } = state;
@@ -175,30 +169,7 @@ function RouteAdvicePanel({ state, initialStatus, route, suggested }: {
 
   return (
     <View style={styles.ticket} testID="route-advice">
-      <View style={styles.ticketTop}>
-        <Text variant="labelSmall" style={styles.kicker}>
-          {t(suggested ? 'routes.advice.basedOnSuggested' : 'routes.advice.basedOn')}
-        </Text>
-        <View style={styles.stats}>
-          <Text variant="titleMedium" style={styles.time}>
-            {t('routes.duration', { minutes: minutes(route.durationSeconds) })}
-          </Text>
-          <Text variant="bodyMedium" style={styles.muted}>
-            {t('routes.hotspotsPassed', { count: route.hotspotsPassed })}
-          </Text>
-        </View>
-      </View>
-
-      {/* The tear: notches cut from each side, joined by a dashed line. */}
-      <View style={styles.tear}>
-        <View style={[styles.half, styles.halfTop]} />
-        <View style={[styles.half, styles.halfBottom]} />
-        <View style={[styles.notch, styles.notchLeft]} />
-        <View style={styles.perforation} />
-        <View style={[styles.notch, styles.notchRight]} />
-      </View>
-
-      <View style={styles.ticketBottom}>
+      <View style={styles.ticketBody}>
       <View style={styles.adviceHeader}>
         <Icon source="robot-outline" size={20} color={palette.navy} />
         <Text variant="titleSmall" style={[styles.navyText, styles.flex]}>{t(advice?.pickedBy === 'rules' ? 'routes.advice.rulesTitle' : 'routes.advice.title')}
@@ -350,25 +321,7 @@ const styles = StyleSheet.create({
   reasonRow: { flexDirection: 'row', alignItems: 'flex-start', gap: tokens.spacing.sm },
   reasonText: { flex: 1, color: palette.text },
   ticket: { borderRadius: tokens.radii.md },
-  ticketTop: {
-    gap: 2, padding: tokens.spacing.md, paddingBottom: tokens.spacing.sm, backgroundColor: palette.navySoft,
-    borderTopLeftRadius: tokens.radii.md, borderTopRightRadius: tokens.radii.md,
-  },
-  ticketBottom: {
-    gap: tokens.spacing.sm, padding: tokens.spacing.md, paddingTop: tokens.spacing.sm, backgroundColor: palette.mintSoft,
-    borderBottomLeftRadius: tokens.radii.md, borderBottomRightRadius: tokens.radii.md,
-  },
-  tear: { height: 24, flexDirection: 'row', alignItems: 'center', overflow: 'hidden' },
-  perforation: {
-    flex: 1, height: 0, borderTopWidth: 2, borderStyle: 'dashed', borderColor: palette.border, marginHorizontal: 14,
-  },
-  // Notches take the screen's own colour, so they read as cut out.
-  notch: { position: 'absolute', width: 24, height: 24, borderRadius: 12, backgroundColor: palette.screen },
-  half: { position: 'absolute', left: 0, right: 0, height: 12 },
-  halfTop: { top: 0, backgroundColor: palette.navySoft },
-  halfBottom: { bottom: 0, backgroundColor: palette.mintSoft },
-  notchLeft: { left: -12 },
-  notchRight: { right: -12 },
+  ticketBody: { gap: tokens.spacing.sm, padding: tokens.spacing.md, borderRadius: tokens.radii.md, backgroundColor: palette.mintSoft },
   stamp: {
     transform: [{ rotate: '-6deg' }], borderWidth: 2, borderColor: palette.coral, borderRadius: 6,
     paddingHorizontal: 6, paddingVertical: 1, backgroundColor: 'rgba(255,255,255,0.7)',
