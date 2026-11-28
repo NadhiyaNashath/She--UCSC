@@ -9,7 +9,11 @@ errors carry no provider body. Enabled only with ROUTE_ADVICE_LLM_ENABLED=true.
 import httpx
 
 GROQ_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions"
-TIMEOUT_SECONDS = 8.0
+# A background job, so a slow reply costs the traveller nothing but a wait.
+TIMEOUT_SECONDS = 20.0
+# Reasoning models (gpt-oss) count their thinking against this limit: with too
+# little left for the answer, Groq rejects the reply as invalid JSON.
+MAX_COMPLETION_TOKENS = 1_500
 
 
 class RouteLLMError(RuntimeError):
@@ -23,13 +27,17 @@ class GroqChatClient:
         self._transport = transport
 
     def complete(self, prompt: str) -> str:
+        body = {
+            "model": self._model, "temperature": 0, "max_completion_tokens": MAX_COMPLETION_TOKENS,
+            "response_format": {"type": "json_object"},
+            "messages": [{"role": "system", "content": self._system}, {"role": "user", "content": prompt}],
+        }
+        if "gpt-oss" in self._model:
+            body["reasoning_effort"] = "low"
         try:
             with httpx.Client(timeout=TIMEOUT_SECONDS, follow_redirects=False, transport=self._transport) as client:
-                response = client.post(GROQ_CHAT_URL, headers={"Authorization": f"Bearer {self._api_key}"}, json={
-                    "model": self._model, "temperature": 0, "max_tokens": 300,
-                    "response_format": {"type": "json_object"},
-                    "messages": [{"role": "system", "content": self._system}, {"role": "user", "content": prompt}],
-                })
+                response = client.post(GROQ_CHAT_URL, headers={"Authorization": f"Bearer {self._api_key}"},
+                                       json=body)
                 response.raise_for_status()
                 return str(response.json()["choices"][0]["message"]["content"])
         except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError):

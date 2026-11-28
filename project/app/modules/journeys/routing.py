@@ -32,12 +32,6 @@ SAMPLE_SPACING_M = 25.0
 # across (1 km report grid), so the kernel scales with the area.
 MIN_EXPOSURE_SIGMA_M = 120.0
 
-# A recommendation must be a real improvement worth a modest detour.
-MIN_EXPOSURE_REDUCTION = 0.25
-MIN_ABSOLUTE_EXPOSURE_DROP = 5.0
-NEGLIGIBLE_EXPOSURE = 5.0
-MAX_EXTRA_SECONDS = 300
-MAX_EXTRA_FRACTION = 0.3
 
 # Tests replace this with an httpx.MockTransport.
 transport: httpx.AsyncBaseTransport | None = None
@@ -69,6 +63,8 @@ class Comparison:
     clear_id: str | None
     # The fastest route already enters no avoidable reported area.
     fastest_clear: bool = False
+    # The only routes that may be recommended (the fewest reported areas).
+    allowed_ids: tuple[str, ...] = ()
 
 
 def haversine_m(a: Point, b: Point) -> float:
@@ -299,13 +295,17 @@ def _duration_s(geometry: list[Point], osrm_duration_s: float, mode: str, street
 
 def compare_routes(candidates: list[Candidate], areas: list[HotspotArea], mode: str, *,
                    avoidable: list[HotspotArea] | None = None, street_network: bool = True,
-                   max_extra_seconds: int | None = None, foot_profile: bool | None = None) -> Comparison:
-    """Score every candidate and give three separate answers.
+                   # EXTRA TIME LIMIT (removed for now): max_extra_seconds: int | None = None,
+                   foot_profile: bool | None = None) -> Comparison:
+    """Score every candidate. Reported exposure comes first.
 
-    * recommended: a real improvement worth a modest detour (often none);
-    * lowest exposure: the least-exposed option compared, always named;
-    * clear: enters no avoidable reported area, offered however long it is,
-      because whether the extra time is worth it is the traveller's call.
+    * only routes passing the fewest avoidable reported areas may be chosen
+      (``allowed_ids``), however much longer they take;
+    * when those pass none there is nothing to weigh: the quickest of them is
+      the only choice;
+    * recommended: the rules' choice among them, named when it is not the
+      fastest route. Route Risk may pick another allowed route.
+    * clear: the chosen route enters no avoidable area although the fastest does.
     """
     avoidable_areas = areas if avoidable is None else avoidable
     if foot_profile is None:
@@ -330,42 +330,21 @@ def compare_routes(candidates: list[Candidate], areas: list[HotspotArea], mode: 
     scored = [replace(r, role="fastest" if r.id == fastest.id else r.role,
                       extra_duration_s=max(0, r.duration_s - fastest.duration_s)) for r in scored]
     fastest = next(r for r in scored if r.id == fastest.id)
-    # "Lowest reported exposure" means fewest avoidable areas entered (the number
-    # people read), then the smoother proximity score, then the quicker route.
     # Areas every route must cross (around the start or end) cannot tell routes
     # apart, so they are left out of the ranking.
-    least_exposed = min(scored, key=lambda r: (r.avoidable_passed, r.avoidable_score, r.duration_s))
+    fewest = min(r.avoidable_passed for r in scored)
+    safest = [r for r in scored if r.avoidable_passed == fewest]
+    if fewest == 0:
+        best = min(safest, key=lambda r: r.duration_s)
+        allowed = (best.id,)
+    else:
+        best = min(safest, key=lambda r: (r.avoidable_score, r.duration_s))
+        allowed = tuple(r.id for r in safest)
+    # EXTRA TIME LIMIT (removed for now): when it returns, a traveller's limit
+    # narrows ``safest`` to routes within it before the rules above apply.
 
-    def mark(route_id: str, role: str) -> None:
-        nonlocal scored
-        scored = [replace(r, role=role) if r.id == route_id else r for r in scored]
-
-    # Nothing avoidable on the quickest way: no case for travelling further,
-    # and no separate "clear" route to offer.
-    if fastest.avoidable_passed == 0 or fastest.avoidable_score < NEGLIGIBLE_EXPOSURE:
-        return Comparison(scored, None, least_exposed.id, None, fastest_clear=fastest.avoidable_passed == 0)
-
-    clear_routes = [r for r in scored if r.avoidable_passed == 0]
-    clear = min(clear_routes, key=lambda r: r.duration_s) if clear_routes else None
-    if clear is not None:
-        mark(clear.id, "avoids-all")
-
-    allowance = (max_extra_seconds if max_extra_seconds is not None
-                 else max(MAX_EXTRA_SECONDS, int(fastest.duration_s * MAX_EXTRA_FRACTION)))
-    eligible = [
-        r for r in scored
-        if r.id != fastest.id
-        # Never suggest a route that enters more reported areas than the fastest.
-        and r.avoidable_passed <= fastest.avoidable_passed
-        and r.avoidable_score <= fastest.avoidable_score * (1 - MIN_EXPOSURE_REDUCTION)
-        # Relative alone is not enough: 0.4 -> 0.3 is a 25% drop and means nothing.
-        and fastest.avoidable_score - r.avoidable_score >= MIN_ABSOLUTE_EXPOSURE_DROP
-        and r.extra_duration_s <= allowance
-    ]
-    clear_id = clear.id if clear else None
-    if not eligible:
-        return Comparison(scored, None, least_exposed.id, clear_id)
-    best = min(eligible, key=lambda r: (r.avoidable_passed, r.avoidable_score, r.duration_s))
-    # The recommendation takes precedence over the clear label: two badges compete.
-    mark(best.id, "lower-exposure")
-    return Comparison(scored, best.id, least_exposed.id, clear_id)
+    if best.id == fastest.id:
+        return Comparison(scored, None, best.id, None, fastest_clear=fewest == 0, allowed_ids=allowed)
+    scored = [replace(r, role="avoids-all" if fewest == 0 else "lower-exposure") if r.id == best.id else r
+              for r in scored]
+    return Comparison(scored, best.id, best.id, best.id if fewest == 0 else None, allowed_ids=allowed)

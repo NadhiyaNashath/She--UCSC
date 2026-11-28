@@ -2,7 +2,7 @@
 
 Reads only orchestrator-owned tool output and context from the case record:
 ``route_tools`` (route id, time, distance, exposure_count), ``route_context``
-(mode, time of day, the traveller's extra-time limit, viewer language) and
+(mode, time of day, viewer language; the extra-time limit is removed for now) and
 ``evidence_quality`` (Integrity's corridor assessment, copied by the
 orchestrator). Writes only its own ``route_risk`` section. The Integrity agent
 audits every draft; the orchestrator allows one revision, then falls back to a
@@ -28,7 +28,7 @@ from app.agents.route_risk.prompts import LANGUAGE_NAMES, REVISION_NOTE, SYSTEM_
 from app.core.i18n import t
 from app.modules.journeys.reasoning import (
     AUDIT_FIELDS,
-    audit_route_advice,
+    rules_pick,
     label_route,
     template_advice,
 )
@@ -36,7 +36,7 @@ from app.shared.schemas.agent_message import AgentMessage, RouteRiskOutput
 from app.shared.schemas.case_record import CaseRecord, RouteToolOutput
 from app.shared.schemas.common import AgentName
 
-# Without the traveller's own limit, accept this much extra time for lower
+# Accept this much extra time for lower
 # reported exposure: the larger of 5 minutes or 30% of the fastest route.
 MIN_ALLOWANCE_MINUTES = 5.0
 ALLOWANCE_FRACTION = 0.3
@@ -48,7 +48,8 @@ def _quality(evidence_quality: str | None) -> str | None:
     return evidence_quality if evidence_quality in _EVIDENCE_KEYS else None
 
 
-def draft_advice(tools: list[RouteToolOutput], *, language: str = "en", max_extra_minutes: float | None = None,
+def draft_advice(tools: list[RouteToolOutput], *, language: str = "en",
+                 # EXTRA TIME LIMIT (removed for now): max_extra_minutes: float | None = None,
                  evidence_quality: str | None = None, unavoidable_areas: int = 0) -> tuple[str, str | None]:
     """Deterministic draft and the suggested route id.
 
@@ -66,7 +67,7 @@ def draft_advice(tools: list[RouteToolOutput], *, language: str = "en", max_extr
     parts: list[str] = []
     if suggested is not None:
         extra = max(1, round(suggested.time_minutes - fastest.time_minutes))
-        # When an even lower route exists beyond the traveller's limit, say so
+        # When an even lower route exists but needs a long detour, say so
         # rather than calling the suggested one the lowest overall.
         key = "route_advice_suggest" if suggested.route_id == lowest.route_id else "route_advice_suggest_within"
         parts.append(t(key, language).format(
@@ -78,8 +79,10 @@ def draft_advice(tools: list[RouteToolOutput], *, language: str = "en", max_extr
         parts.append(t("route_advice_same", language).format(fastest=fast, count=fastest.exposure_count))
     else:
         extra = lowest.time_minutes - fastest.time_minutes
-        allowance = max_extra_minutes if max_extra_minutes is not None else max(
-            MIN_ALLOWANCE_MINUTES, fastest.time_minutes * ALLOWANCE_FRACTION)
+        # EXTRA TIME LIMIT (removed for now):
+        # allowance = max_extra_minutes if max_extra_minutes is not None else max(
+            # MIN_ALLOWANCE_MINUTES, fastest.time_minutes * ALLOWANCE_FRACTION)
+        allowance = max(MIN_ALLOWANCE_MINUTES, fastest.time_minutes * ALLOWANCE_FRACTION)
         key = "route_advice_not_worth" if extra <= allowance else "route_advice_tradeoff"
         parts.append(t(key, language).format(lowest=low, count=lowest.exposure_count, fastest=fast,
                                              fastest_count=fastest.exposure_count, extra=max(1, round(extra))))
@@ -118,7 +121,8 @@ class RouteRiskAgent(Agent):
     def run(self, case_record: CaseRecord) -> AgentMessage:
         tools, context = case_record.route_tools, case_record.route_context
         language = context.language if context else "en"
-        limit = context.max_extra_minutes if context else None
+        # EXTRA TIME LIMIT (removed for now):
+        # limit = context.max_extra_minutes if context else None
         audit = case_record.integrity
         # A rejection from Integrity: its verdict, or (stub audits) a failed pass flag.
         revising = case_record.route_risk is not None and audit is not None and (
@@ -129,33 +133,50 @@ class RouteRiskAgent(Agent):
             advice = " ".join([template_advice([r.model_dump() for r in tools], language),
                                t("route_advice_caveat", language)])
         else:
-            advice, _ = draft_advice(tools, language=language, max_extra_minutes=limit,
+            # EXTRA TIME LIMIT (removed for now): max_extra_minutes=limit,
+            advice, _ = draft_advice(tools, language=language,
                                      evidence_quality=case_record.evidence_quality,
                                      unavoidable_areas=context.unavoidable_areas if context else 0)
+        pick, by_model = rules_pick([r.model_dump() for r in tools]), False
         if self._llm is not None and tools:
-            advice = self._model_draft(case_record, language, limit, revising) or advice
-        return self._message(case_record, RouteRiskOutput(advice=advice))
+            # EXTRA TIME LIMIT (removed for now): limit was passed here
+            drafted = self._model_draft(case_record, language, revising)
+            if drafted is not None:
+                (advice, pick), by_model = drafted, True
+        return self._message(case_record, RouteRiskOutput(
+            advice=advice, recommended_route_id=pick, by_model=by_model))
 
-    def _model_draft(self, case_record: CaseRecord, language: str, limit: float | None,
-                     revising: bool) -> str | None:
+    # EXTRA TIME LIMIT (removed for now): also took limit: float | None
+    def _model_draft(self, case_record: CaseRecord, language: str, revising: bool) -> tuple[str, str] | None:
+        """The model's advice and route pick, or None when it gave no usable reply.
+
+        Integrity audits it: a rejected draft comes back once with the reasons
+        (proposal 6.2), so nothing is filtered out here first.
+        """
         tool_rows = [r.model_dump(include=AUDIT_FIELDS) for r in case_record.route_tools]
-        suggested = next((r.route_id for r in case_record.route_tools if r.suggested), None)
+        rules = rules_pick(tool_rows)
+        allowed = [r.route_id for r in case_record.route_tools if r.allowed] or [rules]
         context = case_record.route_context
-        payload: dict[str, object] = {"routes": tool_rows, "suggested_route_id": suggested}
+        payload: dict[str, object] = {"routes": tool_rows, "allowed_route_ids": allowed, "rules_choice": rules}
         if context is not None:
             payload["situation"] = {
-                "mode": context.mode, "time_of_day": context.time_period, "max_extra_minutes": limit,
+                "mode": context.mode, "time_of_day": context.time_period,
+                # EXTRA TIME LIMIT (removed for now): "max_extra_minutes": limit,
                 "start_or_destination_in_reported_area": context.unavoidable_areas > 0,
             }
         quality = _quality(case_record.evidence_quality)
         if quality:
             payload["evidence_quality"] = quality
+        # What every draft has to say, spelled out so none is left to chance.
+        required = [t("lowest_reported_exposure", language)]
+        if tool_rows and all(row.get("exposure_count") == 0 for row in tool_rows):
+            required.append(t("not_enough_data", language))
+        payload["must_include_exactly"] = required
         payload["language"] = {
             "write_in": LANGUAGE_NAMES.get(language, "English"),
             "approved_phrase": t("lowest_reported_exposure", language),
             "not_enough_data_phrase": t("not_enough_data", language),
             "route_label": t("route_label", language).format(n="N"),
-            "no_suggestion_phrase": t("route_no_suggestion", language),
         }
         prompt = json.dumps(payload, ensure_ascii=False)
         audit = case_record.integrity
@@ -168,8 +189,7 @@ class RouteRiskAgent(Agent):
             declared = reply.get("recommended_route_id")
         except Exception:
             return None
-        # A draft built on a different decision than the scorer's is discarded.
-        if declared not in (None, suggested):
+        # A pick outside the allowed routes is passed on for Integrity to reject.
+        if not advice or not isinstance(declared, str):
             return None
-        passed, _ = audit_route_advice(advice, tool_rows, language, limit)
-        return advice if passed else None
+        return advice, declared[:64]

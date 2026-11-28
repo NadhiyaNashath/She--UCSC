@@ -33,6 +33,7 @@ Status reflects the code in this repository.
 | Four tabs: Home (SOS), Report, Safety Map, Account; an SOS pill in every header | Implemented |
 | SOS: select a contact, call, or prepare an SMS with a 30-minute tracking link | Implemented. Live location sharing requires a real account and the backend |
 | Account: up to 5 emergency contacts (name, Sri Lankan phone number, optional relationship), make primary, edit, remove, call, log out | Stored privately on the backend in API mode; unavailable in mock data mode |
+| Account → My reports: own report history, prepared text, reference, submission date, status badge, saved severity, refresh and pagination | Connected in API mode after migration 011; clearly labelled samples in mock mode |
 | Traveller signup and login | Signup through FastAPI, login directly through Supabase; persistent native session, traveller role required; no demo or guest entry |
 | Report flow: Describe, When & where (approximate location or district), Details, Review, Result | Implemented |
 | Voice input with transcript confirmation | **Demo:** records no audio and returns a sample transcript |

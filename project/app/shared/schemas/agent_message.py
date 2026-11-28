@@ -35,6 +35,10 @@ class RouteRiskOutput(StubResponse):
     """Only Route Risk may supply this section."""
 
     advice: str = "STUB: lowest reported exposure; not enough data."
+    # Owner A: the route Route Risk recommends, and whether a model chose it
+    # (otherwise the rules did). Integrity audits both with the advice.
+    recommended_route_id: str | None = Field(default=None, max_length=64)
+    by_model: bool = False
 
 
 AgentOutput = IncidentAnalysisOutput | IntegrityOutput | RouteRiskOutput

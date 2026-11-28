@@ -1,7 +1,8 @@
 import type { TimePeriod } from '../../../services/contracts';
 
-// Same boundaries as the backend's normalize_reported_time, so a report filed
-// "now" falls in the period the map defaults to.
+// The report screen's categories (see the safety and reporting locale files).
+// Hours: late night 00-05, morning 05-12, afternoon 12-17, evening 17-21,
+// night 21-24. The backend uses the same hours where it reads a clock time.
 export function currentTimePeriod(now: Date = new Date()): TimePeriod {
   const hour = now.getHours();
   if (hour < 5) return 'late_night';

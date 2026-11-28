@@ -1,12 +1,12 @@
-import type { PropsWithChildren, ReactNode } from 'react';
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import type { PropsWithChildren } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { Icon, Text, TouchableRipple } from 'react-native-paper';
 
 import { tokens } from '../../../shared/theme/tokens';
-import { displayFont, palette } from '../constants/palette';
+import { palette } from '../constants/palette';
 
 // Small building blocks for the safety map, so every section reads as one
-// design: a panel with an icon header, coloured pills, and stat rows.
+// design: coloured pills, stat rows and tap-to-open detail.
 
 type Tone = 'navy' | 'coral' | 'mint' | 'neutral' | 'accent';
 
@@ -32,29 +32,6 @@ export function Pill({ label, icon, tone = 'neutral', testID }: {
     <View style={[styles.pill, { backgroundColor: colors.background }]} testID={testID}>
       {icon ? <Icon source={icon} size={16} color={colors.icon} /> : null}
       <Text variant="labelMedium" style={[styles.pillText, { color: colors.text }]}>{label}</Text>
-    </View>
-  );
-}
-
-export function Panel({ title, subtitle, icon, iconTone = 'neutral', right, testID, style, children }:
-PropsWithChildren<{
-  title: string; subtitle?: string; icon: string; iconTone?: Tone; right?: ReactNode; testID?: string;
-  style?: StyleProp<ViewStyle>;
-}>) {
-  const tone = pillTones[iconTone];
-  return (
-    <View style={[styles.panel, style]} testID={testID}>
-      <View style={styles.panelHeader}>
-        <View style={[styles.panelIcon, { backgroundColor: tone.background }]}>
-          <Icon source={icon} size={22} color={tone.icon} />
-        </View>
-        <View style={styles.panelTitles}>
-          <Text variant="titleMedium" style={styles.panelTitle} accessibilityRole="header">{title}</Text>
-          {subtitle ? <Text variant="bodySmall" style={styles.muted}>{subtitle}</Text> : null}
-        </View>
-        {right}
-      </View>
-      {children}
     </View>
   );
 }
@@ -121,12 +98,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10, paddingVertical: 4, borderRadius: tokens.radii.pill,
   },
   pillText: { fontWeight: '600' },
-  // A section sits straight on the screen: spacing and its heading separate it.
-  panel: { gap: tokens.spacing.md },
-  panelHeader: { flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.sm },
-  panelIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  panelTitles: { flex: 1, gap: 2 },
-  panelTitle: { color: palette.navy, fontFamily: displayFont, fontWeight: '600', fontSize: 19 },
   muted: { color: palette.muted },
   infoRow: { flexDirection: 'row', alignItems: 'flex-start', gap: tokens.spacing.sm },
   infoText: { flex: 1, color: palette.text },

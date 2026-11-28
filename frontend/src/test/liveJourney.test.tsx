@@ -76,8 +76,14 @@ describe('live journey', () => {
     await at(6.915, 79.849);
     expect(screen.getByTestId('live-position').props.coordinate).toEqual({ latitude: 6.915, longitude: 79.849 });
     expect(screen.getByText(/min to go$/)).toBeTruthy();
+    // Over a kilometre left reads in kilometres.
+    expect(screen.getByText(/^\d+\.\d km to go$/)).toBeTruthy();
     await at(6.92, 79.8495);
     expect(screen.getByTestId('live-position').props.coordinate).toEqual({ latitude: 6.92, longitude: 79.8495 });
+
+    // Close to the destination it reads in metres.
+    await at(6.928, 79.85);
+    expect(screen.getByText(/^\d{1,3} m to go$/)).toBeTruthy();
 
     await fireEvent.press(screen.getByText('End journey'));
     await waitFor(() => expect(screen.queryByTestId('live-position')).toBeNull());
@@ -179,7 +185,7 @@ describe('route reasoning and AI advice', () => {
 
   it('shows why, and labels AI advice as an estimate apart from the reasoning', async () => {
     jest.spyOn(testServices.safetyMap, 'getRouteAdvice').mockResolvedValue({
-      caseId: 'c', status: 'ready', source: 'route_risk_agent', language: 'en', evidenceQuality: 'limited',
+      caseId: 'c', status: 'ready', source: 'route_risk_agent', language: 'en', evidenceQuality: 'limited', recommendedRouteId: null, pickedBy: 'ai',
       advice: 'Route 2 has the lowest reported exposure for 3 more minutes.',
     });
     const compare = testServices.safetyMap.compareRoutes.bind(testServices.safetyMap);
@@ -201,41 +207,94 @@ describe('route reasoning and AI advice', () => {
     jest.restoreAllMocks();
   });
 
-  it('sends the extra time the traveller accepts with the comparison', async () => {
-    const spy = jest.spyOn(testServices.safetyMap, 'compareRoutes');
+  // EXTRA TIME LIMIT (removed for now):
+  // it('sends the extra time the traveller accepts with the comparison', async () => {
+    // const spy = jest.spyOn(testServices.safetyMap, 'compareRoutes');
+    // const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
+    // await screen.findByText('About this information');
+    // await pick('planner-origin', 'Kollupitiya Railway', 'Kollupitiya Railway Station');
+    // await pick('planner-destination', 'Fort', 'Colombo Fort Railway Station');
+    // await fireEvent.press(screen.getByText('Compare routes'));
+    // await waitFor(() => { expect(spy).toHaveBeenCalledTimes(1); });
+    // expect(spy.mock.calls[0][0]).not.toHaveProperty('maxExtraMinutes');
+
+    // await fireEvent.press(screen.getByLabelText('Extra time I will accept for fewer reported areas'));
+    // await fireEvent.press(screen.getByLabelText('Up to 10 extra minutes'));
+    // await fireEvent.press(screen.getByText('Compare routes'));
+    // await waitFor(() => { expect(spy).toHaveBeenCalledTimes(2); });
+    // expect(spy.mock.calls[1][0]).toMatchObject({ maxExtraMinutes: 10, language: 'en' });
+    // queryClient.clear();
+    // jest.restoreAllMocks();
+  // });
+});
+
+describe('a reported area on the map', () => {
+  beforeEach(async () => { await i18n.changeLanguage('en'); });
+
+  it('opens its card on the map, with what was reported and no technical detail', async () => {
     const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
+    await screen.findByText('About this information');
+    await anyTime();
+    await fireEvent.press(await screen.findByLabelText(/^5 reports/));
+    expect(await screen.findByTestId('area-card')).toBeTruthy();
+    expect(screen.getByText(/Most recent report/)).toBeTruthy();
+    expect(screen.queryByText(/analysed|AI|small number of reports|This area is approximate/)).toBeNull();
+    // The list of areas under the map is gone.
+    expect(screen.queryByText('Reported areas')).toBeNull();
+    // Demo data is labelled as such, never passed off as real reports: a badge
+    // on the map, and the full sentence under "About this information".
+    expect(screen.getByText('Demo data')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Close area details'));
+    expect(screen.queryByTestId('area-card')).toBeNull();
+    await fireEvent.press(screen.getByLabelText('About this information'));
+    expect(await screen.findByText(/Demo data: these areas are invented/)).toBeTruthy();
+    queryClient.clear();
+  });
+});
+
+describe('the agent\'s recommendation', () => {
+  beforeEach(async () => { await i18n.changeLanguage('en'); });
+  afterEach(() => { jest.restoreAllMocks(); });
+
+  async function compareWithPick(pickedBy: 'ai' | 'rules') {
+    let picked = '';
+    const compare = testServices.safetyMap.compareRoutes.bind(testServices.safetyMap);
+    jest.spyOn(testServices.safetyMap, 'compareRoutes').mockImplementation(async (request) => {
+      const result = await compare(request);
+      const routes = result.routes.map((route, index) => ({
+        ...route, durationSeconds: 600 * (index + 1), hotspotsPassed: 1,
+      }));
+      picked = routes[routes.length - 1].id;
+      return { ...result, routes, recommendedRouteId: null, lowestExposureRouteId: routes[0].id,
+        clearRouteId: null, advice: { caseId: 'p', status: 'pending' as const } };
+    });
+    jest.spyOn(testServices.safetyMap, 'getRouteAdvice').mockImplementation(async () => ({
+      caseId: 'p', status: 'ready', source: 'route_risk_agent', language: 'en', evidenceQuality: 'limited',
+      advice: 'We recommend the last route, with the lowest reported exposure.', recommendedRouteId: picked, pickedBy,
+    }));
+    const rendered = await renderWithProviders(<SafetyMapScreen />);
     await screen.findByText('About this information');
     await pick('planner-origin', 'Kollupitiya Railway', 'Kollupitiya Railway Station');
     await pick('planner-destination', 'Fort', 'Colombo Fort Railway Station');
     await fireEvent.press(screen.getByText('Compare routes'));
-    await waitFor(() => { expect(spy).toHaveBeenCalledTimes(1); });
-    expect(spy.mock.calls[0][0]).not.toHaveProperty('maxExtraMinutes');
+    await screen.findByText(/We recommend the last route/);
+    return rendered;
+  }
 
-    await fireEvent.press(screen.getByLabelText('Extra time I will accept for fewer reported areas'));
-    await fireEvent.press(screen.getByLabelText('Up to 10 extra minutes'));
-    await fireEvent.press(screen.getByText('Compare routes'));
-    await waitFor(() => { expect(spy).toHaveBeenCalledTimes(2); });
-    expect(spy.mock.calls[1][0]).toMatchObject({ maxExtraMinutes: 10, language: 'en' });
+  it('marks and selects the route the AI picked', async () => {
+    const { queryClient } = await compareWithPick('ai');
+    const cards = screen.getAllByLabelText(/\. \d+ min$/);
+    await waitFor(() => { expect(cards[cards.length - 1].props.accessibilityState.selected).toBe(true); });
+    expect(screen.getAllByText('Suggested').length).toBeGreaterThan(0);
+    expect(screen.getByText('Route advice (AI estimate)')).toBeTruthy();
     queryClient.clear();
-    jest.restoreAllMocks();
   });
-});
 
-describe('reported areas list', () => {
-  beforeEach(async () => { await i18n.changeLanguage('en'); });
-
-  it('offers every area as text and opens its detail', async () => {
-    const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
-    await screen.findByText('About this information');
-    await anyTime();
-    await fireEvent.press(await screen.findByLabelText('Reported areas'));
-    await fireEvent.press(await screen.findByLabelText(/^Nugegoda\. 5 reports/));
-    expect(await screen.findByTestId('area-card')).toBeTruthy();
-    // Demo data is labelled as such, never passed off as real reports: a badge
-    // in the header, and the full sentence under "About this information".
-    expect(screen.getByText('Demo data')).toBeTruthy();
-    await fireEvent.press(screen.getByLabelText('About this information'));
-    expect(await screen.findByText(/Demo data: these areas are invented/)).toBeTruthy();
+  it('does not call the advice AI when the rules chose it', async () => {
+    const { queryClient } = await compareWithPick('rules');
+    expect(screen.getByText('Route advice (estimate)')).toBeTruthy();
+    expect(screen.getByText(/No AI model was used/)).toBeTruthy();
+    expect(screen.queryByText('Route advice (AI estimate)')).toBeNull();
     queryClient.clear();
   });
 });

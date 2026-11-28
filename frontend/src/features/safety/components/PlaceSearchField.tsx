@@ -116,15 +116,23 @@ export function PlaceSearchField({
   return (
     <View style={styles.container}>
       <View>
+        {/* No outline of its own: it sits in the trip card. */}
         <TextInput
-          mode="outlined"
+          mode="flat"
           dense
-          label={label}
+          accessibilityLabel={label}
+          underlineColor="transparent"
+          activeUnderlineColor="transparent"
+          // Without these the cursor takes the underline's colour: invisible.
+          cursorColor={tokens.colors.navy}
+          selectionColor={tokens.colors.navy}
+          style={styles.input}
           testID={testID}
           // Keeps long place names clear of the control inside the box.
           contentStyle={trailing ? styles.roomForTrailing : undefined}
           value={open ? query : value}
-          placeholder={placeholder}
+          // Names the row while empty, then invites a search once focused.
+          placeholder={focused ? placeholder : label}
           onFocus={() => { setOpen(true); setFocused(true); onFocus?.(); }}
           onBlur={() => setFocused(false)}
           onChangeText={setQuery}
@@ -175,9 +183,10 @@ export function PlaceSearchField({
 
 const styles = StyleSheet.create({
   container: { gap: tokens.spacing.xs },
-  // Inside the outline (which starts 6 down), left of the field's own icon.
-  trailing: { position: 'absolute', top: 6, bottom: 0, right: 6, justifyContent: 'center' },
-  besideIcon: { right: 46 },
+  input: { height: 40, backgroundColor: 'transparent', fontSize: 15 },
+  // Inside the row, left of the field's own icon.
+  trailing: { position: 'absolute', top: 0, bottom: 0, right: 2, justifyContent: 'center' },
+  besideIcon: { right: 44 },
   roomForTrailing: { paddingRight: 44 },
   suggestions: {
     borderRadius: tokens.radii.sm,

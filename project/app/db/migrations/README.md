@@ -1,6 +1,80 @@
 # Database migrations
 
+## Required time and street-light follow-ups
+
+Apply `010_required_report_context.sql` after the reporting migrations, before
+running the updated backend/mobile report flow. It adds a nullable assessment
+column to ready preparations, a private `report_context_details` table for
+submitted answers, and two backend-only RPC wrappers. Existing report descriptions
+are not rewritten. No new AI-generated question text is stored.
+
+Preparation now runs Integrity's Groq context tool on the already processed
+source/English text, then atomically stores that assessment with the ready
+preparation. The creation wrapper enforces required incident time and conditional
+street-light answers in SQL, reusing existing ownership, consent, reference-code
+generation and create idempotency. The report and its context details are stored
+in the same transaction. Deleting the report cascades to its context row.
+
+The existing period boundaries stay 00:00–04:59 late night, 05:00–11:59 morning,
+12:00–16:59 afternoon, 17:00–20:59 evening, and 21:00–23:59 night. Exact incident
+time takes priority: street-light details are required from 18:00 inclusive to
+06:00 exclusive. Without an exact clock, evening/night/late-night qualify.
+Only `working`, `dim`, `off_or_broken`, and `no_streetlights` are valid answers.
+If the description already provides the qualifying detail, no question is asked.
+
+After applying 010 and restarting the backend, submit new reports in API mode.
+Inspect `reports.time_period`/`incident_clock_time` and
+`report_context_details.street_lighting`, `time_source`, `lighting_source`.
+`assessment` contains only enum/time metadata, never evidence quotes or narratives.
+Groq failures become manual required questions, not guessed values. No Skip or
+Don't know choice is offered for these required questions.
+
+`project/tests/report_context_smoke.sql` is a rollback-only SQL test for a
+development database after 010. It checks missing-answer rejection, exact-time
+priority, atomic answer storage, idempotent replay and deletion cleanup. It is
+not executed against Supabase by pytest.
+
 Owner B: Supabase/Postgres migrations. Apply SQL explicitly; the API does not
+apply migrations at startup.
+
+Every future domain table must carry `country` and `region` columns.
+Reporter identity belongs only in a separate identity vault, which is not built here.
+
+`011_report_history.sql` enables **Account → My reports** in the mobile app.
+Apply the complete file in Supabase SQL Editor after the reporting, incident
+analysis (`006_incident_analysis.sql`) and integrity (`008`) migrations, then
+restart the backend. It adds one read-only service-role RPC; it does not change
+or delete existing reports. The authenticated traveller's private ownership hash
+is derived on the backend. No caller can select another owner or read the vault.
+
+History includes existing owned reports, newest first, with prepared text,
+reference, submission date and a status badge. A `report_cases` row supplies
+Escalated for review (`open`), Under review, More information requested,
+Confirmed or Dismissed; withdrawal takes precedence. Reports without a case
+show Received. This does not confirm delivery to a higher authority. Severity
+is read only from completed `report_analyses` rows with low/medium/high values;
+unknown or unavailable severity is hidden. No new severity analysis is added.
+Analysis/integrity processing states are not displayed. Deleted reports disappear.
+Re-run the updated 011 file if already applied: `create or replace` updates the
+read-only function without deleting data. Refresh updates the saved states. Raw
+input, identity, integrity findings and other reporters' text are not returned.
+History is paginated through authenticated `POST /reports/history` (cursor in
+the body), marked `no-store`, and its in-memory cache is cleared on sign-out or
+account change. Mock mode displays explicitly labelled sample data.
+
+`project/tests/report_history_smoke.sql` is a rollback-only development SQL
+test for owner isolation, tied timestamps, pagination, withdrawal, deletion and
+function privileges. Run it after 011; pytest does not run SQL smoke scripts.
+Never store NIC numbers; verification retains only a verified flag and timestamp.
+
+Apply the numbered migrations in order: 001–003 configure authentication,
+004–005 configure reporting, and `006_emergency_contacts.sql` adds private
+emergency contacts used by the contact form and SOS calls.
+
+The contact migration was named `004_emergency_contacts.sql` on the feature
+branch. If it has already been applied to your database, skip 006: the table
+and allocation function are already present. The renumbering changes only
+the file order and does not require recreating or deleting existing contacts.
 apply migrations at startup. Verify the target database's migration ledger before
 running any file; this repository cannot prove which migrations a deployment has
 applied.
@@ -118,8 +192,17 @@ This query needs a privileged database maintenance role; no public cleanup or
 table-write permission is granted. No location history or SMS delivery status is
 stored, and precise SOS positions are never joined to reports or hotspots.
 
+`012_journeys_sharing.sql` (journeys, share links, shared position and route
+advice), `013_route_advice_case_record.sql` (the case record kept with advice)
+and `014_hotspot_areas.sql` (precomputed hotspot areas) add new tables only and
+need no earlier migration beyond 001-005. They were first named 007-009: if the
+database already has those tables, skip them. Renumbering changed only the file
+names.
+
+
 Future report-guidance migrations must use migration number 012 or later, preserve
 the reporting deletion/privacy rules, and be applied only after review. Similar-case
 lookup is a separate teammate change and is not included here.
 
-- 012_garbage_incident_type.sql: adds garbage to the eport_analyses.incident_type CHECK constraint. Apply manually; detection is best-effort (model judgment plus confidence threshold).
+- 012_garbage_incident_type.sql: adds garbage to the 
+eport_analyses.incident_type CHECK constraint. Apply manually; detection is best-effort (model judgment plus confidence threshold).

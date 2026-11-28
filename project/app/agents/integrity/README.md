@@ -1,5 +1,61 @@
 # Integrity: report checking tools
 
+## Required contextual follow-ups (Groq)
+
+The new `context.py` tool is separate from the deterministic duplicate/spam tools.
+It uses the configured backend Groq key/model during `/reports/prepare`, after
+initial name/address redaction, supported-pattern rechecks, and translation.
+Only the processed source and English copies reach this model. Incident Analysis
+and route auditing are unchanged by this feature.
+
+Groq returns an exact clock if explicit/unambiguous, an approximate period, and
+street-light condition if explicitly described. Evidence quotes are checked
+against the processed input and discarded; unknown/contradictory/provider-failed
+findings are not invented. Numeric exact-time evidence is cross-checked, and
+ambient darkness, nighttime, indoor bulbs or daylight alone cannot establish a
+street-light condition. Model interpretation can still be imperfect; users can
+edit their description and prepare it again. No extracted-detail confirmation
+screen is added.
+
+The final review shows single-choice follow-up chips only when needed:
+
+- Missing time: Morning / Afternoon / Evening / Night / Late night, with the
+  existing ranges shown. No default answer, Skip, or Don't know.
+- Missing street lights: Working / Dim / Off or broken / No streetlights, only
+  for a qualifying time. An exact clock overrides approximate period wording:
+  17:30 that evening does not qualify; 05:00 does. The window is [18:00, 06:00).
+  Without a clock, evening/night/late night qualify.
+
+Users must complete the required answers before submission. Choosing a daytime
+period hides the streetlight question; choosing evening/night reveals it if the
+description has not already answered it. Groq failure uses the same required
+manual choices. Already extracted details do not create extra questions.
+The unconditional time-period chips were removed from the earlier When/where
+step; existing optional exact-date/time inputs and location controls remain.
+The old post-submit optional lighting menu is removed to avoid asking twice;
+the other optional crowd/setting/transport details are unchanged.
+
+Draft answers remain in memory, survive back/forward navigation, and are cleared
+when the source description changes. Changing answers does not rerun preparation.
+Create idempotency includes answers and uncertain retries keep the same request
+key. Migration `010_required_report_context.sql` persists the assessment with
+preparation and enforces/stores final answers atomically with report creation.
+The backend ignores client-supplied approximate periods when its stored extraction
+contains an exact clock. Original report text is unchanged and the extracted or
+answered period/clock is saved in the existing report timing fields.
+
+Apply migration 010 before using the new backend. Check newly submitted data in
+`report_context_details`; `assessment`, `time_source`, `street_lighting` and
+`lighting_source` distinguish extracted from answered details. The table has no
+public/authenticated grants and uses the report's country/region and delete cascade.
+The legacy post-submit follow-up round API/contracts are not used for this required
+pre-submit questionnaire and Incident Analysis is not modified.
+
+Tests: `test_integrity_context.py`, `test_reporting_required_context.py`,
+`reportContext.test.ts`, and the report-screen tests. The migration and the optional
+rollback SQL smoke script were syntax-checked; live SQL execution remains a
+deployment check in a development database.
+
 This implementation checks remaining identifier patterns, normalized exact text
 matches, structural spam patterns, and missing structured information. It also
 prepares follow-up question suggestions for confirmed gaps and chooses local
@@ -9,7 +65,8 @@ It also provides an explicit in-memory redaction/recheck tool for supported
 identifier patterns; it never updates stored report text.
 Identifier checks are deliberately partial: person names, addresses and other
 unsupported identifiers still need an approved privacy strategy.
-Other agents, orchestrator rules, shared schemas and UI are unchanged. The report
+Other agents and orchestrator rules are unchanged. Reporting contracts and the
+review UI now include the required context fields described above. The report
 preparation pipeline now invokes the local redaction/recheck tool before storing
 new preparation text; API request/response contracts remain unchanged.
 
@@ -452,8 +509,9 @@ but no narrative is published on failure. Successful idempotent replays return
 their existing preparation without another redaction or write; old preparations
 and reports are not retroactively cleaned by this change.
 
-This adds no AI to Integrity and leaves the pre-existing name/address and
-language-provider steps unchanged. Integrity's supported-pattern recheck does
+Supported-pattern redaction itself uses no AI. The separate context extractor
+uses Groq after the pre-existing name/address and language-provider steps.
+Integrity's supported-pattern recheck does
 not replace the existing name/address step or promise complete privacy clearance.
 No additional background job or manual Supabase edit is needed for new reports.
 

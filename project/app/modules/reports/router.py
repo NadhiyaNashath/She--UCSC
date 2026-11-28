@@ -18,6 +18,7 @@ from app.modules.reports.prepare import PrepareError, build_prepare_coordinator,
 from app.modules.reports.schemas import ConsentRequest, FollowupRequest, ReportResponse
 from app.modules.reports.repository import ReportRepositoryError
 from app.modules.reports.repository import owner_hash
+from app.shared.schemas.reporting import ReportHistoryRequest, ReportHistoryResponse
 from app.modules.reports.provider_tools import GroqTranscriber, ProviderAdapterError
 from app.modules.reports.transcription import admission
 from app.core.config import get_settings
@@ -189,6 +190,20 @@ def _repository_error_for_owner(error: ReportRepositoryError) -> PrepareError:
     if error.code == "report_withdrawn":
         return PrepareError("REPORT_WITHDRAWN")
     return _repository_error_for_create(error)
+
+
+@router.post("/history", response_model=ReportHistoryResponse)
+async def report_history(payload: ReportHistoryRequest,
+    user: CurrentUser = Depends(require_role("traveller"))) -> ReportHistoryResponse | JSONResponse:
+    """Owner-only history; pagination data stays out of URLs and access logs."""
+    try:
+        repository = build_report_repository(user)
+        result = await asyncio.to_thread(repository.list_owned_reports, payload)
+        return JSONResponse(content=result.model_dump(mode="json"), headers={"Cache-Control": "no-store"})
+    except ReportRepositoryError as error:
+        return _prepare_error(_repository_error_for_owner(error))
+    except Exception:
+        return _prepare_error(PrepareError("STORAGE_UNAVAILABLE"))
 
 
 @router.get("/{report_id}", response_model=ReportReceipt)

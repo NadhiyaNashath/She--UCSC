@@ -24,4 +24,5 @@ export type RootStackParamList = {
   Auth: undefined;
   MainTabs: NavigatorScreenParams<MainTabParamList> | undefined;
   Sos: undefined;
+  ReportHistory: undefined;
 };

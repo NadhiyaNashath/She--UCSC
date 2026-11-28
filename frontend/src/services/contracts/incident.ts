@@ -7,6 +7,7 @@ import type {
   PreparationResponse,
   PrepareReportRequest,
   ReportReceipt as ReportingReceipt,
+  ReportHistoryRequest, ReportHistoryResponse,
   TapDetailsRequest,
   TapDetailsResponse,
 } from './reporting';
@@ -123,6 +124,7 @@ export interface ReportService {
   prepareReport(request: PrepareReportRequest, context?: ReportRequestContext): Promise<ReportingServiceResult<PreparationResponse>>;
   createReport(request: CreateReportRequest, idempotencyKey: string, context?: ReportRequestContext): Promise<ReportingServiceResult<ReportingReceipt>>;
   getReport(reportId: string, context?: ReportRequestContext): Promise<ReportingServiceResult<ReportingReceipt>>;
+  listReports(request: ReportHistoryRequest, context?: ReportRequestContext): Promise<ReportingServiceResult<ReportHistoryResponse>>;
   withdrawReport(reportId: string, idempotencyKey: string, context?: ReportRequestContext): Promise<ReportingServiceResult<ReportingReceipt>>;
   deleteReport(reportId: string, idempotencyKey: string, context?: ReportRequestContext): Promise<ReportingServiceResult<void>>;
   updateConsent(reportId: string, request: ConsentChangeRequest, idempotencyKey: string, context?: ReportRequestContext): Promise<ReportingServiceResult<ConsentChangeResponse>>;
