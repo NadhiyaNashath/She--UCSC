@@ -1,5 +1,5 @@
-# DEMO Synthetic Demo Rule - verbal_harassment - English - SYNTHETIC DEMO RULE, NOT REAL LAW
+# DEMO Synthetic Example - verbal_harassment - English - NOT LAW
 
-## Section 1 - General guidance (DEMO)
+## Synthetic DEMO passage, not law
 
-This is a synthetic demo rule, not real law. Consider reporting to the nearest authority. Keep a record of what happened. Seek support from trusted people.
+Synthetic DEMO text only. This is not law or legal advice. Contact an appropriate authority or qualified professional for real assistance.

@@ -1,6 +1,6 @@
 # Incident reporting contract and privacy design
 
-Status: the core reporting backend and post-submission analysis path are implemented, including reporting routes, migrations 004–011, Groq preparation adapters, and the analyst/reviewer/reviser job. The generic opt-in analysis-tool framework and unlinkable audit table are implemented; `lookup_support_resources` and `lookup_legal_info` are registered behind default-off flags, and `GET /reports/{report_id}/guidance` computes localized guidance on request from persisted verified IDs. Neither curated corpus has real entries. Migration deployment, support curator ownership, and qualified legal-review ownership are unverified or unassigned. Similar-case lookup is a separate teammate change and is not included. Follow-up generation/answers and report listing are not implemented. See [analysis-tools-design.md](analysis-tools-design.md), [support-resources-verification.md](support-resources-verification.md), and [legal-corpus.md](legal-corpus.md). The contract includes historical step-by-step notes; the current implementation summary in section 26 supersedes older status statements in those notes. Provider ZDR, migration deployment, and deployment logging/storage controls remain unverified.
+Status: the core reporting backend and post-submission analysis path are implemented, including reporting routes, migrations 004–012, Groq preparation adapters, and the classifier/Severity Assessor/Critic/Reviser pipeline. The generic opt-in analysis-tool framework and unlinkable audit table are implemented; `lookup_support_resources` and `lookup_legal_info` are registered behind default-off flags, and `GET /reports/{report_id}/guidance` computes localized guidance on request from persisted verified IDs. The configured demo database returned two active support rows and one demo-marked English legal source; support rows do not carry explicit demo metadata, and production curation is unverified. Migration deployment, support curator ownership, and qualified legal-review ownership are unverified or unassigned. Similar-case lookup is a separate teammate change and is not included. Follow-up generation/answers and report listing are not implemented. See [analysis-tools-design.md](analysis-tools-design.md), [support-resources-verification.md](support-resources-verification.md), and [legal-corpus.md](legal-corpus.md). The contract includes historical step-by-step notes; the current implementation summary in section 26 supersedes older status statements in those notes. Provider ZDR, migration deployment, and deployment logging/storage controls remain unverified.
 
 The user's fixed decisions govern this contract. The mobile mirror is a plan in ../../frontend/docs/reporting-contract-mobile.md. Product defaults marked **OPEN** require review; statements marked **VERIFY** are not claims of tested provider behavior. Historical implementation-step prose below describes the state at each checkpoint, not necessarily the current runtime.
 
@@ -725,18 +725,48 @@ Current runtime differences from the target matrix in section 4:
 
 Create persists the report transactionally and schedules analysis only for a newly
 created result (201, not an idempotent replay). The best-effort FastAPI background
-job carries report ID, country, and region only. The worker fetches only
-`english_text`, `redacted_source_text`, `subject`, and `time_period` for model
-processing; the model adapters do not receive report ID, country/region, consent,
-owner hash, reporter identity, coordinates, or exact timestamps. It runs analyst ->
-reviewer -> at most one fixed-reason-code revision/re-review -> deterministic
-`escalation_decision`. A failure calls the report-analysis failure function so the
-report remains visible for human review; withdrawn and superseded results stop
-quietly. The baseline path retains its existing per-call timeouts. Only when a
-registered, enabled tool exists does the worker enable the strict tool protocol,
-three-step maximum, and one 90-second deadline covering baseline analysis, optional
-tool calls, review/revision, and completion. No tools are currently registered, so
-the default runtime path remains unchanged.
+job carries report ID, country, and region only. The classifier receives
+`english_text` and `redacted_source_text`; the Severity Assessor, Critic, and
+Reviser receive only the redacted source text plus classifier incident type and red
+flags. These model adapters do not receive report ID, country/region, consent, owner
+hash, reporter identity, coordinates, or exact timestamps. The Severity Assessor
+owns severity and evaluates seven evidence factors before choosing from the
+low/medium/high/unknown rubric. Below the configurable confidence threshold it runs
+parallel samples; the Critic reviews them and can issue one fixed-reason-code
+challenge, followed by at most one severity revision and a final critique.
+Structured stage reason codes and factor values are logged without report text.
+`escalation_decision` uses only final agent severity and existing serious red flags;
+it never adjusts severity. A failure calls the report-analysis failure function so
+the report remains visible for human review; withdrawn and superseded results stop
+quietly. Lookup tools remain opt-in, with a three-step maximum and one 90-second
+deadline covering baseline analysis, optional tool calls, review/revision, and
+completion.
+
+Severity self-consistency settings are `REPORT_SEVERITY_SELF_CONSISTENCY_THRESHOLD`
+(default `0.65`), `REPORT_SEVERITY_SELF_CONSISTENCY_RUNS` (default `3`, maximum `5`),
+and `REPORT_SEVERITY_ASSESSOR_TIMEOUT_SECONDS` (default `60`). Severity evidence
+notes and report text are not persisted in the database or emitted in the structured
+factor-value logs.
+
+All Groq adapters share one process-local token bucket configured by
+`GROQ_REQUESTS_PER_MINUTE` (default `6`) and `GROQ_BURST_CAPACITY` (default `1`).
+The live classifier, Severity Assessor, Critic, and Reviser retry rate-limit,
+transport, and server errors up to `GROQ_MAX_ATTEMPTS` (default `3`) within
+`GROQ_TOTAL_DEADLINE_SECONDS` (default `45`); timeouts are not retried.
+`GROQ_FALLBACK_MODEL` is unset by default and is tried only after the primary
+model remains rate limited. Provider logs record stage operation, model ID,
+attempt, status/reason code, and latency; eval evidence records per-request token
+usage and fixed reason codes, never report text. These limits are per process,
+not deployment-wide quotas. The job-level timeout for each provider-backed model
+call follows `GROQ_TOTAL_DEADLINE_SECONDS`; the separate report-tool deadline
+still caps the overall tool-enabled analysis job.
+
+Run `python scripts/run_eval.py --variants all --case-retries 1` to exercise
+classifier-only, classifier-plus-assessor, and full-pipeline variants against
+the unchanged synthetic cases. The script writes one JSON result per variant
+under `docs/evidence/` and `analysis_eval_comparison.md`; accuracy and escalation
+metrics use completed cases only, while failed jobs and their reason codes remain
+separate.
 
 Migrations `004_reporting_tables.sql`, `005_reporting_functions.sql`,
 `006_incident_analysis.sql`, `007_case_reason_reviewer_disagreement.sql`,
@@ -776,13 +806,17 @@ document.
 
 The generic strict application-controlled tool protocol, registered
 `lookup_support_resources` and `lookup_legal_info`, service-role append-only audit
-writer, and job fallback/monotonic-signal wiring are implemented with mocked tests.
+writer, and job fallback/red-flag merge are implemented with mocked tests.
 Similar-case lookup is a separate teammate change. All tool flags default off. The
 tool-enabled path preserves deterministic escalation and has a 90-second overall
 deadline. Migration 009's support table and migration 010's legal corpus tables are
-checked in but deployment is unverified; both corpora are empty. The legal evaluation
-set has no expected source IDs and reports `not_measured`. Qualified legal review,
-support curator ownership, and qualified legal-review ownership remain open; `GET /reports/{report_id}/guidance` computes reporter guidance on request from persisted verified IDs.
+checked in but deployment is unverified. The legal evaluation set has no expected
+source IDs and reports `not_measured`. A read-only query to the
+configured demo database returned two active support rows and one demo-marked
+English legal source; support rows have no explicit demo flag, and this does not
+verify production suitability. Qualified legal review, support curator ownership,
+and qualified legal-review ownership remain open; `GET /reports/{report_id}/guidance`
+computes reporter guidance on request from persisted verified IDs.
 The legal tool uses structured enum tags only, returns exact verified excerpts with
 citations and fixed notices, and never uses report text as a retrieval query.
 

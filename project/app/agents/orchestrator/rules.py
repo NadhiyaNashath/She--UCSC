@@ -29,18 +29,12 @@ SERIOUS_RED_FLAGS = frozenset({
 def escalation_decision(
     analysis: IncidentAnalysisOutput,
 ) -> tuple[bool, Literal["high", "standard"] | None, str | None, Severity]:
-    """Apply deterministic case escalation; model assessments cannot lower severity."""
+    """Escalate from the final agent severity or an existing serious red flag."""
     final_severity = analysis.severity
     if SERIOUS_RED_FLAGS.intersection(analysis.red_flags):
-        return True, "high", "red_flag", "high"
+        return True, "high", "red_flag", final_severity
     if final_severity == "high":
         return True, "high", "high_severity", final_severity
-    if analysis.incident_type == "garbage":
-        return False, None, None, final_severity
-    if final_severity == "unknown":
-        return True, "standard", "unknown_severity", final_severity
-    if analysis.confidence < 0.5:
-        return True, "standard", "low_confidence", final_severity
     return False, None, None, final_severity
 
 

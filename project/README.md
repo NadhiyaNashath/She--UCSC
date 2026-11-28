@@ -357,15 +357,18 @@ Read the [reporting API/privacy contract](docs/reporting-contract.md), [database
 The generic analysis-tool protocol, registered support-resource and legal-source
 lookups, opt-in worker integration, and migration-008 audit writer are implemented
 and covered by mocked tests. All flags default off, so normal analysis behavior is
-unchanged. Support resources and legal sources have no real entries; migrations
-009–010 and TODO templates/import/evaluation scripts are checked in, but deployment,
-resource-curator ownership and qualified legal-review ownership remain
-unverified/open. Emergency lookups are deterministic; missing verified contacts
-report `not_configured` in logs and `/health/support-resources`. Support cards and
-legal passages are ephemeral backend results, not exposed through the report API.
-The legal evaluation template has no expected source IDs yet and reports
-`not_measured`; no retrieval score is claimed. Similar-case lookup is being built
-separately by a teammate. See [analysis-tools-design.md](docs/analysis-tools-design.md),
+unchanged. Production curation and deployment are unverified. The configured demo
+database returned two active support rows and one demo-marked English legal source
+in a read-only query; support rows lack explicit demo metadata and must not be
+assumed demo-only or production-verified. Migrations 009–010 and TODO
+templates/import/evaluation scripts are checked in, but deployment, resource-curator
+ownership and qualified legal-review ownership remain unverified/open. Emergency
+lookups are deterministic; missing verified contacts report `not_configured` in
+logs and `/health/support-resources`. `GET /reports/{report_id}/guidance` returns
+localized support cards and legal passages from persisted verified IDs, with
+configurable limits and a distinct `lookup_failed` status. The legal evaluation
+template has no expected source IDs yet and reports `not_measured`; no retrieval
+score is claimed. Similar-case lookup is being built separately by a teammate. See [analysis-tools-design.md](docs/analysis-tools-design.md),
 [support-resources-verification.md](docs/support-resources-verification.md), and
 [legal-corpus.md](docs/legal-corpus.md).
 

@@ -7,6 +7,9 @@ from typing import Any
 from pydantic import ValidationError
 
 from app.agents.incident_analysis.tool_framework import AnalysisToolContext
+from app.agents.incident_analysis.resource_lookup_mapping import (
+    legal_tags_for,
+)
 from app.modules.legal_info.repository import LegalInfoRepository, LegalRepositoryError
 from app.modules.legal_info.schemas import (
     LEGAL_NOTICE_EN,
@@ -24,28 +27,6 @@ from app.modules.legal_info.schemas import (
     LegalSourceMetadata,
 )
 
-_INCIDENT_CATEGORIES: dict[str, tuple[LegalCategory, ...]] = {
-    "verbal_harassment": ("harassment", "reporting_procedure"),
-    "physical_harassment": ("harassment", "physical_violence", "reporting_procedure"),
-    "stalking": ("harassment", "personal_safety", "reporting_procedure"),
-    "indecent_exposure": ("harassment", "sexual_violence", "reporting_procedure"),
-    "sexual_assault": ("sexual_violence", "physical_violence", "reporting_procedure"),
-    "assault": ("physical_violence", "reporting_procedure"),
-    "threat": ("threats", "personal_safety", "reporting_procedure"),
-    "theft": ("property", "reporting_procedure"),
-    "unsafe_environment": ("personal_safety", "reporting_procedure"),
-    "other": ("reporting_procedure",),
-    "unknown": ("reporting_procedure",),
-}
-_RED_FLAG_CATEGORIES: dict[str, tuple[LegalCategory, ...]] = {
-    "sexual_violence": ("sexual_violence",),
-    "weapon": ("weapon", "physical_violence"),
-    "injury": ("injury", "physical_violence"),
-    "threat_to_life": ("threats", "personal_safety"),
-    "minor_involved": ("child_safety",),
-    "repeated_offender": ("personal_safety",),
-    "in_danger_now": ("personal_safety",),
-}
 _SUBJECT_CATEGORY: dict[str, LegalCategory] = {
     "me": "self_reporting",
     "someone_else": "third_party_reporting",
@@ -58,11 +39,19 @@ _SUPPORT_CATEGORY: dict[LegalAuthorityType, str] = {
 _AUTHORITY_ORDER: tuple[LegalAuthorityType, ...] = ("police", "women_bureau", "legal_aid")
 
 
-def build_legal_query(args: LegalInfoArgs) -> tuple[LegalCategory, ...]:
+def build_legal_query(
+    args: LegalInfoArgs,
+    context: AnalysisToolContext | None = None,
+) -> tuple[LegalCategory, ...]:
     """Map only validated enums to corpus tags; never accept narrative search text."""
-    categories = list(_INCIDENT_CATEGORIES[args.incident_type])
-    for flag in args.red_flags:
-        categories.extend(_RED_FLAG_CATEGORIES[flag])
+    if context is not None and context.lookup_policy is not None:
+        categories = list(context.lookup_policy.legal_tags)
+        args = args.model_copy(update={
+            "incident_type": context.lookup_policy.incident_type,
+            "red_flags": context.lookup_policy.red_flags,
+        })
+    else:
+        categories = list(legal_tags_for(args.incident_type, args.red_flags))
     categories.append(_SUBJECT_CATEGORY[args.subject])
     return tuple(dict.fromkeys(categories))
 
@@ -137,10 +126,14 @@ class LegalInfoLookup:
         *,
         support_resource_lookup=None,
         clock=None,
+        result_limit: int = 1,
     ):
+        if type(result_limit) is not int or not 1 <= result_limit <= LEGAL_RESULT_LIMIT:
+            raise ValueError("legal_result_limit_out_of_bounds")
         self._repository = repository
         self._support_resource_lookup = support_resource_lookup
         self._clock = clock or (lambda: datetime.now(timezone.utc))
+        self._result_limit = result_limit
         self._materialized_results: list[LegalInfoToolResult] = []
 
     def lookup(
@@ -150,7 +143,12 @@ class LegalInfoLookup:
     ) -> LegalInfoToolResult:
         try:
             args = LegalInfoArgs.model_validate(args)
-            categories = build_legal_query(args)
+            if context.lookup_policy is not None:
+                args = args.model_copy(update={
+                    "incident_type": context.lookup_policy.incident_type,
+                    "red_flags": context.lookup_policy.red_flags,
+                })
+            categories = build_legal_query(args, context)
             if context.country != "lk" or context.language not in {"si", "ta", "en"}:
                 return _no_result(categories)
             now = self._clock()
@@ -182,7 +180,7 @@ class LegalInfoLookup:
                 item[1].title.casefold(),
                 str(item[2].get("chunk_id", "")),
             ))
-            selected = candidates[:LEGAL_RESULT_LIMIT]
+            selected = candidates[:self._result_limit]
             if not selected:
                 return _no_result(categories)
 

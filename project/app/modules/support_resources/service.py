@@ -10,6 +10,9 @@ from uuid import UUID
 from pydantic import ValidationError
 
 from app.agents.incident_analysis.tool_framework import AnalysisToolContext
+from app.agents.incident_analysis.resource_lookup_mapping import (
+    EMERGENCY_RESOURCE_CATEGORIES,
+)
 from app.modules.support_resources.repository import (
     SupportResourceRepository,
     SupportResourceRepositoryError,
@@ -30,13 +33,6 @@ _LANGUAGE_FALLBACK: dict[str, tuple[str, ...]] = {
     "ta": ("ta", "en"),
     "en": ("en",),
 }
-EMERGENCY_RESOURCE_CATEGORIES: tuple[SupportResourceCategory, ...] = (
-    "helpline",
-    "police",
-    "medical",
-)
-
-
 class SupportResourceLookup:
     def __init__(
         self,
@@ -55,6 +51,11 @@ class SupportResourceLookup:
     ) -> tuple[SupportResourceToolResult, list[SupportResourceCard]]:
         try:
             parsed_args = SupportResourceArgs.model_validate({"category": category})
+            if (
+                context.lookup_policy is not None
+                and parsed_args.category not in context.lookup_policy.support_categories
+            ):
+                return SupportResourceToolResult(status="no_result", resources=[]), []
             if context.country != "lk" or context.region_bucket != "countrywide":
                 return SupportResourceToolResult(status="no_result", resources=[]), []
             if context.language not in _LANGUAGE_FALLBACK:
@@ -119,16 +120,20 @@ class SupportResourceLookup:
         if resource_ids is None:
             selected = list(self._materialized_cards.values())
         else:
-            allowed = set()
+            ordered_ids = []
             for value in resource_ids:
                 try:
-                    allowed.add(UUID(value))
+                    resource_id = UUID(value)
                 except (TypeError, ValueError):
                     continue
+                if resource_id not in ordered_ids:
+                    ordered_ids.append(resource_id)
             selected = [
-                card for resource_id, card in self._materialized_cards.items()
-                if resource_id in allowed
+                self._materialized_cards[resource_id]
+                for resource_id in ordered_ids
+                if resource_id in self._materialized_cards
             ]
+            return selected
         selected.sort(key=lambda card: (card.category, str(card.resource_id)))
         return selected
 

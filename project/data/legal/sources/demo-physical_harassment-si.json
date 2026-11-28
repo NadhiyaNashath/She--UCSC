@@ -1,20 +1,21 @@
 {
   "source_id": "3c3d9e2d-1736-4dce-8b6d-a1591b21244b",
-  "title": "DEMO Synthetic Demo Rule - physical_harassment - Sinhala - SYNTHETIC DEMO RULE, NOT REAL LAW",
+  "title": "DEMO Synthetic Example - physical_harassment - Sinhala - NOT LAW",
   "jurisdiction": "LK",
-  "citation": "DEMO - SYNTHETIC DEMO RULE, NOT REAL LAW (physical_harassment, si)",
+  "citation": "DEMO - SYNTHETIC EXAMPLE, NOT LAW (physical_harassment, si)",
   "source_url": "https://example.com/demo-not-real",
   "language": "si",
-  "version": "demo-1",
+  "version": "demo-2",
   "version_date": "2026-11-28",
   "retrieved_at": "2026-11-28T00:00:00+00:00",
-  "verified_by": "Synthetic demo data, not verified, not law",
+  "verified_by": "DEMO synthetic data, not verified, not law",
   "verified_at": "2026-11-28T00:00:00+00:00",
-  "reverify_by": "2027-05-28T00:00:00+00:00",
+  "reverify_by": "2035-12-31T23:59:59+00:00",
   "active": true,
   "legal_categories": [
-    "reporting_procedure",
-    "personal_safety"
+    "harassment",
+    "physical_violence",
+    "reporting_procedure"
   ],
   "incident_types": [
     "physical_harassment"

@@ -130,6 +130,13 @@ plus the `save_report_analysis_references` RPC. It stores verified IDs and categ
 enums only (no identity or report text) and preserves `report_analyses` cascade
 deletion on report removal. Deployment application is unverified.
 
+Migration 015 (`015_incident_analysis_severity_trace.sql`) adds a private
+`severity_review_trace` JSON array to `public.report_analyses` and a completion
+RPC wrapper that stores the fixed `critic_unavailable` reason code atomically with
+the analysis. Entries contain only the critic/reviser stage and fixed reason code;
+they never contain report text. Apply this migration after 006. It has not been
+applied or verified against a live database.
+
 ## Other migrations and numbering collision
 
 The repository also contains `006_emergency_contacts.sql` and

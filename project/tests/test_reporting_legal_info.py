@@ -12,6 +12,7 @@ from pydantic import ValidationError
 
 from app.agents.incident_analysis import tool_framework
 from app.agents.incident_analysis.job import IncidentAnalysisJob
+from app.agents.incident_analysis.resource_lookup_mapping import map_final_analysis
 from app.agents.incident_analysis.schemas import IncidentAnalysisOutput
 from app.agents.incident_analysis.tool_framework import (
     AnalysisToolContext,
@@ -29,6 +30,7 @@ from app.modules.legal_info.schemas import (
 from app.modules.legal_info.service import LegalInfoLookup, build_legal_query, legal_info_tool
 from app.modules.support_resources.schemas import SupportResourceToolResult
 from app.modules.reports.analysis_review import MockIncidentAnalysisReviewer, MockIncidentAnalysisReviser
+from severity_support import default_severity_assessor
 from scripts.evaluate_legal_retrieval import load_cases, summarize
 from scripts.import_legal_corpus import chunk_document, emit_sql, read_metadata
 
@@ -289,6 +291,39 @@ def test_query_is_built_only_from_enums_and_never_receives_report_text():
     assert "english_text" not in repository.calls[0]
 
 
+def test_legal_lookup_uses_the_final_mapped_policy_not_model_supplied_categories():
+    repository = FakeLegalRepository([])
+    lookup = LegalInfoLookup(repository, clock=lambda: NOW)
+    final_analysis = IncidentAnalysisOutput.model_validate({
+        "incident_type": "theft",
+        "severity": "high",
+        "confidence": 0.9,
+        "red_flags": ["threat_to_life"],
+        "missing_details": [],
+        "summary_en": "A fictional incident was reported.",
+    })
+    policy = map_final_analysis(final_analysis, "en")
+
+    lookup.lookup(
+        LegalInfoArgs(
+            incident_type="assault",
+            red_flags=["weapon"],
+            subject="me",
+        ),
+        AnalysisToolContext(
+            country="lk",
+            region_bucket="countrywide",
+            language="en",
+            lookup_policy=policy,
+        ),
+    )
+
+    assert repository.calls == [{
+        "categories": [*policy.legal_tags, "self_reporting"],
+        "language": "en",
+    }]
+
+
 def test_model_cannot_add_report_text_and_invalid_args_do_not_reach_repository():
     repository = FakeLegalRepository([source_row()])
     lookup = LegalInfoLookup(repository, clock=lambda: NOW)
@@ -530,9 +565,8 @@ async def test_job_returns_backend_passage_but_reviewer_never_receives_it():
             )
 
     reviewer = MockIncidentAnalysisReviewer([{
-        "verdict": "approve",
-        "reasons": [],
-        "suggested_severity": None,
+        "reason_code": "agree",
+        "factor_values": {"weapon_involved": "yes"},
     }])
     repository = Repository()
     job = IncidentAnalysisJob(
@@ -540,6 +574,7 @@ async def test_job_returns_backend_passage_but_reviewer_never_receives_it():
         Classifier(),
         reviewer,
         MockIncidentAnalysisReviser(),
+        severity_assessor=default_severity_assessor("high"),
         model_id="fixture-model",
         tool_runner=ToolRunner(),
         legal_info_lookup=legal_lookup,

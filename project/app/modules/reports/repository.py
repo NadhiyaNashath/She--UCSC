@@ -545,7 +545,7 @@ class ReportRepository:
             if report_row.get("status") != "received":
                 raise ReportRepositoryError("report_withdrawn")
             analysis_rows = self._db().table("report_analyses").select(
-                "state,referral_categories,referral_resource_ids,legal_source_ids"
+                "state,incident_type,referral_categories,referral_resource_ids,legal_source_ids"
             ).eq("report_id", _uuid(report_id)).eq("country", scope.country).eq("region", scope.region).limit(1).execute().data
         except ReportRepositoryError:
             raise
@@ -554,6 +554,7 @@ class ReportRepository:
         analysis_row = analysis_rows[0] if analysis_rows else {}
         return ReportGuidanceInputs.model_validate({
             "analysis_state": analysis_row.get("state") or "pending",
+            "incident_type": analysis_row.get("incident_type"),
             "language": report_row.get("language") or "unknown",
             "referral_categories": analysis_row.get("referral_categories") or [],
             "referral_resource_ids": analysis_row.get("referral_resource_ids") or [],
@@ -612,6 +613,7 @@ class StaleAnalysisReference(ReportingModel):
 class ReportGuidanceInputs(ReportingModel):
     analysis_state: Literal["pending", "completed", "failed"]
     language: str
+    incident_type: str | None = None
     referral_categories: list[str] = Field(default_factory=list, max_length=7)
     referral_resource_ids: list[str] = Field(default_factory=list, max_length=60)
     legal_source_ids: list[str] = Field(default_factory=list, max_length=10)
@@ -698,6 +700,7 @@ class ReportAnalysisRepository:
         reason: str | None,
         prompt_version: str,
         model_id: str,
+        severity_review_trace: list[dict[str, str]] | None = None,
     ):
         args = {
             **self._scope(report_id, country, region),
@@ -713,8 +716,9 @@ class ReportAnalysisRepository:
             "p_escalate": escalate,
             "p_priority": priority,
             "p_reason": reason,
+            "p_severity_review_trace": severity_review_trace or [],
         }
-        return self._rpc("complete_report_analysis", args)
+        return self._rpc("complete_report_analysis_with_trace", args)
 
     def save_report_analysis_references(
         self,

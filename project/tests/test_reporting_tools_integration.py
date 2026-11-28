@@ -13,7 +13,11 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.agents.incident_analysis.guidance import ReportGuidanceService
-from app.agents.incident_analysis.job import IncidentAnalysisJob, _merge_monotonic_signals
+from app.agents.incident_analysis.job import IncidentAnalysisJob, _merge_tool_red_flags
+from app.agents.incident_analysis.resource_lookup_mapping import (
+    map_final_analysis,
+    should_run_resource_lookups,
+)
 from app.agents.incident_analysis.schemas import IncidentAnalysisOutput
 from app.agents.incident_analysis.tool_framework import (
     AnalysisToolContext,
@@ -35,7 +39,9 @@ from app.modules.reports.analysis_review import (
 from app.modules.reports.provider_tools import ProviderAdapterError
 from app.modules.reports.repository import ReportGuidanceInputs, ReportScope
 from app.modules.support_resources.repository import SupportResourceRepository
+from app.modules.support_resources.repository import SupportResourceRepositoryError
 from app.modules.support_resources.service import SupportResourceLookup, support_resource_tool
+from severity_support import default_severity_assessor, severity_result
 
 NOW = datetime.now(timezone.utc)
 ROOT = Path(__file__).resolve().parents[1]
@@ -70,11 +76,15 @@ def _support_row(**updates):
 
 
 def _legal_row(language="en", **updates):
+    source_id = updates.pop("source_id", SOURCE_ID)
+    chunk_id = updates.pop("chunk_id", CHUNK_ID)
+    title = updates.pop("title", "Fictional legal source")
+    citation = updates.pop("citation", "Fixture Act")
     metadata = {
-        "source_id": SOURCE_ID,
-        "title": "Fictional legal source",
+        "source_id": source_id,
+        "title": title,
         "jurisdiction": "LK",
-        "citation": "Fixture Act",
+        "citation": citation,
         "source_url": "https://example.invalid/legal",
         "language": language,
         "version": "1.0",
@@ -91,8 +101,8 @@ def _legal_row(language="en", **updates):
         "authority_types": ["helpline"] if False else ["police"],
     }
     return {
-        "chunk_id": CHUNK_ID,
-        "source_id": SOURCE_ID,
+        "chunk_id": chunk_id,
+        "source_id": source_id,
         "source_title": metadata["title"],
         "source_citation": metadata["citation"],
         "source_url": metadata["source_url"],
@@ -304,20 +314,18 @@ def test_guidance_route_computes_localized_verified_guidance_with_notice(monkeyp
     assert body["legal_passages"][0]["passage"] == FIXTURE_PASSAGE
 
 
-# 3. Deterministic escalation matrix: severity only stays or goes up
+# 3. Optional tool analysis can contribute red flags, but never severity
 @pytest.mark.parametrize("baseline_sev", ["unknown", "low", "medium", "high"])
 @pytest.mark.parametrize("tool_sev", ["unknown", "low", "medium", "high"])
-def test_monotonic_escalation_matrix_never_lowers_severity(baseline_sev, tool_sev):
-    rank = {"unknown": 0, "low": 1, "medium": 2, "high": 3}
+def test_tool_analysis_cannot_change_severity(baseline_sev, tool_sev):
     base = _baseline(severity=baseline_sev)
     proposed = _baseline(severity=tool_sev, red_flags=["weapon"] if tool_sev == "high" else [])
-    merged = _merge_monotonic_signals(base, proposed)
-    assert rank[merged.severity] >= rank[baseline_sev]
-    assert rank[merged.severity] >= rank[tool_sev]
+    merged = _merge_tool_red_flags(base, proposed)
+    assert merged.severity == baseline_sev
     escalate, priority, reason, final_sev = escalation_decision(merged)
-    assert rank[final_sev] >= rank[baseline_sev]
+    assert final_sev == baseline_sev
     if "weapon" in merged.red_flags:
-        assert escalate is True and priority == "high" and final_sev == "high"
+        assert escalate is True and priority == "high"
 
 
 # 5. End-to-end anonymous vs identity-shared identical tool behavior & zero leakage
@@ -365,8 +373,11 @@ async def test_anonymous_and_identity_shared_produce_identical_tool_inputs_and_z
         job = IncidentAnalysisJob(
             repo,
             classifier=SimpleNamespace(classify=lambda **kw: asyncio.sleep(0, result=_baseline())),
-            reviewer=MockIncidentAnalysisReviewer([{"verdict": "approve", "reasons": [], "suggested_severity": None}]),
+            reviewer=MockIncidentAnalysisReviewer([{
+                "reason_code": "agree", "factor_values": {"physical_contact": "no"},
+            }]),
             reviser=MockIncidentAnalysisReviser(),
+            severity_assessor=default_severity_assessor(),
             model_id="fixture-model",
             tool_runner=loop,
             support_resource_lookup=support_lookup,
@@ -439,8 +450,11 @@ async def test_failure_drills_never_drop_report(mode):
     job = IncidentAnalysisJob(
         repo,
         classifier=SimpleNamespace(classify=lambda **kw: asyncio.sleep(0, result=_baseline())),
-        reviewer=MockIncidentAnalysisReviewer([{"verdict": "approve", "reasons": [], "suggested_severity": None}]),
+        reviewer=MockIncidentAnalysisReviewer([{
+            "reason_code": "agree", "factor_values": {"physical_contact": "no"},
+        }]),
         reviser=MockIncidentAnalysisReviser(),
+        severity_assessor=default_severity_assessor(),
         model_id="fixture-model",
         tool_runner=loop,
         support_resource_lookup=support_lookup,
@@ -496,8 +510,11 @@ async def test_multilingual_and_edge_cases_tools_on_vs_off(lang, text, red_flags
     job = IncidentAnalysisJob(
         repo,
         classifier=SimpleNamespace(classify=lambda **kw: asyncio.sleep(0, result=_baseline(red_flags=red_flags))),
-        reviewer=MockIncidentAnalysisReviewer([{"verdict": "approve", "reasons": [], "suggested_severity": None}]),
+        reviewer=MockIncidentAnalysisReviewer([{
+            "reason_code": "agree", "factor_values": {"physical_contact": "no"},
+        }]),
         reviser=MockIncidentAnalysisReviser(),
+        severity_assessor=default_severity_assessor(),
         model_id="fixture-model",
         tool_runner=tool_runner,
         support_resource_lookup=support_lookup,
@@ -539,6 +556,9 @@ def _deterministic_job(
     support_delay=0.0,
     legal_delay=0.0,
     deterministic_lookup_timeout_seconds=None,
+    reviewer=None,
+    reviser=None,
+    severity_assessor=None,
 ):
     support_repo = _FakeSupportRepo(support_rows, error=support_error, delay=support_delay)
     legal_repo = _FakeLegalRepo(legal_rows, error=legal_error, delay=legal_delay)
@@ -564,10 +584,11 @@ def _deterministic_job(
     job = IncidentAnalysisJob(
         repo,
         classifier=SimpleNamespace(classify=lambda **kw: asyncio.sleep(0, result=analysis)),
-        reviewer=MockIncidentAnalysisReviewer([
-            {"verdict": "approve", "reasons": [], "suggested_severity": None},
-        ]),
-        reviser=MockIncidentAnalysisReviser(),
+        reviewer=reviewer or MockIncidentAnalysisReviewer([{
+            "reason_code": "agree", "factor_values": {"physical_contact": "no"},
+        }]),
+        reviser=reviser or MockIncidentAnalysisReviser(),
+        severity_assessor=severity_assessor or default_severity_assessor(analysis.severity),
         model_id="fixture-model",
         tool_runner=loop,
         support_resource_lookup=support_lookup,
@@ -682,6 +703,77 @@ async def test_deterministic_lookups_are_skipped_for_garbage():
 
 
 @pytest.mark.asyncio
+async def test_unknown_below_confidence_gate_skips_model_and_deterministic_lookups():
+    analysis = _baseline(incident_type="unknown", confidence=0.49)
+    job, repo, support_repo, legal_repo = _deterministic_job(
+        analysis,
+        [_support_row(category="helpline")],
+        [_legal_row(language="en")],
+    )
+
+    await job(REPORT_ID, "lk", "western")
+
+    assert len(repo.completed) == 1
+    assert support_repo.calls == []
+    assert legal_repo.calls == []
+    assert repo.saved_refs == []
+
+
+@pytest.mark.asyncio
+async def test_revised_final_severity_drives_model_and_deterministic_lookup_policy():
+    initial = _baseline(severity="low")
+    analyst = _FinalAnalyst(initial)
+    analyst.policies = []
+    respond = analyst.respond
+
+    async def capture_policy(**kwargs):
+        analyst.policies.append(kwargs["analyst_input"].lookup_policy)
+        return await respond(**kwargs)
+
+    analyst.respond = capture_policy
+    reviewer = MockIncidentAnalysisReviewer([
+        {"reason_code": "severity_too_low", "factor_values": {"physical_contact": "yes"}},
+        {"reason_code": "agree", "factor_values": {"physical_contact": "yes"}},
+    ])
+    reviser = MockIncidentAnalysisReviser([
+        severity_result("high", factor_values={"physical_contact": "yes"}),
+    ])
+    job, repo, support_repo, legal_repo = _deterministic_job(
+        initial,
+        [_support_row(category="helpline")],
+        [],
+        analyst=analyst,
+        reviewer=reviewer,
+        reviser=reviser,
+        severity_assessor=default_severity_assessor(
+            "low",
+            factor_values={"physical_contact": "yes"},
+        ),
+    )
+
+    await job(REPORT_ID, "lk", "western")
+
+    policy = analyst.policies[0]
+    assert policy.severity == "high"
+    assert policy.prioritize_emergency is True
+    assert policy.support_categories[:3] == ["helpline", "police", "medical"]
+    assert [query[1][0] for query in support_repo.calls] == [
+        "helpline",
+        "police",
+        "medical",
+    ]
+    expected_policy = map_final_analysis(
+        _baseline(severity="high"),
+        "en",
+    )
+    assert legal_repo.calls[0][1] == [
+        *expected_policy.legal_tags,
+        "self_reporting",
+    ]
+    assert repo.completed[0][0][4].severity == "high"
+
+
+@pytest.mark.asyncio
 async def test_deterministic_lookup_failure_does_not_fail_analysis():
     job, repo, _, _ = _deterministic_job(
         _baseline(),
@@ -731,6 +823,18 @@ def test_deterministic_lookup_timeout_defaults_and_reads_environment(monkeypatch
     )
     overridden = Settings(_env_file=None, app_env="test")
     assert overridden.report_analysis_deterministic_lookup_timeout_seconds == 7.5
+
+
+def test_guidance_result_limits_are_configurable():
+    settings = Settings(
+        _env_file=None,
+        app_env="test",
+        report_guidance_resource_limit=2,
+        report_guidance_legal_passage_limit=4,
+    )
+
+    assert settings.report_guidance_resource_limit == 2
+    assert settings.report_guidance_legal_passage_limit == 4
 
 
 @pytest.mark.asyncio
@@ -826,3 +930,126 @@ def test_guidance_status_matches_backend_contract_for_pending_completed_empty_an
     assert service.build_guidance(
         ReportGuidanceInputs(analysis_state="failed", **base),
     ).status == "unavailable"
+
+
+def test_guidance_distinguishes_lookup_failure_from_empty_matches():
+    inputs = ReportGuidanceInputs(
+        analysis_state="completed",
+        incident_type="assault",
+        language="en",
+        referral_categories=["helpline"],
+        referral_resource_ids=[RESOURCE_ID],
+        legal_source_ids=[SOURCE_ID],
+    )
+    empty = ReportGuidanceService(
+        _FakeSupportRepo([]),
+        _FakeLegalRepo([]),
+        clock=lambda: NOW,
+    ).build_guidance(inputs)
+    failed = ReportGuidanceService(
+        _FakeSupportRepo(error=SupportResourceRepositoryError()),
+        _FakeLegalRepo(error=LegalRepositoryError()),
+        clock=lambda: NOW,
+    ).build_guidance(inputs)
+
+    assert empty.status == "unavailable"
+    assert empty.reason_codes == []
+    assert failed.status == "lookup_failed"
+    assert failed.reason_codes == [
+        "support_lookup_failed",
+        "legal_lookup_failed",
+    ]
+
+
+def test_garbage_guidance_is_unavailable_without_consulting_stored_ids():
+    support_repo = _FakeSupportRepo([_support_row()])
+    legal_repo = _FakeLegalRepo([_legal_row()])
+    result = ReportGuidanceService(
+        support_repo,
+        legal_repo,
+        clock=lambda: NOW,
+    ).build_guidance(ReportGuidanceInputs(
+        analysis_state="completed",
+        incident_type="garbage",
+        language="en",
+        referral_categories=["helpline"],
+        referral_resource_ids=[RESOURCE_ID],
+        legal_source_ids=[SOURCE_ID],
+    ))
+
+    assert result.status == "unavailable"
+    assert result.resources == []
+    assert result.legal_passages == []
+    assert support_repo.calls == []
+    assert legal_repo.calls == []
+
+
+def test_guidance_caps_and_preserves_persisted_resource_order():
+    second_id = "00000000-0000-4000-8000-000000000506"
+    service = ReportGuidanceService(
+        _FakeSupportRepo([
+            _support_row(category="police", resource_id=second_id),
+            _support_row(category="helpline", resource_id=RESOURCE_ID),
+        ]),
+        _FakeLegalRepo([]),
+        clock=lambda: NOW,
+        resource_limit=1,
+    )
+
+    result = service.build_guidance(ReportGuidanceInputs(
+        analysis_state="completed",
+        incident_type="assault",
+        language="en",
+        referral_categories=["helpline", "police"],
+        referral_resource_ids=[RESOURCE_ID, second_id],
+        legal_source_ids=[],
+    ))
+
+    assert [str(card.resource_id) for card in result.resources] == [RESOURCE_ID]
+
+
+def test_guidance_preserves_legal_demo_marker_from_source_metadata():
+    service = ReportGuidanceService(
+        _FakeSupportRepo([]),
+        _FakeLegalRepo([_legal_row(title="DEMO legal source")]),
+        clock=lambda: NOW,
+    )
+
+    result = service.build_guidance(ReportGuidanceInputs(
+        analysis_state="completed",
+        incident_type="assault",
+        language="en",
+        referral_categories=[],
+        referral_resource_ids=[],
+        legal_source_ids=[SOURCE_ID],
+    ))
+
+    assert len(result.legal_passages) == 1
+    assert result.legal_passages[0].demo is True
+
+
+def test_guidance_caps_legal_passages_and_preserves_source_id_order():
+    second_source_id = "00000000-0000-4000-8000-000000000506"
+    service = ReportGuidanceService(
+        _FakeSupportRepo([]),
+        _FakeLegalRepo([
+            _legal_row(
+                source_id=second_source_id,
+                chunk_id="00000000-0000-4000-8000-000000000507",
+            ),
+            _legal_row(),
+        ]),
+        clock=lambda: NOW,
+        legal_passage_limit=1,
+    )
+
+    result = service.build_guidance(ReportGuidanceInputs(
+        analysis_state="completed",
+        incident_type="assault",
+        language="en",
+        referral_categories=[],
+        referral_resource_ids=[],
+        legal_source_ids=[SOURCE_ID, second_source_id],
+    ))
+
+    assert [passage.source_id for passage in result.legal_passages] == [SOURCE_ID]

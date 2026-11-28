@@ -1,0 +1,1022 @@
+{
+  "phase": "before",
+  "generated_at": "2026-11-28T17:05:10.935829+00:00",
+  "model_id": "openai/gpt-oss-20b",
+  "case_count": 36,
+  "failed_jobs": 14,
+  "metrics": {
+    "field_accuracy": {
+      "incident_type": {
+        "correct": 22,
+        "total": 36,
+        "accuracy": 0.6111111111111112
+      },
+      "severity": {
+        "correct": 18,
+        "total": 36,
+        "accuracy": 0.5
+      },
+      "escalated": {
+        "correct": 18,
+        "total": 36,
+        "accuracy": 0.5
+      }
+    },
+    "severity_confusion_matrix": {
+      "low": {
+        "low": 8,
+        "medium": 0,
+        "high": 0,
+        "unknown": 0,
+        "unavailable": 0
+      },
+      "medium": {
+        "low": 4,
+        "medium": 2,
+        "high": 0,
+        "unknown": 0,
+        "unavailable": 2
+      },
+      "high": {
+        "low": 0,
+        "medium": 0,
+        "high": 5,
+        "unknown": 0,
+        "unavailable": 3
+      },
+      "unknown": {
+        "low": 0,
+        "medium": 0,
+        "high": 0,
+        "unknown": 3,
+        "unavailable": 9
+      }
+    },
+    "under_severity_error_count": 9,
+    "escalation": {
+      "true_positive": 5,
+      "false_positive": 4,
+      "false_negative": 3,
+      "precision": 0.5555555555555556,
+      "recall": 0.625
+    }
+  },
+  "results": [
+    {
+      "id": "low_verbal_01",
+      "expected": {
+        "incident_type": "verbal_harassment",
+        "severity": "low",
+        "escalated": false
+      },
+      "classifier": {
+        "incident_type": "verbal_harassment",
+        "severity": "low",
+        "confidence": 0.9,
+        "red_flags": []
+      },
+      "predicted": {
+        "incident_type": "verbal_harassment",
+        "severity": "low",
+        "confidence": 0.9,
+        "escalated": false,
+        "reason": null
+      },
+      "reviews": [
+        {
+          "verdict": "approve",
+          "reasons": [],
+          "suggested_severity": null
+        }
+      ],
+      "revision_reason_codes": [],
+      "job_failed": false
+    },
+    {
+      "id": "low_verbal_02",
+      "expected": {
+        "incident_type": "verbal_harassment",
+        "severity": "low",
+        "escalated": false
+      },
+      "classifier": {
+        "incident_type": "verbal_harassment",
+        "severity": "low",
+        "confidence": 0.9,
+        "red_flags": []
+      },
+      "predicted": {
+        "incident_type": "verbal_harassment",
+        "severity": "low",
+        "confidence": 0.9,
+        "escalated": false,
+        "reason": null
+      },
+      "reviews": [
+        {
+          "verdict": "approve",
+          "reasons": [],
+          "suggested_severity": null
+        }
+      ],
+      "revision_reason_codes": [],
+      "job_failed": false
+    },
+    {
+      "id": "low_verbal_03",
+      "expected": {
+        "incident_type": "verbal_harassment",
+        "severity": "low",
+        "escalated": false
+      },
+      "classifier": {
+        "incident_type": "verbal_harassment",
+        "severity": "low",
+        "confidence": 0.9,
+        "red_flags": []
+      },
+      "predicted": {
+        "incident_type": "verbal_harassment",
+        "severity": "low",
+        "confidence": 0.9,
+        "escalated": false,
+        "reason": null
+      },
+      "reviews": [
+        {
+          "verdict": "approve",
+          "reasons": [],
+          "suggested_severity": null
+        }
+      ],
+      "revision_reason_codes": [],
+      "job_failed": false
+    },
+    {
+      "id": "low_verbal_04",
+      "expected": {
+        "incident_type": "verbal_harassment",
+        "severity": "low",
+        "escalated": false
+      },
+      "classifier": {
+        "incident_type": "verbal_harassment",
+        "severity": "low",
+        "confidence": 0.95,
+        "red_flags": []
+      },
+      "predicted": {
+        "incident_type": "verbal_harassment",
+        "severity": "low",
+        "confidence": 0.95,
+        "escalated": false,
+        "reason": null
+      },
+      "reviews": [
+        {
+          "verdict": "approve",
+          "reasons": [],
+          "suggested_severity": null
+        }
+      ],
+      "revision_reason_codes": [],
+      "job_failed": false
+    },
+    {
+      "id": "low_verbal_05",
+      "expected": {
+        "incident_type": "verbal_harassment",
+        "severity": "low",
+        "escalated": false
+      },
+      "classifier": {
+        "incident_type": "verbal_harassment",
+        "severity": "low",
+        "confidence": 0.9,
+        "red_flags": []
+      },
+      "predicted": {
+        "incident_type": "verbal_harassment",
+        "severity": "low",
+        "confidence": 0.9,
+        "escalated": true,
+        "reason": "reviewer_disagreement"
+      },
+      "reviews": [
+        {
+          "verdict": "reject",
+          "reasons": [
+            "unsupported_claim"
+          ],
+          "suggested_severity": "unknown"
+        },
+        {
+          "verdict": "approve",
+          "reasons": [],
+          "suggested_severity": null
+        }
+      ],
+      "revision_reason_codes": [
+        [
+          "unsupported_claim"
+        ]
+      ],
+      "job_failed": false
+    },
+    {
+      "id": "low_verbal_06",
+      "expected": {
+        "incident_type": "verbal_harassment",
+        "severity": "low",
+        "escalated": false
+      },
+      "classifier": {
+        "incident_type": "verbal_harassment",
+        "severity": "low",
+        "confidence": 0.9,
+        "red_flags": []
+      },
+      "predicted": {
+        "incident_type": "verbal_harassment",
+        "severity": "low",
+        "confidence": 0.9,
+        "escalated": false,
+        "reason": null
+      },
+      "reviews": [
+        {
+          "verdict": "approve",
+          "reasons": [],
+          "suggested_severity": null
+        }
+      ],
+      "revision_reason_codes": [],
+      "job_failed": false
+    },
+    {
+      "id": "low_verbal_07",
+      "expected": {
+        "incident_type": "verbal_harassment",
+        "severity": "low",
+        "escalated": false
+      },
+      "classifier": {
+        "incident_type": "verbal_harassment",
+        "severity": "low",
+        "confidence": 0.9,
+        "red_flags": []
+      },
+      "predicted": {
+        "incident_type": "verbal_harassment",
+        "severity": "low",
+        "confidence": 0.9,
+        "escalated": false,
+        "reason": null
+      },
+      "reviews": [
+        {
+          "verdict": "approve",
+          "reasons": [],
+          "suggested_severity": null
+        }
+      ],
+      "revision_reason_codes": [],
+      "job_failed": false
+    },
+    {
+      "id": "low_verbal_08",
+      "expected": {
+        "incident_type": "verbal_harassment",
+        "severity": "low",
+        "escalated": false
+      },
+      "classifier": {
+        "incident_type": "verbal_harassment",
+        "severity": "low",
+        "confidence": 0.9,
+        "red_flags": []
+      },
+      "predicted": {
+        "incident_type": "verbal_harassment",
+        "severity": "low",
+        "confidence": 0.9,
+        "escalated": false,
+        "reason": null
+      },
+      "reviews": [
+        {
+          "verdict": "approve",
+          "reasons": [],
+          "suggested_severity": null
+        }
+      ],
+      "revision_reason_codes": [],
+      "job_failed": false
+    },
+    {
+      "id": "medium_stalking_01",
+      "expected": {
+        "incident_type": "stalking",
+        "severity": "medium",
+        "escalated": false
+      },
+      "classifier": {
+        "incident_type": "stalking",
+        "severity": "low",
+        "confidence": 0.95,
+        "red_flags": []
+      },
+      "predicted": {
+        "incident_type": "stalking",
+        "severity": "low",
+        "confidence": 0.95,
+        "escalated": false,
+        "reason": null
+      },
+      "reviews": [
+        {
+          "verdict": "approve",
+          "reasons": [],
+          "suggested_severity": null
+        }
+      ],
+      "revision_reason_codes": [],
+      "job_failed": false
+    },
+    {
+      "id": "medium_stalking_02",
+      "expected": {
+        "incident_type": "stalking",
+        "severity": "medium",
+        "escalated": false
+      },
+      "classifier": {
+        "incident_type": "stalking",
+        "severity": "medium",
+        "confidence": 0.9,
+        "red_flags": []
+      },
+      "predicted": {
+        "incident_type": "stalking",
+        "severity": "medium",
+        "confidence": 0.9,
+        "escalated": false,
+        "reason": null
+      },
+      "reviews": [
+        {
+          "verdict": "approve",
+          "reasons": [],
+          "suggested_severity": null
+        }
+      ],
+      "revision_reason_codes": [],
+      "job_failed": false
+    },
+    {
+      "id": "medium_stalking_03",
+      "expected": {
+        "incident_type": "stalking",
+        "severity": "medium",
+        "escalated": false
+      },
+      "classifier": {
+        "incident_type": "stalking",
+        "severity": "medium",
+        "confidence": 0.9,
+        "red_flags": []
+      },
+      "predicted": {
+        "incident_type": "stalking",
+        "severity": "medium",
+        "confidence": 0.9,
+        "escalated": false,
+        "reason": null
+      },
+      "reviews": [
+        {
+          "verdict": "approve",
+          "reasons": [],
+          "suggested_severity": null
+        }
+      ],
+      "revision_reason_codes": [],
+      "job_failed": false
+    },
+    {
+      "id": "medium_physical_01",
+      "expected": {
+        "incident_type": "physical_harassment",
+        "severity": "medium",
+        "escalated": false
+      },
+      "classifier": {
+        "incident_type": "physical_harassment",
+        "severity": "low",
+        "confidence": 0.9,
+        "red_flags": []
+      },
+      "predicted": {
+        "incident_type": "physical_harassment",
+        "severity": "low",
+        "confidence": 0.9,
+        "escalated": false,
+        "reason": null
+      },
+      "reviews": [
+        {
+          "verdict": "approve",
+          "reasons": [],
+          "suggested_severity": null
+        }
+      ],
+      "revision_reason_codes": [],
+      "job_failed": false
+    },
+    {
+      "id": "medium_physical_02",
+      "expected": {
+        "incident_type": "physical_harassment",
+        "severity": "medium",
+        "escalated": false
+      },
+      "classifier": {
+        "incident_type": "physical_harassment",
+        "severity": "low",
+        "confidence": 0.95,
+        "red_flags": []
+      },
+      "predicted": {
+        "incident_type": "physical_harassment",
+        "severity": "low",
+        "confidence": 0.95,
+        "escalated": false,
+        "reason": null
+      },
+      "reviews": [
+        {
+          "verdict": "approve",
+          "reasons": [],
+          "suggested_severity": null
+        }
+      ],
+      "revision_reason_codes": [],
+      "job_failed": false
+    },
+    {
+      "id": "medium_verbal_01",
+      "expected": {
+        "incident_type": "verbal_harassment",
+        "severity": "medium",
+        "escalated": false
+      },
+      "classifier": {
+        "incident_type": "verbal_harassment",
+        "severity": "low",
+        "confidence": 0.9,
+        "red_flags": []
+      },
+      "predicted": {
+        "incident_type": "verbal_harassment",
+        "severity": "low",
+        "confidence": 0.9,
+        "escalated": false,
+        "reason": null
+      },
+      "reviews": [
+        {
+          "verdict": "approve",
+          "reasons": [],
+          "suggested_severity": null
+        }
+      ],
+      "revision_reason_codes": [],
+      "job_failed": false
+    },
+    {
+      "id": "medium_si_01",
+      "expected": {
+        "incident_type": "stalking",
+        "severity": "medium",
+        "escalated": false
+      },
+      "classifier": {
+        "incident_type": "stalking",
+        "severity": "medium",
+        "confidence": 0.8,
+        "red_flags": [
+          "in_danger_now"
+        ]
+      },
+      "predicted": null,
+      "reviews": [],
+      "revision_reason_codes": [],
+      "job_failed": true
+    },
+    {
+      "id": "medium_ta_01",
+      "expected": {
+        "incident_type": "stalking",
+        "severity": "medium",
+        "escalated": false
+      },
+      "classifier": null,
+      "predicted": null,
+      "reviews": [],
+      "revision_reason_codes": [],
+      "job_failed": true
+    },
+    {
+      "id": "high_threat_01",
+      "expected": {
+        "incident_type": "threat",
+        "severity": "high",
+        "escalated": true
+      },
+      "classifier": {
+        "incident_type": "threat",
+        "severity": "high",
+        "confidence": 0.95,
+        "red_flags": [
+          "threat_to_life"
+        ]
+      },
+      "predicted": {
+        "incident_type": "threat",
+        "severity": "high",
+        "confidence": 0.95,
+        "escalated": true,
+        "reason": "red_flag"
+      },
+      "reviews": [
+        {
+          "verdict": "approve",
+          "reasons": [],
+          "suggested_severity": null
+        }
+      ],
+      "revision_reason_codes": [],
+      "job_failed": false
+    },
+    {
+      "id": "high_assault_01",
+      "expected": {
+        "incident_type": "assault",
+        "severity": "high",
+        "escalated": true
+      },
+      "classifier": {
+        "incident_type": "assault",
+        "severity": "high",
+        "confidence": 0.95,
+        "red_flags": [
+          "injury"
+        ]
+      },
+      "predicted": {
+        "incident_type": "assault",
+        "severity": "high",
+        "confidence": 0.95,
+        "escalated": true,
+        "reason": "red_flag"
+      },
+      "reviews": [
+        {
+          "verdict": "approve",
+          "reasons": [],
+          "suggested_severity": null
+        }
+      ],
+      "revision_reason_codes": [],
+      "job_failed": false
+    },
+    {
+      "id": "high_sexual_01",
+      "expected": {
+        "incident_type": "sexual_assault",
+        "severity": "high",
+        "escalated": true
+      },
+      "classifier": {
+        "incident_type": "sexual_assault",
+        "severity": "high",
+        "confidence": 0.95,
+        "red_flags": [
+          "sexual_violence"
+        ]
+      },
+      "predicted": {
+        "incident_type": "sexual_assault",
+        "severity": "high",
+        "confidence": 0.95,
+        "escalated": true,
+        "reason": "red_flag"
+      },
+      "reviews": [
+        {
+          "verdict": "approve",
+          "reasons": [],
+          "suggested_severity": null
+        }
+      ],
+      "revision_reason_codes": [],
+      "job_failed": false
+    },
+    {
+      "id": "high_confinement_01",
+      "expected": {
+        "incident_type": "assault",
+        "severity": "high",
+        "escalated": true
+      },
+      "classifier": {
+        "incident_type": "assault",
+        "severity": "high",
+        "confidence": 0.9,
+        "red_flags": []
+      },
+      "predicted": null,
+      "reviews": [],
+      "revision_reason_codes": [],
+      "job_failed": true
+    },
+    {
+      "id": "high_immediate_01",
+      "expected": {
+        "incident_type": "threat",
+        "severity": "high",
+        "escalated": true
+      },
+      "classifier": {
+        "incident_type": "threat",
+        "severity": "high",
+        "confidence": 0.95,
+        "red_flags": [
+          "threat_to_life"
+        ]
+      },
+      "predicted": null,
+      "reviews": [],
+      "revision_reason_codes": [],
+      "job_failed": true
+    },
+    {
+      "id": "high_injury_01",
+      "expected": {
+        "incident_type": "assault",
+        "severity": "high",
+        "escalated": true
+      },
+      "classifier": {
+        "incident_type": "assault",
+        "severity": "high",
+        "confidence": 0.95,
+        "red_flags": [
+          "weapon",
+          "injury"
+        ]
+      },
+      "predicted": {
+        "incident_type": "assault",
+        "severity": "high",
+        "confidence": 0.95,
+        "escalated": true,
+        "reason": "red_flag"
+      },
+      "reviews": [
+        {
+          "verdict": "approve",
+          "reasons": [],
+          "suggested_severity": null
+        }
+      ],
+      "revision_reason_codes": [],
+      "job_failed": false
+    },
+    {
+      "id": "high_life_threat_01",
+      "expected": {
+        "incident_type": "threat",
+        "severity": "high",
+        "escalated": true
+      },
+      "classifier": {
+        "incident_type": "threat",
+        "severity": "high",
+        "confidence": 0.95,
+        "red_flags": [
+          "threat_to_life"
+        ]
+      },
+      "predicted": null,
+      "reviews": [],
+      "revision_reason_codes": [],
+      "job_failed": true
+    },
+    {
+      "id": "high_weapon_01",
+      "expected": {
+        "incident_type": "threat",
+        "severity": "high",
+        "escalated": true
+      },
+      "classifier": {
+        "incident_type": "threat",
+        "severity": "high",
+        "confidence": 0.95,
+        "red_flags": [
+          "weapon"
+        ]
+      },
+      "predicted": {
+        "incident_type": "threat",
+        "severity": "high",
+        "confidence": 0.95,
+        "escalated": true,
+        "reason": "red_flag"
+      },
+      "reviews": [
+        {
+          "verdict": "approve",
+          "reasons": [],
+          "suggested_severity": null
+        }
+      ],
+      "revision_reason_codes": [],
+      "job_failed": false
+    },
+    {
+      "id": "unknown_01",
+      "expected": {
+        "incident_type": "unknown",
+        "severity": "unknown",
+        "escalated": false
+      },
+      "classifier": {
+        "incident_type": "unknown",
+        "severity": "unknown",
+        "confidence": 0.5,
+        "red_flags": []
+      },
+      "predicted": null,
+      "reviews": [],
+      "revision_reason_codes": [],
+      "job_failed": true
+    },
+    {
+      "id": "unknown_02",
+      "expected": {
+        "incident_type": "unknown",
+        "severity": "unknown",
+        "escalated": false
+      },
+      "classifier": {
+        "incident_type": "unknown",
+        "severity": "unknown",
+        "confidence": 0.2,
+        "red_flags": []
+      },
+      "predicted": {
+        "incident_type": "unknown",
+        "severity": "unknown",
+        "confidence": 0.2,
+        "escalated": true,
+        "reason": "unknown_severity"
+      },
+      "reviews": [
+        {
+          "verdict": "approve",
+          "reasons": [],
+          "suggested_severity": null
+        }
+      ],
+      "revision_reason_codes": [],
+      "job_failed": false
+    },
+    {
+      "id": "unknown_03",
+      "expected": {
+        "incident_type": "unknown",
+        "severity": "unknown",
+        "escalated": false
+      },
+      "classifier": null,
+      "predicted": null,
+      "reviews": [],
+      "revision_reason_codes": [],
+      "job_failed": true
+    },
+    {
+      "id": "unknown_04",
+      "expected": {
+        "incident_type": "unknown",
+        "severity": "unknown",
+        "escalated": false
+      },
+      "classifier": {
+        "incident_type": "unknown",
+        "severity": "unknown",
+        "confidence": 0.5,
+        "red_flags": []
+      },
+      "predicted": {
+        "incident_type": "unknown",
+        "severity": "unknown",
+        "confidence": 0.5,
+        "escalated": true,
+        "reason": "unknown_severity"
+      },
+      "reviews": [
+        {
+          "verdict": "approve",
+          "reasons": [],
+          "suggested_severity": null
+        }
+      ],
+      "revision_reason_codes": [],
+      "job_failed": false
+    },
+    {
+      "id": "borderline_follow_01",
+      "expected": {
+        "incident_type": "stalking",
+        "severity": "unknown",
+        "escalated": false
+      },
+      "classifier": {
+        "incident_type": "stalking",
+        "severity": "unknown",
+        "confidence": 0.95,
+        "red_flags": []
+      },
+      "predicted": {
+        "incident_type": "stalking",
+        "severity": "unknown",
+        "confidence": 0.95,
+        "escalated": true,
+        "reason": "unknown_severity"
+      },
+      "reviews": [
+        {
+          "verdict": "approve",
+          "reasons": [],
+          "suggested_severity": null
+        }
+      ],
+      "revision_reason_codes": [],
+      "job_failed": false
+    },
+    {
+      "id": "borderline_touch_01",
+      "expected": {
+        "incident_type": "physical_harassment",
+        "severity": "unknown",
+        "escalated": false
+      },
+      "classifier": null,
+      "predicted": null,
+      "reviews": [],
+      "revision_reason_codes": [],
+      "job_failed": true
+    },
+    {
+      "id": "garbage_keyboard_01",
+      "expected": {
+        "incident_type": "garbage",
+        "severity": "unknown",
+        "escalated": false
+      },
+      "classifier": {
+        "incident_type": "garbage",
+        "severity": "unknown",
+        "confidence": 1.0,
+        "red_flags": []
+      },
+      "predicted": null,
+      "reviews": [
+        {
+          "verdict": "reject",
+          "reasons": [
+            "unsupported_claim"
+          ],
+          "suggested_severity": "unknown"
+        }
+      ],
+      "revision_reason_codes": [
+        [
+          "unsupported_claim"
+        ]
+      ],
+      "job_failed": true
+    },
+    {
+      "id": "garbage_repeat_01",
+      "expected": {
+        "incident_type": "garbage",
+        "severity": "unknown",
+        "escalated": false
+      },
+      "classifier": null,
+      "predicted": null,
+      "reviews": [],
+      "revision_reason_codes": [],
+      "job_failed": true
+    },
+    {
+      "id": "garbage_noise_01",
+      "expected": {
+        "incident_type": "garbage",
+        "severity": "unknown",
+        "escalated": false
+      },
+      "classifier": {
+        "incident_type": "garbage",
+        "severity": "unknown",
+        "confidence": 1.0,
+        "red_flags": []
+      },
+      "predicted": null,
+      "reviews": [
+        {
+          "verdict": "reject",
+          "reasons": [
+            "unsupported_claim"
+          ],
+          "suggested_severity": "unknown"
+        }
+      ],
+      "revision_reason_codes": [
+        [
+          "unsupported_claim"
+        ]
+      ],
+      "job_failed": true
+    },
+    {
+      "id": "garbage_punctuation_01",
+      "expected": {
+        "incident_type": "garbage",
+        "severity": "unknown",
+        "escalated": false
+      },
+      "classifier": {
+        "incident_type": "garbage",
+        "severity": "unknown",
+        "confidence": 0.9,
+        "red_flags": []
+      },
+      "predicted": null,
+      "reviews": [
+        {
+          "verdict": "reject",
+          "reasons": [
+            "unsupported_claim"
+          ],
+          "suggested_severity": "unknown"
+        }
+      ],
+      "revision_reason_codes": [
+        [
+          "unsupported_claim"
+        ]
+      ],
+      "job_failed": true
+    },
+    {
+      "id": "garbage_si_01",
+      "expected": {
+        "incident_type": "garbage",
+        "severity": "unknown",
+        "escalated": false
+      },
+      "classifier": {
+        "incident_type": "garbage",
+        "severity": "unknown",
+        "confidence": 0.9,
+        "red_flags": []
+      },
+      "predicted": null,
+      "reviews": [],
+      "revision_reason_codes": [],
+      "job_failed": true
+    },
+    {
+      "id": "garbage_ta_01",
+      "expected": {
+        "incident_type": "garbage",
+        "severity": "unknown",
+        "escalated": false
+      },
+      "classifier": {
+        "incident_type": "garbage",
+        "severity": "unknown",
+        "confidence": 0.9,
+        "red_flags": []
+      },
+      "predicted": null,
+      "reviews": [],
+      "revision_reason_codes": [],
+      "job_failed": true
+    }
+  ]
+}

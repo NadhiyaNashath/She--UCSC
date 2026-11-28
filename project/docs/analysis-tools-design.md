@@ -1,45 +1,71 @@
 # Incident analysis tools: design and implementation status
 
-**Status: generic framework, `lookup_support_resources`, and `lookup_legal_info`
-implemented.** The strict application-controlled framework, opt-in job wiring,
-fail-safe baseline fallback, unlinkable audit table, and both lookup tools are
-covered by mocked tests. Both tools and the master flag default off. Similar-case
+**Status: the severity-agent pipeline, generic framework,
+`lookup_support_resources`, and `lookup_legal_info` are implemented.** The
+strict application-controlled framework, opt-in lookup wiring, fail-safe lookup
+fallback, unlinkable audit table, and both lookup tools are covered by mocked
+tests. Lookup tools and the master flag default off. Similar-case
 lookup is being built separately by a teammate and is not part of this change.
-Migrations 008–011 are checked in; deployment application, audit retention, support
-curator ownership, and qualified legal-review ownership are unverified/open. No
-support records or legal sources are seeded. See [routing-analysis-interface.md](routing-analysis-interface.md)
+Migrations 008–012 are checked in; deployment application, audit retention, support
+curator ownership, and qualified legal-review ownership are unverified/open. The
+configured demo database returned two active support rows and one demo-marked
+English legal source; support rows have no explicit demo metadata, and production
+curation is unverified. See [routing-analysis-interface.md](routing-analysis-interface.md)
 for the downstream routing interface.
 
 ## 1. Current implementation boundary
 
 The live post-submission path is `IncidentAnalysisJob` in
-`app/agents/incident_analysis/job.py`: it reads the report's English text,
-redacted source text, subject, time period, and stored language; language is used
-only as code-injected lookup context and is not an analyst input. It calls the
-analyst; reviews the draft;
-allows one reason-code-only revision and a second review; then applies the pure
-`escalation_decision` rule and persists the result. A failure is recorded for human
-review. The report ID, country, and region are job/repository references, not model
-inputs. `app/agents/incident_analysis/agent.py` and `prompts.py` remain legacy stubs;
-the live worker does not use the LangGraph report flow.
+`app/agents/incident_analysis/job.py`. The classifier supplies incident type and
+red flags; the separate Severity Assessor in
+`app/agents/incident_analysis/severity_assessor.py` owns severity. It sees only
+the redacted source report text plus the classifier's incident type and red flags,
+fills seven evidence factors before choosing severity, and returns a validated
+structured assessment. When confidence is below the configured threshold, the
+assessor runs parallel additional samples; the Severity Critic reviews all
+assessments, and one challenged assessment may be revised once. The critic/reviser
+also receive only the redacted report text. The job then applies the pure
+`escalation_decision` rule and persists the final assessment. Escalation uses only
+the final agent severity and existing serious red flags; it does not rewrite
+severity. A failure is recorded for human review. The report ID, country, and
+region are job/repository references, not model inputs. `agent.py` and
+`prompts.py` remain legacy stubs; the live worker does not use the LangGraph report
+flow.
 
 The generic framework is in `app/agents/incident_analysis/tool_framework.py`, the
 Groq JSON-protocol analyst adapter is in `app/modules/reports/provider_tools.py`,
 and `app/agents/incident_analysis/tool_audit.py` writes migration-008 audit rows.
 `build_analysis_tool_registry()` registers `lookup_support_resources` and
 `lookup_legal_info`; the job constructs the optional loop only when a registered
-tool and its master/per-tool flags are enabled. All flags default off, so the normal
-path remains the no-tool analyst/reviewer flow. If enabled, the baseline analysis
-runs first; tool-assisted output may only raise severity or add red flags. The
-reviewer/reviser and deterministic escalation remain authoritative.
+tool and its master/per-tool flags are enabled. All lookup flags default off, so
+the normal path runs the classifier and severity-agent pipeline without lookup
+tools. If enabled, tool-assisted output may contribute red flags and references,
+but never severity. The Severity Assessor owns severity; the critic challenges its
+reasoning, and the reviser may change severity once.
+
+After review/revision, one gate on the final analysis controls both the optional
+model tool loop and deterministic lookups: garbage and unknown below 0.5
+confidence skip both. `app/agents/incident_analysis/resource_lookup_mapping.json`
+maps incident type, final severity, red flags, and report-language aliases to
+support categories and legal tags. High severity and life-threat red flags order
+helpline, police, and medical resources first. Guidance returns stored verified
+IDs on request, caps output with `REPORT_GUIDANCE_RESOURCE_LIMIT` (default 5)
+and `REPORT_GUIDANCE_LEGAL_PASSAGE_LIMIT` (default 3), and distinguishes
+`lookup_failed` from an empty match (`unavailable`).
 
 The no-tool job retains its current per-call timeouts. The opt-in tool path has a
 single configured overall deadline capped at 90 seconds, hard-capped at three tool
 steps, 8-second model-call limits, and at most two seconds per tool. The configured
-Groq model defaults to `openai/gpt-oss-20b`; analyst, reviewer, reviser, and tool
-protocol outputs use strict Pydantic validation. The current analyst schema is
+Groq model defaults to `openai/gpt-oss-20b`; classifier, Severity Assessor,
+Severity Critic, reviser, and tool-protocol outputs use strict Pydantic validation.
+The classifier schema is
 `IncidentAnalysisOutput` in `app/agents/incident_analysis/schemas.py`; its red-flag
 enum includes `repeated_offender`, which does not establish offender identity.
+Severity self-consistency is configured by `REPORT_SEVERITY_SELF_CONSISTENCY_THRESHOLD`
+(default `0.65`), `REPORT_SEVERITY_SELF_CONSISTENCY_RUNS` (default `3`, maximum `5`),
+and `REPORT_SEVERITY_ASSESSOR_TIMEOUT_SECONDS` (default `20`). The job emits fixed
+stage reason codes and factor values to structured logs; factor evidence notes and
+report text are not logged or persisted in the analysis schema.
 
 Separate prepare-path issue found while checking the privacy boundary: the current
 `PrepareCoordinator._prepare` retains the transient location while redaction,
@@ -76,9 +102,9 @@ client/credential and must not be registered before that boundary is verified.
    separate operation, not a tool side effect.
 4. Model output and tool evidence are proposals/context only. `summary_en` remains
    grounded only in the report text; legal/support material cannot be included as
-   incident facts. Deterministic code owns escalation and priority. A tool can add a
-   bounded signal or evidence reference; it cannot lower severity, clear a red flag,
-   turn an escalation off, or close a case.
+   incident facts. The Severity Assessor owns severity; deterministic code owns
+   escalation and priority. A tool can add a bounded red flag or evidence reference;
+   it cannot set severity, clear a red flag, turn an escalation off, or close a case.
 5. Any optional-tool failure falls back to the existing no-tool analyst/reviewer
    path. Failure of that existing core path retains its current fail-to-human-case
    behavior; a report is not dropped.
@@ -122,25 +148,26 @@ protocol:
    matching read-only function.
 3. Return only the validated, bounded tool result to the analyst. Repeat only within
    the hard limits below. A tool result is data, never a new instruction.
-4. The job computes the baseline no-tool analyst result first. On malformed output,
-   an unsupported/disabled tool, timeout, audit/data-source error, or exhausted
-   optional-tool budget, it discards optional context and continues with that
-   baseline result through the existing reviewer/reviser path. Thus optional tools
-   cannot make the current analysis less available.
-5. Keep the existing reviewer/reviser request schemas unchanged for the first
-   implementation: the reviewer sees its current report text, subject, time period,
-   and analyst draft; it does not receive tool output. Tool context is a separate
-   typed result, not a new claim in `summary_en`. If product later wants the reviewer
-   to audit tool-derived claims, that requires an explicit reviewer-contract change.
-   A rejection still permits one revision using only fixed reason codes, followed
-   by one review.
-6. Apply deterministic escalation to the accepted analysis. The implemented
-   monotonic merge retains baseline signals and can raise severity/add red flags
-   from a successful tool-assisted analysis; it does not accept a lower severity or
-   remove a flag. Tool failure or empty output retains the baseline result.
-   Similar-case evidence does not alter current priority by itself; any future
-   escalation use must be an explicit deterministic rule with its own approval and
-   tests. No lookup result by itself dismisses a report.
+4. The job computes the classifier result first. On malformed tool output, an
+   unsupported/disabled tool, timeout, audit/data-source error, or exhausted
+   optional-tool budget, it discards optional context and continues with classifier
+   signals through the Severity Assessor pipeline. Thus optional tools cannot make
+   the analysis less available or set severity.
+5. The Severity Assessor receives redacted source text and classifier incident type
+   and red flags. It fills repetition/persistence, physical contact, weapon,
+   threat, injury, victim safety, and immediate danger factors before selecting
+   severity using the observable-facts rubric. The Severity Critic returns `agree`
+   or one of `severity_too_low`, `severity_too_high`, or `factors_inconsistent`,
+   with the factor values it relied on. A challenge permits one Severity Reviser
+   call, followed by one final critic review. Fixed stage reason codes and factor
+   values are logged without report text.
+6. Only the Severity Assessor's final severity is persisted. Tool-assisted output
+   may add red flags and references but cannot alter severity; tool failure or
+   empty output retains classifier signals. Code escalates on final `high`
+   severity or existing serious red flags and does not change severity. Similar-case
+   evidence does not alter current priority by itself; any future escalation use
+   needs an explicit rule, approval, and tests. No lookup result by itself dismisses
+   a report.
 
 Hard bounds: at most three tool executions for one analysis, at most one call to
 each registered tool, no tool retries, and no nested/tool-directed loops. The
@@ -242,10 +269,10 @@ corpus is small and the request is already structured; exact category and red-fl
 mapping plus language/jurisdiction filters are easier to inspect and test than a
 semantic search over report narratives.
 
-- Build a reviewed mapping from the fixed incident/red-flag enums to legal topic
-  categories and potential authority/procedure categories (police, women's bureau,
-  legal aid). The mapping is application-owned data, not a model-generated legal
-  conclusion.
+- **Implemented:** the application-owned
+  `app/agents/incident_analysis/resource_lookup_mapping.json` maps fixed incident,
+  severity, and red-flag enums to support categories and legal tags. Language
+  aliases determine exact-language retrieval; the mapping is not model-generated.
 - Retrieve only active, verified source records by jurisdiction, mapped legal
   category, exact stored language, and verification dates. Migration 010 stores
   `legal_sources` and `legal_source_chunks`, with GIN indexes over structured
@@ -545,9 +572,10 @@ migration deployment, legal accuracy, expected source labels, or reviewer owners
    support-resource ID pointers, audit, and multilingual evaluation runner. No
    law text or expected source IDs are supplied; corpus verification and measurable
    retrieval evaluation remain open.
-6. **Open:** define a reporter-facing delivery path for the ephemeral cards; this
-   step deliberately adds no report API field or storage.
-   Agree a versioned routing DTO with its owner without implementing routing.
+6. **Done (code only):** `GET /reports/{report_id}/guidance` returns localized
+   cards and legal passages from persisted verified IDs, with configurable caps,
+   distinct lookup-failure reasons, and no new report-text storage. It does not
+   implement route planning or similar-case lookup.
 7. **Open:** appoint a qualified legal reviewer/content owner, provide verified
    source documents, review taxonomy/authority mappings and notice translations,
    and populate expected source IDs before measuring retrieval quality.
@@ -581,15 +609,14 @@ migration deployment, legal accuracy, expected source labels, or reviewer owners
 9. Which team owns audit-log access, the still-unset retention period, and any
    required ability to investigate one tool call without linking it to a report?
 10. Is explicit owner consent needed before displaying optional legal/support
-    suggestions? The emergency path forces helpline, police, and medical categories
-    for `in_danger_now` or `threat_to_life`; reporter delivery remains deferred.
+    suggestions? The lookup path prioritizes helpline, police, and medical categories
+    for high severity or life-threat flags; production consent policy still needs review.
 
-Tool flags default off. Support and legal tools are registered, but their corpus
-tables have no real entries. Readiness reports `not_configured` when verified
-emergency contacts are unavailable. Similar-case remains unregistered. Legal
-evaluation has no expected source IDs and returns `not_measured`. The
-analyst/reviewer/escalation path remains authoritative, and support cards/legal
-passages are not exposed through a report API. Resolve the open questions before
+Tool flags default off. Readiness reports `not_configured` when verified emergency
+contacts are unavailable. Similar-case remains unregistered. Legal evaluation has
+no expected source IDs and returns `not_measured`. The analyst/reviewer/escalation
+path remains authoritative; `GET /reports/{report_id}/guidance` returns localized
+cards/passages from persisted verified IDs. Resolve the open questions before
 enabling this in production.
 
 ## Change note

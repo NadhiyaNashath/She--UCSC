@@ -19,11 +19,17 @@ def test_garbage_high_confidence_not_escalated():
 def test_garbage_low_confidence_downgraded_to_unknown():
     out = apply_garbage_confidence_safeguard(_analysis(confidence=0.4))
     assert out.incident_type == "unknown"
-    assert escalation_decision(out)[0] is True
+    assert escalation_decision(out)[0] is False
 
 
 def test_garbage_with_red_flag_escalates():
     assert escalation_decision(_analysis(red_flags=["weapon"]))[0] is True
+
+
+def test_garbage_high_severity_escalates_without_changing_severity():
+    assert escalation_decision(_analysis(severity="high")) == (
+        True, "high", "high_severity", "high",
+    )
 
 
 def test_short_real_texts_not_converted():

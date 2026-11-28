@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "emergency_priority_categories": ["helpline", "police", "medical"],
+  "emergency_priority_red_flags": ["threat_to_life", "in_danger_now"],
+  "language_aliases": {
+    "si": "si",
+    "si_en": "si",
+    "ta": "ta",
+    "ta_en": "ta",
+    "en": "en",
+    "unknown": "en"
+  },
+  "incident_types": {
+    "verbal_harassment": {"support_categories": ["helpline", "women_bureau"], "legal_tags": ["harassment", "reporting_procedure"]},
+    "physical_harassment": {"support_categories": ["helpline", "police", "medical", "women_bureau"], "legal_tags": ["harassment", "physical_violence", "reporting_procedure"]},
+    "stalking": {"support_categories": ["helpline", "police", "shelter", "women_bureau"], "legal_tags": ["harassment", "personal_safety", "reporting_procedure"]},
+    "indecent_exposure": {"support_categories": ["helpline", "women_bureau"], "legal_tags": ["harassment", "sexual_violence", "reporting_procedure"]},
+    "sexual_assault": {"support_categories": ["helpline", "police", "medical", "women_bureau"], "legal_tags": ["sexual_violence", "physical_violence", "reporting_procedure"]},
+    "assault": {"support_categories": ["helpline", "police", "medical"], "legal_tags": ["physical_violence", "reporting_procedure"]},
+    "threat": {"support_categories": ["helpline", "police", "shelter"], "legal_tags": ["threats", "personal_safety", "reporting_procedure"]},
+    "theft": {"support_categories": ["police", "legal_aid"], "legal_tags": ["property", "reporting_procedure"]},
+    "unsafe_environment": {"support_categories": ["helpline", "police", "shelter"], "legal_tags": ["personal_safety", "reporting_procedure"]},
+    "other": {"support_categories": ["helpline", "women_bureau"], "legal_tags": ["reporting_procedure"]},
+    "unknown": {"support_categories": ["helpline", "women_bureau"], "legal_tags": ["reporting_procedure"]},
+    "garbage": {"support_categories": [], "legal_tags": []}
+  },
+  "severities": {
+    "low": {"support_categories": ["helpline"], "legal_tags": ["reporting_procedure"]},
+    "medium": {"support_categories": ["helpline", "women_bureau", "police"], "legal_tags": ["personal_safety", "reporting_procedure"]},
+    "high": {"support_categories": ["helpline", "police", "medical", "women_bureau", "shelter"], "legal_tags": ["personal_safety", "physical_violence", "reporting_procedure"]},
+    "unknown": {"support_categories": ["helpline"], "legal_tags": ["reporting_procedure"]}
+  },
+  "red_flags": {
+    "sexual_violence": {"support_categories": ["helpline", "women_bureau"], "legal_tags": ["sexual_violence"]},
+    "weapon": {"support_categories": ["police", "medical"], "legal_tags": ["weapon", "physical_violence"]},
+    "injury": {"support_categories": ["medical"], "legal_tags": ["injury", "physical_violence"]},
+    "threat_to_life": {"support_categories": ["helpline", "police", "medical"], "legal_tags": ["threats", "personal_safety"]},
+    "minor_involved": {"support_categories": ["women_bureau"], "legal_tags": ["child_safety"]},
+    "repeated_offender": {"support_categories": ["police", "women_bureau"], "legal_tags": ["personal_safety"]},
+    "in_danger_now": {"support_categories": ["helpline", "police", "medical"], "legal_tags": ["personal_safety"]}
+  }
+}

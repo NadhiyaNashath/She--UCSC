@@ -26,6 +26,8 @@ from app.modules.support_resources.schemas import (
     SupportResourceCard,
     SupportResourceRecord,
 )
+from app.core.config import get_settings
+from app.agents.incident_analysis.resource_lookup_mapping import resolve_lookup_language
 
 _LOCALIZED_NOTICE: dict[SupportLanguage, str] = {
     "si": LEGAL_NOTICE_SI,
@@ -35,13 +37,7 @@ _LOCALIZED_NOTICE: dict[SupportLanguage, str] = {
 
 
 def resolve_guidance_language(language: str) -> SupportLanguage:
-    if language in {"si", "ta", "en"}:
-        return language
-    if language == "si_en":
-        return "si"
-    if language == "ta_en":
-        return "ta"
-    return "en"
+    return resolve_lookup_language(language)
 
 
 class ReportGuidanceResponse(BaseModel):
@@ -49,7 +45,11 @@ class ReportGuidanceResponse(BaseModel):
 
     model_config = ConfigDict(extra="forbid", strict=True)
 
-    status: Literal["ready", "pending", "unavailable"]
+    status: Literal["ready", "pending", "unavailable", "lookup_failed"]
+    reason_codes: list[Literal["support_lookup_failed", "legal_lookup_failed"]] = Field(
+        default_factory=list,
+        max_length=2,
+    )
     language: SupportLanguage
     resources: list[SupportResourceCard] = Field(default_factory=list, max_length=60)
     legal_passages: list[LegalPassage] = Field(default_factory=list, max_length=10)
@@ -64,16 +64,33 @@ class ReportGuidanceService:
         legal_repository: LegalInfoRepository,
         *,
         clock=None,
+        resource_limit: int = 5,
+        legal_passage_limit: int = 3,
     ):
+        if type(resource_limit) is not int or not 1 <= resource_limit <= 60:
+            raise ValueError("guidance_resource_limit_out_of_bounds")
+        if type(legal_passage_limit) is not int or not 1 <= legal_passage_limit <= 10:
+            raise ValueError("guidance_legal_passage_limit_out_of_bounds")
         self._support_repository = support_repository
         self._legal_repository = legal_repository
         self._clock = clock or (lambda: datetime.now(timezone.utc))
+        self._resource_limit = resource_limit
+        self._legal_passage_limit = legal_passage_limit
 
     def build_guidance(self, inputs: ReportGuidanceInputs) -> ReportGuidanceResponse:
         language = resolve_guidance_language(inputs.language)
         notice = LegalNotice(si=LEGAL_NOTICE_SI, ta=LEGAL_NOTICE_TA, en=LEGAL_NOTICE_EN)
         localized_notice = _LOCALIZED_NOTICE[language]
 
+        if inputs.incident_type == "garbage":
+            return ReportGuidanceResponse(
+                status="unavailable",
+                language=language,
+                resources=[],
+                legal_passages=[],
+                notice=notice,
+                localized_notice=localized_notice,
+            )
         if inputs.analysis_state == "pending":
             return ReportGuidanceResponse(
                 status="pending",
@@ -88,14 +105,30 @@ class ReportGuidanceService:
         if now.tzinfo is None:
             now = now.replace(tzinfo=timezone.utc)
 
-        resources = self._load_resources(inputs.referral_resource_ids, language, now)
-        passages = self._load_legal_passages(inputs.legal_source_ids, language, now)
+        resources, support_failed = self._load_resources(
+            inputs.referral_resource_ids,
+            language,
+            now,
+        )
+        passages, legal_failed = self._load_legal_passages(
+            inputs.legal_source_ids,
+            language,
+            now,
+        )
+        reason_codes = []
+        if support_failed:
+            reason_codes.append("support_lookup_failed")
+        if legal_failed:
+            reason_codes.append("legal_lookup_failed")
 
-        status: Literal["ready", "pending", "unavailable"] = (
-            "ready" if (resources or passages) else "unavailable"
+        status: Literal["ready", "pending", "unavailable", "lookup_failed"] = (
+            "lookup_failed" if reason_codes
+            else "ready" if (resources or passages)
+            else "unavailable"
         )
         return ReportGuidanceResponse(
             status=status,
+            reason_codes=reason_codes,
             language=language,
             resources=resources,
             legal_passages=passages,
@@ -108,20 +141,24 @@ class ReportGuidanceService:
         resource_ids: list[str],
         language: SupportLanguage,
         now: datetime,
-    ) -> list[SupportResourceCard]:
+    ) -> tuple[list[SupportResourceCard], bool]:
         if not resource_ids:
-            return []
+            return [], False
         try:
-            rows = self._support_repository.find_verified_by_ids(resource_ids=resource_ids)
+            rows = self._support_repository.find_verified_by_ids(
+                resource_ids=resource_ids[:self._resource_limit],
+            )
         except SupportResourceRepositoryError:
-            return []
-        cards: list[SupportResourceCard] = []
+            return [], True
+        cards_by_id: dict[str, SupportResourceCard] = {}
+        failed = False
         for row in rows:
             try:
                 record = SupportResourceRecord.model_validate_json(
                     json.dumps(row, ensure_ascii=False),
                 )
             except (ValidationError, TypeError, ValueError):
+                failed = True
                 continue
             if not is_currently_servable(record, now=now):
                 continue
@@ -129,7 +166,7 @@ class ReportGuidanceService:
                 language if language in record.languages_supported else "en"
             )
             display_name = getattr(record, f"name_{display_language}")
-            cards.append(SupportResourceCard(
+            cards_by_id[str(record.resource_id)] = SupportResourceCard(
                 resource_id=record.resource_id,
                 category=record.category,
                 display_name=display_name,
@@ -138,30 +175,36 @@ class ReportGuidanceService:
                 hours=record.hours,
                 hours_language=record.hours_language,
                 source_url=record.source_url,
-            ))
-        return cards
+            )
+        return [
+            cards_by_id[resource_id]
+            for resource_id in resource_ids[:self._resource_limit]
+            if resource_id in cards_by_id
+        ], failed
 
     def _load_legal_passages(
         self,
         source_ids: list[str],
         language: SupportLanguage,
         now: datetime,
-    ) -> list[LegalPassage]:
+    ) -> tuple[list[LegalPassage], bool]:
         if not source_ids:
-            return []
+            return [], False
         try:
             rows = self._legal_repository.find_verified_by_source_ids(
-                source_ids=source_ids,
+                source_ids=source_ids[:self._legal_passage_limit],
                 language=language,
             )
         except LegalRepositoryError:
-            return []
-        passages: list[LegalPassage] = []
+            return [], True
+        passages_by_source: dict[str, LegalPassage] = {}
         seen_sources: set[str] = set()
+        failed = False
         for row in rows:
             try:
                 source = _row_source(row)
             except (ValidationError, TypeError, ValueError):
+                failed = True
                 continue
             if (
                 source.jurisdiction != "LK"
@@ -181,7 +224,7 @@ class ReportGuidanceService:
                 or len(str(row.get("source_citation", ""))) + len(provision.strip()) + 2 > 700
             ):
                 continue
-            passages.append(LegalPassage(
+            passages_by_source[source.source_id] = LegalPassage(
                 source_id=source.source_id,
                 chunk_id=str(row.get("chunk_id", "")),
                 title=str(row["source_title"]),
@@ -192,10 +235,25 @@ class ReportGuidanceService:
                 verified_at=str(row["source_verified_at"]),
                 passage=text,
                 relevance_score=1.0,
-            ))
+                demo=(
+                    "DEMO" in str(row["source_title"]).upper()
+                    or "DEMO" in str(row["source_citation"]).upper()
+                ),
+            )
             seen_sources.add(source.source_id)
-        return passages
+        passages = [
+            passages_by_source[source_id]
+            for source_id in source_ids[:self._legal_passage_limit]
+            if source_id in passages_by_source
+        ]
+        return passages, failed
 
 
 def build_guidance_service() -> ReportGuidanceService:
-    return ReportGuidanceService(SupportResourceRepository(), LegalInfoRepository())
+    settings = get_settings()
+    return ReportGuidanceService(
+        SupportResourceRepository(),
+        LegalInfoRepository(),
+        resource_limit=settings.report_guidance_resource_limit,
+        legal_passage_limit=settings.report_guidance_legal_passage_limit,
+    )

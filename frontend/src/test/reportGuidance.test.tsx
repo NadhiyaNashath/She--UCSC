@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { I18nextProvider } from 'react-i18next';
@@ -7,8 +7,14 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import type { ReportStackParamList } from '../app/navigation/navigation.types';
 import { ReportGuidanceScreen } from '../features/reporting/screens/ReportGuidanceScreen';
+import { getReportGuidance } from '../services/api/reporting';
+import type { ReportGuidanceResponse } from '../services/contracts/reporting';
 import i18n from '../i18n';
 import { theme } from '../shared/theme/theme';
+
+jest.mock('../services/api/reporting', () => ({
+  getReportGuidance: jest.fn(),
+}));
 
 const REPORT_ID = '00000000-0000-4000-8000-000000000201';
 const Stack = createNativeStackNavigator<ReportStackParamList>();
@@ -19,16 +25,10 @@ const notice = {
   en: 'General information only; not legal advice.',
 };
 
-function response(body: unknown, ok = true) {
-  return {
-    ok,
-    json: async () => body,
-  } as unknown as Response;
-}
-
-function readyBody() {
+function readyBody(overrides: Partial<ReportGuidanceResponse> = {}): ReportGuidanceResponse {
   return {
     status: 'ready',
+    reason_codes: [],
     language: 'en',
     resources: [{
       resource_id: '00000000-0000-4000-8000-000000000503',
@@ -60,18 +60,36 @@ function readyBody() {
     }],
     notice,
     localized_notice: notice.en,
+    ...overrides,
   };
 }
 
-function unavailableBody() {
+function unavailableBody(): ReportGuidanceResponse {
   return {
     status: 'unavailable',
+    reason_codes: [],
     language: 'en',
     resources: [],
     legal_passages: [],
     notice,
     localized_notice: notice.en,
   };
+}
+
+function pendingBody(): ReportGuidanceResponse {
+  return { ...unavailableBody(), status: 'pending' };
+}
+
+function lookupFailedBody(): ReportGuidanceResponse {
+  return {
+    ...readyBody(),
+    status: 'lookup_failed',
+    reason_codes: ['legal_lookup_failed'],
+  };
+}
+
+function emptyReadyBody(): ReportGuidanceResponse {
+  return readyBody({ resources: [], legal_passages: [], localized_notice: null });
 }
 
 function GuidanceHarness() {
@@ -103,6 +121,7 @@ async function renderGuidance() {
 describe('Report guidance screen', () => {
   beforeEach(async () => {
     jest.clearAllMocks();
+    jest.mocked(getReportGuidance).mockReset();
     await i18n.changeLanguage('en');
   });
 
@@ -112,8 +131,7 @@ describe('Report guidance screen', () => {
   });
 
   it('shows support resources, legal passages, the DEMO badge and the localized notice when ready', async () => {
-    const fetchMock = jest.spyOn(global, 'fetch')
-      .mockResolvedValue(response(readyBody()));
+    jest.mocked(getReportGuidance).mockResolvedValue(readyBody());
 
     await renderGuidance();
 
@@ -125,64 +143,64 @@ describe('Report guidance screen', () => {
     expect(screen.getByText('Fixture Act, Section 1')).toBeTruthy();
     expect(screen.getByText('DEMO - not real law')).toBeTruthy();
     expect(screen.getByText(notice.en)).toBeTruthy();
-    expect(fetchMock).toHaveBeenCalledWith(`/reports/${REPORT_ID}/guidance`);
+    expect(getReportGuidance).toHaveBeenCalledWith(REPORT_ID, expect.any(AbortSignal));
   });
 
-  it('shows the calm fallback and no loading state when the analysis is unavailable', async () => {
-    jest.spyOn(global, 'fetch').mockResolvedValue(response(unavailableBody()));
+  it('shows a clear no-resources message and the notice when unavailable', async () => {
+    jest.mocked(getReportGuidance).mockResolvedValue(unavailableBody());
 
     await renderGuidance();
 
-    expect(await screen.findByText(/No additional support or legal information/)).toBeTruthy();
+    expect(await screen.findByText(/No support resources or legal passages were found/)).toBeTruthy();
     expect(screen.queryByText('Analysing...')).toBeNull();
+    expect(screen.getByText(notice.en)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Done' })).toBeTruthy();
   });
 
   it('keeps analysing while pending, retries every three seconds, and offers retry after about thirty seconds', async () => {
     jest.useFakeTimers();
-    const fetchMock = jest.spyOn(global, 'fetch')
-      .mockResolvedValue(response({ ...unavailableBody(), status: 'pending' }));
+    jest.mocked(getReportGuidance).mockResolvedValue(pendingBody());
 
     await renderGuidance();
     await act(async () => { await jest.advanceTimersByTimeAsync(0); });
 
     expect(screen.getByText('Analysing...')).toBeTruthy();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(getReportGuidance).toHaveBeenCalledTimes(1);
 
     await act(async () => { await jest.advanceTimersByTimeAsync(3000); });
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(getReportGuidance).toHaveBeenCalledTimes(2);
 
     await act(async () => { await jest.advanceTimersByTimeAsync(27000); });
     expect(screen.getByText('Try again')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
+    expect(getReportGuidance).toHaveBeenCalledTimes(11);
   });
 
-  it.each([
-    ['an unknown status', { status: 'not_ready' }],
-    ['a missing status', {}],
-    ['a null body', null],
-  ])('shows the error state for %s', async (_label, body) => {
-    jest.spyOn(global, 'fetch').mockResolvedValue(response(body));
+  it('shows the ready empty state and keeps the notice visible', async () => {
+    jest.mocked(getReportGuidance).mockResolvedValue(emptyReadyBody());
 
     await renderGuidance();
 
-    expect(await screen.findByText('Try again')).toBeTruthy();
+    expect(await screen.findByText(/No support resources or legal passages were found/)).toBeTruthy();
+    expect(screen.getByText(notice.en)).toBeTruthy();
+  });
+
+  it('shows a distinct lookup failure, preserves partial guidance, and retries', async () => {
+    jest.mocked(getReportGuidance).mockResolvedValue(lookupFailedBody());
+
+    await renderGuidance();
+
+    expect(await screen.findByText("Couldn't load resources or legal information. Try again.")).toBeTruthy();
+    expect(screen.getByText('Fictional Helpline')).toBeTruthy();
+    expect(screen.getByText(notice.en)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
+
+    fireEvent.press(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(getReportGuidance).toHaveBeenCalledTimes(2));
   });
 
-  it('shows the error state when the response cannot be parsed', async () => {
-    jest.spyOn(global, 'fetch').mockResolvedValue({
-      ok: true,
-      json: async () => { throw new Error('bad json'); },
-    } as unknown as Response);
-
-    await renderGuidance();
-
-    expect(await screen.findByText('Try again')).toBeTruthy();
-  });
-
-  it('shows the error state when the request fails', async () => {
-    jest.spyOn(global, 'fetch').mockResolvedValue(response({}, false));
+  it('shows the error state when the authenticated API request fails', async () => {
+    jest.mocked(getReportGuidance).mockRejectedValue(new Error('request failed'));
 
     await renderGuidance();
 

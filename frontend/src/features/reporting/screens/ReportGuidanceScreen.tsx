@@ -4,8 +4,10 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { tokens } from '../../../shared/theme/tokens';
 import { AppButton } from '../../../shared/components/AppButton';
+import { getReportGuidance } from '../../../services/api/reporting';
+import type { ReportGuidanceResponse } from '../../../services/contracts/reporting';
 
-type GuidanceState = 'loading' | 'ready' | 'pending' | 'unavailable' | 'error';
+type GuidanceState = 'loading' | 'ready' | 'pending' | 'unavailable' | 'lookup_failed' | 'error';
 
 const PENDING_RETRY_MS = 3000;
 const MAX_PENDING_ATTEMPTS = 10;
@@ -16,43 +18,51 @@ export function ReportGuidanceScreen() {
   const navigation = useNavigation<any>();
   const reportId = route.params?.reportId as string;
   const [state, setState] = useState<GuidanceState>('loading');
-  const [data, setData] = useState<any>(null);
+  const [data, setData] = useState<ReportGuidanceResponse | null>(null);
   const [retryNonce, setRetryNonce] = useState(0);
+
+  const retryGuidance = () => {
+    setData(null);
+    setState('loading');
+    setRetryNonce((x) => x + 1);
+  };
 
   useEffect(() => {
     let cancelled = false;
-    let timer: any;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     let attempt = 0;
+    const controller = new AbortController();
     const fetchOnce = async () => {
       try {
-        const res = await fetch(`/reports/${reportId}/guidance`);
-        if (!res.ok) throw new Error('fetch_failed');
-        const json = await res.json();
+        const result = await getReportGuidance(reportId, controller.signal);
         if (cancelled) return;
-        if (json?.status === 'pending') {
-          if (attempt < MAX_PENDING_ATTEMPTS) {
-            attempt += 1;
-            setState('pending');
-            timer = setTimeout(fetchOnce, PENDING_RETRY_MS);
-          } else {
-            setState('error');
-          }
-        } else if (json?.status === 'ready') {
-          setData(json);
-          setState('ready');
-        } else if (json?.status === 'unavailable') {
-          setData(json);
-          setState('unavailable');
-        } else {
-          setState('error');
+        switch (result.status) {
+          case 'pending':
+            if (attempt < MAX_PENDING_ATTEMPTS) {
+              attempt += 1;
+              setState('pending');
+              timer = setTimeout(fetchOnce, PENDING_RETRY_MS);
+            } else {
+              setState('error');
+            }
+            break;
+          case 'ready':
+          case 'unavailable':
+          case 'lookup_failed':
+            setData(result);
+            setState(result.status);
+            break;
         }
-      } catch (e) {
+      } catch {
         if (!cancelled) setState('error');
       }
     };
-    setState('loading');
     fetchOnce();
-    return () => { cancelled = true; if (timer) clearTimeout(timer); };
+    return () => {
+      cancelled = true;
+      controller.abort();
+      if (timer) clearTimeout(timer);
+    };
   }, [reportId, retryNonce]);
 
   if (state === 'loading' || state === 'pending') {
@@ -67,28 +77,41 @@ export function ReportGuidanceScreen() {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: tokens.spacing.lg, backgroundColor: tokens.colors.screenBackground }}>
         <Text style={{ color: tokens.colors.textPrimary, marginBottom: tokens.spacing.md }}>{t('guidance.tryAgain', 'Try again')}</Text>
-        <AppButton mode="contained" onPress={() => setRetryNonce((x) => x + 1)}>{t('guidance.retry', 'Retry')}</AppButton>
+        <AppButton mode="contained" onPress={retryGuidance}>{t('guidance.retry', 'Retry')}</AppButton>
       </View>
     );
   }
   if (state === 'unavailable') {
+    const localizedNotice = data?.localized_notice ?? data?.notice?.[data.language];
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: tokens.spacing.lg, backgroundColor: tokens.colors.screenBackground }}>
-        <Text style={{ color: tokens.colors.textSecondary, textAlign: 'center' }}>{t('guidance.unavailable', 'No additional support or legal information is available for this report.')}</Text>
+        <Text style={{ color: tokens.colors.textSecondary, textAlign: 'center' }}>{t('guidance.unavailable', 'No support resources or legal passages were found for this report.')}</Text>
+        {localizedNotice ? <Text style={{ color: tokens.colors.textSecondary, textAlign: 'center', marginTop: tokens.spacing.md }}>{localizedNotice}</Text> : null}
         <AppButton mode="contained" onPress={() => navigation.goBack()} style={{ marginTop: tokens.spacing.md }}>{t('done', 'Done')}</AppButton>
       </View>
     );
   }
-  const passages = Array.isArray(data?.legal_passages) ? data.legal_passages : [];
-  const resources = Array.isArray(data?.resources) ? data.resources : [];
+  const passages = data?.legal_passages ?? [];
+  const resources = data?.resources ?? [];
+  const localizedNotice = data?.localized_notice ?? data?.notice?.[data.language];
+  const isEmptyReady = state === 'ready' && resources.length === 0 && passages.length === 0;
   return (
     <ScrollView style={{ flex: 1, backgroundColor: tokens.colors.screenBackground }} contentContainerStyle={{ padding: tokens.spacing.md }}>
-      {resources.map((r: any, i: number) => {
-        const phones = Array.isArray(r?.contact_details?.phones) ? r.contact_details.phones : [];
-        const websites = Array.isArray(r?.contact_details?.websites) ? r.contact_details.websites : [];
+      {state === 'lookup_failed' ? (
+        <View style={{ marginBottom: tokens.spacing.md }}>
+          <Text style={{ color: tokens.colors.textPrimary, marginBottom: tokens.spacing.md }}>{t('guidance.lookupFailed', "Couldn't load resources or legal information. Try again.")}</Text>
+          <AppButton mode="contained" onPress={retryGuidance}>{t('guidance.retry', 'Retry')}</AppButton>
+        </View>
+      ) : null}
+      {isEmptyReady ? (
+        <Text style={{ color: tokens.colors.textSecondary, textAlign: 'center' }}>{t('guidance.empty', 'No support resources or legal passages were found for this report.')}</Text>
+      ) : null}
+      {resources.map((r) => {
+        const phones = r.contact_details?.phones ?? [];
+        const websites = r.contact_details?.websites ?? [];
         return (
-          <View key={i} style={{ backgroundColor: tokens.colors.surface, borderRadius: tokens.radii.md, padding: tokens.spacing.md, marginBottom: tokens.spacing.md, ...tokens.shadows.card }}>
-            <Text style={{ fontWeight: '600', color: tokens.colors.textPrimary }}>{r?.display_name}</Text>
+          <View key={r.resource_id} style={{ backgroundColor: tokens.colors.surface, borderRadius: tokens.radii.md, padding: tokens.spacing.md, marginBottom: tokens.spacing.md, ...tokens.shadows.card }}>
+            {r.display_name ? <Text style={{ fontWeight: '600', color: tokens.colors.textPrimary }}>{r.display_name}</Text> : null}
             {phones.map((phone: string) => (
               <Pressable key={phone} onPress={() => Linking.openURL(`tel:${phone}`)}>
                 <Text style={{ color: tokens.colors.navy }}>{phone}</Text>
@@ -99,18 +122,18 @@ export function ReportGuidanceScreen() {
                 <Text style={{ color: tokens.colors.navy }}>{website}</Text>
               </Pressable>
             ))}
-            {r?.hours ? <Text style={{ color: tokens.colors.textSecondary }}>{r.hours}</Text> : null}
+            {r.hours ? <Text style={{ color: tokens.colors.textSecondary }}>{r.hours}</Text> : null}
           </View>
         );
       })}
-      {passages.map((p: any, i: number) => (
-        <View key={i} style={{ backgroundColor: tokens.colors.surface, borderRadius: tokens.radii.md, padding: tokens.spacing.md, marginBottom: tokens.spacing.md, ...tokens.shadows.card }}>
-          {p?.demo ? <Text style={{ color: tokens.colors.status.warning, fontWeight: '700', marginBottom: tokens.spacing.xs }}>DEMO - not real law</Text> : null}
-          <Text style={{ color: tokens.colors.textPrimary }}>{p?.passage}</Text>
-          <Text style={{ color: tokens.colors.textSecondary, marginTop: tokens.spacing.xs }}>{p?.citation}</Text>
+      {passages.map((p) => (
+        <View key={p.chunk_id} style={{ backgroundColor: tokens.colors.surface, borderRadius: tokens.radii.md, padding: tokens.spacing.md, marginBottom: tokens.spacing.md, ...tokens.shadows.card }}>
+          {p.demo ? <Text style={{ color: tokens.colors.status.warning, fontWeight: '700', marginBottom: tokens.spacing.xs }}>DEMO - not real law</Text> : null}
+          {p.passage ? <Text style={{ color: tokens.colors.textPrimary }}>{p.passage}</Text> : null}
+          {p.citation ? <Text style={{ color: tokens.colors.textSecondary, marginTop: tokens.spacing.xs }}>{p.citation}</Text> : null}
         </View>
       ))}
-      {data?.localized_notice ? <Text style={{ color: tokens.colors.textSecondary, marginTop: tokens.spacing.md }}>{data.localized_notice}</Text> : null}
+      {localizedNotice ? <Text style={{ color: tokens.colors.textSecondary, marginTop: tokens.spacing.md }}>{localizedNotice}</Text> : null}
       <AppButton mode="contained" onPress={() => navigation.goBack()} style={{ marginTop: tokens.spacing.lg }}>{t('done', 'Done')}</AppButton>
     </ScrollView>
   );

@@ -1,0 +1,29 @@
+{
+  "source_id": "b198c6e8-e7f9-5fc0-8470-3d0489a4ef6c",
+  "title": "DEMO Synthetic Example - unknown - English - NOT LAW",
+  "jurisdiction": "LK",
+  "citation": "DEMO - SYNTHETIC EXAMPLE, NOT LAW (unknown, en)",
+  "source_url": "https://example.com/demo-not-real",
+  "language": "en",
+  "version": "demo-2",
+  "version_date": "2026-11-28",
+  "retrieved_at": "2026-11-28T00:00:00+00:00",
+  "verified_by": "DEMO synthetic data, not verified, not law",
+  "verified_at": "2026-11-28T00:00:00+00:00",
+  "reverify_by": "2035-12-31T23:59:59+00:00",
+  "active": true,
+  "legal_categories": [
+    "reporting_procedure"
+  ],
+  "incident_types": [
+    "unknown"
+  ],
+  "red_flags": [],
+  "subjects": [
+    "me",
+    "someone_else"
+  ],
+  "authority_types": [
+    "police"
+  ]
+}

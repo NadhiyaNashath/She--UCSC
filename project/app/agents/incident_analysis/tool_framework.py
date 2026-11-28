@@ -20,6 +20,7 @@ from pydantic import (
 )
 
 from app.agents.incident_analysis.schemas import IncidentAnalysisOutput
+from app.agents.incident_analysis.resource_lookup_mapping import AnalysisLookupPolicy
 
 MAX_TOOL_STEPS = 3
 MAX_TOOL_TIMEOUT_SECONDS = 2.0
@@ -77,6 +78,7 @@ class AnalysisToolContext(BaseModel):
     country: str = Field(pattern=r"^[a-z]{2}$")
     region_bucket: Literal["countrywide"] | None = None
     language: Literal["si", "ta", "en"] | None = None
+    lookup_policy: AnalysisLookupPolicy | None = None
 
 
 class AnalysisToolInput(BaseModel):
@@ -88,6 +90,7 @@ class AnalysisToolInput(BaseModel):
     redacted_source_text: str = Field(min_length=1, max_length=2000)
     subject: Literal["me", "someone_else"]
     time_period: Literal["morning", "afternoon", "evening", "night", "late_night", "unknown"]
+    lookup_policy: AnalysisLookupPolicy | None = None
 
 
 class AnalysisToolCall(BaseModel):
@@ -677,14 +680,21 @@ class AnalysisToolLoop:
         time_period: Literal["morning", "afternoon", "evening", "night", "late_night", "unknown"],
         reporter_language: Literal["si", "ta", "en"] | None = None,
         mandatory_tool_calls: list[AnalysisToolCall] | None = None,
+        lookup_policy: AnalysisLookupPolicy | None = None,
     ) -> AnalysisToolRunResult:
+        effective_lookup_policy = (
+            lookup_policy if lookup_policy is not None else self._context.lookup_policy
+        )
+        analyst_input_data = {
+            "english_text": english_text,
+            "redacted_source_text": redacted_source_text,
+            "subject": subject,
+            "time_period": time_period,
+        }
+        if effective_lookup_policy is not None:
+            analyst_input_data["lookup_policy"] = effective_lookup_policy
         try:
-            analyst_input = AnalysisToolInput.model_validate({
-                "english_text": english_text,
-                "redacted_source_text": redacted_source_text,
-                "subject": subject,
-                "time_period": time_period,
-            })
+            analyst_input = AnalysisToolInput.model_validate(analyst_input_data)
         except ValidationError:
             raise AnalysisToolError() from None
 
@@ -695,6 +705,7 @@ class AnalysisToolLoop:
                 if reporter_language is not None
                 else self._context.language
             ),
+            "lookup_policy": effective_lookup_policy,
         })
         definitions = self._registry.enabled_tools(self._settings, context)
         if not definitions:

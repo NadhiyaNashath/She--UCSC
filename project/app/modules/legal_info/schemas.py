@@ -50,7 +50,7 @@ LEGAL_NOTICE_SI = "මෙය සාමාන්‍ය තොරතුරු ප�
 LEGAL_NOTICE_TA = "இது பொதுவான தகவல் மட்டுமே; சட்ட ஆலோசனை அல்ல."
 LEGAL_NOTICE_EN = "General information only; not legal advice."
 LEGAL_RELEVANCE_THRESHOLD = 0.5
-LEGAL_RESULT_LIMIT = 1
+LEGAL_RESULT_LIMIT = 10
 LEGAL_CHUNK_MAX_CHARACTERS = 1000
 
 

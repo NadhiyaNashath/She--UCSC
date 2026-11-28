@@ -1,20 +1,20 @@
 {
   "source_id": "16a14961-a081-452d-9b2d-232c5516faf4",
-  "title": "DEMO Synthetic Demo Rule - assault - English - SYNTHETIC DEMO RULE, NOT REAL LAW",
+  "title": "DEMO Synthetic Example - assault - English - NOT LAW",
   "jurisdiction": "LK",
-  "citation": "DEMO - SYNTHETIC DEMO RULE, NOT REAL LAW (assault, en)",
+  "citation": "DEMO - SYNTHETIC EXAMPLE, NOT LAW (assault, en)",
   "source_url": "https://example.com/demo-not-real",
   "language": "en",
-  "version": "demo-1",
+  "version": "demo-2",
   "version_date": "2026-11-28",
   "retrieved_at": "2026-11-28T00:00:00+00:00",
-  "verified_by": "Synthetic demo data, not verified, not law",
+  "verified_by": "DEMO synthetic data, not verified, not law",
   "verified_at": "2026-11-28T00:00:00+00:00",
-  "reverify_by": "2027-05-28T00:00:00+00:00",
+  "reverify_by": "2035-12-31T23:59:59+00:00",
   "active": true,
   "legal_categories": [
-    "reporting_procedure",
-    "personal_safety"
+    "physical_violence",
+    "reporting_procedure"
   ],
   "incident_types": [
     "assault"
