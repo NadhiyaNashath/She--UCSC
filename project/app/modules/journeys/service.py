@@ -29,7 +29,7 @@ from app.modules.journeys.schemas import (
 from app.modules.journeys.store import (
     AdviceRecord, JourneyRecord, ShareRecord, StoreUnavailable, get_store,
 )
-from app.shared.schemas.case_record import CorridorArea, RouteContext, RouteToolOutput
+from app.shared.schemas.case_record import CorridorArea, RouteAreaFact, RouteContext, RouteToolOutput
 from app.shared.schemas.common import Coordinates
 from app.shared.schemas.hotspots import EvidenceLevel, HotspotArea, HotspotQuery, HotspotSource
 
@@ -37,6 +37,8 @@ from app.shared.schemas.hotspots import EvidenceLevel, HotspotArea, HotspotQuery
 ARRIVAL_RADIUS_M = 30.0
 # Arrival ends the sharing, so a rough fix must not claim it.
 MAX_ARRIVAL_ACCURACY_M = 30.0
+# The areas kept per route for the route agent, those with the most reports first.
+MAX_ROUTE_AREAS = 60
 # Areas are looked for this far around the journey's bounding box (degrees).
 HOTSPOT_MARGIN_DEG = 0.03
 ADVICE_TTL = timedelta(hours=1)
@@ -157,16 +159,14 @@ async def plan_routes(payload: RoutesRequest, source: HotspotSource | None,
     street_network = bool(candidates)
     if not candidates:
         candidates = routing.fallback_candidates(start, end)
-    # Every candidate runs through an area: ask the street network for one that
-    # goes round. One that is too much longer is not offered.
+    # Every candidate near enough runs through an area: ask the street network for
+    # ways round it. Those too much longer are not offered.
     foot_profile = router.own_profile if payload.mode == "walk" else None
-    # A clear route too long to be offered does not count as one.
     near = routing.within_reach(candidates, payload.mode, extra_time=payload.extra_time,
                                 street_network=street_network, foot_profile=foot_profile)
     if street_network and avoidable and all(routing.score_route(g, avoidable)[1] for g, _ in near):
-        detour = await routing.find_clear_route(start, end, candidates, avoidable, payload.mode, region)
-        if detour is not None:
-            candidates = [*candidates, detour]
+        detours = await routing.find_detours(start, end, candidates, avoidable, payload.mode, region)
+        candidates = routing.add_detours(candidates, detours, avoidable, payload.mode)
 
     comparison = routing.compare_routes(
         candidates, areas, payload.mode, avoidable=avoidable, street_network=street_network,
@@ -191,6 +191,11 @@ async def plan_routes(payload: RoutesRequest, source: HotspotSource | None,
         area_km_less_than_fastest=round(fastest_inside - round(r.inside_m / 1000, 1), 1),
         newest_report_days_ago=r.newest_report_days, report_peak_times=r.peak_periods,
         incident_categories=r.incident_categories, safety_concerns=r.safety_concerns,
+        areas=[RouteAreaFact(area=a.label, report_count=a.report_count,
+                             incident_categories=a.incident_categories, safety_concerns=a.safety_concerns,
+                             usual_time=a.usual_time, newest_report_days_ago=a.newest_report_days,
+                             km_inside=round(a.inside_m / 1000, 1))
+               for a in sorted(r.areas, key=lambda a: -a.report_count)[:MAX_ROUTE_AREAS]],
     ) for r in comparison.routes]
     limits, hidden = comparison.extra_limits_s, comparison.hidden
 

@@ -39,6 +39,8 @@ class RouteRiskOutput(StubResponse):
     # (otherwise the rules did). Integrity audits both with the advice.
     recommended_route_id: str | None = Field(default=None, max_length=64)
     by_model: bool = False
+    # The tools Route Risk chose to call, in order ("inspect_route:route-2").
+    tool_calls: list[str] = Field(default_factory=list, max_length=8)
 
 
 AgentOutput = IncidentAnalysisOutput | IntegrityOutput | RouteRiskOutput

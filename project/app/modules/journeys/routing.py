@@ -9,6 +9,7 @@ GeoJSON [lng, lat] arrays are converted once, at the edge.
 """
 
 from dataclasses import dataclass, field, replace
+from itertools import pairwise
 from typing import Literal
 
 import httpx
@@ -50,6 +51,15 @@ MAX_ROUTES = 4
 # Two routes sharing this much of their path are the same route to a traveller.
 DUPLICATE_OVERLAP = 0.8
 DUPLICATE_DISTANCE_M = 60.0
+# A longer route is also worth weighing when it runs at least this much less
+# distance inside reported areas than any quicker route shown.
+LESS_INSIDE_SHARE = 1 / 3
+# Ways round a reported area, each tried on both sides: how wide a berth (in radii)
+# and where the points sit around it (degrees from straight ahead; 90 is level with
+# its centre). Near ones clip less of it; the wide one goes clear.
+DETOUR_SHAPES: tuple[tuple[float, tuple[int, ...]], ...] = ((1.15, (90, 45)), (1.8, (135, 90, 45)), (3.0, (90,)))
+# A detour retracing more of itself than this has gone up a side road and back.
+MAX_RETRACED_M = 300.0
 
 
 # Tests replace this with an httpx.MockTransport.
@@ -78,6 +88,21 @@ class ScoredRoute:
     reports_passed: int = 0
     newest_report_days: int | None = None
     peak_periods: list[str] = field(default_factory=list)
+    # Each area it enters, for the route agent's tools.
+    areas: list["PassedArea"] = field(default_factory=list)
+
+
+@dataclass(frozen=True, slots=True)
+class PassedArea:
+    """Aggregates of one reported area along a route; ``label`` is the same on every route."""
+
+    label: str
+    report_count: int
+    incident_categories: list[str]
+    safety_concerns: list[str]
+    usual_time: str | None
+    newest_report_days: int | None
+    inside_m: float
 
 
 @dataclass(frozen=True, slots=True)
@@ -278,50 +303,107 @@ def _metres_to_degrees(latitude: float, north_m: float, east_m: float) -> Point:
 
 
 def avoidance_waypoints(geometry: list[Point], areas: list[HotspotArea], clearance: float, side: int,
-                        max_points: int = 3) -> list[Point]:
-    """Points that step sideways off the path around each area it enters.
+                        angles: tuple[int, ...] = (90,), max_areas: int = 3) -> list[Point]:
+    """Points beside each area the path enters, to one side of it, in travel order.
 
-    Perpendicular to the path's own heading, not along the line from the area's
-    centre: where a road runs through an area, the latter pushes the waypoint
-    further down the same road and OSRM snaps it straight back.
+    Placed from the path's own heading through the area, not along the line from
+    the area's centre: where a road runs through an area, the latter pushes the
+    point further down the same road and OSRM snaps it straight back.
     """
-    waypoints: list[Point] = []
+    entered: list[tuple[int, HotspotArea]] = []
     for area in areas:
         centre = _centre(area)
         index = min(range(len(geometry)), key=lambda i: haversine_m(geometry[i], centre))
-        if haversine_m(geometry[index], centre) > area.radius_m:
-            continue
-        before, after = geometry[max(0, index - 1)], geometry[min(len(geometry) - 1, index + 1)]
-        heading = (after[0] - before[0], after[1] - before[1])
-        norm = float(np.hypot(*heading)) or 1.0
-        perpendicular = (-heading[1] / norm, heading[0] / norm) if any(heading) else (1.0, 0.0)
-        offset_m = area.radius_m * clearance + 200.0
-        d_lat, d_lng = _metres_to_degrees(centre[0], perpendicular[0] * offset_m * side,
-                                          perpendicular[1] * offset_m * side)
-        waypoints.append((centre[0] + d_lat, centre[1] + d_lng))
-    return waypoints[:max_points]
+        if haversine_m(geometry[index], centre) <= area.radius_m:
+            entered.append((index, area))
+    waypoints: list[Point] = []
+    for index, area in sorted(entered, key=lambda e: e[0])[:max_areas]:
+        centre = _centre(area)
+        first = last = index
+        while first > 0 and haversine_m(geometry[first], centre) <= area.radius_m:
+            first -= 1
+        while last < len(geometry) - 1 and haversine_m(geometry[last], centre) <= area.radius_m:
+            last += 1
+        shrink = max(0.2, float(np.cos(np.radians(centre[0]))))
+        north, east = geometry[last][0] - geometry[first][0], (geometry[last][1] - geometry[first][1]) * shrink
+        norm = float(np.hypot(north, east))
+        north, east = (north / norm, east / norm) if norm else (1.0, 0.0)
+        reach = area.radius_m * clearance + 200.0
+        for angle in sorted(angles, reverse=True):  # behind, level, ahead
+            along, across = float(np.cos(np.radians(angle))), float(np.sin(np.radians(angle))) * side
+            d_lat, d_lng = _metres_to_degrees(centre[0], reach * (along * north - across * east),
+                                              reach * (along * east + across * north))
+            waypoints.append((centre[0] + d_lat, centre[1] + d_lng))
+    return waypoints
 
 
-async def find_clear_route(origin: Point, destination: Point, candidates: list[Candidate],
-                           areas: list[HotspotArea], mode: str, region: str = "lk") -> Candidate | None:
-    """Route around every avoidable area, widening the berth each attempt.
+def _retraced_m(geometry: list[Point]) -> float:
+    """How much of a path is covered again in the opposite direction."""
+    seen: set[tuple[Point, Point]] = set()
+    total = 0.0
+    for a, b in pairwise(geometry):
+        if (b, a) in seen:
+            total += haversine_m(a, b)
+        seen.add((a, b))
+    return total
 
-    A few attempts, then give up: a clear route may simply not exist, which is
-    an honest answer. Both sides of the road are tried; one may be the sea.
+
+async def find_detours(origin: Point, destination: Point, candidates: list[Candidate],
+                       areas: list[HotspotArea], mode: str, region: str = "lk") -> list[Candidate]:
+    """Street routes round, or less far into, the areas on the shortest candidate.
+
+    A few shapes on both sides (one may be the sea). There may be no clear way,
+    which is an honest answer; a route that merely clips an area is still found.
     """
     base_url = router_for(region, mode).base_url
     attempt = min(candidates, key=lambda c: path_length_m(c[0]))[0]
+    detours: list[Candidate] = []
     async with _client() as client:
-        for clearance in (1.2, 2.0, 3.0):
+        for clearance, angles in DETOUR_SHAPES:
             for side in (1, -1):
-                waypoints = avoidance_waypoints(attempt, areas, clearance, side)
+                waypoints = avoidance_waypoints(attempt, areas, clearance, side, angles)
                 if not waypoints:
-                    return None
+                    return detours
                 found = await _osrm(client, [origin, *waypoints, destination], mode, alternatives=False,
                                     base_url=base_url)
-                if found and not score_route(found[0][0], areas)[1]:
-                    return found[0]
-    return None
+                if found and _retraced_m(found[0][0]) <= MAX_RETRACED_M:
+                    detours.append(found[0])
+    return detours
+
+
+def add_detours(candidates: list[Candidate], detours: list[Candidate], areas: list[HotspotArea],
+                mode: str) -> list[Candidate]:
+    """The candidates, plus every detour that offers something they do not.
+
+    A detour usually shares most of its streets with another route, so it is kept
+    when it passes fewer areas or runs much less distance inside than the routes
+    it resembles, or replaces those it beats on every count.
+    """
+    def measure(route: Candidate) -> tuple[int, float, float]:
+        length = path_length_m(route[0])
+        _, passed = score_route(route[0], areas)
+        return (len(passed), _distance_inside_m(route[0], passed, length),
+                route[1] if mode == "drive" and route[1] > 0 else length)
+
+    def no_worse(one: tuple[int, float, float], other: tuple[int, float, float]) -> bool:
+        return all(a <= b for a, b in zip(one, other, strict=True))
+
+    kept = list(candidates)
+    if not kept:
+        return kept
+    fastest = min(kept, key=lambda c: measure(c)[2])
+    for detour in sorted(detours, key=measure):
+        mine = measure(detour)
+        if any(no_worse(measure(route), mine) for route in kept):
+            continue
+        similar = [route for route in kept if not _is_distinct(detour[0], [route])]
+        beaten = [route for route in similar if route is not fastest and no_worse(mine, measure(route))]
+        much_better = all(mine[0] < theirs[0] or mine[1] < theirs[1] * (1 - LESS_INSIDE_SHARE)
+                          for theirs in map(measure, similar))
+        if similar and not much_better and len(beaten) < len(similar):
+            continue
+        kept = [route for route in kept if route not in beaten] + [detour]
+    return kept
 
 
 # --- comparison ---------------------------------------------------------------------------------
@@ -382,16 +464,19 @@ def _distance_inside_m(geometry: list[Point], areas: list[HotspotArea], length: 
 
 def _offer(scored: list[ScoredRoute], mode: str, extra_time: str) -> list[ScoredRoute]:
     """The routes worth showing: the fastest, close alternatives, and longer ones
-    only when they pass fewer reported areas than every quicker route shown."""
+    only when, against every quicker route shown, they pass fewer reported areas,
+    or no more of them while running much less distance inside."""
     fastest = min(scored, key=lambda r: r.duration_s)
-    offered, fewest = [fastest], fastest.avoidable_passed
+    offered, fewest, inside = [fastest], fastest.avoidable_passed, fastest.inside_m
     for route in sorted(scored, key=lambda r: r.duration_s):
         if route is fastest or not _within(extra_time, mode, route.duration_s, route.distance_m,
                                            fastest.duration_s, fastest.distance_m):
             continue
-        if route.duration_s - fastest.duration_s <= CLOSE_ALTERNATIVE_S or route.avoidable_passed < fewest:
+        much_less = route.avoidable_passed <= fewest and route.inside_m < inside * (1 - LESS_INSIDE_SHARE)
+        if (route.duration_s - fastest.duration_s <= CLOSE_ALTERNATIVE_S or route.avoidable_passed < fewest
+                or much_less):
             offered.append(route)
-            fewest = min(fewest, route.avoidable_passed)
+            fewest, inside = min(fewest, route.avoidable_passed), min(inside, route.inside_m)
     if len(offered) > MAX_ROUTES:
         best = min(offered, key=lambda r: (r.avoidable_passed, r.duration_s))
         keep = [fastest] if best is fastest else [fastest, best]
@@ -422,10 +507,11 @@ def compare_routes(candidates: list[Candidate], areas: list[HotspotArea], mode: 
     """Score every candidate, then narrow the choice. Reported areas come first.
 
     * shown (``_offer``): the fastest, routes within ``CLOSE_ALTERNATIVE_S`` of
-      it, and longer ones within the traveller's extra time that pass fewer areas;
-    * may be chosen (``allowed_ids``): those passing the fewest avoidable areas,
-      within ``CLOSE_ALTERNATIVE_S`` of the quickest of them. When they pass
-      none there is nothing to weigh: only the quickest;
+      it, and longer ones within the traveller's extra time that pass fewer areas
+      or run much less distance inside them;
+    * may be chosen (``allowed_ids``): every shown route passing the fewest
+      avoidable areas. When they pass none there is nothing to weigh: only the
+      quickest;
     * recommended: the quickest allowed route, named when it is not the fastest.
       Route Risk may pick another allowed route.
     * clear: the recommended route enters no avoidable area although the fastest does.
@@ -451,6 +537,9 @@ def compare_routes(candidates: list[Candidate], areas: list[HotspotArea], mode: 
             newest_report_days=min((a.most_recent_report_days_ago for a in passed
                                     if a.most_recent_report_days_ago is not None), default=None),
             peak_periods=sorted({a.peak_time_period for a in passed if a.peak_time_period}),
+            areas=[PassedArea(f"area-{areas.index(a) + 1}", a.report_count, a.incident_categories,
+                              a.safety_concerns, a.peak_time_period, a.most_recent_report_days_ago,
+                              _distance_inside_m(geometry, [a], length)) for a in passed],
         ))
     if not scored:
         return Comparison([], None, None, None)
@@ -475,7 +564,7 @@ def compare_routes(candidates: list[Candidate], areas: list[HotspotArea], mode: 
         allowed = (best.id,)
         lowest = best
     else:
-        allowed = tuple(r.id for r in safest if r.duration_s - best.duration_s <= CLOSE_ALTERNATIVE_S)
+        allowed = tuple(r.id for r in safest)
         lowest = min(safest, key=lambda r: (r.avoidable_score, r.duration_s))
 
     recommended = None if best.id == fastest.id else best.id

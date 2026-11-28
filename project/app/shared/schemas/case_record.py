@@ -9,7 +9,7 @@ from app.shared.schemas.agent_message import (
     IntegrityOutput,
     RouteRiskOutput,
 )
-from app.shared.schemas.common import CountryRegion, Decision, StubResponse
+from app.shared.schemas.common import CountryRegion, Decision, SharedModel, StubResponse
 from app.shared.schemas.trace_entry import TraceEntry
 
 
@@ -23,6 +23,18 @@ class ReportRecord(CountryRegion, StubResponse):
     id: str = Field(min_length=1)
     redacted_text: str = "STUB: redacted report placeholder."
     consent: bool = False
+
+
+class RouteAreaFact(SharedModel):
+    """One reported area along a route, as aggregates. No id, place or report."""
+
+    area: str = Field(max_length=16)
+    report_count: int = Field(ge=0)
+    incident_categories: list[str] = Field(default_factory=list, max_length=3)
+    safety_concerns: list[str] = Field(default_factory=list, max_length=3)
+    usual_time: str | None = Field(default=None, max_length=16)
+    newest_report_days_ago: int | None = Field(default=None, ge=0)
+    km_inside: float = Field(default=0, ge=0)
 
 
 class RouteToolOutput(CountryRegion, StubResponse):
@@ -48,6 +60,8 @@ class RouteToolOutput(CountryRegion, StubResponse):
     report_peak_times: list[str] = Field(default_factory=list, max_length=8)
     incident_categories: list[str] = Field(default_factory=list, max_length=3)
     safety_concerns: list[str] = Field(default_factory=list, max_length=3)
+    # What the agent's inspect and compare tools read.
+    areas: list[RouteAreaFact] = Field(default_factory=list, max_length=60)
 
 
 class RouteContext(CountryRegion, StubResponse):

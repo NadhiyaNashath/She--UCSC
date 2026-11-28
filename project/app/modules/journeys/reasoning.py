@@ -20,6 +20,7 @@ from typing import Literal
 
 from app.core.i18n import t
 from app.modules.journeys.routing import Comparison, ScoredRoute
+from app.shared.schemas.case_record import RouteToolOutput
 from app.shared.schemas.hotspots import EvidenceLevel
 
 ReasonCode = Literal[
@@ -35,7 +36,8 @@ ReasonCode = Literal[
     "walking_follows_roads",       # no pedestrian profile on the routing service
 ]
 
-_FORBIDDEN = re.compile(r"\bsafe(ly|r|st|ty)?\b", re.IGNORECASE)
+# "Safe", and the words that say the same thing another way.
+_FORBIDDEN = re.compile(r"\b(safe(ly|r|st|ty)?|secure(ly)?|suitable|ideal|good for)\b", re.IGNORECASE)
 
 
 def _claim_terms(language: str) -> list[str]:
@@ -43,10 +45,11 @@ def _claim_terms(language: str) -> list[str]:
 
 
 def check_wording(text: str, language: str = "en") -> bool:
-    """True when advice uses the approved phrase and never claims safety.
+    """True when advice uses the approved phrase and never claims safety, or that
+    a route is fit for a time or a person.
 
-    English "safe" is rejected in every language, because model drafts can mix
-    languages. Sinhala and Tamil terms are word stems, matched as substrings.
+    The English words are rejected in every language, because model drafts can
+    mix languages. Sinhala and Tamil terms are word stems, matched as substrings.
     """
     if t("lowest_reported_exposure", language).lower() not in text.lower() or _FORBIDDEN.search(text):
         return False
@@ -71,7 +74,6 @@ def _name(route: ScoredRoute) -> str:
 
 
 _EVIDENCE = {
-    "insufficient": "There is not enough data to show a pattern here.",
     "limited": "This is based on a small number of reports.",
     "moderate": "This is based on a moderate number of reports.",
 }
@@ -90,9 +92,8 @@ def explain(comparison: Comparison, *, evidence: EvidenceLevel, any_areas: bool,
     if not any_areas:
         codes.append("no_reported_areas_nearby")
         parts.append(
-            f"Not enough data: no reported areas are published near this journey, so {_name(fastest)}, "
-            "the fastest, also has the lowest reported exposure by default. "
-            "Absence of reports says nothing about actual conditions."
+            f"No reported areas are published near this journey, so {_name(fastest)}, "
+            "the fastest, also has the lowest reported exposure by default."
         )
     elif comparison.recommended_id:
         best = routes[comparison.recommended_id]
@@ -140,7 +141,7 @@ def explain(comparison: Comparison, *, evidence: EvidenceLevel, any_areas: bool,
     if destination_in_area:
         codes.append("destination_in_reported_area")
         parts.append("Your destination is inside a reported area, so no route can avoid it.")
-    if any_areas:
+    if any_areas and evidence in _EVIDENCE:
         parts.append(_EVIDENCE[evidence])
     if not street_network:
         codes.append("approximate_geometry")
@@ -159,6 +160,8 @@ MAX_ADVICE_CHARS = 600
 # Sinhala and Tamil vowel signs are separate code points, so the same sentence
 # is longer in characters; the limit is about reading length, not bytes.
 MAX_ADVICE_CHARS_BY_LANGUAGE = {"si": 900, "ta": 900}
+# The agent's names for areas ("area-4") mean nothing to a traveller.
+_AREA_LABEL = re.compile(r"\barea-\d+", re.IGNORECASE)
 _ROUTE_REF = re.compile(r"\broute[- ](\d+)\b", re.IGNORECASE)
 _AREA_COUNT = re.compile(r"\b(\d+)\s+reported\s+areas?\b", re.IGNORECASE)
 _NUMBER = re.compile(r"\d+(?:\.\d+)?")
@@ -169,11 +172,11 @@ _NUMBER = re.compile(r"\d+(?:\.\d+)?")
 REQUIRED_FIX: dict[str, str] = {
     "empty_advice": "write one to three short sentences of advice",
     "too_long": f"keep the advice under {MAX_ADVICE_CHARS} characters",
-    "unsafe_claim": "use 'lowest reported exposure' (in the viewer's language) and never claim a route is safe",
+    "unsafe_claim": "never call a route safe, secure, suitable or good for a time or a person",
     "unknown_route": "name only the routes that were compared",
+    "internal_label": "never write area labels such as area-1; describe what was reported there",
     "count_mismatch": "quote only reported-area counts from the tool output",
     "unsupported_number": "quote only numbers present in the tool output",
-    "unknown_shown_as_low": "say 'not enough data' when no route passes a reported area",
     "recommendation_mismatch": "suggest only the route you picked; if none, say no route is suggested",
     "wrong_language": "write every sentence in the requested language, with no English sentences",
     "pick_not_allowed": "recommend only a route marked allowed: those passing the fewest reported areas",
@@ -186,7 +189,17 @@ REQUIRED_FIX: dict[str, str] = {
 AUDIT_FIELDS = {"route_id", "time_minutes", "distance_km", "exposure_count", "suggested", "lowest_exposure",
                 "allowed", "extra_minutes", "area_distance_km", "area_km_less_than_fastest", "reports_passed",
                 "newest_report_days_ago",
-                "report_peak_times", "incident_categories", "safety_concerns"}
+                "report_peak_times", "incident_categories", "safety_concerns", "areas"}
+# A long route can pass many areas; a prompt carries only those with the most reports.
+PROMPT_AREAS = 8
+
+
+def prompt_row(route: RouteToolOutput) -> dict:
+    """What a model reads about one route."""
+    row = route.model_dump(include=AUDIT_FIELDS)
+    row["areas"] = row["areas"][:PROMPT_AREAS]
+    return row
+
 _SENTENCE = re.compile(r"(?<=[.!?])\s+")
 
 
@@ -361,9 +374,10 @@ def audit_route_advice(advice: str, route_tools: list[dict], language: str = "en
     * names only routes that were actually compared;
     * suggests only the route the scorer suggested;
     * quotes only reported-area counts, and when the tool output carries
-      times, only numbers that the tool output supports;
-    * says "not enough data" when no route passes any reported area, so
-      unknown is never presented as low.
+      times, only numbers that the tool output supports.
+
+    "Not enough data" is not required: a route with no reports is labelled on its
+    card.
     """
     if not advice or not advice.strip():
         return False, "empty_advice"
@@ -373,6 +387,8 @@ def audit_route_advice(advice: str, route_tools: list[dict], language: str = "en
         return False, "unsafe_claim"
     if not in_viewers_language(advice, language):
         return False, "wrong_language"
+    if _AREA_LABEL.search(advice):
+        return False, "internal_label"
     ids = {str(row.get("route_id", "")).removeprefix("route-") for row in route_tools}
     if any(match not in ids for match in _route_refs(advice, language)):
         return False, "unknown_route"
@@ -385,8 +401,6 @@ def audit_route_advice(advice: str, route_tools: list[dict], language: str = "en
         allowed = supported_numbers(route_tools)
         if any(f"{float(n):g}" not in allowed for n in _NUMBER.findall(advice)):
             return False, "unsupported_number"
-    if route_tools and counts == {0} and t("not_enough_data", language).lower() not in advice.lower():
-        return False, "unknown_shown_as_low"
     return True, "route_advice_consistent"
 
 

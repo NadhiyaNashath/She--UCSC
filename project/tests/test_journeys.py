@@ -130,6 +130,16 @@ def test_at_most_four_routes_keeping_the_fastest_and_the_clearest() -> None:
     assert any(r.role == "fastest" for r in result.routes) and min(r.avoidable_passed for r in result.routes) == 0
 
 
+def test_a_longer_route_running_far_less_near_reports_is_offered_to_the_agent() -> None:
+    # Both enter the same area, but the longer one only clips its edge.
+    side = area(6.9100, 79.8300, radius=4000)
+    result = routing.compare_routes([(DIRECT, 0), (LONG_DETOUR, 0)], [side], "walk", extra_time="any")
+    quick, longer = result.routes
+    assert quick.avoidable_passed == longer.avoidable_passed == 1 and longer.inside_m < quick.inside_m * 2 / 3
+    assert result.allowed_ids == ("route-1", "route-2") and result.recommended_id is None
+    assert [a.label for a in longer.areas] == ["area-1"] and longer.areas[0].inside_m == longer.inside_m
+
+
 def test_routes_sharing_their_path_are_one_route() -> None:
     assert not routing._is_distinct(list(DIRECT), [(DIRECT, 0)])
     # Nearly the same length, different streets: both are worth having.
@@ -168,6 +178,36 @@ def test_avoidance_waypoints_step_sideways_off_the_road() -> None:
     assert routing.haversine_m(waypoint, (MIDDLE_AREA.center.lat, MIDDLE_AREA.center.lng)) > MIDDLE_AREA.radius_m
 
 
+def test_waypoints_arc_round_one_side_in_travel_order() -> None:
+    points = routing.avoidance_waypoints(DIRECT, [MIDDLE_AREA], clearance=1.8, side=1, angles=(135, 90, 45))
+    centre = (MIDDLE_AREA.center.lat, MIDDLE_AREA.center.lng)
+    assert [p[0] for p in points] == sorted(p[0] for p in points)  # northwards, as travelled
+    assert points[0][0] < centre[0] < points[2][0]
+    assert all(routing.haversine_m(p, centre) > MIDDLE_AREA.radius_m for p in points)
+    assert len({p[1] > centre[1] for p in points}) == 1  # all on the same side
+
+
+def test_a_path_that_goes_up_a_side_road_and_back_is_noticed() -> None:
+    spur = [ORIGIN, (6.9000, 79.8500), (6.9000, 79.8550), (6.9000, 79.8500), DESTINATION]
+    assert routing._retraced_m(spur) > routing.MAX_RETRACED_M
+    assert routing._retraced_m(DIRECT) == 0
+
+
+def test_a_short_bypass_is_kept_though_it_shares_most_of_its_streets() -> None:
+    south, north = (6.8400, 79.8500), (6.9800, 79.8500)
+    road = line(south, north)
+    # Leaves the long road only where it crosses the area.
+    bypass = line(south, (6.9040, 79.8500), (6.9040, 79.8556), (6.9160, 79.8556), (6.9160, 79.8500), north)
+    assert not routing._is_distinct(bypass, [(road, 0)])
+    kept = routing.add_detours([(road, 0)], [(bypass, 0)], [MIDDLE_AREA], "walk")
+    assert [g for g, _ in kept] == [road, bypass]
+
+
+def test_a_detour_that_gains_nothing_is_left_out() -> None:
+    wider = line(ORIGIN, (6.9100, 79.8503), DESTINATION)  # the same street, a little longer
+    assert routing.add_detours([(DIRECT, 0)], [(wider, 0)], [MIDDLE_AREA], "walk") == [(DIRECT, 0)]
+
+
 def test_driving_uses_osrm_time_walking_derives_from_distance() -> None:
     walk = routing.compare_routes([(DIRECT, 120.0)], [], "walk").routes[0]
     drive = routing.compare_routes([(DIRECT, 120.0)], [], "drive").routes[0]
@@ -203,10 +243,10 @@ def test_audit_rejects_bad_drafts(advice: str, reason: str) -> None:
     assert audit_route_advice(advice, rows) == (False, reason)
 
 
-def test_audit_requires_not_enough_data_when_nothing_was_reported() -> None:
+def test_advice_need_not_repeat_that_there_is_not_enough_data() -> None:
+    # The app says it once, above the advice, when nothing was reported.
     rows = [{"route_id": "route-1", "exposure_count": 0}]
-    assert audit_route_advice("Route 1 has the lowest reported exposure.", rows) == (False, "unknown_shown_as_low")
-    assert audit_route_advice("Not enough data; Route 1 has the lowest reported exposure.", rows)[0]
+    assert audit_route_advice("Route 1 has the lowest reported exposure.", rows)[0]
 
 
 @pytest.mark.parametrize("rows", [
@@ -225,7 +265,7 @@ class FakeLLM:
     def __init__(self, reply: str) -> None:
         self.reply, self.prompts = reply, []
 
-    def complete(self, prompt: str) -> str:
+    def complete(self, prompt: str, functions: list[dict] | None = None) -> str:
         self.prompts.append(prompt)
         return self.reply
 
@@ -234,14 +274,15 @@ def test_model_draft_used_only_when_it_passes() -> None:
     rows = [r.model_copy(update={"allowed": r.route_id == "route-2"})
             for r in tools(("route-1", 10, 3), ("route-2", 13, 0))]
     case = CaseRecord(id="c1", country="lk", region="lk", route_tools=rows)
-    good = "Route 2 has the lowest reported exposure for 3 more minutes; reports reflect reporting, not certainty."
+    good = "Route 2 keeps away from the reports, for 3 more minutes."
     picked = {"advice": good, "recommended_route_id": "route-2"}
     output = RouteRiskAgent(FakeLLM(json.dumps(picked))).run(case).content
-    assert (output.advice, output.recommended_route_id, output.by_model) == (good, "route-2", True)
+    stated = f"{good} This route has the lowest reported exposure."
+    assert (output.advice, output.recommended_route_id, output.by_model) == (stated, "route-2", True)
     # An unsafe draft goes to Integrity, which rejects it; it is never published.
     unsafe = build_route_graph(RouteRiskAgent(FakeLLM(json.dumps({**picked, "advice": "Route 2 is safe."}))),
                                IntegrityAgent()).invoke({"case": case})["case"]
-    assert not unsafe.integrity.passed and unsafe.final_route_advice != "Route 2 is safe."
+    assert not unsafe.integrity.passed and "is safe" not in unsafe.final_route_advice
     assert RouteRiskAgent(FakeLLM("not json")).run(case).content.advice == draft_advice(case.route_tools)[0]
 
 
@@ -251,7 +292,7 @@ def test_model_prompt_carries_only_aggregate_tool_output() -> None:
     assert set(json.loads(llm.prompts[0])["routes"][0]) == {
         "route_id", "time_minutes", "distance_km", "exposure_count", "suggested", "lowest_exposure", "allowed",
         "extra_minutes", "area_distance_km", "area_km_less_than_fastest", "reports_passed", "newest_report_days_ago",
-        "report_peak_times", "incident_categories", "safety_concerns"}
+        "report_peak_times", "incident_categories", "safety_concerns", "areas"}
 
 
 def test_route_graph_finishes_with_audited_agent_advice() -> None:
@@ -323,9 +364,10 @@ def test_routes_endpoint_with_street_network_and_background_advice(client, monke
     assert body["advice"]["status"] == "pending"
     # TestClient runs background tasks after the response; the agent ran there.
     advice = client.get(f"/journeys/routes/{body['advice']['case_id']}/advice").json()
-    # RULE-BASED ADVICE (removed for now): with no model there is no advice to show.
-    assert advice["status"] == "unavailable" and advice["estimate"] is True
-    assert advice["advice"] is None and advice["source"] is None and advice["recommended_route_id"] is None
+    # With no model, the reasoning built from tool output is shown, and says so.
+    assert advice["status"] == "ready" and advice["estimate"] is True and advice["source"] == "template"
+    assert advice["advice"] == body["reasoning"] and advice["recommended_route_id"] == "route-2"
+    assert advice["picked_by"] == "rules"
 
 
 def test_agents_never_run_before_the_response(client, monkeypatch) -> None:

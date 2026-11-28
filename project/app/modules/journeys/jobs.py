@@ -12,10 +12,12 @@ import json
 import logging
 import time
 from dataclasses import replace
+from datetime import UTC, datetime
 
 from app.modules.journeys.reasoning import audit_route_pick
 from app.modules.journeys.store import AdviceRecord, StoreUnavailable, get_store
 from app.shared.schemas.case_record import CaseRecord
+from app.shared.schemas.trace_entry import TraceEntry
 
 logger = logging.getLogger("safestep.jobs")
 
@@ -48,9 +50,14 @@ def _remembered(record: AdviceRecord) -> AdviceRecord | None:
     language = record.context.get("language", "en")
     if not audit_route_pick(earlier.advice or "", record.route_tools, pick, language)[0]:
         return None
+    # No agent ran for this case, and its trace says exactly that.
+    trace = [TraceEntry(country=record.country, region=record.region, sender="orchestrator",
+                        receiver="orchestrator", content=f"advice_reused source_case={earlier.case_id}",
+                        timestamp=datetime.now(UTC), latency_ms=0).model_dump(mode="json")]
     return replace(record, status="ready", advice=earlier.advice, source=earlier.source,
-                   evidence_quality=earlier.evidence_quality, trace=earlier.trace,
-                   case_record={**earlier.case_record, "id": record.case_id, "route_tools": record.route_tools})
+                   evidence_quality=earlier.evidence_quality, trace=trace,
+                   case_record={**earlier.case_record, "id": record.case_id, "route_tools": record.route_tools,
+                                "trace": trace})
 
 
 def _remember(record: AdviceRecord) -> None:
@@ -91,23 +98,21 @@ def run_route_advice(case_id: str) -> None:
                         and result.final_route_advice == result.route_risk.advice
                         # Only advice the model wrote is shown (see below).
                         and result.route_risk.by_model)
-        # RULE-BASED ADVICE (removed for now): proposal 6.2 asks for a fixed
-        # template from tool output when the AI draft fails. Instead the advice
-        # is reported unavailable; to restore, use these lines.
-        # language = context.language if context else "en"
-        # fallback = record.summary if language == "en" and record.summary else result.final_route_advice
-        # advice, source = (result.final_route_advice, "route_risk_agent") if approved else (fallback, "template")
-        advice, source = (result.final_route_advice, "route_risk_agent") if approved else (None, None)
+        # When the AI draft fails, the reasoning built straight from tool output
+        # is shown instead, labelled as such (proposal 6.2).
+        language = context.language if context else "en"
+        fallback = record.summary if language == "en" and record.summary else result.final_route_advice
+        advice, source = (result.final_route_advice, "route_risk_agent") if approved else (fallback, "template")
         quality = result.evidence_quality if result.evidence_quality in ("insufficient", "limited", "sufficient") \
             else None
-        status = "ready" if approved else "unavailable"
+        status = "ready" if advice else "unavailable"
         finished = replace(record, status=status, advice=advice, source=source, evidence_quality=quality,
                            trace=[entry.model_dump(mode="json") for entry in result.trace],
                            case_record=result.model_dump(mode="json"))
         store.put_advice(finished)
         if approved:
             _remember(finished)
-        logger.info("route advice job finished", extra={"job_name": "route_advice", "outcome": source or "no_ai_advice"})
+        logger.info("route advice job finished", extra={"job_name": "route_advice", "outcome": source})
     except Exception:
         try:
             store.put_advice(replace(record, status="unavailable"))
