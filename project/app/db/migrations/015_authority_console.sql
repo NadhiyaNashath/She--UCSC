@@ -9,11 +9,13 @@
 --    by default; every region of their countries read-only (the "whole country" view). Decisions and reporter
 --    contact details stay within their own regions.
 --  * Officers see what officer_case_summaries (006) exposes plus the report's date, language and coarse
---    area: never report text, owner hash, coordinates or traces. Identity only under current consent.
+--    area: the district, or the ~1 km privacy-grid cell and its centre (ARCHITECTURE rule 8.2 allows coarse
+--    location to reach authority). Never report text, owner hash, a finer position or traces. Identity only
+--    under current consent.
 --  * Decisions move report_cases.state and append to authority_actions in one transaction.
 --  * The action log is append-only: no client access, no update, no direct delete. Deleting the report
 --    (or its case) cascades to its log entries (report-derived content purge).
---  * Hotspot areas are not computed here: the API reuses the hotspots module's published areas (009), so
+--  * Hotspot areas are not computed here: the API reuses the hotspots module's published areas (014), so
 --    officers and travellers see the same map. District totals come from district-only reports, >= 3.
 
 begin;
@@ -101,7 +103,8 @@ create or replace function public.authority_list_cases(
   id uuid, reference_code text, country text, region text, state text, priority text, reason text,
   analysis_state text, incident_type text, severity text, confidence numeric, red_flags text[],
   missing_details text[], summary_en text, subject text, location_kind text, district_id text,
-  grid_id text, time_period text, incident_date date, received_at timestamptz, language text,
+  grid_id text, cell_latitude double precision, cell_longitude double precision, time_period text,
+  incident_date date, received_at timestamptz, language text,
   created_at timestamptz, updated_at timestamptz, in_jurisdiction boolean
 ) language plpgsql stable security invoker set search_path = ''
 as $$
@@ -114,7 +117,10 @@ begin
   return query
     select c.id, r.reference_code, c.country, c.region, c.state, c.priority, c.reason,
            a.state, a.incident_type, a.severity, a.confidence, a.red_flags, a.missing_details, a.summary_en,
-           r.subject, r.location_kind, r.district_id, r.grid_id, r.time_period, r.incident_date,
+           r.subject, r.location_kind, r.district_id, r.grid_id,
+           case when r.location_kind = 'coarse_point' then r.centroid_latitude end,
+           case when r.location_kind = 'coarse_point' then r.centroid_longitude end,
+           r.time_period, r.incident_date,
            r.received_at, r.language, c.created_at, c.updated_at,
            public.authority_in_jurisdiction(p_officer_id, c.country, c.region)
       from public.report_cases c
@@ -137,7 +143,8 @@ returns table (
   id uuid, reference_code text, country text, region text, state text, priority text, reason text,
   analysis_state text, incident_type text, severity text, confidence numeric, red_flags text[],
   missing_details text[], summary_en text, subject text, location_kind text, district_id text,
-  grid_id text, time_period text, incident_date date, received_at timestamptz, language text,
+  grid_id text, cell_latitude double precision, cell_longitude double precision, time_period text,
+  incident_date date, received_at timestamptz, language text,
   created_at timestamptz, updated_at timestamptz, in_jurisdiction boolean, identity_user_id uuid
 ) language plpgsql stable security invoker set search_path = ''
 as $$
@@ -146,7 +153,10 @@ begin
   return query
     select c.id, r.reference_code, c.country, c.region, c.state, c.priority, c.reason,
            a.state, a.incident_type, a.severity, a.confidence, a.red_flags, a.missing_details, a.summary_en,
-           r.subject, r.location_kind, r.district_id, r.grid_id, r.time_period, r.incident_date,
+           r.subject, r.location_kind, r.district_id, r.grid_id,
+           case when r.location_kind = 'coarse_point' then r.centroid_latitude end,
+           case when r.location_kind = 'coarse_point' then r.centroid_longitude end,
+           r.time_period, r.incident_date,
            r.received_at, r.language, c.created_at, c.updated_at, v.mine,
            case when v.mine then i.user_id end
       from public.report_cases c

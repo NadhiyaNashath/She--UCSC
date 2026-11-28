@@ -1,4 +1,4 @@
-"""Owner C: backend-only authority storage, matching migration 012_authority_console.sql.
+"""Owner C: backend-only authority storage, matching migration 015_authority_console.sql.
 
 Every read and write goes through a SQL function that checks the officer's jurisdiction itself, so a
 missing filter here cannot widen access. Synchronous: call from a threadpool (plain `def` routes).
@@ -21,7 +21,7 @@ from app.modules.authority.schemas import (
 
 logger = logging.getLogger("safestep.authority")
 
-# Fixed messages raised by the 012 functions. Anything else is reported as unavailable.
+# Fixed messages raised by the 015 functions. Anything else is reported as unavailable.
 DATABASE_ERRORS = frozenset({"no_jurisdiction", "outside_jurisdiction", "case_not_found", "case_closed",
                              "idempotency_conflict", "invalid_input"})
 STATUS = {
@@ -45,10 +45,12 @@ def _case(row: dict[str, Any]) -> dict[str, Any]:
     """Storage row (report_cases + report_analyses + report metadata) to the API shape."""
     kind = row.pop("location_kind")
     district, grid = row.pop("district_id"), row.pop("grid_id")
+    latitude, longitude = row.pop("cell_latitude", None), row.pop("cell_longitude", None)
     if kind == "district":
         row["area"] = {"kind": "district", "district_id": district}
     elif kind == "coarse_point":
-        row["area"] = {"kind": "coarse_point", "grid_id": grid}
+        # Missing centre fails validation (503) rather than silently dropping the case from the map.
+        row["area"] = {"kind": "coarse_point", "grid_id": grid, "centre": {"lat": latitude, "lng": longitude}}
     else:
         row["area"] = None
     row["status"] = row.pop("state")

@@ -386,6 +386,49 @@
   border-color: var(--marker-color, var(--color-issue-unknown));
   color: var(--marker-color, var(--color-issue-unknown));
 }
+/* A case sent to a person: a navy pin whose tip sits on its ~1 km grid cell centre, never on a reported spot. */
+.safety-map .console-case-marker {
+  border: none;
+  box-shadow: none;
+  background: transparent;
+  color: #ffffff;
+}
+.safety-map .console-case-marker .console-pin {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 2px solid var(--color-surface);
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+  background: var(--color-navy);
+  box-shadow: 0 2px 6px rgb(19 49 72 / 0.35);
+}
+/* The number stays upright inside the rotated pin. */
+.safety-map .console-case-marker .console-marker-count { transform: rotate(45deg); }
+.safety-map .console-case-marker.is-selected .console-pin {
+  box-shadow: 0 0 0 3px var(--color-surface), 0 0 0 6px var(--color-coral);
+}
+/* Cases in a region, beside its report count. */
+.safety-map .console-case-badge {
+  position: absolute;
+  top: -10px;
+  right: -12px;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 5px;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--color-surface);
+  border-radius: 999px;
+  background: var(--color-navy);
+  color: #ffffff;
+  font-size: 0.75rem;
+}
+.safety-map .console-district-marker { position: relative; }
+.safety-map .console-district-marker.is-cases-only { background: var(--color-navy); color: #ffffff; border-color: var(--color-surface); }
 .safety-map .console-count-marker.is-selected {
   box-shadow: 0 0 0 3px var(--color-surface), 0 0 0 7px var(--color-coral);
 }
+/* A pin's ring is drawn on the pin itself, not on its square hit box. */
+.safety-map .console-case-marker.is-selected { box-shadow: none; }

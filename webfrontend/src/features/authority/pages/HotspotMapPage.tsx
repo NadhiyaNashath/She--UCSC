@@ -5,7 +5,7 @@ import { useSearchParams } from 'react-router-dom'
 
 import { baseMap } from '../../../config/maps'
 import { type HotspotArea, MIN_HOTSPOT_REPORTS } from '../../../services/authority/types'
-import { AreaPanel, AreasPanel, DistrictPanel, RegionPanel } from '../components/HotspotDrilldown'
+import { AreaPanel, AreasPanel, CasePinPanel, DistrictPanel, RegionPanel } from '../components/HotspotDrilldown'
 import type { MapFocus } from '../components/HotspotMapCanvas'
 import { ResourceState } from '../components/Notices'
 import { ScopeSwitch } from '../components/ScopeSwitch'
@@ -33,6 +33,10 @@ function Legend() {
           {t('map.legendArea')}
         </li>
         <li className="flex items-center gap-2">
+          <span className="size-4 rotate-[-45deg] rounded-[50%_50%_50%_0] border-2 border-surface bg-navy shadow-card" aria-hidden />
+          {t('map.legendCase')}
+        </li>
+        <li className="flex items-center gap-2">
           <span className="size-5 rounded-sm border-2 border-dashed border-ink-muted bg-surface" aria-hidden />
           {t('map.bands.insufficient')}
         </li>
@@ -47,6 +51,8 @@ export function HotspotMapPage() {
   const { source, country, scope } = useConsole()
   const format = useFormat()
   const hotspots = useResource(`hotspots:${scope}`, () => source.getHotspots(scope))
+  // Cases sent to a person, for the pins and every panel's case list. Loaded once per view.
+  const cases = useResource(`map-cases:${scope}`, () => source.listCases(scope))
   // The open level lives in the address, so the browser's Back button goes up a level or returns from a case.
   const [params, setParams] = useSearchParams()
 
@@ -54,20 +60,23 @@ export function HotspotMapPage() {
     () => [...(hotspots.data?.areas ?? [])].sort((a, b) => b.reportCount - a.reportCount),
     [hotspots.data],
   )
-  const groups = useMemo(() => groupByRegion(areas), [areas])
+  const groups = useMemo(() => groupByRegion(areas, cases.data?.items ?? []), [areas, cases.data])
   const totals = hotspots.data?.districtTotals
 
   // Only published areas, regions and districts can be opened; anything else in the address is ignored.
   const area = areas.find((item) => item.id === params.get('area'))
   const group = groups.find((item) => item.region === (area ? area.region : params.get('region')))
+  const pin = area ? undefined : group?.pins.find((item) => item.id === params.get('cell'))
   const total = totals?.find((item) => item.districtId === params.get('district'))
   const districtId = !group && total && isPublished(total) ? total.districtId : undefined
-  const level = area ? `area:${area.id}` : group ? `region:${group.region}` : districtId ? `district:${districtId}` : 'country'
+  const level = area ? `area:${area.id}` : pin ? `cell:${pin.id}` : group ? `region:${group.region}`
+    : districtId ? `district:${districtId}` : 'country'
 
-  const open = useCallback((next: { region?: string; area?: string; district?: string }) => {
+  const open = useCallback((next: { region?: string; area?: string; cell?: string; district?: string }) => {
     const query = new URLSearchParams()
     if (next.region) query.set('region', next.region)
     if (next.area) query.set('area', next.area)
+    if (next.cell) query.set('cell', next.cell)
     if (next.district) query.set('district', next.district)
     setParams(query)
   }, [setParams])
@@ -81,14 +90,14 @@ export function HotspotMapPage() {
     previousLevel.current = level
     heading.current?.focus({ preventScroll: true })
     // What was reported in an area starts at the top of the screen, which on a phone is below the map.
-    if (level.startsWith('area:')) heading.current?.scrollIntoView?.({ block: 'start' })
+    if (level.startsWith('area:') || level.startsWith('cell:')) heading.current?.scrollIntoView?.({ block: 'start' })
   }, [level])
 
   const { areaName, fullAreaName } = useAreaNames()
 
-  const focus: MapFocus = area
-    ? { points: [area.centre], maxZoom: baseMap.cellFocusZoom }
-    : { points: group ? centresOf(group.areas) : [], maxZoom: baseMap.districtZoom }
+  const focus: MapFocus = area || pin
+    ? { points: [(area ?? pin)!.centre], maxZoom: baseMap.cellFocusZoom }
+    : { points: group ? centresOf(group) : [], maxZoom: baseMap.districtZoom }
 
   const trail = [
     { key: 'country', label: format.countryName() ?? t('map.wholeCountry'), go: () => { open({}) } },
@@ -96,10 +105,11 @@ export function HotspotMapPage() {
     ...(districtId ? [{ key: 'district', label: format.district(districtId), go: undefined }] : []),
     // Always the last step, so it is shown as text and never needs to be opened.
     ...(area ? [{ key: 'area', label: areaName(area), go: undefined }] : []),
+    ...(pin ? [{ key: 'cell', label: t('map.cellTitle', { cell: pin.id }), go: undefined }] : []),
   ]
   const backToMap = `/console/map${params.size ? `?${params.toString()}` : ''}`
 
-  const markers = useMapMarkers(groups, group?.region, area?.id)
+  const markers = useMapMarkers(groups, group?.region, area?.id, pin?.id)
 
   return (
     <div className="flex flex-col gap-4">
@@ -134,6 +144,7 @@ export function HotspotMapPage() {
                     focus={focus}
                     onSelect={(marker) => {
                       if (marker.kind === 'region') { open({ region: marker.id }); return }
+                      if (marker.kind === 'case') { if (group) open({ region: group.region, cell: marker.id }); return }
                       const match = areas.find((item) => item.id === marker.id)
                       if (match) openArea(match)
                     }}
@@ -148,12 +159,15 @@ export function HotspotMapPage() {
             {/* The panel carries everything the map shows, for keyboard and screen-reader users. */}
             {area ? (
               <AreaPanel key={area.id} headingRef={heading} area={area} title={fullAreaName(area)}
-                windowDays={hotspots.data.windowDays} />
+                windowDays={hotspots.data.windowDays} pins={group?.pins ?? []} cases={cases} backToMap={backToMap} />
+            ) : pin ? (
+              <CasePinPanel key={pin.id} headingRef={heading} pin={pin} cases={cases} backToMap={backToMap} />
             ) : group ? (
               <RegionPanel key={group.region} headingRef={heading} group={group} areaName={areaName}
-                onArea={openArea} backToMap={backToMap} />
+                onArea={openArea} backToMap={backToMap} cases={cases} />
             ) : districtId && total ? (
-              <DistrictPanel key={districtId} headingRef={heading} districtId={districtId} total={total} backToMap={backToMap} />
+              <DistrictPanel key={districtId} headingRef={heading} districtId={districtId} total={total} backToMap={backToMap}
+                cases={cases} />
             ) : (
               <AreasPanel headingRef={heading} groups={groups} onRegion={(id) => { open({ region: id }) }} />
             )}

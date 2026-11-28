@@ -13,7 +13,7 @@ React 19, Vite, TypeScript, Tailwind CSS 4, react-i18next (English, Sinhala, Tam
 | Officer login (`/login`) | Done: Supabase Auth, officer role only, confirmed with `GET /auth/me` |
 | Console: case queue and case detail (`/console/cases`) | Done. Sample data by default; `api` mode uses the [authority API](../project/docs/authority-api.md) |
 | Console: hotspot map (`/console/map`) | Done, as above. In `api` mode it shows the same published areas as the mobile Safety Map |
-| Console: actions with reasons, action log (`/console/actions`) | Done. Stored in `api` mode once migration 012 is applied; kept in memory in sample mode |
+| Console: actions with reasons, action log (`/console/actions`) | Done. Stored in `api` mode once migration 015 is applied; kept in memory in sample mode |
 
 ## Run it
 
@@ -59,7 +59,7 @@ for usability only; the backend enforces roles on every authority route.
      where email = 'officer@example.com';
    insert into public.profiles (id, country)
      select id, 'LK' from auth.users where email = 'officer@example.com';
-   -- Only for API mode, after migration 012 is applied: the regions this officer may see.
+   -- Only for API mode, after migration 015 is applied: the regions this officer may see.
    insert into public.officer_jurisdictions (officer_id, country, region)
      select id, 'lk', 'western' from auth.users where email = 'officer@example.com';
    ```
@@ -84,10 +84,16 @@ Browser variables are public: never put a secret or service-role key in them.
 Safety Map shows travellers: neighbouring ~1 km cells with at least 3 reports in the last 30 days, never a report's
 position. An area shows its report count, its size, and the most common incident types and safety concerns, with
 the mobile app's labels. In API mode those types are empty until the hotspots job reads the analysis, and the screen
-says so. Cases are not linked to areas, so a province lists the cases sent to a person in it, with their AI
-summaries and a link to each. Reports that were not escalated cannot be opened. The open level is in the address
-(`?region=&area=`, or `?district=` for a district total), so the browser’s Back button works and a case opened from
-the map links back to it.
+says so.
+
+**Where cases are.** Each case sent to a person is a navy pin at the centre of its ~1 km grid cell (the coarse
+location every report in that cell shares; the map never shows where a report was made). Cases in the same cell share
+one pin, with their number on it; selecting a pin lists those cases, each with a link. An area also lists the cases
+whose cell lies inside it, a province lists all of its cases, and a province circle carries its case count on a navy
+badge beside its report count. District-only cases have no point: they are listed under their district total.
+Reports that were not escalated cannot be opened. The open level is in the address (`?region=&area=`,
+`?region=&cell=` for a pin, or `?district=`), so the browser’s Back button works and a case opened from the map links
+back to it.
 
 Cases are named by their reference code (the code the reporter was given in the app); links use the case ID.
 
@@ -101,7 +107,7 @@ falls back to sample data. Any other value stops the app at start-up.
 | Mode | Behaviour |
 | --- | --- |
 | `mock` (default) | Fictional sample cases, areas and log entries. The sample officer's own area is the Western, Central, Southern and North Western provinces; the northern and eastern samples appear only under "All of Sri Lanka". There is no on-screen banner: sample IDs start with `SAMPLE-` or `sample-`, and recording an action says nothing was saved. Actions live in memory and are lost on logout, reload or leaving the console |
-| `api` | Calls `/authority/*` with the officer token. Lists load 100 at a time with the backend's cursor, up to 500 items, and say when there are more. Each recorded action carries an `Idempotency-Key`, reused if the officer presses Record again after a failure, so it cannot be logged twice. Needs migration 012 and an officer jurisdiction (see Run it); without one the console says the account has no area |
+| `api` | Calls `/authority/*` with the officer token. Lists load 100 at a time with the backend's cursor, up to 500 items, and say when there are more. Each recorded action carries an `Idempotency-Key`, reused if the officer presses Record again after a failure, so it cannot be logged twice. Needs migration 015 and an officer jurisdiction (see Run it); without one the console says the account has no area |
 
 Both modes read the map region and district names from `GET /config/country/{code}`, so the backend must be running.
 

@@ -38,7 +38,8 @@ export type TimePeriod = 'morning' | 'afternoon' | 'evening' | 'night' | 'late_n
 // A district or a ~1 km grid cell id. District-only reports are never given a point.
 export type CaseArea =
   | { kind: 'district'; districtId: string }
-  | { kind: 'coarse_point'; gridId: string; districtId?: string }
+  // centre: the ~1 km grid cell's centre, shared by every report in the cell. Never the report's own position.
+  | { kind: 'coarse_point'; gridId: string; districtId?: string; centre?: { lat: number; lng: number } }
 
 // Identity exists only while the reporter's consent is current, resolved by the backend at view time.
 // The name is optional: an account may have none.

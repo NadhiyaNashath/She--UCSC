@@ -99,6 +99,10 @@ Same tokens and shapes as the rest of the site, laid out for review work rather 
   everything the map does for keyboard and screen-reader users. Selection adds a coral ring.
 - **Decisions** are three equal choices with no pre-selection and a navy button, so the interface does not nudge
   the officer. A review step comes before anything is logged.
+- **Case pins:** navy map pins (white edge, coral ring when selected) at each case's ~1 km grid cell centre, drawn
+  above the coral report areas so the two never read as the same thing. A pin never moves off its cell; when it would
+  hide an area's report count, the count steps just below the pin instead (rechecked at every zoom). Province circles
+  carry a navy case-count badge beside the report count.
 - **Area switch:** two pill buttons under the page title, "My area" first. The wider view says it is read-only, and
   cases outside the officer's area carry a dashed "Outside your area" badge.
 - **Header:** just the title and section tabs. The site header hides its "Console" link inside the console.

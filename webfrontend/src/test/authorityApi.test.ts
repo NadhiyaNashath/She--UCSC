@@ -12,7 +12,7 @@ const caseBody = {
   id: CASE, reference_code: 'SS-FICT0001', country: 'lk', region: 'western', status: 'open', priority: 'high',
   reason: 'red_flag', analysis: 'completed', incident_type: 'stalking', severity: 'high', confidence: 0.82,
   red_flags: ['in_danger_now'], missing_details: ['time'], summary: 'Fictional summary.', subject: 'me',
-  area: { kind: 'coarse_point', grid_id: 'grid-1' }, time_period: 'night', incident_date: '2026-11-20',
+  area: { kind: 'coarse_point', grid_id: 'grid-1', centre: { lat: 6.9335, lng: 79.8505 } }, time_period: 'night', incident_date: '2026-11-20',
   received_at: '2026-11-21T10:00:00Z', language: 'en', escalated_at: '2026-11-21T10:05:00Z', updated_at: '2026-11-21T10:05:00Z',
   in_jurisdiction: true,
 }
@@ -45,7 +45,8 @@ describe('authority API source', () => {
     expect(truncated).toBe(false)
     expect(items[0]).toMatchObject({
       id: CASE, referenceCode: 'SS-FICT0001', incidentType: 'stalking', reason: 'red_flag', priority: 'high',
-      redFlags: ['in_danger_now'], missingDetails: ['time'], confidence: 0.82, area: { kind: 'coarse_point', gridId: 'grid-1' },
+      redFlags: ['in_danger_now'], missingDetails: ['time'], confidence: 0.82,
+      area: { kind: 'coarse_point', gridId: 'grid-1', centre: { lat: 6.9335, lng: 79.8505 } },
     })
     expect(items[0]).not.toHaveProperty('english_text')
   })

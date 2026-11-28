@@ -86,6 +86,7 @@ describe.each(['si', 'ta'])('console in %s', (language) => {
     ['district', '/console/map?district=galle', 'nav ol'],
     ['region', '/console/map?region=western', 'li a[href^="/console/cases/"]'],
     ['area', '/console/map?region=western&area=western/hotspot-1', 'section h4'],
+    ['case pin', '/console/map?region=western&cell=sample-cell-colombo-01', 'li a[href^="/console/cases/"]'],
     ['case whose analysis failed', '/console/cases/SAMPLE-1055', 'article textarea'],
     ['case outside the area', '/console/cases/SAMPLE-1060', 'article dl'],
     ['action log', '/console/actions', 'tbody tr'],

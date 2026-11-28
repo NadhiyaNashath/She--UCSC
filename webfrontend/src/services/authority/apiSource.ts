@@ -15,8 +15,9 @@ const text = z.string().min(1)
 const area = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('district'), district_id: text })
     .transform(({ district_id }) => ({ kind: 'district' as const, districtId: district_id })),
-  z.object({ kind: z.literal('coarse_point'), grid_id: text })
-    .transform(({ grid_id }) => ({ kind: 'coarse_point' as const, gridId: grid_id })),
+  z.object({ kind: z.literal('coarse_point'), grid_id: text,
+    centre: z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) }) })
+    .transform(({ grid_id, centre }) => ({ kind: 'coarse_point' as const, gridId: grid_id, centre })),
 ])
 
 const caseFields = z.object({

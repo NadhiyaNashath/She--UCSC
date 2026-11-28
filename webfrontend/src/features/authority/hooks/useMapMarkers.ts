@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import type { HotspotArea } from '../../../services/authority/types'
 import type { MapMarker } from '../components/HotspotMapCanvas'
 import { useFormat } from '../format'
-import { type RegionGroup, centresOf, middleOf } from '../hotspotAreas'
+import { type CasePin, type RegionGroup, centresOf, middleOf } from '../hotspotAreas'
 import { areaMarkerColor } from '../issueTypes'
 import { useGroupSummary } from './useGroupSummary'
 
@@ -21,9 +21,10 @@ export function useAreaNames() {
   return { areaName, fullAreaName }
 }
 
-// What the map draws at each level: region groups, or one region's areas (with the open one selected).
-// Memoised so the markers are only redrawn when what they show changes.
-export function useMapMarkers(groups: RegionGroup[], openRegion: string | undefined, openArea: string | undefined): MapMarker[] {
+// What the map draws at each level: region groups (with their case counts), or one region's report areas with its
+// case pins on top (the open area or pin selected). Memoised so markers are only redrawn when what they show changes.
+export function useMapMarkers(groups: RegionGroup[], openRegion: string | undefined, openArea: string | undefined,
+  openPin: string | undefined): MapMarker[] {
   const { t } = useTranslation('console')
   const { region } = useFormat()
   const { fullAreaName } = useAreaNames()
@@ -32,19 +33,24 @@ export function useMapMarkers(groups: RegionGroup[], openRegion: string | undefi
   return useMemo(() => {
     const opened = groups.find((item) => item.region === openRegion)
     if (opened) {
-      return opened.areas.map((item): MapMarker => ({
+      const areas = opened.areas.map((item): MapMarker => ({
         kind: 'area', id: item.id, count: item.reportCount, centre: item.centre, radiusM: item.radiusM,
         intensity: item.intensity, color: areaMarkerColor(item),
         selected: item.id === openArea,
         label: t('map.areaMarkerLabel', { name: fullAreaName(item), count: item.reportCount }),
       }))
+      const pins = opened.pins.map((pin: CasePin): MapMarker => ({
+        kind: 'case', id: pin.id, count: pin.cases.length, centre: pin.centre, selected: pin.id === openPin,
+        label: t('map.caseMarkerLabel', { count: pin.cases.length, cell: pin.id }),
+      }))
+      return [...areas, ...pins]
     }
     return groups.flatMap((item): MapMarker[] => {
-      const centre = middleOf(centresOf(item.areas))
+      const centre = middleOf(centresOf(item))
       return centre ? [{
-        kind: 'region', id: item.region, count: item.reportCount, centre,
+        kind: 'region', id: item.region, count: item.reportCount, badge: item.cases.length, centre,
         label: t('map.regionMarkerLabel', { name: region(item.region), summary: summary(item) }),
       }] : []
     })
-  }, [groups, openRegion, openArea, fullAreaName, region, summary, t])
+  }, [groups, openRegion, openArea, openPin, fullAreaName, region, summary, t])
 }

@@ -45,10 +45,12 @@ class DistrictArea(SharedModel):
 
 
 class CellArea(SharedModel):
-    """Grid cell ID only: a case never carries a map position."""
+    """The ~1 km privacy-grid cell and its centre (ARCHITECTURE rule 8.2: coarse location may reach authority).
+    Every report in the cell shares this centre; it is never the report's own position."""
 
     kind: Literal["coarse_point"] = "coarse_point"
     grid_id: Annotated[str, Field(min_length=1, max_length=128)]
+    centre: Coordinates
 
 
 class CaseItem(SharedModel):

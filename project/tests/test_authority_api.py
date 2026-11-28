@@ -32,13 +32,14 @@ LIST_ROUTES = {"/authority/cases", "/authority/hotspots", "/authority/actions", 
 
 
 def case_row(**changes):
-    """Shape returned by authority_list_cases / authority_get_case (migration 012)."""
+    """Shape returned by authority_list_cases / authority_get_case (migration 015)."""
     row = {
         "id": CASE, "reference_code": "SS-FICT0001", "country": "lk", "region": "western", "state": "open",
         "priority": "high", "reason": "red_flag", "analysis_state": "completed", "incident_type": "stalking",
         "severity": "high", "confidence": 0.82, "red_flags": ["in_danger_now"],
         "missing_details": ["offender_description"], "summary_en": "Fictional AI summary.", "subject": "me",
         "location_kind": "coarse_point", "district_id": None, "grid_id": "fictional-grid-1",
+        "cell_latitude": 6.9335, "cell_longitude": 79.8505,
         "time_period": "night", "incident_date": "2026-11-20", "received_at": "2026-11-21T10:00:00+00:00",
         "language": "en", "created_at": "2026-11-21T10:05:00+00:00", "updated_at": "2026-11-21T10:05:00+00:00",
         "in_jurisdiction": True,
@@ -165,7 +166,8 @@ def test_cursor_is_opaque_and_strict():
 
 def test_cases_page_with_next_cursor_and_no_report_content(api, fake):
     second = case_row(id="00000000-0000-4000-8000-0000000000c2", created_at="2026-11-20T09:00:00+00:00",
-                      location_kind="district", district_id="colombo", grid_id=None)
+                      location_kind="district", district_id="colombo", grid_id=None,
+                      cell_latitude=None, cell_longitude=None)
     fake.results.append([case_row(), second])
     response = api.get("/authority/cases?limit=1", headers=OFFICER)
     assert response.status_code == 200, response.text
@@ -173,7 +175,8 @@ def test_cases_page_with_next_cursor_and_no_report_content(api, fake):
     body = response.json()
     assert body["stub"] is False and len(body["cases"]) == 1
     item = body["cases"][0]
-    assert item["area"] == {"kind": "coarse_point", "grid_id": "fictional-grid-1"}
+    assert item["area"] == {"kind": "coarse_point", "grid_id": "fictional-grid-1",
+                            "centre": {"lat": 6.9335, "lng": 79.8505}}
     assert item["escalated_at"] == "2026-11-21T10:05:00Z"
     assert item["status"] == "open" and item["reason"] == "red_flag" and item["analysis"] == "completed"
     assert item["summary"] == "Fictional AI summary." and item["confidence"] == 0.82
@@ -457,3 +460,9 @@ def test_whole_country_hotspots_ask_for_every_region_and_mark_the_officer_area(a
                                                   "north-western", "north-central", "uva", "sabaragamuwa"}
     assert [(a["region"], a["in_jurisdiction"]) for a in body["areas"]] == [("uva", False), ("western", True)]
     assert body["district_totals"][0]["in_jurisdiction"] is False
+
+
+def test_a_grid_cell_case_without_its_cell_centre_is_refused(api, fake):
+    """A coarse case must arrive with its grid cell centre; never guessed, never silently left off the map."""
+    fake.results.append([case_row(cell_latitude=None, cell_longitude=None)])
+    assert api.get("/authority/cases", headers=OFFICER).status_code == 503

@@ -1,4 +1,4 @@
-// Runs migrations 004, 005, 006, 007 (case reasons) and 012 in a disposable in-memory PostgreSQL instance;
+// Runs migrations 004, 005, 006, 007 (case reasons) and 015 in a disposable in-memory PostgreSQL instance;
 // never connects to Supabase. Cases are opened the way the analysis worker opens them (006 functions).
 // Install @electric-sql/pglite separately, or point PGLITE_MODULE at its dist/index.js. All data is fictional.
 import assert from 'node:assert/strict';
@@ -13,7 +13,7 @@ const outsider = '00000000-0000-4000-8000-0000000000a2';
 const reporter = '00000000-0000-4000-8000-0000000000b1';
 const digest = 'a'.repeat(64);
 const MIGRATIONS = ['004_reporting_tables.sql', '005_reporting_functions.sql', '006_incident_analysis.sql',
-  '007_case_reason_reviewer_disagreement.sql', '012_authority_console.sql'];
+  '007_case_reason_reviewer_disagreement.sql', '015_authority_console.sql'];
 let checks = 0;
 const check = (value, message) => { assert.ok(value, message); checks++; };
 async function rejects(query, params, expected) {
@@ -96,6 +96,7 @@ try {
   check(row.incident_type === 'stalking' && row.summary_en === 'Fictional AI summary.'
     && row.red_flags.join() === 'in_danger_now' && Number(row.confidence) === 0.82, 'analysis fields come from report_analyses');
   check(row.reference_code === 'SS-TEST0001' && row.grid_id === 'G-1', 'reference code and coarse cell are shown');
+  check(row.cell_latitude === 6.93 && row.cell_longitude === 79.85, 'a coarse case carries its grid cell centre');
   check(!('redacted_source_text' in row) && !('english_text' in row) && !('centroid_latitude' in row), 'no report text or position');
   const failedRow = rows.find((r) => r.id === failedCase);
   check(failedRow.reason === 'analysis_failed' && failedRow.analysis_state === 'failed' && failedRow.summary_en === null,
