@@ -21,6 +21,7 @@ import {
   deleteReport as deleteReportRequest,
   getConsentNotice as getConsentNoticeRequest,
   getReport as getReportRequest,
+  listReports as listReportsRequest,
   prepareReport as prepareReportRequest,
   updateConsent as updateConsentRequest,
   withdrawReport as withdrawReportRequest,
@@ -62,6 +63,9 @@ function apiResult<T>(request: Promise<T>): Promise<ReportingServiceResult<T>> {
 
 export const apiServices: Omit<AppServices, 'auth'> = {
   reports: {
+    listReports(request, context) {
+      return apiResult(listReportsRequest(request, context?.signal, context?.userId));
+    },
     submitReport: submitApiReport,
     transcribeVoice: notAgreed('transcription'),
     prepareReport(request, context) {

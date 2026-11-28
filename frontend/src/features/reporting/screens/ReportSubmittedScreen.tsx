@@ -44,7 +44,7 @@ type ConfirmationDialog =
   | { kind: 'delete' }
   | { kind: 'deleted' };
 
-const TAP_FIELDS: readonly TapField[] = ['lighting', 'crowd', 'setting', 'transport'];
+const TAP_FIELDS: readonly TapField[] = ['crowd', 'setting', 'transport'];
 
 function isUncertain(error: unknown): boolean {
   return error instanceof ApiError

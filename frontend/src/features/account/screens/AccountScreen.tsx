@@ -1,4 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
+import { useNavigation, type NavigationProp } from '@react-navigation/native';
+import type { RootStackParamList } from '../../../app/navigation/navigation.types';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from 'react-native-paper';
@@ -19,6 +21,7 @@ import { contactErrorKey } from '../contactErrors';
 
 // The first contact in the list is the one SOS calls. Contacts are shown, edited and removed here only.
 export function AccountScreen() {
+  const navigation = useNavigation<NavigationProp<RootStackParamList>>();
   const { t } = useTranslation('account');
   const { user, status, logOut, requestLogin } = useAuth();
   const contacts = useContacts();
@@ -105,6 +108,9 @@ export function AccountScreen() {
     <SafeAreaView style={styles.safeArea} edges={['left', 'right']}>
       <ScrollView contentContainerStyle={styles.content}>
         <Text variant="headlineMedium" style={styles.title} accessibilityRole="header">{t('account.hello', { name: user.name })}</Text>
+        <AppButton mode="outlined" icon="file-document-outline" onPress={() => { navigation.navigate('ReportHistory'); }}>
+          {t('reporting:history.title')}
+        </AppButton>
 
         <View style={styles.sectionHeader}>
           <View style={styles.flex}>

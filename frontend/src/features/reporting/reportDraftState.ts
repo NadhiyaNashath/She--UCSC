@@ -1,6 +1,6 @@
 import { randomUUID } from 'expo-crypto';
 
-import type { ConsentNoticeLocale, PreparationResponse } from '../../services/contracts/reporting';
+import type { ConsentNoticeLocale, PreparationResponse, StreetLighting } from '../../services/contracts/reporting';
 
 export type DraftInputMethod = 'text' | 'voice';
 export type DraftSubject = 'me' | 'someone_else';
@@ -14,6 +14,7 @@ export type DraftLocationChoice =
 export type CreateAttemptStatus = 'none' | 'pending' | 'uncertain' | 'ruled_out';
 
 export interface DraftPreparedResult {
+  integrityContext?: PreparationResponse['integrity_context'];
   redactedText: string;
   englishText: string;
   language: PreparationResponse['language'];
@@ -36,6 +37,8 @@ export interface ReportingReceiptSummary {
 }
 
 export interface ReportingDraft {
+  followUpPeriod?: Exclude<DraftTimePeriod, 'unknown'>;
+  streetLighting?: StreetLighting;
   draftId: string;
   operationId: string;
   idempotencyKey?: string;
@@ -59,6 +62,7 @@ export type ReportingDraftEdit = Partial<Pick<
   ReportingDraft,
   | 'operationId' | 'confirmedText' | 'inputMethod' | 'subject' | 'timePeriod' | 'date' | 'clockTime' | 'location'
   | 'consentChoice' | 'consentNoticeVersion' | 'consentNoticeLocale' | 'consentNotice'
+  | 'followUpPeriod' | 'streetLighting'
 >>;
 
 export type ReportDraftErrorCode =
@@ -149,6 +153,8 @@ export function editReportingDraft(
   return {
     ...draft,
     ...patch,
+    ...(changedKeys.some((key) => key === 'confirmedText' || key === 'inputMethod')
+      ? { followUpPeriod: undefined, streetLighting: undefined } : {}),
     ...(prepareAffectingEdit ? {
       operationId: uuidFactory(),
       sourceRevision: draft.sourceRevision + 1,
@@ -199,6 +205,7 @@ export function setPreparedResult(
     ...draft,
     location,
     preparedResult: {
+      integrityContext: response.integrity_context,
       redactedText: response.redacted_source_text,
       englishText: response.english_text,
       language: response.language,

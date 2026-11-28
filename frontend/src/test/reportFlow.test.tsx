@@ -34,9 +34,10 @@ describe('report When and where screen', () => {
     await i18n.changeLanguage('en');
   });
 
-  it('defaults the time period to unknown', async () => {
+  it('defers incident-time questions until the description is analysed', async () => {
     const { queryClient } = await openWhenScreen();
-    expect(screen.getByRole('radio', { name: 'Not sure' }).props.accessibilityState.checked).toBe(true);
+    expect(screen.queryByRole('radio', { name: 'Not sure' })).toBeNull();
+    expect(screen.queryByRole('radio', { name: 'Morning' })).toBeNull();
     queryClient.clear();
   });
 

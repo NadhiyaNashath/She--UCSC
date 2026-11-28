@@ -6,6 +6,7 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { AuthScreen, KeepContactsWarm } from '../../features/account';
 import { useAuth } from '../../features/account/authContext';
 import { SosScreen } from '../../features/emergency';
+import { ReportHistoryScreen } from '../../features/reporting/screens/ReportHistoryScreen';
 import { BrandFullLogo } from '../../shared/components/Brand';
 import { tokens } from '../../shared/theme/tokens';
 import { MainTabs } from './MainTabs';
@@ -51,6 +52,7 @@ export function RootNavigator() {
         ) : (
           <>
             <Stack.Screen name="MainTabs" component={MainTabs} />
+            <Stack.Screen name="ReportHistory" component={ReportHistoryScreen} options={{ headerShown: false }} />
             {/* Full-screen and gesture-free. Close or Android Back leaves SOS. */}
             <Stack.Screen
               name="Sos"
