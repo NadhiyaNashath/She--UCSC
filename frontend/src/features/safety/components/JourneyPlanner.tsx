@@ -1,21 +1,21 @@
-import { useState } from 'react';
+// EXTRA TIME LIMIT (removed for now): import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
-import { Button, Icon, IconButton, Text } from 'react-native-paper';
+import { Button, Text } from 'react-native-paper';
 
 import type { PlaceSuggestion, TravelMode } from '../../../services/contracts';
 import { tokens } from '../../../shared/theme/tokens';
 import { displayFont, palette } from '../constants/palette';
-import { ChoiceRow } from './ChoiceRow';
-import { PlaceSearchField } from './PlaceSearchField';
-import { RoadArt, Scribble, type JourneyProgress } from './RoadArt';
-import { Disclosure } from './SafetyUi';
+// EXTRA TIME LIMIT (removed for now): import { ChoiceRow } from './ChoiceRow';
+import { RoadArt, type JourneyProgress } from './RoadArt';
+// EXTRA TIME LIMIT (removed for now): import { Disclosure } from './SafetyUi';
+import { ModeToggle } from './ModeToggle';
+import { TripFields } from './TripFields';
 
 export type PlannerTarget = 'origin' | 'destination';
 
-export const EXTRA_CHOICES = [5, 10, 20] as const;
-
-const MODE_ICONS: Record<TravelMode, string> = { walk: 'walk', drive: 'car' };
+// EXTRA TIME LIMIT (removed for now):
+// export const EXTRA_CHOICES = [5, 10, 20] as const;
 
 export interface PlannerPoint {
   label: string;
@@ -35,10 +35,11 @@ interface JourneyPlannerProps {
   // The country's enabled modes, in its order. One mode needs no toggle.
   travelModes?: TravelMode[];
   onSelectTravelMode: (mode: TravelMode) => void;
-  // The most extra minutes the traveller accepts for fewer reported areas;
-  // null leaves it to the default allowance.
-  maxExtraMinutes: number | null;
-  onSelectMaxExtraMinutes: (minutes: number | null) => void;
+  // EXTRA TIME LIMIT (removed for now):
+  // // The most extra minutes the traveller accepts for fewer reported areas;
+  // // null leaves it to the default allowance.
+  // maxExtraMinutes: number | null;
+  // onSelectMaxExtraMinutes: (minutes: number | null) => void;
   onSelectPlace: (target: PlannerTarget, place: PlaceSuggestion) => void;
   onClearPoint: (target: PlannerTarget) => void;
   onUseCurrentLocation: () => void;
@@ -56,8 +57,9 @@ export function JourneyPlanner({
   travelMode,
   travelModes = ['walk', 'drive'],
   onSelectTravelMode,
-  maxExtraMinutes,
-  onSelectMaxExtraMinutes,
+  // EXTRA TIME LIMIT (removed for now):
+  // maxExtraMinutes,
+  // onSelectMaxExtraMinutes,
   onSelectPlace,
   onClearPoint,
   onUseCurrentLocation,
@@ -65,82 +67,43 @@ export function JourneyPlanner({
   onCompare,
 }: JourneyPlannerProps) {
   const { t } = useTranslation('safety');
-  // The extra-time allowance is a fine-tune; most trips never need it.
-  const [showOptions, setShowOptions] = useState(maxExtraMinutes !== null);
+  // EXTRA TIME LIMIT (removed for now):
+  // // The extra-time allowance is a fine-tune; most trips never need it.
+  // const [showOptions, setShowOptions] = useState(maxExtraMinutes !== null);
 
   return (
-    // The tab opens on the planner, straight on the screen: a serif headline
-    // with the coral scribble, and the winding road beneath.
+    // The tab opens on the planner, straight on the screen: a serif headline,
+    // then the winding road with the journey's steps.
     <View style={styles.hero} testID="planner-card">
-      <View style={styles.heading}>
-        <Text variant="headlineMedium" style={styles.title} accessibilityRole="header">{t('planner.title')}</Text>
-        <Scribble />
-        <Text variant="bodyMedium" style={styles.subtitle}>{t('planner.subtitle')}</Text>
-      </View>
-      {/* From and To read as one trip, like the steps on the web landing page:
-          a mint stop joined to the coral destination. */}
+      {/* The title and the road with its four steps read as one block. */}
       <View>
-        <View style={styles.point}>
-          <View style={styles.rail}>
-            <View style={[styles.stop, styles.stopStart]}><View style={styles.stopCore} /></View>
-            <View style={styles.connector} />
-          </View>
-          <View style={styles.field}>
-            <PlaceSearchField
-              label={t('planner.start')}
-              testID="planner-origin"
-              value={origin?.label ?? ''}
-              placeholder={t('planner.searchPlaceholder')}
-              onSelect={(place) => onSelectPlace('origin', place)}
-              onClear={() => onClearPoint('origin')}
-              onUseCurrentLocation={onUseCurrentLocation}
-              locating={isLocating}
-            />
-          </View>
+        <Text variant="headlineMedium" style={styles.title} accessibilityRole="header">{t('planner.title')}</Text>
+        <RoadArt done={progress} style={styles.road} />
+      </View>
+      {/* Walk or drive sits at the top right of the places it applies to. */}
+      <View style={styles.places}>
+        <View style={styles.askRow}>
+          <Text variant="bodyMedium" style={styles.subtitle}>{t('planner.subtitle')}</Text>
+          {travelModes.length > 1 ? (
+            <ModeToggle value={travelMode} modes={travelModes} onChange={onSelectTravelMode} />
+          ) : null}
         </View>
-        <View style={styles.point}>
-          <View style={styles.rail}>
-            <View style={[styles.stop, styles.stopEnd]}>
-              <Icon source="map-marker" size={16} color={palette.navy} />
-            </View>
-          </View>
-          <View style={styles.field}>
-            <PlaceSearchField
-              label={t('planner.end')}
-              testID="planner-destination"
-              value={destination?.label ?? ''}
-              placeholder={t('planner.searchPlaceholder')}
-              onSelect={(place) => onSelectPlace('destination', place)}
-              onClear={() => onClearPoint('destination')}
-              // As in map apps, the swap control lives inside the input box.
-              trailing={
-                <IconButton
-                  icon="swap-vertical"
-                  iconColor={palette.navy}
-                  size={20}
-                  accessibilityLabel={t('planner.swap')}
-                  disabled={!origin && !destination}
-                  onPress={onSwap}
-                  style={styles.swap}
-                />
-              }
-            />
-          </View>
-        </View>
+        <TripFields
+          origin={origin}
+          destination={destination}
+          isLocating={isLocating}
+          onSelectPlace={onSelectPlace}
+          onClearPoint={onClearPoint}
+          onUseCurrentLocation={onUseCurrentLocation}
+          onSwap={onSwap}
+        />
       </View>
 
       {locationProblem ? (
         <Text variant="bodyMedium" style={styles.problem}>{t(locationProblem)}</Text>
       ) : null}
 
-      {travelModes.length > 1 ? (
-        <ChoiceRow
-          value={travelMode}
-          onChange={onSelectTravelMode}
-          choices={travelModes.map((mode) => ({ value: mode, label: t(`planner.${mode}`), icon: MODE_ICONS[mode] }))}
-        />
-      ) : null}
-
+      {/* EXTRA TIME LIMIT (removed for now):
       <Disclosure
         label={maxExtraMinutes === null ? t('planner.extraTitle')
           : `${t('planner.extraTitle')} · ${t('planner.extraMinutes', { minutes: maxExtraMinutes })}`}
@@ -161,6 +124,7 @@ export function JourneyPlanner({
           ]}
         />
       </Disclosure>
+      */}
 
       <Button
         mode="contained"
@@ -175,39 +139,18 @@ export function JourneyPlanner({
       >
         {t('planner.compare')}
       </Button>
-      <Text variant="bodySmall" style={styles.hint}>{t('planner.hint')}</Text>
-      <RoadArt done={progress} style={styles.road} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   hero: { gap: tokens.spacing.md },
-  heading: { gap: 2 },
   title: { color: palette.navy, fontFamily: displayFont, fontWeight: '600', letterSpacing: -0.3 },
-  subtitle: { color: palette.muted, marginTop: tokens.spacing.xs },
-  road: { marginHorizontal: -tokens.spacing.lg, width: 'auto' },
-  trip: {
-    flexDirection: 'row', alignItems: 'flex-start', paddingLeft: tokens.spacing.sm,
-    borderRadius: tokens.radii.md, borderWidth: 1.5, borderColor: palette.mint, backgroundColor: palette.surface,
-    paddingVertical: tokens.spacing.xs,
-  },
-  places: { flex: 1 },
-  point: { flexDirection: 'row', alignItems: 'flex-start', gap: tokens.spacing.sm },
-  rail: { width: 30, alignItems: 'center', paddingTop: 12 },
-  stop: {
-    width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center',
-    ...tokens.shadows.card,
-  },
-  stopStart: { backgroundColor: palette.mint },
-  stopEnd: { backgroundColor: palette.coral },
-  stopCore: { width: 8, height: 8, borderRadius: 4, backgroundColor: palette.navy },
-  // The road between the two stops.
-  connector: { width: 3, height: 26, marginTop: 4, marginBottom: -8, borderRadius: 2, backgroundColor: palette.mint },
-  field: { flex: 1 },
-  swap: { margin: 0, width: 36, height: 36 },
+  places: { gap: tokens.spacing.sm },
+  askRow: { flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.sm },
+  subtitle: { flex: 1, color: palette.muted },
+  road: { marginHorizontal: -tokens.spacing.lg, width: 'auto', marginTop: -tokens.spacing.xs },
   problem: { color: palette.muted },
   compareContent: { height: 52 },
   compareLabel: { fontSize: 16, fontWeight: '700' },
-  hint: { color: palette.muted, textAlign: 'center' },
 });

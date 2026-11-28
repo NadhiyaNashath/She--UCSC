@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from app.shared.schemas.agent_message import (
     IncidentAnalysisOutput,
@@ -36,6 +36,8 @@ class RouteToolOutput(CountryRegion, StubResponse):
     # one route is suggested; none is when no detour is worth recommending.
     suggested: bool = False
     lowest_exposure: bool = False
+    # One of the routes Route Risk may recommend: the fewest reported areas.
+    allowed: bool = False
 
 
 class RouteContext(CountryRegion, StubResponse):
@@ -47,12 +49,21 @@ class RouteContext(CountryRegion, StubResponse):
 
     mode: Literal["walk", "drive"]
     time_period: str = Field(default="all", max_length=16)
-    # The traveller's own extra-time limit; None means the default allowance.
-    max_extra_minutes: float | None = Field(default=None, ge=0, le=120)
+    # EXTRA TIME LIMIT (removed for now):
+    # # The traveller's own extra-time limit; None means the default allowance.
+    # max_extra_minutes: float | None = Field(default=None, ge=0, le=120)
     # The viewer's language: advice is drafted and audited in it.
     language: str = Field(default="en", pattern=r"^[a-z]{2}$")
     # An area around the start or destination is crossed by every route.
     unavoidable_areas: int = Field(default=0, ge=0)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _ignore_stored_extra_time(cls, data: object) -> object:
+        """Advice rows saved before the limit was removed can still be read."""
+        if isinstance(data, dict):
+            return {key: value for key, value in data.items() if key != "max_extra_minutes"}
+        return data
 
 
 class CorridorArea(CountryRegion, StubResponse):

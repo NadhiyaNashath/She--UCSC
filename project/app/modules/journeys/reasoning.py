@@ -25,7 +25,7 @@ from app.shared.schemas.hotspots import EvidenceLevel
 ReasonCode = Literal[
     "recommended_lower_exposure",  # a detour lowers reported exposure enough to suggest
     "fastest_already_clear",       # the quickest way passes no reported area
-    "no_better_route",             # nothing lowered exposure enough for the extra time
+    "no_better_route",             # no other route passes fewer reported areas
     "clear_route_available",       # a longer route enters no reported area
     "no_reported_areas_nearby",    # not enough data near this journey
     "origin_in_reported_area",
@@ -102,7 +102,7 @@ def explain(comparison: Comparison, *, evidence: EvidenceLevel, any_areas: bool,
                else "it keeps further from reported areas than the fastest route")
         parts.append(
             f"{_name(best)} is suggested: {how}, for {_more_minutes(best.extra_duration_s)}. "
-            "Within that extra time it has the lowest reported exposure of the options compared."
+            "Reported exposure comes first: it has the lowest reported exposure of the options compared."
         )
     elif comparison.fastest_clear:
         codes.append("fastest_already_clear")
@@ -116,7 +116,7 @@ def explain(comparison: Comparison, *, evidence: EvidenceLevel, any_areas: bool,
         lowest = routes.get(comparison.lowest_exposure_id or "", fastest)
         codes.append("no_better_route")
         parts.append(
-            "No route lowered reported exposure enough to be worth the extra time. "
+            "No other route passes fewer reported areas. "
             f"{_name(lowest)} has the lowest reported exposure of those compared "
             f"({_areas(lowest.hotspots_passed)})."
         )
@@ -167,13 +167,31 @@ REQUIRED_FIX: dict[str, str] = {
     "count_mismatch": "quote only reported-area counts from the tool output",
     "unsupported_number": "quote only numbers present in the tool output",
     "unknown_shown_as_low": "say 'not enough data' when no route passes a reported area",
-    "recommendation_mismatch": "suggest only the route marked suggested; if none is, say no route is suggested",
+    "recommendation_mismatch": "suggest only the route you picked; if none, say no route is suggested",
+    "wrong_language": "write every sentence in the requested language, with no English sentences",
+    "pick_not_allowed": "recommend only a route marked allowed: those passing the fewest reported areas",
     "unfaithful_claim": "state only what the tool output supports; do not add conditions, places or causes",
 }
 
 # The tool output fields the advice is drafted from and audited against.
-AUDIT_FIELDS = {"route_id", "time_minutes", "distance_km", "exposure_count", "suggested", "lowest_exposure"}
+AUDIT_FIELDS = {"route_id", "time_minutes", "distance_km", "exposure_count", "suggested", "lowest_exposure",
+                "allowed"}
 _SENTENCE = re.compile(r"(?<=[.!?])\s+")
+
+
+_SCRIPTS = {"si": re.compile("[\u0d80-\u0dff]"), "ta": re.compile("[\u0b80-\u0bff]")}
+_LATIN = re.compile("[A-Za-z]")
+# Units and the odd name may stay in Latin letters; sentences may not.
+MIN_OWN_SCRIPT_SHARE = 0.85
+
+
+def in_viewers_language(advice: str, language: str) -> bool:
+    """False when Sinhala or Tamil advice is partly written in English."""
+    script = _SCRIPTS.get(language)
+    if script is None:
+        return True
+    own, latin = len(script.findall(advice)), len(_LATIN.findall(advice))
+    return own + latin == 0 or own / (own + latin) >= MIN_OWN_SCRIPT_SHARE
 
 
 def label_route(route_id: str, language: str = "en") -> str:
@@ -197,7 +215,8 @@ def _number_forms(values: Iterable[float]) -> set[str]:
     return forms
 
 
-def supported_numbers(route_tools: list[dict], max_extra_minutes: float | None = None) -> set[str]:
+# EXTRA TIME LIMIT (removed for now): also took max_extra_minutes: float | None = None
+def supported_numbers(route_tools: list[dict]) -> set[str]:
     """Every number a faithful draft could quote: ids, counts, times, differences."""
     values: list[float] = [len(route_tools)]
     times = [float(row["time_minutes"]) for row in route_tools if "time_minutes" in row]
@@ -210,8 +229,9 @@ def supported_numbers(route_tools: list[dict], max_extra_minutes: float | None =
             values.append(float(row["distance_km"]))
     values += times
     values += [abs(a - b) for a in times for b in times]
-    if max_extra_minutes is not None:
-        values.append(max_extra_minutes)
+    # EXTRA TIME LIMIT (removed for now):
+    # if max_extra_minutes is not None:
+        # values.append(max_extra_minutes)
     return _number_forms(values)
 
 
@@ -242,8 +262,29 @@ def follows_decision(advice: str, route_tools: list[dict], language: str = "en")
     return True
 
 
-def audit_route_advice(advice: str, route_tools: list[dict], language: str = "en",
-                       max_extra_minutes: float | None = None) -> tuple[bool, str]:
+# EXTRA TIME LIMIT (removed for now): also took max_extra_minutes: float | None = None
+def rules_pick(route_tools: list[dict]) -> str | None:
+    """The rules' recommendation: the scorer's suggestion, else the quickest route."""
+    if not route_tools:
+        return None
+    chosen = next((row for row in route_tools if row.get("suggested")), None) or min(
+        route_tools, key=lambda row: (float(row.get("time_minutes", 0)), str(row.get("route_id", ""))))
+    return str(chosen.get("route_id"))
+
+
+def audit_route_pick(advice: str, route_tools: list[dict], pick: str | None,
+                     language: str = "en") -> tuple[bool, str]:
+    """The hard limit, then the wording audit against the route actually picked."""
+    allowed = {str(row.get("route_id")) for row in route_tools if row.get("allowed")}
+    if pick is not None:
+        known = {str(row.get("route_id")) for row in route_tools}
+        if pick not in (allowed or known):
+            return False, "pick_not_allowed"
+        route_tools = [{**row, "suggested": str(row.get("route_id")) == pick} for row in route_tools]
+    return audit_route_advice(advice, route_tools, language)
+
+
+def audit_route_advice(advice: str, route_tools: list[dict], language: str = "en") -> tuple[bool, str]:
     """Deterministic checks the Integrity agent applies to a Route Risk draft.
 
     Returns (passed, fixed reason code). Checks that the draft:
@@ -262,6 +303,8 @@ def audit_route_advice(advice: str, route_tools: list[dict], language: str = "en
         return False, "too_long"
     if not check_wording(advice, language):
         return False, "unsafe_claim"
+    if not in_viewers_language(advice, language):
+        return False, "wrong_language"
     ids = {str(row.get("route_id", "")).removeprefix("route-") for row in route_tools}
     if any(match not in ids for match in _route_refs(advice, language)):
         return False, "unknown_route"
@@ -271,7 +314,7 @@ def audit_route_advice(advice: str, route_tools: list[dict], language: str = "en
     if any(int(n) not in counts for n in _AREA_COUNT.findall(advice)):
         return False, "count_mismatch"
     if any("time_minutes" in row for row in route_tools):
-        allowed = supported_numbers(route_tools, max_extra_minutes)
+        allowed = supported_numbers(route_tools)
         if any(f"{float(n):g}" not in allowed for n in _NUMBER.findall(advice)):
             return False, "unsupported_number"
     if route_tools and counts == {0} and t("not_enough_data", language).lower() not in advice.lower():

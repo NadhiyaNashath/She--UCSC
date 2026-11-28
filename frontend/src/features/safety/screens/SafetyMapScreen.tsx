@@ -24,10 +24,9 @@ import {
   type PlannerTarget,
 } from '../components/JourneyPlanner';
 import { EmptyAreasNotice, MapEvidenceNotice } from '../components/MapEvidenceNotice';
-import { MapLegend } from '../components/MapLegend';
 import { RouteComparisonCard } from '../components/RouteComparisonCard';
-import { SafetyAreaList } from '../components/SafetyAreaList';
 import { SafetyMapCanvas } from '../components/SafetyMapCanvas';
+import { StartJourneyButton } from '../components/StartJourneyButton';
 import { Disclosure } from '../components/SafetyUi';
 import { TimePeriodSelector } from '../components/TimePeriodSelector';
 import { useHotspots } from '../hooks/useHotspots';
@@ -35,6 +34,7 @@ import { useJourneyConfig } from '../hooks/useJourneyConfig';
 import { useLiveJourney } from '../hooks/useLiveJourney';
 import { palette } from '../constants/palette';
 import { currentTimePeriod } from '../utils/currentTimePeriod';
+import { defaultRouteId } from '../utils/defaultRoute';
 import { useRouteComparison } from '../hooks/useRouteComparison';
 
 function adviceLanguage(language: string): AdviceLanguage {
@@ -51,11 +51,10 @@ export function SafetyMapScreen() {
   const [selectedHotspot, setSelectedHotspot] = useState<Hotspot | null>(null);
   const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
   const [travelMode, setTravelMode] = useState<TravelMode>('walk');
-  const [maxExtraMinutes, setMaxExtraMinutes] = useState<number | null>(null);
-  // Extra map detail stays folded: one open at a time keeps the tab short.
-  const [mapDetail, setMapDetail] = useState<'list' | 'about' | null>(null);
-  const toggleDetail = useCallback((detail: 'list' | 'about') =>
-    setMapDetail((open) => (open === detail ? null : detail)), []);
+  // EXTRA TIME LIMIT (removed for now):
+  // const [maxExtraMinutes, setMaxExtraMinutes] = useState<number | null>(null);
+  // Background information stays folded, so the tab stays short.
+  const [showAbout, setShowAbout] = useState(false);
 
   // The whole country, always: areas are clustered from every report in the
   // requested box, so a small or zoomed box would make areas shrink or vanish.
@@ -77,10 +76,19 @@ export function SafetyMapScreen() {
   // A mode the country does not offer is never sent: its first mode stands in.
   const mode = travelModes.includes(travelMode) ? travelMode : travelModes[0];
 
+  // Routes compared for places that have since changed are not shown. (A live
+  // journey keeps the route it started with.)
+  const { reset: resetComparison } = comparison;
+  const dropComparison = useCallback(() => {
+    resetComparison();
+    setSelectedRouteId(null);
+  }, [resetComparison]);
+
   const setPoint = useCallback((target: PlannerTarget, point: PlannerPoint) => {
+    dropComparison();
     if (target === 'origin') setOrigin(point);
     else setDestination(point);
-  }, []);
+  }, [dropComparison]);
 
   const handleSelectPlace = useCallback(
     (target: PlannerTarget, place: PlaceSuggestion) => {
@@ -92,8 +100,8 @@ export function SafetyMapScreen() {
   const handleClearPoint = useCallback((target: PlannerTarget) => {
     if (target === 'origin') setOrigin(null);
     else setDestination(null);
-    setSelectedRouteId(null);
-  }, []);
+    dropComparison();
+  }, [dropComparison]);
 
   // Always the starting point: that is what a current position is for, and
   // there is no longer a selected field for it to land in.
@@ -102,6 +110,17 @@ export function SafetyMapScreen() {
     if (!coordinate) return;
     setPoint('origin', { label: t('planner.myLocation'), coordinate });
   }, [location, setPoint, t]);
+
+  // A route the traveller picked stays picked; otherwise the selection follows
+  // the agent's recommendation when it arrives.
+  const choseRoute = useRef(false);
+  const chooseRoute = useCallback((routeId: string) => {
+    choseRoute.current = true;
+    setSelectedRouteId(routeId);
+  }, []);
+  const followRecommendation = useCallback((routeId: string) => {
+    if (!choseRoute.current) setSelectedRouteId(routeId);
+  }, []);
 
   const handleCompare = useCallback(() => {
     if (!origin || !destination) return;
@@ -113,19 +132,31 @@ export function SafetyMapScreen() {
         travelMode: mode,
         // Route Risk drafts, and Integrity audits, in the language on screen.
         language: adviceLanguage(i18n.language),
-        ...(maxExtraMinutes === null ? {} : { maxExtraMinutes }),
+        // EXTRA TIME LIMIT (removed for now):
+        // ...(maxExtraMinutes === null ? {} : { maxExtraMinutes }),
       },
-      { onSuccess: (result) => setSelectedRouteId(result.recommendedRouteId ?? result.routes[0].id) },
+      {
+        onSuccess: (result) => {
+          choseRoute.current = false;
+          setSelectedRouteId(defaultRouteId(result));
+        },
+      },
     );
-  }, [comparison, destination, i18n.language, maxExtraMinutes, mode, origin, timePeriod]);
+  }, [comparison, destination, i18n.language, mode, origin, timePeriod]);
 
   const handleSwap = useCallback(() => {
     setOrigin(destination);
     setDestination(origin);
-  }, [destination, origin]);
+    dropComparison();
+  }, [destination, dropComparison, origin]);
 
   const currentPeriod = useMemo(() => currentTimePeriod(), []);
   const hotspots = hotspotsQuery.data?.hotspots ?? [];
+  // The card follows the latest data: the area still at the tapped place, if
+  // any, so its count never lags behind the one on the map.
+  const openArea = selectedHotspot === null ? null : hotspots.find((area) =>
+    Math.abs(area.center.latitude - selectedHotspot.center.latitude) < 0.005
+    && Math.abs(area.center.longitude - selectedHotspot.center.longitude) < 0.005) ?? null;
   const routes = comparison.data?.routes ?? [];
   const selectedRoute = routes.find((route) => route.id === selectedRouteId) ?? null;
   const journeyDestination = useMemo(
@@ -138,19 +169,20 @@ export function SafetyMapScreen() {
   const primaryContact = contacts.data?.[0] ?? null;
 
   const windowDays = hotspotsQuery.data?.windowDays ?? 30;
-  const journeyPanel = comparison.data || journey.active ? (
-    <JourneyPanel
-      journey={journey}
-      canStart={selectedRoute !== null && destination !== null}
-      destinationLabel={journey.destinationLabel || destination?.label || ''}
-      contact={primaryContact}
-    />
-  ) : null;
 
   return (
     <ScreenContainer
       scrollRef={scrollRef}
       onScroll={handleScroll}
+      belowHeader
+      // While travelling, the live card stays fixed at the foot of the screen.
+      docked={journey.active ? (
+        <JourneyPanel
+          journey={journey}
+          destinationLabel={journey.destinationLabel || destination?.label || ''}
+          contact={primaryContact}
+        />
+      ) : null}
       floating={pastPlanner ? (
         <FloatingTrip origin={origin?.label ?? null} destination={destination?.label ?? null}
           onPress={() => scrollRef.current?.scrollTo({ y: 0, animated: true })} />
@@ -163,8 +195,9 @@ export function SafetyMapScreen() {
         travelMode={mode}
         travelModes={travelModes}
         onSelectTravelMode={setTravelMode}
-        maxExtraMinutes={maxExtraMinutes}
-        onSelectMaxExtraMinutes={setMaxExtraMinutes}
+        // EXTRA TIME LIMIT (removed for now):
+        // maxExtraMinutes={maxExtraMinutes}
+        // onSelectMaxExtraMinutes={setMaxExtraMinutes}
         isLocating={location.status === 'loading'}
         locationProblem={location.status === 'denied' ? 'planner.locationDenied'
           : location.status === 'unavailable' ? 'planner.locationUnavailable' : null}
@@ -184,12 +217,7 @@ export function SafetyMapScreen() {
       />
       </View>
 
-      {/* While travelling, the live card comes first after the planner. */}
-      {journey.active ? journeyPanel : null}
-
       <View style={styles.mapSection} testID="map-panel">
-        <TimePeriodSelector value={timePeriod} currentPeriod={currentPeriod} onChange={setTimePeriod} />
-
         {hotspotsQuery.isError ? (
           <View style={styles.errorBox}>
             <Icon source="cloud-alert" size={20} color={tokens.colors.status.error} />
@@ -211,7 +239,7 @@ export function SafetyMapScreen() {
               `${t(`routes.role.${route.role}`)} · ${t('routes.hotspotsPassed', { count: route.hotspotsPassed })}`
             }
             onHotspotPress={setSelectedHotspot}
-            onRoutePress={setSelectedRouteId}
+            onRoutePress={chooseRoute}
             livePosition={journey.position}
             liveAccuracyMeters={journey.accuracyMeters}
             liveLabel={t('journey.youAreHere')}
@@ -234,6 +262,21 @@ export function SafetyMapScreen() {
               ) : null}
             </View>
           ) : null}
+          {/* Once routes are compared, the chosen one is started from the map's corner. */}
+          {comparison.data && !journey.active ? (
+            <StartJourneyButton
+              journey={journey}
+              canStart={selectedRoute !== null && destination !== null}
+            />
+          ) : null}
+          {/* The tapped area's details sit on the map, above the start button when there is one. */}
+          {openArea ? (
+            <View style={[styles.areaCard, comparison.data && !journey.active ? styles.areaCardAboveStart : null]}
+              pointerEvents="box-none">
+              <HotspotDetailCard hotspot={openArea} windowDays={windowDays}
+                onClose={() => setSelectedHotspot(null)} />
+            </View>
+          ) : null}
           {hotspotsQuery.isPending ? (
             <View style={styles.mapLoading}>
               <ActivityIndicator color={palette.navy} accessibilityLabel={t('map.loading')} />
@@ -241,34 +284,21 @@ export function SafetyMapScreen() {
           ) : null}
         </View>
 
-        <MapLegend showRoutes={routes.length > 0} showLive={journey.position !== null} />
-
-        {hotspotsQuery.data && hotspots.length === 0 ? <EmptyAreasNotice /> : null}
-
+        {/* Beside the map it is about, and only when there is an area to tap. */}
+        {/* Right under the map it is about, and only when there is an area to tap. */}
         {hotspots.length > 0 ? (
-          <Disclosure label={t('map.listTitle')} icon="map-marker-alert" count={hotspots.length} tone="coral"
-            open={mapDetail === 'list'} onToggle={() => toggleDetail('list')}>
-            <SafetyAreaList
-              hotspots={hotspots}
-              windowDays={windowDays}
-              selectedId={selectedHotspot?.id ?? null}
-              onSelect={setSelectedHotspot}
-            />
-          </Disclosure>
+          <Text variant="bodySmall" style={styles.mapHint}>{t('planner.hint')}</Text>
         ) : null}
 
-        {hotspotsQuery.data ? (
-          <Disclosure label={t('map.aboutTitle')} icon="information-outline" tone="mint"
-            open={mapDetail === 'about'} onToggle={() => toggleDetail('about')}>
-            <MapEvidenceNotice result={hotspotsQuery.data} />
-          </Disclosure>
+        {/* Under the map it filters. */}
+        <TimePeriodSelector value={timePeriod} currentPeriod={currentPeriod} onChange={setTimePeriod} />
+
+        {hotspotsQuery.data && hotspots.length === 0 ? (
+          <EmptyAreasNotice
+            onShowAnyTime={timePeriod === 'all' ? undefined : () => setTimePeriod('all')} />
         ) : null}
       </View>
 
-      {selectedHotspot ? (
-        <HotspotDetailCard hotspot={selectedHotspot} windowDays={windowDays}
-          onClose={() => setSelectedHotspot(null)} />
-      ) : null}
 
 
       {comparison.isError ? (
@@ -282,12 +312,18 @@ export function SafetyMapScreen() {
         <RouteComparisonCard
           comparison={comparison.data}
           selectedRouteId={selectedRouteId}
-          onSelectRoute={setSelectedRouteId}
+          onSelectRoute={chooseRoute}
+          onRecommendation={followRecommendation}
         />
       ) : null}
 
-      {journey.active ? null : journeyPanel}
-
+      {/* What the map's areas mean and their limits, last of all. */}
+      {hotspotsQuery.data ? (
+        <Disclosure label={t('map.aboutTitle')} icon="information-outline" tone="mint"
+          open={showAbout} onToggle={() => setShowAbout((open) => !open)}>
+          <MapEvidenceNotice result={hotspotsQuery.data} />
+        </Disclosure>
+      ) : null}
     </ScreenContainer>
   );
 }
@@ -310,6 +346,9 @@ const styles = StyleSheet.create({
   mapBadgeText: { color: palette.navy, fontWeight: '700' },
   areaDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: palette.coral },
   mapSection: { gap: tokens.spacing.md },
+  mapHint: { color: tokens.colors.textSecondary, textAlign: 'center' },
+  areaCard: { position: 'absolute', left: tokens.spacing.sm, right: tokens.spacing.sm, bottom: tokens.spacing.sm },
+  areaCardAboveStart: { bottom: 64 },
   mapLoading: {
     position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center',
     backgroundColor: 'rgba(254,252,247,0.6)', borderRadius: tokens.radii.md,

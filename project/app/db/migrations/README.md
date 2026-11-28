@@ -123,3 +123,11 @@ delete from public.emergency_location_shares where expires_at <= now();
 This query needs a privileged database maintenance role; no public cleanup or
 table-write permission is granted. No location history or SMS delivery status is
 stored, and precise SOS positions are never joined to reports or hotspots.
+
+`012_journeys_sharing.sql` (journeys, share links, shared position and route
+advice), `013_route_advice_case_record.sql` (the case record kept with advice)
+and `014_hotspot_areas.sql` (precomputed hotspot areas) add new tables only and
+need no earlier migration beyond 001-005. They were first named 007-009: if the
+database already has those tables, skip them. Renumbering changed only the file
+names.
+

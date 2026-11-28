@@ -60,7 +60,7 @@ class EligibleReport:
     longitude: float
     time_period: str
     age_days: int
-    # Optional analysis fields. Absent until the report_analysis table exists;
+    # From the report's analysis. Absent for synthetic rows that leave them out;
     # the map then shows counts and times only, without categories.
     incident_category: str | None = None
     safety_concern: str | None = None

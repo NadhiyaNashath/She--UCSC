@@ -24,6 +24,17 @@ const incidentCategories: Record<string, DisplayMeta> = {
   UNCOMFORTABLE_STARING: { icon: 'eye-outline', color: tokens.colors.map.issueBehaviour },
   OTHER: { icon: 'map-marker-alert-outline', color: tokens.colors.map.issueBehaviour },
   UNCLEAR: { icon: 'help-circle-outline', color: tokens.colors.map.issueUnknown },
+  // The types Incident Analysis stores (report_analyses.incident_type).
+  verbal_harassment: { icon: 'comment-alert-outline', color: tokens.colors.map.issueConduct },
+  physical_harassment: { icon: 'hand-back-right-outline', color: tokens.colors.map.issueConduct },
+  stalking: { icon: 'shoe-print', color: tokens.colors.map.issueConduct },
+  indecent_exposure: { icon: 'eye-off-outline', color: tokens.colors.map.issueConduct },
+  sexual_assault: { icon: 'alert-octagon-outline', color: tokens.colors.map.issueConduct },
+  assault: { icon: 'alert-octagon-outline', color: tokens.colors.map.issueConduct },
+  threat: { icon: 'alert-outline', color: tokens.colors.map.issueConduct },
+  theft: { icon: 'bag-personal-off-outline', color: tokens.colors.map.issueBehaviour },
+  unsafe_environment: { icon: 'lightbulb-off-outline', color: tokens.colors.map.issueConcern },
+  other: { icon: 'map-marker-alert-outline', color: tokens.colors.map.issueBehaviour },
 };
 
 const safetyConcerns: Record<string, DisplayMeta> = {
@@ -95,14 +106,4 @@ export function hotspotFill(intensity: number) {
 
 export function hotspotMarkerColor(hotspot: Hotspot) {
   return hotspotIssues(hotspot)[0]?.color ?? tokens.colors.map.issueUnknown;
-}
-
-// Reported as a band, not a percentage: a mean of AI confidence scores does not
-// justify two-decimal precision in the interface.
-export function confidenceLabelKey(meanConfidence: number | null) {
-  // Not yet analysed is unknown, never low.
-  if (meanConfidence === null) return 'map.confidence.unknown';
-  if (meanConfidence >= 0.75) return 'map.confidence.high';
-  if (meanConfidence >= 0.5) return 'map.confidence.moderate';
-  return 'map.confidence.low';
 }
