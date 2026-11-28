@@ -9,7 +9,7 @@ from typing import ClassVar, Literal
 from app.agents.base import Agent, LLMClient
 from app.agents.integrity.prompts import ROUTE_AUDIT_PROMPT
 from app.modules.journeys.reasoning import (
-    AUDIT_FIELDS, REQUIRED_FIX, assess_corridor, audit_route_pick,
+    AUDIT_FIELDS, REQUIRED_FIX, assess_corridor, audit_route_pick, without_checked_sentences,
 )
 from app.agents.integrity.decisions import (
     DecisionPolicy, IntegrityDecision, IntegrityFindings, decide_integrity,
@@ -292,15 +292,13 @@ class IntegrityAgent(Agent):
         # Owner A: route advice audit (ARCHITECTURE 6.5). Fixed reason codes only.
         context = case_record.route_context
         language = context.language if context else "en"
-        # EXTRA TIME LIMIT (removed for now):
-        # limit = context.max_extra_minutes if context else None
         rows = [t.model_dump(include=AUDIT_FIELDS) for t in case_record.route_tools]
         advice = case_record.route_risk.advice  # type: ignore[union-attr]
-        # EXTRA TIME LIMIT (removed for now): limit was the fourth argument
         pick = case_record.route_risk.recommended_route_id  # type: ignore[union-attr]
         passed, reason = audit_route_pick(advice, rows, pick, language)
         context_facts = {"recommended_route_id": pick, "evidence_quality": case_record.evidence_quality}
-        if passed and self._route_llm is not None and not self._faithful(advice, rows, context_facts):
+        if passed and self._route_llm is not None and not self._faithful(
+                without_checked_sentences(advice, rows, pick, language), rows, context_facts):
             passed, reason = False, "unfaithful_claim"
         return self._message(case_record, IntegrityOutput(
             passed=passed, request_reanalysis=False, reason=reason,

@@ -46,6 +46,9 @@ class HotspotArea(SharedModel):
     weight: Annotated[float, Field(ge=0, le=1)] = 1.0
     incident_categories: Annotated[list[str], Field(max_length=3)] = Field(default_factory=list)
     safety_concerns: Annotated[list[str], Field(max_length=3)] = Field(default_factory=list)
+    # How fresh the reports are and when they mostly happened, for route advice.
+    most_recent_report_days_ago: Annotated[int, Field(ge=0)] | None = None
+    peak_time_period: TimePeriod | None = None
 
 
 class HotspotQuery(SharedModel):

@@ -17,7 +17,7 @@ import httpx
 import pytest
 
 from app.agents.base import Agent
-from app.agents.groq_client import GroqChatClient
+from app.agents.groq_client import GroqChatClient, RouteLLMError
 from app.agents.integrity.agent import IntegrityAgent
 from app.agents.orchestrator.graphs import build_route_graph
 from app.agents.orchestrator.rules import valid_route_wording
@@ -27,6 +27,7 @@ from app.modules.journeys import routing
 from app.modules.journeys.reasoning import (
     assess_corridor,
     audit_route_advice,
+    audit_route_pick,
     check_wording,
     template_advice,
 )
@@ -62,7 +63,6 @@ def corridor(*counts: int, weight: float = 1.0, avoidable: bool = True) -> list[
                          avoidable=avoidable) for i, c in enumerate(counts, 1)]
 
 
-# EXTRA TIME LIMIT (removed for now): also took limit: float | None = None
 def journey_case(rows=ROW_SETS[2], *, language: str = "en",
                  areas: list[CorridorArea] | None = None) -> CaseRecord:
     return CaseRecord(id="j-41", country="lk", region="lk", route_tools=tools(*rows),
@@ -180,13 +180,95 @@ def test_drafts_are_in_the_viewers_language() -> None:
     assert "Route 2" in draft_advice(tools(*ROW_SETS[2]), language="en")[0]
 
 
-# EXTRA TIME LIMIT (removed for now):
-# def test_the_travellers_own_limit_changes_the_advice() -> None:
-    # rows = (("route-1", 10, 3), ("route-2", 18, 0))  # 8 more minutes
-    # assert "suggested option" in draft_advice(tools(*rows, suggested="route-2", lowest="route-2"),
-                                              # max_extra_minutes=10)[0]
-    # assert "No route is suggested" in draft_advice(tools(*rows), max_extra_minutes=10)[0]
-    # assert "more than the extra time you accept" in draft_advice(tools(*rows), max_extra_minutes=5)[0]
+def traded(**second) -> list[RouteToolOutput]:
+    """A fastest route and a 14-minute-longer one passing as many areas."""
+    first, other = tools(("route-1", 201, 1), ("route-2", 215, 1))
+    return [first.model_copy(update={"allowed": True, "area_distance_km": 4.4, "reports_passed": 6}),
+            other.model_copy(update={"allowed": True, "extra_minutes": 14.0, "area_distance_km": 2.0,
+                                     "reports_passed": 6, **second})]
+
+
+@pytest.mark.parametrize("advice,expected", [
+    ("Route 2 has the lowest reported exposure.", (False, "missing_tradeoff")),
+    ("Route 2 takes 14 more minutes and has the lowest reported exposure: 2 km in reported areas, not 4.4 km. "
+     "This route still passes reported areas: 1.", (True, "route_advice_consistent")),
+    ("Route 2 takes 14 more minutes for 2.4 km less in reported areas, with the lowest reported exposure. "
+     "This route still passes reported areas: 1.", (True, "route_advice_consistent")),
+    ("Route 2 takes 14 more minutes and has the lowest reported exposure.", (False, "missing_areas_passed")),
+    ("Route 2 takes 99 more minutes and has the lowest reported exposure.", (False, "unsupported_number")),
+])
+def test_a_slower_pick_must_say_what_it_costs(advice: str, expected: tuple[bool, str]) -> None:
+    rows = [r.model_dump() for r in traded()]
+    assert audit_route_pick(advice, rows, "route-2") == expected
+
+
+def test_the_route_number_does_not_count_as_stating_the_extra_time() -> None:
+    rows = [r.model_dump() for r in traded(extra_minutes=2.0)]
+    advice = "Route 2 has the lowest reported exposure."
+    assert audit_route_pick(advice, rows, "route-2") == (False, "missing_tradeoff")
+    assert audit_route_pick("Route 1 has the lowest reported exposure. This route still passes reported areas: 1.",
+                            rows, "route-1")[0]
+
+
+def test_the_agent_is_told_how_far_each_route_runs_inside_reported_areas() -> None:
+    llm = FakeLLM("{}")
+    RouteRiskAgent(llm).run(journey_case().model_copy(update={"route_tools": traded(
+        newest_report_days_ago=2, report_peak_times=["night"], incident_categories=["verbal_harassment"])}))
+    other = json.loads(llm.prompts[0])["routes"][1]
+    assert (other["extra_minutes"], other["area_distance_km"], other["reports_passed"]) == (14.0, 2.0, 6)
+    assert other["newest_report_days_ago"] == 2 and other["report_peak_times"] == ["night"]
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_the_model_gets_ready_made_names_sentences_and_savings(language: str) -> None:
+    llm = FakeLLM("{}")
+    RouteRiskAgent(llm).run(journey_case(language=language).model_copy(update={
+        "route_tools": traded(area_km_less_than_fastest=2.4)}))
+    payload = json.loads(llm.prompts[0])
+    other = payload["routes"][1]
+    sentence = t("route_still_passes", language).format(count=1)
+    assert other["name"] == t("route_label", language).format(n=2)
+    assert other["area_km_less_than_fastest"] == 2.4 and other["still_passes_sentence"] == sentence
+    # Both allowed routes pass one area, so the sentence is required outright.
+    assert sentence in payload["must_include_exactly"]
+    assert "route_label" not in payload["language"]
+
+
+STILL = " This route still passes reported areas: 1."
+
+
+@pytest.mark.parametrize("claim,holds", [
+    # True statements about the picked route (14 minutes more, 2.4 km less inside areas).
+    ("It takes 14 more minutes and cuts the distance inside reported areas by 2.4 km.", True),
+    ("It is 14 minutes longer, with 2.4 km less in reported areas.", True),
+    ("It adds 14 minutes but reduces distance inside reported areas to 2 km.", True),
+    ("It adds 14 minutes. Route 1 spends 4.4 km in reported areas.", True),
+    # 2 km is the distance inside the areas, not the saving.
+    ("It adds 14 minutes and saves 2 km.", False),
+    ("It takes 14 more minutes for 2 km less in reported areas.", False),
+    # 215 is its whole time, not the extra.
+    ("It is 14 minutes longer, a total of 215 more minutes.", False),
+    ("It takes 14 more minutes and avoids all reported areas.", False),
+    ("It takes 14 more minutes and passes no reported areas.", False),
+])
+def test_english_advice_cannot_misstate_the_picked_route(claim: str, holds: bool) -> None:
+    rows = [r.model_dump() for r in traded(area_km_less_than_fastest=2.4)]
+    advice = f"Route 2 has the lowest reported exposure. {claim}{STILL}"
+    passed, reason = audit_route_pick(advice, rows, "route-2")
+    assert passed is holds, reason
+    if not holds:
+        assert reason == "wrong_claim"
+
+
+def test_the_model_auditor_is_not_asked_about_the_sentence_the_rules_verified() -> None:
+    advice = f"Route 1 is recommended and has the lowest reported exposure.{STILL}"
+    case = journey_case().model_copy(update={
+        "route_tools": [traded()[0]],
+        "route_risk": RouteRiskOutput(advice=advice, recommended_route_id="route-1", by_model=True)})
+    auditor = FakeLLM('{"faithful": true}')
+    assert IntegrityAgent(auditor).run(case).content.passed
+    sent = json.loads(auditor.prompts[0])
+    assert sent["draft"] == "Route 1 is recommended and has the lowest reported exposure."
 
 
 def test_a_long_detour_is_stated_as_a_trade_off() -> None:
@@ -209,7 +291,7 @@ def test_model_prompt_carries_situation_and_language_but_no_coordinates() -> Non
     case = journey_case(language="si").model_copy(update={"evidence_quality": "limited"})
     RouteRiskAgent(llm).run(case)
     payload = json.loads(llm.prompts[0])
-    assert payload["situation"] == {"mode": "walk", "time_of_day": "night",
+    assert payload["situation"] == {"mode": "walk", "time_of_day": "night", "extra_time_choice": "default",
                                     "start_or_destination_in_reported_area": False}
     assert payload["evidence_quality"] == "limited"
     assert payload["language"]["write_in"] == "Sinhala"
@@ -280,7 +362,10 @@ def _tied_case() -> CaseRecord:
 
 
 def _reply(route: int, advice: str | None = None) -> str:
-    text = advice or f"We recommend Route {route}, with the lowest reported exposure for a few more minutes."
+    # Route 1 passes three areas, the others one; the extra minutes are the case's own.
+    passed = 3 if route == 1 else 1
+    text = advice or (f"We recommend Route {route}, with the lowest reported exposure for a few more minutes. "
+                      f"This route still passes reported areas: {passed}.")
     return json.dumps({"advice": text, "recommended_route_id": f"route-{route}"})
 
 
@@ -383,6 +468,9 @@ class _ChoosesFirstAllowed:
         route = payload["allowed_route_ids"][0]
         text = self.advice.replace(t("route_label", "si").format(n=1),
                                    t("route_label", "si").format(n=route.removeprefix("route-")))
+        extra = next(r for r in payload["routes"] if r["route_id"] == route)["extra_minutes"]
+        if extra >= 1:
+            text += f" අමතර මිනිත්තු {round(extra)}කි."
         return json.dumps({"advice": text, "recommended_route_id": route}, ensure_ascii=False)
 
 
@@ -441,6 +529,25 @@ def test_routes_endpoint_advice_in_sinhala_with_trace(monkeypatch) -> None:
     assert record.case_record["id"] == body["advice"]["case_id"]
     assert record.case_record["route_context"]["language"] == "si"
     assert not any(key in json.dumps(record.case_record) for key in ('"lat"', '"lng"', "79.85"))
+
+
+@pytest.mark.parametrize("retry_after,calls,answered", [("0", 2, True), ("120", 1, False), (None, 1, False)])
+def test_a_short_rate_limit_is_waited_out_once(retry_after, calls: int, answered: bool) -> None:
+    seen: list[httpx.Request] = []
+
+    def reply(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        if len(seen) == 1:
+            return httpx.Response(429, headers={} if retry_after is None else {"retry-after": retry_after})
+        return httpx.Response(200, json={"choices": [{"message": {"content": "{}"}}]})
+
+    client = GroqChatClient("fictional", "model", "system", transport=httpx.MockTransport(reply))
+    if answered:
+        assert client.complete("x") == "{}"
+    else:
+        with pytest.raises(RouteLLMError):
+            client.complete("x")
+    assert len(seen) == calls
 
 
 # --- replay ---------------------------------------------------------------------------------------

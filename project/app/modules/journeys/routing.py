@@ -8,7 +8,8 @@ Coordinates are (lat, lng) tuples inside this file. OSRM's lng,lat order and
 GeoJSON [lng, lat] arrays are converted once, at the edge.
 """
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
+from typing import Literal
 
 import httpx
 import numpy as np
@@ -31,11 +32,24 @@ SAMPLE_SPACING_M = 25.0
 # An area's influence decays smoothly past its edge. Areas are at least 500 m
 # across (1 km report grid), so the kernel scales with the area.
 MIN_EXPOSURE_SIGMA_M = 120.0
-# A route much longer than the fastest is not offered, even to pass fewer
-# reported areas: up to 30% longer, with 5 to 15 extra minutes at the ends.
-MIN_DETOUR_S = 5 * 60
-MAX_DETOUR_S = 15 * 60
-DETOUR_SHARE = 0.3
+# The extra time a traveller accepts, to pass fewer reported areas: a share of
+# the fastest route, within a floor and a ceiling (seconds) for each mode.
+# "any" has no limit. Starting values, to be adjusted from real trips.
+ExtraTime = Literal["default", "more", "any"]
+EXTRA_TIME_LIMITS: dict[str, tuple[float, dict[str, tuple[int, int]]]] = {
+    "default": (0.3, {"walk": (5 * 60, 15 * 60), "drive": (5 * 60, 10 * 60)}),
+    "more": (0.6, {"walk": (10 * 60, 30 * 60), "drive": (10 * 60, 20 * 60)}),
+}
+# Routes this close in time are alternatives worth showing, and comparing.
+CLOSE_ALTERNATIVE_S = 5 * 60
+# Driving: a bypass can add many kilometres in a few minutes (not applied to "any").
+MAX_DRIVE_DISTANCE_RATIO = 1.5
+# Street routes asked for, and the most that are shown.
+MAX_CANDIDATES = 6
+MAX_ROUTES = 4
+# Two routes sharing this much of their path are the same route to a traveller.
+DUPLICATE_OVERLAP = 0.8
+DUPLICATE_DISTANCE_M = 60.0
 
 
 # Tests replace this with an httpx.MockTransport.
@@ -58,6 +72,21 @@ class ScoredRoute:
     # start or destination). Decisions use these; the totals above are displayed.
     avoidable_score: float = 0.0
     avoidable_passed: int = 0
+    # What the route agent weighs: how far the route runs inside reported areas,
+    # and aggregates of those areas.
+    inside_m: float = 0.0
+    reports_passed: int = 0
+    newest_report_days: int | None = None
+    peak_periods: list[str] = field(default_factory=list)
+
+
+@dataclass(frozen=True, slots=True)
+class HiddenRoute:
+    """A route passing fewer areas that needs more extra time than was chosen."""
+
+    extra_duration_s: int
+    # The smallest choice that would show it.
+    extra_time: ExtraTime
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,8 +99,9 @@ class Comparison:
     fastest_clear: bool = False
     # The only routes that may be recommended (the fewest reported areas).
     allowed_ids: tuple[str, ...] = ()
-    # A route passing fewer areas was found, but it is too much longer to offer.
-    long_detour_left_out: bool = False
+    hidden: HiddenRoute | None = None
+    # The extra seconds each limited choice allows on this trip.
+    extra_limits_s: dict[str, int] = field(default_factory=dict)
 
 
 def haversine_m(a: Point, b: Point) -> float:
@@ -188,14 +218,23 @@ def _side_waypoint(origin: Point, destination: Point, bend: float) -> Point:
     return (mid[0] + normal[0] * bend, mid[1] + normal[1] * bend)
 
 
+def _overlap(route: list[Point], other: list[Point]) -> float:
+    """The share of one route that runs alongside the other."""
+    a, b = np.radians(_resample(route)[::4]), np.radians(_resample(other))
+    scale = np.cos(a[:, 0].mean())
+    north = a[:, None, 0] - b[None, :, 0]
+    east = (a[:, None, 1] - b[None, :, 1]) * scale
+    nearest = np.sqrt(north ** 2 + east ** 2).min(axis=1) * EARTH_RADIUS_M
+    return float((nearest <= DUPLICATE_DISTANCE_M).mean())
+
+
 def _is_distinct(candidate: list[Point], existing: list[Candidate]) -> bool:
-    """Keep a route only if it is materially different (length differs by >5%)."""
-    length = path_length_m(candidate)
-    return all(not (other := path_length_m(g)) or abs(length - other) / other >= 0.05 for g, _ in existing)
+    """Keep a route only if it takes materially different streets."""
+    return all(_overlap(candidate, g) < DUPLICATE_OVERLAP for g, _ in existing)
 
 
 async def fetch_candidates(origin: Point, destination: Point, mode: str, region: str = "lk") -> list[Candidate]:
-    """Up to three street routes, or [] when OSRM cannot be reached.
+    """Up to ``MAX_CANDIDATES`` street routes, or [] when OSRM cannot be reached.
 
     OSRM rarely returns alternatives on short trips, so further routes are
     requested through a waypoint to either side. Those are still real street
@@ -208,8 +247,9 @@ async def fetch_candidates(origin: Point, destination: Point, mode: str, region:
         routes = await _osrm(client, [origin, destination], mode, alternatives=True, base_url=base_url)
         if not routes:
             return []
-        for bend in (0.25, -0.25, 0.45):
-            if len(routes) >= 3:
+        # One after another: the public demo server is not for bursts.
+        for bend in (0.15, -0.15, 0.3, -0.3, 0.45):
+            if len(routes) >= MAX_CANDIDATES:
                 break
             for candidate in await _osrm(client, [origin, _side_waypoint(origin, destination, bend), destination],
                                          mode, alternatives=False, base_url=base_url):
@@ -300,60 +340,125 @@ def _duration_s(geometry: list[Point], osrm_duration_s: float, mode: str, street
     return int(distance / WALKING_SPEED_MPS)
 
 
-def detour_limit_s(fastest_s: int) -> int:
-    return int(min(max(MIN_DETOUR_S, fastest_s * DETOUR_SHARE), MAX_DETOUR_S))
+def extra_limit_s(choice: str, mode: str, fastest_s: int) -> int | None:
+    """The most extra seconds this choice allows on this trip; None for no limit."""
+    if choice == "any":
+        return None
+    share, bounds = EXTRA_TIME_LIMITS[choice]
+    low, high = bounds[mode]
+    return int(min(max(low, fastest_s * share), high))
 
 
-def within_reach(candidates: list[Candidate], mode: str, *, street_network: bool = True,
-                 foot_profile: bool | None = None) -> list[Candidate]:
-    """The candidates short enough to offer, beside the fastest of them."""
+def _within(choice: str, mode: str, duration_s: int, distance_m: float,
+            fastest_s: int, fastest_m: float) -> bool:
+    limit = extra_limit_s(choice, mode, fastest_s)
+    if limit is None:
+        return True
+    if mode == "drive" and distance_m > fastest_m * MAX_DRIVE_DISTANCE_RATIO:
+        return False
+    return duration_s - fastest_s <= limit
+
+
+def within_reach(candidates: list[Candidate], mode: str, *, extra_time: str = "default",
+                 street_network: bool = True, foot_profile: bool | None = None) -> list[Candidate]:
+    """The candidates within the traveller's extra time of the fastest."""
     if foot_profile is None:
         foot_profile = get_journey_settings().osrm_foot_profile_available
-    times = [_duration_s(g, d, mode, street_network, foot_profile) for g, d in candidates]
-    if not times:
+    measured = [(c, _duration_s(c[0], c[1], mode, street_network, foot_profile), path_length_m(c[0]))
+                for c in candidates]
+    if not measured:
         return []
-    longest = min(times) + detour_limit_s(min(times))
-    return [c for c, time in zip(candidates, times, strict=True) if time <= longest]
+    _, fastest_s, fastest_m = min(measured, key=lambda m: m[1])
+    return [c for c, time, length in measured if _within(extra_time, mode, time, length, fastest_s, fastest_m)]
+
+
+def _distance_inside_m(geometry: list[Point], areas: list[HotspotArea], length: float) -> float:
+    samples = _resample(geometry)
+    if not samples or not areas:
+        return 0.0
+    inside = sum(any(haversine_m(s, _centre(a)) <= a.radius_m for a in areas) for s in samples)
+    return round(length * inside / len(samples), 1)
+
+
+def _offer(scored: list[ScoredRoute], mode: str, extra_time: str) -> list[ScoredRoute]:
+    """The routes worth showing: the fastest, close alternatives, and longer ones
+    only when they pass fewer reported areas than every quicker route shown."""
+    fastest = min(scored, key=lambda r: r.duration_s)
+    offered, fewest = [fastest], fastest.avoidable_passed
+    for route in sorted(scored, key=lambda r: r.duration_s):
+        if route is fastest or not _within(extra_time, mode, route.duration_s, route.distance_m,
+                                           fastest.duration_s, fastest.distance_m):
+            continue
+        if route.duration_s - fastest.duration_s <= CLOSE_ALTERNATIVE_S or route.avoidable_passed < fewest:
+            offered.append(route)
+            fewest = min(fewest, route.avoidable_passed)
+    if len(offered) > MAX_ROUTES:
+        best = min(offered, key=lambda r: (r.avoidable_passed, r.duration_s))
+        keep = [fastest] if best is fastest else [fastest, best]
+        rest = sorted((r for r in offered if r not in keep), key=lambda r: (r.avoidable_passed, r.duration_s))
+        offered = keep + rest[:MAX_ROUTES - len(keep)]
+    return [r for r in scored if r in offered]  # candidate order
+
+
+def _hidden(scored: list[ScoredRoute], offered: list[ScoredRoute], mode: str,
+            extra_time: str) -> HiddenRoute | None:
+    fastest = min(scored, key=lambda r: r.duration_s)
+    fewest = min(r.avoidable_passed for r in offered)
+
+    def within(choice: str, route: ScoredRoute) -> bool:
+        return _within(choice, mode, route.duration_s, route.distance_m, fastest.duration_s, fastest.distance_m)
+
+    beyond = [r for r in scored if r.avoidable_passed < fewest and not within(extra_time, r)]
+    if not beyond:
+        return None
+    route = min(beyond, key=lambda r: r.duration_s)
+    return HiddenRoute(route.duration_s - fastest.duration_s,
+                       "more" if extra_time == "default" and within("more", route) else "any")
 
 
 def compare_routes(candidates: list[Candidate], areas: list[HotspotArea], mode: str, *,
                    avoidable: list[HotspotArea] | None = None, street_network: bool = True,
-                   # EXTRA TIME LIMIT (removed for now): max_extra_seconds: int | None = None,
-                   foot_profile: bool | None = None) -> Comparison:
-    """Score every candidate. Reported exposure comes first.
+                   extra_time: str = "default", foot_profile: bool | None = None) -> Comparison:
+    """Score every candidate, then narrow the choice. Reported areas come first.
 
-    * routes longer than the fastest by more than ``detour_limit_s`` are dropped;
-    * of the rest, only those passing the fewest avoidable reported areas may be
-      chosen (``allowed_ids``);
-    * when those pass none there is nothing to weigh: the quickest of them is
-      the only choice;
-    * recommended: the rules' choice among them, named when it is not the
-      fastest route. Route Risk may pick another allowed route.
-    * clear: the chosen route enters no avoidable area although the fastest does.
+    * shown (``_offer``): the fastest, routes within ``CLOSE_ALTERNATIVE_S`` of
+      it, and longer ones within the traveller's extra time that pass fewer areas;
+    * may be chosen (``allowed_ids``): those passing the fewest avoidable areas,
+      within ``CLOSE_ALTERNATIVE_S`` of the quickest of them. When they pass
+      none there is nothing to weigh: only the quickest;
+    * recommended: the quickest allowed route, named when it is not the fastest.
+      Route Risk may pick another allowed route.
+    * clear: the recommended route enters no avoidable area although the fastest does.
     """
     avoidable_areas = areas if avoidable is None else avoidable
     if foot_profile is None:
         foot_profile = get_journey_settings().osrm_foot_profile_available
     scored: list[ScoredRoute] = []
-    for index, (geometry, osrm_duration) in enumerate(candidates[:4]):
+    for index, (geometry, osrm_duration) in enumerate(candidates):
         exposure, passed = score_route(geometry, areas)
         avoid_score, avoid_passed = score_route(geometry, avoidable_areas)
+        length = path_length_m(geometry)
         scored.append(ScoredRoute(
-            id=f"route-{index + 1}", role="alternative",
+            id=f"candidate-{index}", role="alternative",
             duration_s=_duration_s(geometry, osrm_duration, mode, street_network, foot_profile),
-            distance_m=round(path_length_m(geometry), 1), geometry=geometry,
+            distance_m=round(length, 1), geometry=geometry,
             exposure_score=exposure, hotspots_passed=len(passed),
             incident_categories=sorted({c for a in passed for c in a.incident_categories})[:3],
             safety_concerns=sorted({c for a in passed for c in a.safety_concerns})[:3],
             extra_duration_s=0, avoidable_score=avoid_score, avoidable_passed=len(avoid_passed),
+            inside_m=_distance_inside_m(geometry, passed, length),
+            reports_passed=sum(a.report_count for a in passed),
+            newest_report_days=min((a.most_recent_report_days_ago for a in passed
+                                    if a.most_recent_report_days_ago is not None), default=None),
+            peak_periods=sorted({a.peak_time_period for a in passed if a.peak_time_period}),
         ))
     if not scored:
         return Comparison([], None, None, None)
 
-    quickest_s = min(r.duration_s for r in scored)
-    longest = quickest_s + detour_limit_s(quickest_s)
-    offered = [r for r in scored if r.duration_s <= longest]
-    left_out = min(r.avoidable_passed for r in scored) < min(r.avoidable_passed for r in offered)
+    offered = _offer(scored, mode, extra_time)
+    hidden = _hidden(scored, offered, mode, extra_time)
+    quickest_s = min(r.duration_s for r in offered)
+    limits = {choice: extra_limit_s(choice, mode, quickest_s) for choice in EXTRA_TIME_LIMITS}
     # Numbered as offered, so the app never shows a gap.
     scored = [replace(r, id=f"route-{index + 1}") for index, r in enumerate(offered)]
 
@@ -365,19 +470,20 @@ def compare_routes(candidates: list[Candidate], areas: list[HotspotArea], mode: 
     # apart, so they are left out of the ranking.
     fewest = min(r.avoidable_passed for r in scored)
     safest = [r for r in scored if r.avoidable_passed == fewest]
+    best = min(safest, key=lambda r: r.duration_s)
     if fewest == 0:
-        best = min(safest, key=lambda r: r.duration_s)
         allowed = (best.id,)
+        lowest = best
     else:
-        best = min(safest, key=lambda r: (r.avoidable_score, r.duration_s))
-        allowed = tuple(r.id for r in safest)
-    # EXTRA TIME LIMIT (removed for now): when it returns, a traveller's limit
-    # replaces ``detour_limit_s`` above.
+        allowed = tuple(r.id for r in safest if r.duration_s - best.duration_s <= CLOSE_ALTERNATIVE_S)
+        lowest = min(safest, key=lambda r: (r.avoidable_score, r.duration_s))
 
-    if best.id == fastest.id:
-        return Comparison(scored, None, best.id, None, fastest_clear=fewest == 0, allowed_ids=allowed,
-                          long_detour_left_out=left_out)
-    scored = [replace(r, role="avoids-all" if fewest == 0 else "lower-exposure") if r.id == best.id else r
-              for r in scored]
-    return Comparison(scored, best.id, best.id, best.id if fewest == 0 else None, allowed_ids=allowed,
-                      long_detour_left_out=left_out)
+    recommended = None if best.id == fastest.id else best.id
+    if recommended is not None:
+        scored = [replace(r, role="avoids-all" if fewest == 0 else "lower-exposure") if r.id == best.id else r
+                  for r in scored]
+    return Comparison(
+        scored, recommended, lowest.id, recommended if fewest == 0 else None,
+        fastest_clear=recommended is None and fewest == 0, allowed_ids=allowed, hidden=hidden,
+        extra_limits_s={k: v for k, v in limits.items() if v is not None},
+    )

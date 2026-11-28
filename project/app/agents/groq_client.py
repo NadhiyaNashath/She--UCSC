@@ -2,9 +2,11 @@
 
 Used by Route Risk drafts and the Integrity route audit. Background-worker only.
 Inputs are aggregate route tool output and the draft, never report text,
-coordinates or identity. Fixed endpoint, no tools, no retries, no redirects, and
-errors carry no provider body. Enabled only with ROUTE_ADVICE_LLM_ENABLED=true.
+coordinates or identity. Fixed endpoint, no tools, no redirects, errors carry no
+provider body, and the only retry is one short wait when rate limited. Enabled only with ROUTE_ADVICE_LLM_ENABLED=true.
 """
+
+import time
 
 import httpx
 
@@ -14,10 +16,24 @@ TIMEOUT_SECONDS = 20.0
 # Reasoning models (gpt-oss) count their thinking against this limit: with too
 # little left for the answer, Groq rejects the reply as invalid JSON.
 MAX_COMPLETION_TOKENS = 1_500
+# The free tier limits tokens per minute. A short wait usually clears it; a
+# longer one is not worth keeping the traveller waiting for.
+MAX_RATE_LIMIT_WAIT_SECONDS = 10.0
 
 
 class RouteLLMError(RuntimeError):
     """The model call failed. Carries no provider details."""
+
+
+def _rate_limit_wait(response: httpx.Response) -> float | None:
+    """Seconds to wait before one retry, or None when a retry is not worth it."""
+    if response.status_code != 429:
+        return None
+    try:
+        wait = float(response.headers.get("retry-after", ""))
+    except ValueError:
+        return None
+    return wait if 0 <= wait <= MAX_RATE_LIMIT_WAIT_SECONDS else None
 
 
 class GroqChatClient:
@@ -36,8 +52,12 @@ class GroqChatClient:
             body["reasoning_effort"] = "low"
         try:
             with httpx.Client(timeout=TIMEOUT_SECONDS, follow_redirects=False, transport=self._transport) as client:
-                response = client.post(GROQ_CHAT_URL, headers={"Authorization": f"Bearer {self._api_key}"},
-                                       json=body)
+                headers = {"Authorization": f"Bearer {self._api_key}"}
+                response = client.post(GROQ_CHAT_URL, headers=headers, json=body)
+                wait = _rate_limit_wait(response)
+                if wait is not None:
+                    time.sleep(wait)
+                    response = client.post(GROQ_CHAT_URL, headers=headers, json=body)
                 response.raise_for_status()
                 return str(response.json()["choices"][0]["message"]["content"])
         except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError):

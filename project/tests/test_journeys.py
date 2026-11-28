@@ -81,24 +81,60 @@ def test_a_route_passing_fewer_reported_areas_is_recommended() -> None:
     assert roles == {"route-1": "fastest", "route-2": "avoids-all"}
 
 
-def test_a_much_longer_route_is_not_offered_to_avoid_an_area() -> None:
+def test_a_route_beyond_the_extra_time_is_hidden_and_offered_as_a_choice() -> None:
     result = routing.compare_routes([(DIRECT, 0), (LONG_DETOUR, 0)], [MIDDLE_AREA], "walk")
-    assert [r.id for r in result.routes] == ["route-1"] and result.long_detour_left_out
-    assert result.recommended_id is None and result.clear_id is None and result.allowed_ids == ("route-1",)
+    assert [r.id for r in result.routes] == ["route-1"] and result.allowed_ids == ("route-1",)
+    assert result.recommended_id is None and result.clear_id is None
+    # About 34 minutes longer: beyond "more" (30), so only "any" shows it.
+    assert 33 * 60 <= result.hidden.extra_duration_s <= 35 * 60 and result.hidden.extra_time == "any"
     codes, summary, _ = explain(result, evidence="limited", any_areas=True, origin_in_area=False,
                                 destination_in_area=False, street_network=True, walking_on_roads=True)
-    assert "long_detour_left_out" in codes and "No route of a reasonable length" in summary
+    assert "long_detour_left_out" in codes and "beyond the extra time chosen" in summary
+    chosen = routing.compare_routes([(DIRECT, 0), (LONG_DETOUR, 0)], [MIDDLE_AREA], "walk", extra_time="any")
+    assert chosen.recommended_id == "route-2" and chosen.hidden is None
 
 
-def test_the_detour_limit_grows_with_the_journey_between_five_and_fifteen_minutes() -> None:
-    assert routing.detour_limit_s(10 * 60) == 5 * 60
-    assert routing.detour_limit_s(30 * 60) == 9 * 60
-    assert routing.detour_limit_s(230 * 60) == 15 * 60
+@pytest.mark.parametrize("mode,fastest_min,default_min,more_min", [
+    ("walk", 10, 5, 10), ("walk", 30, 9, 18), ("walk", 204, 15, 30),
+    ("drive", 10, 5, 10), ("drive", 30, 9, 18), ("drive", 90, 10, 20),
+])
+def test_extra_time_is_a_share_of_the_trip_within_limits(mode, fastest_min, default_min, more_min) -> None:
+    assert routing.extra_limit_s("default", mode, fastest_min * 60) == default_min * 60
+    assert routing.extra_limit_s("more", mode, fastest_min * 60) == more_min * 60
+    assert routing.extra_limit_s("any", mode, fastest_min * 60) is None
 
 
-def test_routes_passing_the_same_fewest_areas_are_all_allowed() -> None:
-    result = routing.compare_routes([(DIRECT, 0), (list(DIRECT), 0)], [MIDDLE_AREA], "walk")
-    assert result.allowed_ids == ("route-1", "route-2") and result.recommended_id is None
+def test_a_longer_route_that_avoids_nothing_more_is_not_shown() -> None:
+    # Both cross the area; the second is much longer. Close ones stay.
+    wide = area(6.9100, 79.8500, radius=4000)
+    far = routing.compare_routes([(DIRECT, 0), (LONG_DETOUR, 0)], [wide], "walk", extra_time="any")
+    assert [r.id for r in far.routes] == ["route-1"] and far.hidden is None
+    close = routing.compare_routes([(DIRECT, 0), (DETOUR, 0)], [wide], "walk")
+    assert len(close.routes) == 2 and close.recommended_id is None  # the quickest is the rules' choice
+    assert close.allowed_ids == ("route-1", "route-2")  # the agent may weigh them
+    assert close.routes[1].inside_m > 0 and close.routes[1].reports_passed == wide.report_count
+
+
+def test_a_drive_much_longer_in_distance_needs_any() -> None:
+    # Quick in time, but far longer in kilometres: a bypass.
+    candidates = [(DIRECT, 600), (line(ORIGIN, (6.9100, 79.9000), DESTINATION), 780)]
+    limited = routing.compare_routes(candidates, [MIDDLE_AREA], "drive")
+    assert len(limited.routes) == 1 and limited.hidden.extra_time == "any"
+    assert len(routing.compare_routes(candidates, [MIDDLE_AREA], "drive", extra_time="any").routes) == 2
+
+
+def test_at_most_four_routes_keeping_the_fastest_and_the_clearest() -> None:
+    near = [(line(ORIGIN, (6.9100, 79.8500 + 0.001 * i), DESTINATION), 0) for i in range(5)]
+    result = routing.compare_routes([(DIRECT, 0), *near, (DETOUR, 0)], [MIDDLE_AREA], "walk")
+    assert len(result.routes) == routing.MAX_ROUTES
+    assert any(r.role == "fastest" for r in result.routes) and min(r.avoidable_passed for r in result.routes) == 0
+
+
+def test_routes_sharing_their_path_are_one_route() -> None:
+    assert not routing._is_distinct(list(DIRECT), [(DIRECT, 0)])
+    # Nearly the same length, different streets: both are worth having.
+    mirrored = line(ORIGIN, (6.9100, 79.8400), DESTINATION)
+    assert routing._is_distinct(mirrored, [(DETOUR, 0)])
 
 
 def test_with_nothing_reported_only_the_fastest_is_allowed() -> None:
@@ -213,7 +249,9 @@ def test_model_prompt_carries_only_aggregate_tool_output() -> None:
     llm = FakeLLM("{}")
     RouteRiskAgent(llm).run(CaseRecord(id="c1", country="lk", region="lk", route_tools=tools(("route-1", 10, 1))))
     assert set(json.loads(llm.prompts[0])["routes"][0]) == {
-        "route_id", "time_minutes", "distance_km", "exposure_count", "suggested", "lowest_exposure", "allowed"}
+        "route_id", "time_minutes", "distance_km", "exposure_count", "suggested", "lowest_exposure", "allowed",
+        "extra_minutes", "area_distance_km", "area_km_less_than_fastest", "reports_passed", "newest_report_days_ago",
+        "report_peak_times", "incident_categories", "safety_concerns", "name", "still_passes_sentence"}
 
 
 def test_route_graph_finishes_with_audited_agent_advice() -> None:
@@ -296,6 +334,18 @@ def test_agents_never_run_before_the_response(client, monkeypatch) -> None:
     monkeypatch.setattr(RouteRiskAgent, "run", lambda *a: (_ for _ in ()).throw(AssertionError("agent ran")))
     body = plan(client)
     assert calls == [body["advice"]["case_id"]]
+
+
+def test_the_chosen_extra_time_shapes_the_comparison(client, monkeypatch) -> None:
+    monkeypatch.setattr(routing, "transport", osrm_transport([DIRECT, LONG_DETOUR]))
+    default = plan(client)
+    assert default["extra_time"] == "default" and default["extra_time_limits"] == {"default": 15, "more": 30}
+    assert default["hidden_route"]["extra_time"] == "any" and default["hidden_route"]["extra_minutes"] >= 33
+    anything = plan(client, extra_time="any")
+    assert anything["hidden_route"] is None and len(anything["routes"]) > len(default["routes"])
+    assert client.post("/journeys/routes", json={
+        "from": {"lat": ORIGIN[0], "lng": ORIGIN[1]}, "to": {"lat": DESTINATION[0], "lng": DESTINATION[1]},
+        "mode": "walk", "extra_time": "forever"}).status_code == 422
 
 
 def test_routing_service_down_returns_approximate_lines(client) -> None:

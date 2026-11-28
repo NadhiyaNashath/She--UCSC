@@ -10,6 +10,7 @@ from typing import Annotated, Literal
 from pydantic import Field
 
 from app.modules.journeys.reasoning import ReasonCode
+from app.modules.journeys.routing import ExtraTime
 from app.shared.schemas.common import Coordinates, CountryRegion, SharedModel, TravelMode
 from app.shared.schemas.hotspots import EvidenceLevel, TimePeriodFilter
 
@@ -55,10 +56,9 @@ class RoutesRequest(JourneyScope):
     mode: TravelMode
     # The app defaults this to the period the traveller is in now.
     time_period: TimePeriodFilter = "all"
-    # EXTRA TIME LIMIT (removed for now):
-    # # How much longer the traveller will accept for lower reported exposure.
-    # # Omitted: max(5 minutes, 30% of the fastest route).
-    # max_extra_minutes: int | None = Field(default=None, ge=0, le=120)
+    # How much longer the traveller will accept to pass fewer reported areas.
+    # What each choice means in minutes depends on the trip (routing.py).
+    extra_time: ExtraTime = "default"
     # The viewer's language: Route Risk drafts and Integrity audits in it.
     # Must be one of the country's enabled languages.
     language: Language = "en"
@@ -80,6 +80,21 @@ class RouteOption(SharedModel):
     geometry: list[Coordinates] = Field(min_length=2)
     incident_categories: list[str] = Field(max_length=3)
     safety_concerns: list[str] = Field(max_length=3)
+
+
+class ExtraTimeLimits(SharedModel):
+    """The extra minutes each limited choice allows on this trip."""
+
+    default: int = Field(ge=0)
+    more: int = Field(ge=0)
+
+
+class HiddenRouteNotice(SharedModel):
+    """A route passing fewer reported areas exists beyond the chosen extra time."""
+
+    extra_minutes: int = Field(ge=1)
+    # The smallest choice that shows it.
+    extra_time: ExtraTime
 
 
 class AdviceTicket(SharedModel):
@@ -112,6 +127,9 @@ class RoutesResponse(JourneyScope):
     # reason_codes in the viewer's language.
     reasoning: str
     advice: AdviceTicket
+    extra_time: ExtraTime = "default"
+    extra_time_limits: ExtraTimeLimits | None = None
+    hidden_route: HiddenRouteNotice | None = None
 
 
 class RouteAdviceResponse(SharedModel):

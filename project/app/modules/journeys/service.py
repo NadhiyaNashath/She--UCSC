@@ -21,7 +21,7 @@ from app.modules.journeys import places, routing
 from app.modules.journeys.config import get_journey_settings
 from app.modules.journeys.reasoning import explain, rules_pick
 from app.modules.journeys.schemas import (
-    AdviceTicket, ArrivalRequest, ExposureScore, JourneyConfigResponse, JourneyMapRegion, JourneyResponse, LocationRequest,
+    AdviceTicket, ArrivalRequest, ExposureScore, ExtraTimeLimits, HiddenRouteNotice, JourneyConfigResponse, JourneyMapRegion, JourneyResponse, LocationRequest,
     MapBounds, Place, RouteAdviceResponse, RouteOption,
     RoutesRequest, RoutesResponse, SearchPlacesRequest, SearchPlacesResponse, ShareSessionRequest,
     ShareSessionResponse, ShareStopResponse, StartJourneyRequest, TrackingResponse,
@@ -161,7 +161,8 @@ async def plan_routes(payload: RoutesRequest, source: HotspotSource | None,
     # goes round. One that is too much longer is not offered.
     foot_profile = router.own_profile if payload.mode == "walk" else None
     # A clear route too long to be offered does not count as one.
-    near = routing.within_reach(candidates, payload.mode, street_network=street_network, foot_profile=foot_profile)
+    near = routing.within_reach(candidates, payload.mode, extra_time=payload.extra_time,
+                                street_network=street_network, foot_profile=foot_profile)
     if street_network and avoidable and all(routing.score_route(g, avoidable)[1] for g, _ in near):
         detour = await routing.find_clear_route(start, end, candidates, avoidable, payload.mode, region)
         if detour is not None:
@@ -169,9 +170,7 @@ async def plan_routes(payload: RoutesRequest, source: HotspotSource | None,
 
     comparison = routing.compare_routes(
         candidates, areas, payload.mode, avoidable=avoidable, street_network=street_network,
-        # EXTRA TIME LIMIT (removed for now):
-        # max_extra_seconds=None if payload.max_extra_minutes is None else payload.max_extra_minutes * 60,
-        foot_profile=foot_profile,
+        extra_time=payload.extra_time, foot_profile=foot_profile,
     )
     pedestrian = routing.router_for(region, "walk").own_profile
     evidence = _evidence(areas)
@@ -180,12 +179,20 @@ async def plan_routes(payload: RoutesRequest, source: HotspotSource | None,
         destination_in_area=bool(at_destination), street_network=street_network,
         walking_on_roads=payload.mode == "walk" and not pedestrian,
     )
+    # Worked out here so the model never has to subtract (and never confuses
+    # the distance inside areas with the distance saved).
+    fastest_inside = next((round(r.inside_m / 1000, 1) for r in comparison.routes if r.extra_duration_s == 0), 0.0)
     tools = [RouteToolOutput(
         country=payload.country, region=payload.region, route_id=r.id, time_minutes=round(r.duration_s / 60, 1),
         distance_km=round(r.distance_m / 1000, 2), exposure_count=r.hotspots_passed,
         suggested=r.id == comparison.recommended_id, lowest_exposure=r.id == comparison.lowest_exposure_id,
-        allowed=r.id in comparison.allowed_ids,
+        allowed=r.id in comparison.allowed_ids, extra_minutes=round(r.extra_duration_s / 60, 1),
+        area_distance_km=round(r.inside_m / 1000, 1), reports_passed=r.reports_passed,
+        area_km_less_than_fastest=round(fastest_inside - round(r.inside_m / 1000, 1), 1),
+        newest_report_days_ago=r.newest_report_days, report_peak_times=r.peak_periods,
+        incident_categories=r.incident_categories, safety_concerns=r.safety_concerns,
     ) for r in comparison.routes]
+    limits, hidden = comparison.extra_limits_s, comparison.hidden
 
     return RoutesResponse(
         country=payload.country, region=payload.region, mode=payload.mode, time_period=payload.time_period,
@@ -201,14 +208,17 @@ async def plan_routes(payload: RoutesRequest, source: HotspotSource | None,
         destination_in_reported_area=bool(at_destination), evidence_level=evidence,
         uses_street_network=street_network, pedestrian_profile_available=pedestrian,
         hotspot_data_available=found is not None, reason_codes=codes, reasoning=summary,
+        extra_time=payload.extra_time,
+        extra_time_limits=ExtraTimeLimits(**{k: round(v / 60) for k, v in limits.items()}) if limits else None,
+        hidden_route=HiddenRouteNotice(extra_minutes=max(1, round(hidden.extra_duration_s / 60)),
+                                       extra_time=hidden.extra_time) if hidden else None,
         advice=_schedule_advice(
             payload, tools, summary, background_tasks,
             # The traveller's situation and the area report-count lookup for
             # the route agents. Aggregates only: no coordinates, no identity.
             context=RouteContext(
                 country=payload.country, region=payload.region, mode=payload.mode, time_period=payload.time_period,
-                # EXTRA TIME LIMIT (removed for now): max_extra_minutes=payload.max_extra_minutes,
-                language=payload.language,
+                extra_time=payload.extra_time, language=payload.language,
                 unavoidable_areas=len(unavoidable)),
             corridor=[CorridorArea(country=payload.country, region=payload.region, area_id=a.id,
                                    report_count=a.report_count, weight=a.weight, avoidable=a.id not in unavoidable)

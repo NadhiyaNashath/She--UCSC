@@ -30,14 +30,15 @@ from app.modules.journeys.reasoning import (
     AUDIT_FIELDS,
     rules_pick,
     label_route,
+    still_passes_sentence,
     template_advice,
 )
 from app.shared.schemas.agent_message import AgentMessage, RouteRiskOutput
 from app.shared.schemas.case_record import CaseRecord, RouteToolOutput
 from app.shared.schemas.common import AgentName
 
-# Accept this much extra time for lower
-# reported exposure: the larger of 5 minutes or 30% of the fastest route.
+# In the rule-written draft: a lower-exposure route within this much extra time
+# is "too small a difference", beyond it a trade-off to choose.
 MIN_ALLOWANCE_MINUTES = 5.0
 ALLOWANCE_FRACTION = 0.3
 _EVIDENCE_KEYS = {"insufficient": "route_evidence_insufficient", "limited": "route_evidence_limited",
@@ -49,7 +50,6 @@ def _quality(evidence_quality: str | None) -> str | None:
 
 
 def draft_advice(tools: list[RouteToolOutput], *, language: str = "en",
-                 # EXTRA TIME LIMIT (removed for now): max_extra_minutes: float | None = None,
                  evidence_quality: str | None = None, unavoidable_areas: int = 0) -> tuple[str, str | None]:
     """Deterministic draft and the suggested route id.
 
@@ -79,9 +79,6 @@ def draft_advice(tools: list[RouteToolOutput], *, language: str = "en",
         parts.append(t("route_advice_same", language).format(fastest=fast, count=fastest.exposure_count))
     else:
         extra = lowest.time_minutes - fastest.time_minutes
-        # EXTRA TIME LIMIT (removed for now):
-        # allowance = max_extra_minutes if max_extra_minutes is not None else max(
-            # MIN_ALLOWANCE_MINUTES, fastest.time_minutes * ALLOWANCE_FRACTION)
         allowance = max(MIN_ALLOWANCE_MINUTES, fastest.time_minutes * ALLOWANCE_FRACTION)
         key = "route_advice_not_worth" if extra <= allowance else "route_advice_tradeoff"
         parts.append(t(key, language).format(lowest=low, count=lowest.exposure_count, fastest=fast,
@@ -121,8 +118,6 @@ class RouteRiskAgent(Agent):
     def run(self, case_record: CaseRecord) -> AgentMessage:
         tools, context = case_record.route_tools, case_record.route_context
         language = context.language if context else "en"
-        # EXTRA TIME LIMIT (removed for now):
-        # limit = context.max_extra_minutes if context else None
         audit = case_record.integrity
         # A rejection from Integrity: its verdict, or (stub audits) a failed pass flag.
         revising = case_record.route_risk is not None and audit is not None and (
@@ -133,20 +128,20 @@ class RouteRiskAgent(Agent):
             advice = " ".join([template_advice([r.model_dump() for r in tools], language),
                                t("route_advice_caveat", language)])
         else:
-            # EXTRA TIME LIMIT (removed for now): max_extra_minutes=limit,
             advice, _ = draft_advice(tools, language=language,
                                      evidence_quality=case_record.evidence_quality,
                                      unavoidable_areas=context.unavoidable_areas if context else 0)
         pick, by_model = rules_pick([r.model_dump() for r in tools]), False
+        passed = next((r.exposure_count for r in tools if r.route_id == pick), 0)
+        if passed:
+            advice = f"{advice} {still_passes_sentence(passed, language)}"
         if self._llm is not None and tools:
-            # EXTRA TIME LIMIT (removed for now): limit was passed here
             drafted = self._model_draft(case_record, language, revising)
             if drafted is not None:
                 (advice, pick), by_model = drafted, True
         return self._message(case_record, RouteRiskOutput(
             advice=advice, recommended_route_id=pick, by_model=by_model))
 
-    # EXTRA TIME LIMIT (removed for now): also took limit: float | None
     def _model_draft(self, case_record: CaseRecord, language: str, revising: bool) -> tuple[str, str] | None:
         """The model's advice and route pick, or None when it gave no usable reply.
 
@@ -156,12 +151,18 @@ class RouteRiskAgent(Agent):
         tool_rows = [r.model_dump(include=AUDIT_FIELDS) for r in case_record.route_tools]
         rules = rules_pick(tool_rows)
         allowed = [r.route_id for r in case_record.route_tools if r.allowed] or [rules]
+        # Ready-made wording the model copies rather than builds: each route's
+        # name, and the sentence saying it still passes reported areas.
+        for row in tool_rows:
+            row["name"] = label_route(str(row["route_id"]), language)
+            if row["exposure_count"]:
+                row["still_passes_sentence"] = still_passes_sentence(int(row["exposure_count"]), language)
         context = case_record.route_context
         payload: dict[str, object] = {"routes": tool_rows, "allowed_route_ids": allowed, "rules_choice": rules}
         if context is not None:
             payload["situation"] = {
                 "mode": context.mode, "time_of_day": context.time_period,
-                # EXTRA TIME LIMIT (removed for now): "max_extra_minutes": limit,
+                "extra_time_choice": context.extra_time,
                 "start_or_destination_in_reported_area": context.unavoidable_areas > 0,
             }
         quality = _quality(case_record.evidence_quality)
@@ -171,12 +172,15 @@ class RouteRiskAgent(Agent):
         required = [t("lowest_reported_exposure", language)]
         if tool_rows and all(row.get("exposure_count") == 0 for row in tool_rows):
             required.append(t("not_enough_data", language))
+        # Whichever allowed route is picked, the same sentence is due.
+        passes = {row.get("still_passes_sentence") for row in tool_rows if row["route_id"] in allowed}
+        if len(passes) == 1 and None not in passes:
+            required.append(passes.pop())
         payload["must_include_exactly"] = required
         payload["language"] = {
             "write_in": LANGUAGE_NAMES.get(language, "English"),
             "approved_phrase": t("lowest_reported_exposure", language),
             "not_enough_data_phrase": t("not_enough_data", language),
-            "route_label": t("route_label", language).format(n="N"),
         }
         prompt = json.dumps(payload, ensure_ascii=False)
         audit = case_record.integrity
