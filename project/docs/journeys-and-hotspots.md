@@ -39,6 +39,8 @@ Withheld places (distinct cells whose reports formed no area) are counted in `su
 
 **Classified reports only.** The map uses a report only once Incident Analysis has completed it (`report_analyses`), and never when its case was dismissed. Open review cases and Integrity's duplicate flags do not exclude a report yet.
 
+**Area names** are looked up in the background and cached; a map request waits at most one second for them, and after a failed lookup the geocoder is left alone for 5 minutes. Areas are shown without a name meanwhile.
+
 **Precomputed areas.** `app/modules/hotspots/job.py` clusters each country every 15 minutes, and within a minute of a report being withdrawn or deleted (`hotspot_invalidate` events in `report_outbox`, which it then marks delivered). Areas are stored by geohash cell and region (migration `014_hotspot_areas.sql`). The API serves the stored snapshot only while it is current: if the tables are missing, the job is behind, a withdrawal is pending, or a different window or region is asked for, it clusters live as before. One refresh by hand: `python -m app.modules.hotspots.job`.
 
 ## 3. Journey planner (`app/modules/journeys`)

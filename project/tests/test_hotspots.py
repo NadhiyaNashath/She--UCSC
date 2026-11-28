@@ -136,8 +136,48 @@ def test_area_names_are_district_level_and_best_effort(monkeypatch: pytest.Monke
     area_names._cache.clear()
     assert asyncio.run(area_names.area_names([(6.91, 79.85)])) == ["Kollupitiya, Colombo"]
     monkeypatch.setattr(area_names, "transport", httpx.MockTransport(lambda r: httpx.Response(500)))
-    area_names._cache.clear()
+    area_names.reset()
     assert asyncio.run(area_names.area_names([(6.91, 79.85)])) == [None]
+
+
+def test_an_unreachable_geocoder_is_not_asked_for_every_area_on_every_request(monkeypatch) -> None:
+    calls = []
+
+    def refused(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        raise httpx.ConnectError("refused", request=request)
+
+    monkeypatch.setattr(area_names, "transport", httpx.MockTransport(refused))
+    centres = [(6.0 + i / 10, 80.0) for i in range(50)]
+
+    async def twice() -> list[list[str | None]]:
+        return [await area_names.area_names(centres), await area_names.area_names(centres)]
+
+    assert asyncio.run(twice()) == [[None] * 50, [None] * 50]
+    assert len(calls) <= area_names.CONCURRENCY
+
+
+def test_a_slow_geocoder_does_not_hold_up_the_map(monkeypatch) -> None:
+    calls = []
+
+    async def slow(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        await asyncio.sleep(0.1)
+        return httpx.Response(200, json={"features": [{"properties": {"city": "Colombo"}}]})
+
+    monkeypatch.setattr(area_names, "transport", httpx.MockTransport(slow))
+    monkeypatch.setattr(area_names, "WAIT_SECONDS", 0.01)
+
+    async def run() -> None:
+        centres = [(6.91, 79.85)]
+        # Answered without the name, and a second request does not look it up again.
+        assert await area_names.area_names(centres) == [None]
+        assert await area_names.area_names(centres) == [None]
+        await asyncio.sleep(0.2)
+        assert await area_names.area_names(centres) == ["Colombo"]
+
+    asyncio.run(run())
+    assert len(calls) == 1
 
 
 def test_dev_can_keep_synthetic_areas_while_supabase_is_configured(monkeypatch) -> None:
@@ -256,6 +296,22 @@ class FakeQuery:
         if self.fail:
             raise RuntimeError("table unavailable")
         return type("Result", (), {"data": list(self.rows)})()
+
+
+def test_reports_beyond_the_first_page_are_read(monkeypatch) -> None:
+    rows = [{"report_id": str(i)} for i in range(2_500)]
+    asked: list[tuple[int, int]] = []
+
+    class Paged(FakeQuery):
+        def range(self, start: int, end: int):
+            asked.append((start, end))
+            self.rows = rows[start:end + 1]
+            return self
+
+    client = type("Client", (), {"table": lambda self, name: Paged([])})()
+    query = HotspotQuery(country="lk", region=None, south=5.9, west=79.5, north=9.9, east=81.9)
+    assert len(repository._eligible_rows(client, query, datetime.now(UTC))) == 2_500
+    assert asked == [(0, 999), (1000, 1999), (2000, 2999)]
 
 
 def _database(monkeypatch, analyses, cases=(), *, broken: str | None = None):

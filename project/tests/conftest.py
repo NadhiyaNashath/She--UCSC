@@ -19,6 +19,7 @@ def owner_a_offline(monkeypatch):
     from app.modules.journeys.config import get_journey_settings
     from app.modules.journeys.store import memory_store
 
+    area_names.reset()
     monkeypatch.setenv("ROUTE_ADVICE_LLM_ENABLED", "false")
     monkeypatch.setenv("ROUTE_AUDIT_LLM_ENABLED", "false")
     offline = httpx.MockTransport(lambda request: httpx.Response(503))

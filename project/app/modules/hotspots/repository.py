@@ -30,6 +30,7 @@ from app.shared.schemas.hotspots import HotspotQuery
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "synthetic_eligible_reports.json"
 TIME_PERIODS = {"morning", "afternoon", "evening", "night", "late_night", "unknown"}
 MAX_ROWS = 5_000
+PAGE_ROWS = 1_000
 # Ids per lookup, so a request URL stays short.
 LOOKUP_BATCH = 200
 
@@ -98,12 +99,14 @@ def _classifications(client, ids: list[str]) -> dict[str, dict]:
     return {report_id: row for report_id, row in found.items() if report_id not in dismissed}
 
 
-def _supabase_reports(query: HotspotQuery) -> list[EligibleReport]:
-    from app.core.db import get_admin_client
+def _eligible_rows(client, query: HotspotQuery, since: datetime) -> list[dict]:
+    """Every matching report up to ``MAX_ROWS``, read in pages.
 
-    since = datetime.now(UTC) - timedelta(days=query.window_days)
-    try:
-        client = get_admin_client()
+    The database API answers with at most 1,000 rows at a time, so one request
+    would silently leave out the rest.
+    """
+    rows: list[dict] = []
+    while len(rows) < MAX_ROWS:
         request = (
             client.table("hotspot_eligible_reports")
             .select("report_id,region,centroid_latitude,centroid_longitude,time_period,received_at")
@@ -111,13 +114,27 @@ def _supabase_reports(query: HotspotQuery) -> list[EligibleReport]:
             .gte("centroid_latitude", query.south).lte("centroid_latitude", query.north)
             .gte("centroid_longitude", query.west).lte("centroid_longitude", query.east)
             .gte("received_at", since.isoformat())
-            .limit(MAX_ROWS)
         )
         if query.region:
             request = request.eq("region", query.region)
-        rows = request.execute().data
-        if not isinstance(rows, list):
+        # Newest first, so the cap drops the oldest; the id makes the order stable.
+        request = request.order("received_at", desc=True).order("report_id")
+        page = request.range(len(rows), min(len(rows) + PAGE_ROWS, MAX_ROWS) - 1).execute().data
+        if not isinstance(page, list):
             raise MapDataError("eligible_reports_unavailable")
+        rows += page
+        if len(page) < PAGE_ROWS:
+            break
+    return rows
+
+
+def _supabase_reports(query: HotspotQuery) -> list[EligibleReport]:
+    from app.core.db import get_admin_client
+
+    since = datetime.now(UTC) - timedelta(days=query.window_days)
+    try:
+        client = get_admin_client()
+        rows = _eligible_rows(client, query, since)
         analyses = _classifications(client, [str(row["report_id"]) for row in rows])
     except Exception:  # noqa: BLE001 - provider errors must not leak details
         # Without the classifications nothing can be shown to be classified.
