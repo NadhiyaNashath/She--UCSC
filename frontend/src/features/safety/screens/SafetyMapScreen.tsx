@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Keyboard, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from 'react-native';
+import { Keyboard, StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Button, Icon, Text } from 'react-native-paper';
 
 import type {
@@ -16,9 +16,8 @@ import { useCurrentLocation } from '../../../shared/hooks/useCurrentLocation';
 import { ScreenContainer } from '../../../shared/layouts/ScreenContainer';
 import { tokens } from '../../../shared/theme/tokens';
 import { useContacts } from '../../account/hooks/useContacts';
-import { FloatingTrip } from '../components/FloatingTrip';
 import { HotspotDetailCard } from '../components/HotspotDetailCard';
-import { JourneyPanel } from '../components/JourneyPanel';
+import { JourneyDock } from '../components/JourneyDock';
 import {
   JourneyPlanner,
   type PlannerPoint,
@@ -27,9 +26,10 @@ import {
 import { AboutMapSheet } from '../components/AboutMapSheet';
 import { EmptyAreasNotice } from '../components/MapEvidenceNotice';
 import { RouteComparisonCard } from '../components/RouteComparisonCard';
+import { RouteTray } from '../components/RouteTray';
 import { SafetyMapCanvas } from '../components/SafetyMapCanvas';
 import { StartJourneyButton } from '../components/StartJourneyButton';
-import { TimePeriodSelector } from '../components/TimePeriodSelector';
+import { TripOptions } from '../components/TripOptions';
 import { useHotspots } from '../hooks/useHotspots';
 import { useJourneyConfig } from '../hooks/useJourneyConfig';
 import { useLiveJourney } from '../hooks/useLiveJourney';
@@ -65,18 +65,8 @@ export function SafetyMapScreen() {
   const hotspotsQuery = useHotspots(request);
   const comparison = useRouteComparison();
   const location = useCurrentLocation();
-  // The From and To fields sit in the top half of the planner: once that has
-  // scrolled away, the two places float over the screen instead.
-  const scrollRef = useRef<ScrollViewInstance>(null);
-  const [plannerHeight, setPlannerHeight] = useState(0);
-  const [pastPlanner, setPastPlanner] = useState(false);
   const compared = comparison.data;
   const summarised = compared !== undefined && !editingTrip && origin !== null && destination !== null;
-  const handleScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    // The compact card is short: float a copy only once it has nearly gone.
-    const gone = summarised ? plannerHeight - 24 : plannerHeight * 0.55;
-    setPastPlanner(plannerHeight > 0 && event.nativeEvent.contentOffset.y > gone);
-  }, [plannerHeight, summarised]);
   const config = useJourneyConfig().data;
   const travelModes = useMemo<TravelMode[]>(
     () => (config && config.travelModes.length > 0 ? config.travelModes : ['walk', 'drive']), [config]);
@@ -177,6 +167,12 @@ export function SafetyMapScreen() {
     runComparison(extraTime, timePeriod, true);
   }, [runComparison, timePeriod]);
 
+  // "Try again" on unavailable advice: a fresh comparison, routes kept on screen.
+  const shownExtraTime = comparison.data?.extraTime ?? 'default';
+  const handleRetry = useCallback(() => {
+    runComparison(shownExtraTime, timePeriod, false);
+  }, [runComparison, shownExtraTime, timePeriod]);
+
   const handleSwap = useCallback(() => {
     setOrigin(destination);
     setDestination(origin);
@@ -215,26 +211,24 @@ export function SafetyMapScreen() {
 
   return (
     <ScreenContainer
-      scrollRef={scrollRef}
-      onScroll={handleScroll}
       belowHeader
-      // While travelling, the live card stays fixed at the foot of the screen.
+      // Fixed at the foot of the screen: the routes to choose from, and, once
+      // travelling, the live card, with the routes a drag away.
       docked={journey.active || journey.interrupted ? (
-        <JourneyPanel
+        <JourneyDock
           journey={journey}
           destinationLabel={journey.destinationLabel || destination?.label || ''}
           contact={primaryContact}
+          routes={journey.active && compared ? (
+            <RouteTray comparison={compared} selectedRouteId={selectedRouteId} onSelectRoute={chooseRoute}
+              following={journey.followedRoute} />
+          ) : null}
         />
-      ) : null}
-      floating={pastPlanner ? (
-        <FloatingTrip origin={origin?.label ?? null} destination={destination?.label ?? null}
-          onPress={() => {
-            setEditingTrip(true);
-            scrollRef.current?.scrollTo({ y: 0, animated: true });
-          }} />
+      ) : compared ? (
+        <RouteTray comparison={compared} selectedRouteId={selectedRouteId} onSelectRoute={chooseRoute} />
       ) : null}
     >
-      <View onLayout={(event) => setPlannerHeight(event.nativeEvent.layout.height)} testID="planner-area">
+      <View testID="planner-area">
       <JourneyPlanner
         origin={origin}
         destination={destination}
@@ -326,6 +320,15 @@ export function SafetyMapScreen() {
         {hotspots.length > 0 && !compared ? (
           <Text variant="bodySmall" style={styles.mapHint}>{t('planner.hint')}</Text>
         ) : null}
+
+        {/* What shapes the map and the routes, right under them. */}
+        <TripOptions timePeriod={timePeriod} currentPeriod={currentPeriod} onChangeTime={handleTimePeriod}
+          comparison={compared} onChangeExtraTime={handleChangeExtraTime} busy={comparison.isPending} />
+
+        {hotspotsQuery.data && hotspots.length === 0 ? (
+          <EmptyAreasNotice
+            onShowAnyTime={timePeriod === 'all' ? undefined : () => handleTimePeriod('all')} />
+        ) : null}
       </View>
 
       {/* The routes come straight after the map they are drawn on. */}
@@ -339,23 +342,12 @@ export function SafetyMapScreen() {
       {compared ? (
         <RouteComparisonCard
           comparison={compared}
-          onChangeExtraTime={handleChangeExtraTime}
           isUpdating={comparison.isPending}
-          selectedRouteId={selectedRouteId}
-          onSelectRoute={chooseRoute}
           onRecommendation={followRecommendation}
+          selectedRouteId={selectedRouteId}
+          onRetry={handleRetry}
         />
       ) : null}
-
-      {/* The time of day filters the map and the routes above. */}
-      <View style={styles.mapSection} testID="time-filter">
-        <TimePeriodSelector value={timePeriod} currentPeriod={currentPeriod} onChange={handleTimePeriod} />
-
-        {hotspotsQuery.data && hotspots.length === 0 ? (
-          <EmptyAreasNotice
-            onShowAnyTime={timePeriod === 'all' ? undefined : () => handleTimePeriod('all')} />
-        ) : null}
-      </View>
 
       {/* What the map and routes can and cannot say, last of all. Raised,
           so it reads as something to press. */}

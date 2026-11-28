@@ -6,9 +6,9 @@ import type { PlaceSuggestion, TravelMode } from '../../../services/contracts';
 import { tokens } from '../../../shared/theme/tokens';
 import { displayFont, palette } from '../constants/palette';
 import { RoadArt, type JourneyProgress } from './RoadArt';
-import { FloatingTrip } from './FloatingTrip';
 import { ModeToggle } from './ModeToggle';
 import { TripFields } from './TripFields';
+import { TripSummary } from './TripSummary';
 
 export type PlannerTarget = 'origin' | 'destination';
 
@@ -71,7 +71,7 @@ export function JourneyPlanner({
       </View>
       {/* Once routes are compared the inputs fold into the compact card. */}
       {summarised ? (
-        <FloatingTrip testID="trip-summary" origin={origin?.label ?? null} destination={destination?.label ?? null}
+        <TripSummary origin={origin?.label ?? null} destination={destination?.label ?? null}
           onPress={() => onEdit?.()} />
       ) : (
         <>

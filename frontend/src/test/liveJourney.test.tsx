@@ -43,8 +43,13 @@ async function pick(testID: string, query: string, name: string) {
 }
 
 // The map defaults to the current time of day; tests must not depend on the clock.
+async function chooseTime(period: string) {
+  await fireEvent.press(screen.getByTestId('time-select'));
+  await fireEvent.press(await screen.findByTestId(`time-option-${period}`));
+}
+
 async function anyTime() {
-  await fireEvent.press(screen.getByText('Any time'));
+  await chooseTime('all');
 }
 
 async function planAndStart() {
@@ -76,18 +81,39 @@ describe('live journey', () => {
   it('follows the traveller with a moving dot and time left, then ends', async () => {
     const { queryClient } = await planAndStart();
     expect(screen.getByText('Finding you…')).toBeTruthy();
+    // Every few steps, so the dot visibly moves on foot.
+    expect(Location.watchPositionAsync).toHaveBeenLastCalledWith(
+      expect.objectContaining({ distanceInterval: 3 }), expect.any(Function));
+
+    // The routes make way for the live card, which says which one is followed.
+    expect(screen.queryByTestId('route-tray')).toBeNull();
+    expect(screen.getByTestId('followed-route').props.children).toMatch(/route/i);
+
+    // They are a drag (or a tap on the handle) away, with the followed one marked.
+    expect(screen.getByText('Show route options')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('route-handle'));
+    expect(screen.getByText('Hide route options')).toBeTruthy();
+    expect(screen.getByTestId('route-tray')).toBeTruthy();
+    expect(screen.getByText('Following')).toBeTruthy();
+    expect(screen.getByLabelText('Hide route options')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('route-handle'));
+    expect(screen.queryByTestId('route-tray')).toBeNull();
 
     await at(6.915, 79.849);
     expect(screen.getByTestId('live-position').props.coordinate).toEqual({ latitude: 6.915, longitude: 79.849 });
-    expect(screen.getByText(/min to go$/)).toBeTruthy();
-    // Over a kilometre left reads in kilometres.
-    expect(screen.getByText(/^\d+\.\d km to go$/)).toBeTruthy();
+    // Time and distance left read as one line.
+    expect(screen.getByText(/^\d+ min · \d+\.\d km to go$/)).toBeTruthy();
+    expect(screen.getByText(/^Arrive ~/)).toBeTruthy();
+    const along = () => screen.getByTestId('journey-track').props.accessibilityValue.now;
+    const earlier = along();
     await at(6.92, 79.8495);
     expect(screen.getByTestId('live-position').props.coordinate).toEqual({ latitude: 6.92, longitude: 79.8495 });
+    // The traveller moves along the little road.
+    expect(along()).toBeGreaterThan(earlier);
 
     // Close to the destination it reads in metres.
     await at(6.928, 79.85);
-    expect(screen.getByText(/^\d{1,3} m to go$/)).toBeTruthy();
+    expect(screen.getByText(/^\d+ min · \d{1,3} m to go$/)).toBeTruthy();
 
     await fireEvent.press(screen.getByText('End journey'));
     await waitFor(() => expect(screen.queryByTestId('live-position')).toBeNull());
@@ -130,6 +156,9 @@ describe('live journey', () => {
     await waitFor(() => expect(update).toHaveBeenCalledWith(expect.any(String),
       { latitude: 6.915, longitude: 79.849 }, 15, expect.objectContaining({ userId: expect.any(String) }), true));
     expect(screen.getByText('Sharing is on')).toBeTruthy();
+    // Shown only once the server has actually taken a position.
+    expect(await screen.findByText(/^Position sent /)).toBeTruthy();
+    expect(screen.getByText(/^Until .* · keep SafeStep open$/)).toBeTruthy();
     queryClient.clear();
   });
 
@@ -142,7 +171,7 @@ describe('live journey', () => {
 
     await fireEvent.press(screen.getByText('Send link to Amma'));
     await screen.findByTestId('sharing-on');
-    await fireEvent.press(screen.getByText('Share another way'));
+    await fireEvent.press(screen.getByLabelText('Share another way'));
     expect(shareSheet.mock.calls[0][0].message).toContain(share.trackingUrl);
 
     await fireEvent.press(screen.getByText('Stop sharing'));
@@ -378,6 +407,54 @@ describe('route reasoning and AI advice', () => {
 
 });
 
+describe('the advice and the traveller\'s own choice', () => {
+  beforeEach(async () => { await i18n.changeLanguage('en'); });
+  afterEach(() => { jest.restoreAllMocks(); });
+
+  async function compareWith(advice: 'ready' | 'unavailable') {
+    const compare = testServices.safetyMap.compareRoutes.bind(testServices.safetyMap);
+    const spy = jest.spyOn(testServices.safetyMap, 'compareRoutes').mockImplementation(async (request) => {
+      const result = await compare(request);
+      const [first] = result.routes;
+      const quick = { ...first, id: 'route-1', durationSeconds: 1200, areaDistanceMeters: 4400, hotspotsPassed: 1 };
+      const other = { ...first, id: 'route-2', role: 'alternative' as const, durationSeconds: 1380,
+        areaDistanceMeters: 2000, hotspotsPassed: 1 };
+      return { ...result, routes: [quick, other], recommendedRouteId: null,
+        advice: { caseId: 'x', status: 'pending' as const } };
+    });
+    jest.spyOn(testServices.safetyMap, 'getRouteAdvice').mockResolvedValue({
+      caseId: 'x', status: advice, source: advice === 'ready' ? 'route_risk_agent' : null, language: 'en',
+      evidenceQuality: 'limited', recommendedRouteId: advice === 'ready' ? 'route-2' : null,
+      pickedBy: advice === 'ready' ? 'ai' : null,
+      advice: advice === 'ready' ? 'This route has the lowest reported exposure.' : null,
+    });
+    const rendered = await renderWithProviders(<SafetyMapScreen />);
+    await screen.findByTestId('about-map');
+    await pick('planner-origin', 'Kollupitiya Railway', 'Kollupitiya Railway Station');
+    await pick('planner-destination', 'Fort', 'Colombo Fort Railway Station');
+    await fireEvent.press(screen.getByText('Compare routes'));
+    return { ...rendered, spy };
+  }
+
+  it('shows the suggestion\'s figures as tags, and what another choice would change', async () => {
+    const { queryClient } = await compareWith('ready');
+    expect(await screen.findByText('2.4 km less near reports')).toBeTruthy();
+    expect(screen.getByText('+3 min')).toBeTruthy();
+    // The suggested route is selected: there is nothing to compare.
+    await waitFor(() => { expect(screen.queryByTestId('route-difference')).toBeNull(); });
+    await fireEvent.press(screen.getByLabelText('Fastest route. 20 min'));
+    expect(screen.getByText('3 min quicker · 2.4 km more near reports · same number of reported areas')).toBeTruthy();
+    queryClient.clear();
+  });
+
+  it('offers to try again when there is no advice', async () => {
+    const { queryClient, spy } = await compareWith('unavailable');
+    await fireEvent.press(await screen.findByText('Try again'));
+    await waitFor(() => { expect(spy).toHaveBeenCalledTimes(2); });
+    queryClient.clear();
+  });
+});
+
 describe('extra time', () => {
   beforeEach(async () => { await i18n.changeLanguage('en'); });
   afterEach(() => { jest.restoreAllMocks(); });
@@ -400,17 +477,18 @@ describe('extra time', () => {
     // No choice to make in advance.
     expect(screen.queryByText(/Extra time I will accept|Default \+/)).toBeNull();
     expect(screen.queryByTestId('longer-routes')).toBeNull();
-    expect(screen.getByText('A route passing fewer reported areas takes 24 min longer.')).toBeTruthy();
+    expect(screen.getByLabelText('A route passing fewer reported areas takes 24 min longer.')).toBeTruthy();
+    expect(screen.getByText('+24 min')).toBeTruthy();
 
-    await fireEvent.press(screen.getByText('Show it'));
+    await fireEvent.press(screen.getByTestId('hidden-route'));
     await waitFor(() => { expect(screen.queryByTestId('hidden-route')).toBeNull(); });
     expect(spy.mock.calls[1][0]).toMatchObject({ extraTime: 'any' });
 
-    await fireEvent.press(screen.getByText('Back to shorter routes'));
+    await fireEvent.press(screen.getByTestId('longer-routes'));
     expect(await screen.findByTestId('hidden-route')).toBeTruthy();
     expect(screen.queryByTestId('longer-routes')).toBeNull();
     // Both answers are remembered: no further request, so no further AI call.
-    await fireEvent.press(screen.getByText('Show it'));
+    await fireEvent.press(screen.getByTestId('hidden-route'));
     await screen.findByTestId('longer-routes');
     expect(spy).toHaveBeenCalledTimes(2);
     queryClient.clear();

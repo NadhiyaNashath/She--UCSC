@@ -140,6 +140,8 @@ const routeWireSchema = z.object({
   exposure_count: z.number().int().min(0),
   // Relative proximity to reported areas, 0-100. Not a safety score.
   exposure_score: z.number().min(0).max(100),
+  // How far the route runs inside reported areas.
+  area_distance_km: z.number().min(0).default(0),
   recommended: z.boolean(),
   reasoning: z.string(),
   geometry: z.array(wireCoordinateSchema).min(2),
@@ -155,6 +157,7 @@ export const routeSchema = routeWireSchema.transform((route) => ({
   extraDurationSeconds: Math.round(route.extra_minutes * 60),
   geometry: route.geometry,
   exposureScore: route.exposure_score,
+  areaDistanceMeters: Math.round(route.area_distance_km * 1000),
   hotspotsPassed: route.exposure_count,
   recommended: route.recommended,
   reasoning: route.reasoning,

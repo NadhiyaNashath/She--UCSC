@@ -18,6 +18,11 @@ async function searchAndPick(testID: string, query: string, placeName: string) {
   await fireEvent.press(await screen.findByText(placeName, {}, { timeout: 3000 }));
 }
 
+async function chooseTime(period: string) {
+  await fireEvent.press(screen.getByTestId('time-select'));
+  await fireEvent.press(await screen.findByTestId(`time-option-${period}`));
+}
+
 describe('safety map screen', () => {
   beforeEach(async () => { await i18n.changeLanguage('en'); });
 
@@ -245,7 +250,7 @@ describe('map notes', () => {
   it('keeps the tap hint under the map and the blank-space caveat under "About"', async () => {
     const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
     await screen.findByTestId('about-map');
-    await fireEvent.press(screen.getByText('Any time'));
+    await chooseTime('all');
     expect(await screen.findByText(/Tap a marked area on the map/)).toBeTruthy();
     expect(screen.queryByText(/No circle doesn.t mean a place is safe/)).toBeNull();
     await fireEvent.press(screen.getByTestId('about-map'));
@@ -339,7 +344,7 @@ describe('changing the time of day with routes on screen', () => {
     const spy = jest.spyOn(testServices.safetyMap, 'compareRoutes');
     const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
     await screen.findByTestId('about-map');
-    await fireEvent.press(screen.getByText('Any time'));
+    await chooseTime('all');
     // Changing the time before comparing asks for nothing.
     await new Promise((resolve) => { setTimeout(resolve, TIME_RECOMPARE_MS + 200); });
     expect(spy).not.toHaveBeenCalled();
@@ -351,12 +356,12 @@ describe('changing the time of day with routes on screen', () => {
     expect(screen.queryByText(/Tap a marked area on the map/)).toBeNull();
 
     // Two quick taps: one comparison, for the last of them.
-    await fireEvent.press(screen.getByText(/^Morning/));
-    await fireEvent.press(screen.getByText(/^Night/));
+    await chooseTime('morning');
+    await chooseTime('night');
     await waitFor(() => { expect(spy).toHaveBeenCalledTimes(2); }, { timeout: 3000 });
     expect(spy.mock.calls[1][0]).toMatchObject({ timePeriod: 'night', extraTime: 'default' });
 
-    await fireEvent.press(screen.getByText(/^Any time/));
+    await chooseTime('all');
     await new Promise((resolve) => { setTimeout(resolve, TIME_RECOMPARE_MS + 200); });
     expect(spy).toHaveBeenCalledTimes(2);
     expect(screen.getByText('Fastest route')).toBeTruthy();
@@ -374,8 +379,9 @@ describe('route cards', () => {
       const [first] = result.routes;
       const clear = { ...first, id: 'route-9', role: 'avoids-all' as const, hotspotsPassed: 0,
         incidentCategories: [], safetyConcerns: [], durationSeconds: first.durationSeconds + 60 };
-      return { ...result, routes: [{ ...first, hotspotsPassed: 1 }, clear], clearRouteId: clear.id,
-        recommendedRouteId: clear.id };
+      const exposed = { ...first, hotspotsPassed: 1, incidentCategories: ['stalking' as const],
+        safetyConcerns: ['poor_lighting' as const] };
+      return { ...result, routes: [exposed, clear], clearRouteId: clear.id, recommendedRouteId: clear.id };
     });
     const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
     await screen.findByTestId('about-map');
@@ -385,6 +391,10 @@ describe('route cards', () => {
 
     expect(await screen.findByText('Avoids all reported areas')).toBeTruthy();
     expect(screen.getByText('Passes 1 reported area')).toBeTruthy();
+    // Each kind of report is named on its own, never joined into one cut-off line.
+    const tray = screen.getByTestId('route-tray');
+    expect(tray).toBeTruthy();
+    expect(screen.queryByText(/ · .* · /)).toBeNull();
     expect(screen.queryByText(/Passes no reported areas|No reported issues|Avoids everything|enters no reported/))
       .toBeNull();
     queryClient.clear();
@@ -425,23 +435,14 @@ describe('about the map', () => {
   });
 });
 
-describe('floating places', () => {
+describe('changing the places', () => {
   beforeEach(async () => { await i18n.changeLanguage('en'); });
 
-  const scrollTo = (y: number) => fireEvent(screen.getByTestId('screen-scroll'), 'scroll',
-    { nativeEvent: { contentOffset: { y } } });
-
-  it('keeps start and destination in view once the planner has scrolled away', async () => {
+  it('shows no second copy of them floating over the screen', async () => {
     const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
     await screen.findByTestId('about-map');
     await searchAndPick('planner-destination', 'Majestic', 'Majestic City');
-    await fireEvent(screen.getByTestId('planner-area'), 'layout', { nativeEvent: { layout: { height: 600 } } });
-
-    expect(screen.queryByTestId('floating-trip')).toBeNull();
-    await scrollTo(500);
-    expect(screen.getByLabelText(/Change start or destination.*Destination: Majestic City|Change start or destination/))
-      .toBeTruthy();
-    await scrollTo(0);
+    await fireEvent(screen.getByTestId('screen-scroll'), 'scroll', { nativeEvent: { contentOffset: { y: 900 } } });
     expect(screen.queryByTestId('floating-trip')).toBeNull();
     queryClient.clear();
   });

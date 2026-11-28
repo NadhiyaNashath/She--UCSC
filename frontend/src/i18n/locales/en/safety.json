@@ -115,17 +115,34 @@
       },
       "rules": "No AI model was used. Not a guarantee.",
       "badgeAi": "AI estimate",
-      "badgeRules": "Estimate"
+      "badgeRules": "Estimate",
+      "retry": "Try again"
     },
     "distance": "{{km}} km",
     "extraChoice": {
       "hidden": "A route passing fewer reported areas takes {{minutes}} min longer.",
-      "show": "Show it",
       "updating": "Comparing again",
-      "showingLonger": "Showing longer routes too.",
       "back": "Back to shorter routes"
     },
-    "adviceChecked": "AI route advice is checked before it's shown."
+    "adviceChecked": "AI route advice is checked before it's shown.",
+    "facts": {
+      "quickest": "Quickest",
+      "extra": "+{{minutes}} min",
+      "saved": "{{km}} km less near reports"
+    },
+    "compare": {
+      "title": "Compared with the suggested route",
+      "longer": "{{minutes}} min longer",
+      "quicker": "{{minutes}} min quicker",
+      "sameTime": "about the same time",
+      "moreNear": "{{km}} km more near reports",
+      "lessNear": "{{km}} km less near reports",
+      "sameAreas": "same number of reported areas",
+      "moreAreas_one": "{{count}} more reported area",
+      "moreAreas_other": "{{count}} more reported areas",
+      "fewerAreas_one": "{{count}} fewer reported area",
+      "fewerAreas_other": "{{count}} fewer reported areas"
+    }
   },
   "timePeriod": {
     "label": "Time of day",
@@ -154,13 +171,11 @@
     "privacyNote": "Your journey stays on your phone unless you share it.",
     "locationDenied": "Location permission was declined, so the journey cannot follow you.",
     "locationUnavailable": "Your location could not be determined, so the journey cannot follow you.",
-    "remainingTime": "{{minutes}} min to go",
+    "remainingTime": "{{minutes}} min",
     "share": "Share with an emergency contact",
     "sendTo": "Send link to {{name}}",
     "shareOther": "Share another way",
-    "noContact": "Add an emergency contact in Account to send the link by text message.",
-    "shareMessage": "I'm sharing my journey to {{destination}} on SafeStep. You can follow it here until {{time}}: {{url}}",
-    "sharingUntil": "Your contact can follow until {{time}}.",
+    "shareMessage": "I'm sharing my journey to {{destination}} on SafeStep. You can follow it here until {{time}}:\n{{url}}",
     "stopSharing": "Stop sharing",
     "shareNeedsBackend": "Sharing needs a connection to the SafeStep server. Your journey still works on this phone.",
     "shareExpiry": "The link ends when you stop sharing or end the journey. Otherwise it ends after the journey's expected time plus an hour, 4 hours at most.",
@@ -172,7 +187,6 @@
     "arrivedYes": "Yes, I've arrived",
     "keepSharing": "Keep sharing",
     "arrivalUnanswered": "Sharing ended because arrival was not confirmed.",
-    "keepOpen": "Keep SafeStep open so your contact gets new positions.",
     "interruptedTitle": "Your journey to {{destination}} was interrupted",
     "interruptedSharing": "Your contact's link works until {{time}}, but no new positions are being sent.",
     "interruptedPrivate": "It is not being shared.",
@@ -181,7 +195,17 @@
     "stopFailed": "Could not reach SafeStep, so your contact's link is still on. Try again.",
     "shareSees": "While sharing, your contact sees your latest location. It only updates while SafeStep is open.",
     "shareDeleted": "Your location is deleted from our server when sharing or the journey ends.",
-    "shareArrival": "If you confirm you've arrived, your contact can see that for 30 minutes."
+    "shareArrival": "If you confirm you've arrived, your contact can see that for 30 minutes.",
+    "showRoutes": "Show route options",
+    "hideRoutes": "Hide route options",
+    "following": "Following",
+    "progress": "Journey progress",
+    "arriveAbout": "Arrive ~{{time}}",
+    "shareHint": "They see where you are, live",
+    "sharingShort": "Until {{time}} · keep SafeStep open",
+    "shareLink": "Share link",
+    "sendingPosition": "Sending your position…",
+    "positionSent": "Position sent {{time}}"
   },
   "steps": {
     "plan": "Plan",
@@ -190,5 +214,11 @@
     "share": "Share",
     "done": "done",
     "next": "next step"
+  },
+  "options": {
+    "fewerAreas": "Fewer areas",
+    "showExtra": "+{{minutes}} min",
+    "longerRoutes": "Longer routes",
+    "back": "Shorter only"
   }
 }

@@ -2,6 +2,7 @@ import * as SecureStore from 'expo-secure-store';
 import { z } from 'zod';
 
 import { thinPath } from '../../../services/api/journeys';
+import { routeRoleSchema } from '../../../services/contracts/safetyMap';
 
 // The journey in progress, remembered on the phone so closing the app does not
 // lose it, or the way to stop sharing it. Encrypted storage, this device only;
@@ -25,6 +26,7 @@ const snapshotSchema = z.object({
   travelMode: z.enum(['walk', 'drive']),
   route: z.object({
     id: z.string(), geometry: z.array(point).min(2), durationSeconds: z.number(), distanceMeters: z.number(),
+    role: routeRoleSchema.optional(), hotspotsPassed: z.number().optional(),
   }),
   destination: z.object({ label: z.string(), coordinate: point }),
   // Present only while the journey is shared (or its arrival notice is up).
