@@ -54,9 +54,9 @@ export function SafetyMapCanvas({
   initialRegion = mapsConfig.initialRegion,
 }: SafetyMapCanvasProps) {
   const mapRef = useRef<MapView | null>(null);
-  // Most of a tall screen, within limits for small and very large ones.
+  // About half the screen, so what follows the map peeks into view.
   const { height: screenHeight } = useWindowDimensions();
-  const mapHeight = Math.round(Math.max(500, Math.min(620, screenHeight * 0.66)));
+  const mapHeight = Math.round(Math.max(400, Math.min(500, screenHeight * 0.52)));
   // The country's view arrives after mount. Move to it once, but only while
   // nothing else has framed the map: routes always take over the camera.
   const hasRoutes = routes.length > 0;
