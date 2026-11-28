@@ -119,13 +119,11 @@
     },
     "distance": "{{km}} km",
     "extraChoice": {
-      "title": "Extra time I will accept",
-      "default": "Default +{{minutes}}",
-      "more": "More +{{minutes}}",
-      "any": "Any",
       "hidden": "A route passing fewer reported areas takes {{minutes}} min longer.",
       "show": "Show it",
-      "updating": "Comparing again"
+      "updating": "Comparing again",
+      "showingLonger": "Showing longer routes too.",
+      "back": "Back to shorter routes"
     },
     "adviceChecked": "AI route advice is checked before it's shown."
   },

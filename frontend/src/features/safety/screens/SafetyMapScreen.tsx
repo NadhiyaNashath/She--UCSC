@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Keyboard, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from 'react-native';
 import { ActivityIndicator, Button, Icon, Text } from 'react-native-paper';
@@ -9,7 +9,6 @@ import type {
   Hotspot,
   HotspotsRequest,
   PlaceSuggestion,
-  RouteComparisonResult,
   TimePeriodFilter,
   TravelMode,
 } from '../../../services/contracts';
@@ -39,6 +38,9 @@ import { currentTimePeriod } from '../utils/currentTimePeriod';
 import { defaultRouteId } from '../utils/defaultRoute';
 import { useRouteComparison } from '../hooks/useRouteComparison';
 
+// How long the time filter must rest before routes are compared again.
+export const TIME_RECOMPARE_MS = 800;
+
 function adviceLanguage(language: string): AdviceLanguage {
   return (['si', 'ta', 'en'] as const).find((code) => language.startsWith(code)) ?? 'en';
 }
@@ -53,9 +55,6 @@ export function SafetyMapScreen() {
   const [selectedHotspot, setSelectedHotspot] = useState<Hotspot | null>(null);
   const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
   const [travelMode, setTravelMode] = useState<TravelMode>('walk');
-  const [extraTime, setExtraTime] = useState<ExtraTime>('default');
-  // The comparison being replaced while another extra time is worked out.
-  const [previous, setPrevious] = useState<RouteComparisonResult | null>(null);
   const [showAbout, setShowAbout] = useState(false);
   // Compared routes fold the inputs away until the traveller asks to change them.
   const [editingTrip, setEditingTrip] = useState(false);
@@ -71,7 +70,7 @@ export function SafetyMapScreen() {
   const scrollRef = useRef<ScrollViewInstance>(null);
   const [plannerHeight, setPlannerHeight] = useState(0);
   const [pastPlanner, setPastPlanner] = useState(false);
-  const compared = comparison.data ?? previous ?? undefined;
+  const compared = comparison.data;
   const summarised = compared !== undefined && !editingTrip && origin !== null && destination !== null;
   const handleScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
     // The compact card is short: float a copy only once it has nearly gone.
@@ -84,14 +83,22 @@ export function SafetyMapScreen() {
   // A mode the country does not offer is never sent: its first mode stands in.
   const mode = travelModes.includes(travelMode) ? travelMode : travelModes[0];
 
+  // A recomparison waiting on the time filter.
+  const timeRecompare = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancelTimeRecompare = useCallback(() => {
+    if (timeRecompare.current) clearTimeout(timeRecompare.current);
+    timeRecompare.current = null;
+  }, []);
+  useEffect(() => cancelTimeRecompare, [cancelTimeRecompare]);
+
   // Routes compared for places that have since changed are not shown. (A live
   // journey keeps the route it started with.)
   const { reset: resetComparison } = comparison;
   const dropComparison = useCallback(() => {
+    cancelTimeRecompare();
     resetComparison();
-    setPrevious(null);
     setSelectedRouteId(null);
-  }, [resetComparison]);
+  }, [cancelTimeRecompare, resetComparison]);
 
   const setPoint = useCallback((target: PlannerTarget, point: PlannerPoint) => {
     dropComparison();
@@ -131,44 +138,44 @@ export function SafetyMapScreen() {
     if (!choseRoute.current) setSelectedRouteId(routeId);
   }, []);
 
-  const { mutate: compare } = comparison;
-  const runComparison = useCallback((extra: ExtraTime) => {
+  const { compare } = comparison;
+  // Every new comparison starts with the usual extra time; more is asked for
+  // from the routes, once its real cost is known.
+  const runComparison = useCallback((extraTime: ExtraTime, period: TimePeriodFilter, reuse: boolean) => {
     if (!origin || !destination) return;
     compare(
       {
         origin: origin.coordinate,
         destination: destination.coordinate,
-        timePeriod,
+        timePeriod: period,
         travelMode: mode,
-        extraTime: extra,
+        extraTime,
         // Route Risk drafts, and Integrity audits, in the language on screen.
         language: adviceLanguage(i18n.language),
       },
       {
-        onSuccess: (result) => {
-          setPrevious(null);
+        reuse,
+        onShown: (result) => {
           choseRoute.current = false;
           setSelectedRouteId(defaultRouteId(result));
         },
       },
     );
-  }, [compare, destination, i18n.language, mode, origin, timePeriod]);
+  }, [compare, destination, i18n.language, mode, origin]);
 
   const handleCompare = useCallback(() => {
     // Out of the way, so the map and the routes can be seen.
     Keyboard.dismiss();
-    setPrevious(null);
+    cancelTimeRecompare();
+    resetComparison();
     setEditingTrip(false);
-    runComparison(extraTime);
-  }, [extraTime, runComparison]);
+    runComparison('default', timePeriod, false);
+  }, [cancelTimeRecompare, resetComparison, runComparison, timePeriod]);
 
-  // A new extra-time choice compares again; the routes on screen stay until the
-  // new ones arrive.
-  const handleChangeExtraTime = useCallback((extra: ExtraTime) => {
-    setExtraTime(extra);
-    if (comparison.data) setPrevious(comparison.data);
-    runComparison(extra);
-  }, [comparison.data, runComparison]);
+  // "Show it" and "Back to shorter routes": the routes stay until the new ones arrive.
+  const handleChangeExtraTime = useCallback((extraTime: ExtraTime) => {
+    runComparison(extraTime, timePeriod, true);
+  }, [runComparison, timePeriod]);
 
   const handleSwap = useCallback(() => {
     setOrigin(destination);
@@ -195,6 +202,16 @@ export function SafetyMapScreen() {
   const primaryContact = contacts.data?.[0] ?? null;
 
   const windowDays = hotspotsQuery.data?.windowDays ?? 30;
+
+  // Routes depend on the time of day too, so a new time compares them again. A
+  // short wait first, so tapping along the choices asks only once. Not during a
+  // journey, which keeps its route.
+  const handleTimePeriod = (period: TimePeriodFilter) => {
+    setTimePeriod(period);
+    cancelTimeRecompare();
+    if (period === timePeriod || journey.active || !(comparison.data || comparison.isPending)) return;
+    timeRecompare.current = setTimeout(() => runComparison('default', period, true), TIME_RECOMPARE_MS);
+  };
 
   return (
     <ScreenContainer
@@ -305,22 +322,13 @@ export function SafetyMapScreen() {
           ) : null}
         </View>
 
-        {/* Right under the map it is about, and only when there is an area to tap. */}
-        {hotspots.length > 0 ? (
+        {/* How to read the map, until there are routes to read instead. */}
+        {hotspots.length > 0 && !compared ? (
           <Text variant="bodySmall" style={styles.mapHint}>{t('planner.hint')}</Text>
-        ) : null}
-
-        {/* Under the map it filters. */}
-        <TimePeriodSelector value={timePeriod} currentPeriod={currentPeriod} onChange={setTimePeriod} />
-
-        {hotspotsQuery.data && hotspots.length === 0 ? (
-          <EmptyAreasNotice
-            onShowAnyTime={timePeriod === 'all' ? undefined : () => setTimePeriod('all')} />
         ) : null}
       </View>
 
-
-
+      {/* The routes come straight after the map they are drawn on. */}
       {comparison.isError ? (
         <View style={styles.errorBox}>
           <Icon source="alert-circle-outline" size={20} color={tokens.colors.status.error} />
@@ -338,6 +346,16 @@ export function SafetyMapScreen() {
           onRecommendation={followRecommendation}
         />
       ) : null}
+
+      {/* The time of day filters the map and the routes above. */}
+      <View style={styles.mapSection} testID="time-filter">
+        <TimePeriodSelector value={timePeriod} currentPeriod={currentPeriod} onChange={handleTimePeriod} />
+
+        {hotspotsQuery.data && hotspots.length === 0 ? (
+          <EmptyAreasNotice
+            onShowAnyTime={timePeriod === 'all' ? undefined : () => handleTimePeriod('all')} />
+        ) : null}
+      </View>
 
       {/* What the map and routes can and cannot say, last of all. Raised,
           so it reads as something to press. */}

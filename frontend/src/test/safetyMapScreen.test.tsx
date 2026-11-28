@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { Keyboard } from 'react-native';
 
 import { SafetyMapScreen } from '../features/safety';
+import { TIME_RECOMPARE_MS } from '../features/safety/screens/SafetyMapScreen';
 import i18n from '../i18n';
 import { testServices } from './fakes/services';
 import { renderWithProviders } from './renderWithProviders';
@@ -325,6 +326,39 @@ describe('the places once routes are compared', () => {
     expect(screen.getByTestId('planner-origin')).toBeTruthy();
     expect(screen.getByText('Compare routes')).toBeTruthy();
     // The routes stay until a place actually changes.
+    expect(screen.getByText('Fastest route')).toBeTruthy();
+    queryClient.clear();
+  });
+});
+
+describe('changing the time of day with routes on screen', () => {
+  beforeEach(async () => { await i18n.changeLanguage('en'); });
+  afterEach(() => { jest.restoreAllMocks(); });
+
+  it('compares once the filter rests, and reuses an answer it already has', async () => {
+    const spy = jest.spyOn(testServices.safetyMap, 'compareRoutes');
+    const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
+    await screen.findByTestId('about-map');
+    await fireEvent.press(screen.getByText('Any time'));
+    // Changing the time before comparing asks for nothing.
+    await new Promise((resolve) => { setTimeout(resolve, TIME_RECOMPARE_MS + 200); });
+    expect(spy).not.toHaveBeenCalled();
+    await searchAndPick('planner-origin', 'Bamba', 'Bambalapitiya Railway Station');
+    await searchAndPick('planner-destination', 'Majestic', 'Majestic City');
+    await fireEvent.press(screen.getByText('Compare routes'));
+    await screen.findByText('Fastest route');
+    // The hint about tapping makes way for the routes.
+    expect(screen.queryByText(/Tap a marked area on the map/)).toBeNull();
+
+    // Two quick taps: one comparison, for the last of them.
+    await fireEvent.press(screen.getByText(/^Morning/));
+    await fireEvent.press(screen.getByText(/^Night/));
+    await waitFor(() => { expect(spy).toHaveBeenCalledTimes(2); }, { timeout: 3000 });
+    expect(spy.mock.calls[1][0]).toMatchObject({ timePeriod: 'night', extraTime: 'default' });
+
+    await fireEvent.press(screen.getByText(/^Any time/));
+    await new Promise((resolve) => { setTimeout(resolve, TIME_RECOMPARE_MS + 200); });
+    expect(spy).toHaveBeenCalledTimes(2);
     expect(screen.getByText('Fastest route')).toBeTruthy();
     queryClient.clear();
   });

@@ -382,7 +382,7 @@ describe('extra time', () => {
   beforeEach(async () => { await i18n.changeLanguage('en'); });
   afterEach(() => { jest.restoreAllMocks(); });
 
-  it('offers choices in this trip\'s minutes, and shows what is left out on request', async () => {
+  it('says what a longer route would gain, shows it on request and goes back without asking again', async () => {
     const compare = testServices.safetyMap.compareRoutes.bind(testServices.safetyMap);
     const spy = jest.spyOn(testServices.safetyMap, 'compareRoutes').mockImplementation(async (request) => {
       const result = await compare(request);
@@ -397,17 +397,22 @@ describe('extra time', () => {
     await fireEvent.press(screen.getByText('Compare routes'));
     await screen.findByText('Fastest route');
     expect(spy.mock.calls[0][0]).toMatchObject({ extraTime: 'default', language: 'en' });
-    expect(screen.getByText('Default +9')).toBeTruthy();
+    // No choice to make in advance.
+    expect(screen.queryByText(/Extra time I will accept|Default \+/)).toBeNull();
+    expect(screen.queryByTestId('longer-routes')).toBeNull();
     expect(screen.getByText('A route passing fewer reported areas takes 24 min longer.')).toBeTruthy();
 
-    await fireEvent.press(screen.getByText('More +18'));
-    await waitFor(() => { expect(spy).toHaveBeenCalledTimes(2); });
-    expect(spy.mock.calls[1][0]).toMatchObject({ extraTime: 'more' });
-
-    await fireEvent.press(await screen.findByText('Show it'));
+    await fireEvent.press(screen.getByText('Show it'));
     await waitFor(() => { expect(screen.queryByTestId('hidden-route')).toBeNull(); });
-    expect(spy.mock.calls[2][0]).toMatchObject({ extraTime: 'any' });
-    expect(screen.getByLabelText('Any').props.accessibilityState.selected).toBe(true);
+    expect(spy.mock.calls[1][0]).toMatchObject({ extraTime: 'any' });
+
+    await fireEvent.press(screen.getByText('Back to shorter routes'));
+    expect(await screen.findByTestId('hidden-route')).toBeTruthy();
+    expect(screen.queryByTestId('longer-routes')).toBeNull();
+    // Both answers are remembered: no further request, so no further AI call.
+    await fireEvent.press(screen.getByText('Show it'));
+    await screen.findByTestId('longer-routes');
+    expect(spy).toHaveBeenCalledTimes(2);
     queryClient.clear();
   });
 });

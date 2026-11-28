@@ -8,7 +8,6 @@ import { tokens } from '../../../shared/theme/tokens';
 import { routeIssues } from '../constants/issueTypes';
 import { displayFont, palette } from '../constants/palette';
 import { useRouteAdvice } from '../hooks/useRouteAdvice';
-import { ChoiceRow } from './ChoiceRow';
 import { RouteCarousel } from './RouteCarousel';
 import { EvidenceMeter, InfoRow, Pill } from './SafetyUi';
 
@@ -54,7 +53,7 @@ export function RouteComparisonCard({
   const nothingToAvoid = quickest.hotspotsPassed === 0 || comparison.reasonCodes.includes('fastest_already_clear');
   const notice = nothingToAvoid ? 'nothingToAvoid'
     : comparison.clearRouteId === null ? 'noClearRoute' : 'noAlternative';
-  const { extraTimeLimits: limits, hiddenRoute: hidden } = comparison;
+  const { hiddenRoute: hidden } = comparison;
   // Swiped through from the fastest to the slowest.
   const byTime = [...comparison.routes].sort((a, b) => a.durationSeconds - b.durationSeconds);
 
@@ -90,35 +89,10 @@ export function RouteComparisonCard({
           </View>
         ) : null}
 
-        {limits ? (
-          <View style={styles.extra} testID="extra-time">
-            <View style={styles.extraHeader}>
-              <Text variant="labelMedium" style={styles.kicker}>{t('routes.extraChoice.title')}</Text>
-              {isUpdating ? <ActivityIndicator size={14} color={palette.navy}
-                accessibilityLabel={t('routes.extraChoice.updating')} /> : null}
-            </View>
-            <ChoiceRow<ExtraTime>
-              value={comparison.extraTime}
-              onChange={(value) => { if (value !== comparison.extraTime && !isUpdating) onChangeExtraTime(value); }}
-              choices={[
-                { value: 'default', label: t('routes.extraChoice.default', { minutes: limits.default }) },
-                { value: 'more', label: t('routes.extraChoice.more', { minutes: limits.more }) },
-                { value: 'any', label: t('routes.extraChoice.any') },
-              ]}
-            />
-          </View>
-        ) : null}
-
-        {/* What the chosen extra time leaves out, with its real cost. */}
-        {hidden ? (
-          <View style={styles.hidden} testID="hidden-route">
-            <Text variant="bodySmall" style={[styles.reasonText, styles.flex]}>
-              {t('routes.extraChoice.hidden', { minutes: hidden.extraMinutes })}
-            </Text>
-            <Button mode="text" compact textColor={palette.navy} disabled={isUpdating}
-              onPress={() => onChangeExtraTime(hidden.extraTime)}>
-              {t('routes.extraChoice.show')}
-            </Button>
+        {isUpdating ? (
+          <View style={styles.reasonRow}>
+            <ActivityIndicator size={14} color={palette.navy} />
+            <Text variant="bodySmall" style={styles.muted}>{t('routes.extraChoice.updating')}</Text>
           </View>
         ) : null}
 
@@ -151,11 +125,36 @@ export function RouteComparisonCard({
           ))}
         </RouteCarousel>
 
+        {/* What the usual extra time leaves out, with its real cost. */}
+        {hidden ? (
+          <ExtraTimeLine testID="hidden-route"
+            text={t('routes.extraChoice.hidden', { minutes: hidden.extraMinutes })}
+            action={t('routes.extraChoice.show')} disabled={isUpdating}
+            onPress={() => onChangeExtraTime(hidden.extraTime)} />
+        ) : null}
+        {/* And the way back once longer routes are on screen. */}
+        {comparison.extraTime !== 'default' ? (
+          <ExtraTimeLine testID="longer-routes" text={t('routes.extraChoice.showingLonger')}
+            action={t('routes.extraChoice.back')} disabled={isUpdating}
+            onPress={() => onChangeExtraTime('default')} />
+        ) : null}
+
         <RouteAdvicePanel
           initialStatus={comparison.advice.status}
           state={adviceState}
         />
 
+    </View>
+  );
+}
+
+function ExtraTimeLine({ text, action, disabled, onPress, testID }: {
+  text: string; action: string; disabled: boolean; onPress: () => void; testID: string;
+}) {
+  return (
+    <View style={styles.hidden} testID={testID}>
+      <Text variant="bodySmall" style={[styles.reasonText, styles.flex]}>{text}</Text>
+      <Button mode="text" compact textColor={palette.navy} disabled={disabled} onPress={onPress}>{action}</Button>
     </View>
   );
 }
@@ -302,8 +301,6 @@ function RouteRow({
 
 const styles = StyleSheet.create({
   section: { gap: tokens.spacing.md },
-  extra: { gap: tokens.spacing.xs },
-  extraHeader: { flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.sm },
   hidden: {
     flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.sm, paddingLeft: tokens.spacing.md,
     paddingRight: tokens.spacing.xs, paddingVertical: tokens.spacing.xs, borderRadius: tokens.radii.md,
