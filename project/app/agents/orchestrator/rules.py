@@ -4,6 +4,7 @@ import re
 from types import MappingProxyType
 from typing import Literal, Mapping
 
+from app.agents.incident_analysis.schemas import IncidentAnalysisOutput
 from app.shared.schemas.common import Decision
 
 Severity = Literal["unknown", "low", "medium", "high"]
@@ -15,6 +16,30 @@ DECISION_TABLE: Mapping[str, Decision] = MappingProxyType({
     "validated_evidence": "accept",
     "default": "hold",
 })
+SERIOUS_RED_FLAGS = frozenset({
+    "sexual_violence",
+    "weapon",
+    "injury",
+    "threat_to_life",
+    "minor_involved",
+    "in_danger_now",
+})
+
+
+def escalation_decision(
+    analysis: IncidentAnalysisOutput,
+) -> tuple[bool, Literal["high", "standard"] | None, str | None, Severity]:
+    """Apply deterministic case escalation; model assessments cannot lower severity."""
+    final_severity = analysis.severity
+    if SERIOUS_RED_FLAGS.intersection(analysis.red_flags):
+        return True, "high", "red_flag", "high"
+    if final_severity == "high":
+        return True, "high", "high_severity", final_severity
+    if final_severity == "unknown":
+        return True, "standard", "unknown_severity", final_severity
+    if analysis.confidence < 0.5:
+        return True, "standard", "low_confidence", final_severity
+    return False, None, None, final_severity
 
 
 def decide_report(
@@ -48,6 +73,17 @@ def can_revise(completed_revisions: int) -> bool:
     return completed_revisions < MAX_AGENT_REVISIONS
 
 
-def valid_route_wording(advice: str) -> bool:
-    """Require the exposure phrase and reject the forbidden assurance in code."""
-    return "lowest reported exposure" in advice.lower() and re.search(r"\bsafe\b", advice, re.IGNORECASE) is None
+def valid_route_wording(advice: str, language: str = "en") -> bool:
+    """Require the exposure phrase and reject the forbidden assurance in code.
+
+    Owner A: other languages use their approved phrase and forbidden terms from
+    the shared locale files; English "safe" is rejected in every language.
+    """
+    if re.search(r"\bsafe\b", advice, re.IGNORECASE) is not None:
+        return False
+    if language == "en":
+        return "lowest reported exposure" in advice.lower()
+    from app.core.i18n import t
+
+    terms = [term.strip() for term in t("safety_claim_terms", language).split(",") if term.strip()]
+    return t("lowest_reported_exposure", language) in advice and not any(term in advice for term in terms)

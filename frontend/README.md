@@ -41,7 +41,8 @@ Status reflects the code in this repository.
 | Journey planner: place search, walking or driving, route comparison, recommended / lowest-exposure / clear route | Implemented; live backend in API mode, synthetic routes in mock mode |
 | English, සිංහල and தமிழ் interface, including the map's strings (a test fails if a string is missing in any language) | Implemented |
 | Accessibility: large touch targets, status never by colour alone, screen-reader labels | Implemented |
-| Live journey sharing | Web platform only |
+| Live journey with a moving map dot, and sharing a tokenised tracking link with an emergency contact (SMS draft or share sheet) | Implemented; sharing needs API mode and the backend |
+| Route reasoning in the viewer's language, plus Route Risk agent advice labelled as an AI estimate | Implemented; agent advice needs API mode |
 
 ## Approved reporting replacement (plan only)
 

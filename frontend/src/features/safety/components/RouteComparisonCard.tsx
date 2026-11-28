@@ -1,11 +1,21 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
-import { Chip, Icon, Text, TouchableRipple } from 'react-native-paper';
+import { Icon, Text, TouchableRipple } from 'react-native-paper';
 
 import type { Route, RouteComparisonResult } from '../../../services/contracts';
-import { SectionCard } from '../../../shared/components/SectionCard';
 import { tokens } from '../../../shared/theme/tokens';
 import { routeIssues } from '../constants/issueTypes';
+import { displayFont, palette } from '../constants/palette';
+import { useRouteAdvice } from '../hooks/useRouteAdvice';
+import { Disclosure, EvidenceMeter, InfoRow, Panel, Pill } from './SafetyUi';
+
+// Codes with their own sentence here. Endpoint and geometry codes already have
+// dedicated notices below, so they are not repeated as reasons.
+const REASONS = [
+  'recommended_lower_exposure', 'fastest_already_clear', 'no_better_route',
+  'clear_route_available', 'no_reported_areas_nearby',
+] as const;
 
 interface RouteComparisonCardProps {
   comparison: RouteComparisonResult;
@@ -23,30 +33,45 @@ export function RouteComparisonCard({
   onSelectRoute,
 }: RouteComparisonCardProps) {
   const { t } = useTranslation('safety');
+  const [showWhy, setShowWhy] = useState(false);
+
+  // No recommendation arrives for three different reasons, and they need
+  // different answers: nothing was reported on these routes; every route
+  // passes one and no way round was found; or a detour was not worth the time.
+  const quickest = comparison.routes.reduce(
+    (best, route) => (route.durationSeconds < best.durationSeconds ? route : best), comparison.routes[0]);
+  const nothingToAvoid = quickest.hotspotsPassed === 0 || comparison.reasonCodes.includes('fastest_already_clear');
+  const notice = nothingToAvoid ? 'nothingToAvoid' : comparison.clearRouteId === null ? 'noClearRoute' : 'noAlternative';
+  const reasons = REASONS.filter((code) => comparison.reasonCodes.includes(code));
 
   return (
-    <SectionCard
+    <Panel
       title={t('routes.title')}
       subtitle={t(`planner.${comparison.travelMode}`)}
-      icon={comparison.travelMode === 'driving' ? 'car' : 'walk'}
+      icon={comparison.travelMode === 'drive' ? 'car' : 'walk'}
+      iconTone="navy"
       testID="routes-card"
     >
+        {comparison.hotspotDataAvailable ? null : (
+          <InfoRow icon="cloud-off-outline" text={t('routes.noHotspotData')} color={palette.coralDeep} />
+        )}
+
         {/* An area around an endpoint cannot be routed away from, so say so
             rather than leaving every route looking unavoidably exposed. */}
         {comparison.originInReportedArea ? (
-          <Text variant="bodyMedium" style={styles.muted}>{t('routes.originInArea')}</Text>
+          <InfoRow icon="map-marker-alert-outline" text={t('routes.originInArea')} color={palette.coralDeep} />
         ) : null}
         {comparison.destinationInReportedArea ? (
-          <Text variant="bodyMedium" style={styles.muted}>{t('routes.destinationInArea')}</Text>
+          <InfoRow icon="map-marker-alert-outline" text={t('routes.destinationInArea')} color={palette.coralDeep} />
         ) : null}
 
-        {comparison.recommendedRouteId === null ? (
+        {comparison.recommendedRouteId === null && comparison.hotspotDataAvailable ? (
           <View style={styles.notice}>
-            <Icon source="information-outline" size={20} color={tokens.colors.status.info} />
+            <Icon source="information-outline" size={22} color={palette.navy} />
             <View style={styles.noticeText}>
-              <Text variant="labelLarge">{t('routes.noAlternativeTitle')}</Text>
+              <Text variant="labelLarge" style={styles.navyText}>{t(`routes.${notice}Title`)}</Text>
               <Text variant="bodyMedium" style={styles.muted}>
-                {t('routes.noAlternativeDescription')}
+                {t(`routes.${notice}Description`)}
               </Text>
             </View>
           </View>
@@ -72,26 +97,119 @@ export function RouteComparisonCard({
           />
         ))}
 
-        {/* Say plainly when the geometry is not real walking directions. */}
+        <RouteAdvicePanel
+          caseId={comparison.advice.caseId}
+          initialStatus={comparison.advice.status}
+          route={comparison.routes.find((route) => route.id === (comparison.recommendedRouteId
+            ?? comparison.lowestExposureRouteId)) ?? quickest}
+          suggested={comparison.recommendedRouteId !== null}
+        />
+
+        {/* Why: the tool reasoning and the routing caveats, one tap away. */}
+        <Disclosure label={t('routes.reasonsTitle')} icon="lightbulb-on-outline" open={showWhy}
+          onToggle={() => setShowWhy((open) => !open)}>
+        {/* The reasoning, built from tool output and shown in her language. */}
+        {reasons.length > 0 ? (
+          <View style={styles.reasons} testID="route-reasons">
+            {reasons.map((code) => (
+              <View key={code} style={styles.reasonRow}>
+                <Icon source="check-circle-outline" size={18} color={palette.mintDeep} />
+                <Text variant="bodyMedium" style={styles.reasonText}>{t(`routes.reasons.${code}`)}</Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
+
         {/* The routing service has no pedestrian profile, so a walking path
             follows the road network. Said plainly. */}
         {comparison.usesStreetNetwork && !comparison.pedestrianProfileAvailable
-        && comparison.travelMode === 'walking' ? (
-          <Text variant="bodyMedium" style={styles.disclaimer}>
-            {t('routes.roadNetworkWalking')}
-          </Text>
+        && comparison.travelMode === 'walk' ? (
+          <InfoRow icon="road-variant" text={t('routes.roadNetworkWalking')} />
         ) : null}
 
         {comparison.usesStreetNetwork ? null : (
-          <Text variant="bodyMedium" style={styles.disclaimer}>
-            {t('routes.approximateGeometry')}
-          </Text>
+          <InfoRow icon="vector-polyline" text={t('routes.approximateGeometry')} />
         )}
 
-        <Text variant="bodyMedium" style={styles.disclaimer}>
-          {t('routes.disclaimer')}
+        </Disclosure>
+
+        <InfoRow icon="shield-alert-outline" text={t('routes.disclaimer')} />
+    </Panel>
+  );
+}
+
+// The advice as a ticket, like the report ticket on the web: the route facts
+// on top, a perforated tear, then the AI's reading below, stamped as an
+// estimate. The layout itself says these are two different things. The advice
+// arrives in the language on screen: Route Risk drafts in it and Integrity
+// audits it there, falling back to a localised template.
+function RouteAdvicePanel({ caseId, initialStatus, route, suggested }: {
+  caseId: string; initialStatus: 'pending' | 'unavailable'; route: Route; suggested: boolean;
+}) {
+  const { t } = useTranslation('safety');
+  const { query, timedOut } = useRouteAdvice(caseId, initialStatus);
+  const advice = query.data;
+  const unavailable = initialStatus === 'unavailable' || query.isError || timedOut || advice?.status === 'unavailable';
+
+  return (
+    <View style={styles.ticket} testID="route-advice">
+      <View style={styles.ticketTop}>
+        <Text variant="labelSmall" style={styles.kicker}>
+          {t(suggested ? 'routes.advice.basedOnSuggested' : 'routes.advice.basedOn')}
         </Text>
-    </SectionCard>
+        <View style={styles.stats}>
+          <Text variant="headlineSmall" style={styles.time}>
+            {t('routes.duration', { minutes: minutes(route.durationSeconds) })}
+          </Text>
+          <Text variant="bodyMedium" style={styles.muted}>
+            {t('routes.hotspotsPassed', { count: route.hotspotsPassed })}
+          </Text>
+        </View>
+      </View>
+
+      {/* The tear: notches cut from each side, joined by a dashed line. */}
+      <View style={styles.tear}>
+        <View style={[styles.half, styles.halfTop]} />
+        <View style={[styles.half, styles.halfBottom]} />
+        <View style={[styles.notch, styles.notchLeft]} />
+        <View style={styles.perforation} />
+        <View style={[styles.notch, styles.notchRight]} />
+      </View>
+
+      <View style={styles.ticketBottom}>
+      <View style={styles.adviceHeader}>
+        <Icon source="robot-outline" size={20} color={palette.navy} />
+        <Text variant="titleSmall" style={[styles.navyText, styles.flex]}>{t('routes.advice.title')}</Text>
+        {/* Decorative restatement of the estimate label in the title. */}
+        <View style={styles.stamp} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <Text style={styles.stampText}>{t('routes.advice.stamp')}</Text>
+        </View>
+      </View>
+      {unavailable ? (
+        <Text variant="bodyMedium" style={styles.muted}>{t('routes.advice.unavailable')}</Text>
+      ) : advice?.status === 'ready' && advice.advice ? (
+        <>
+          <Text variant="bodyLarge" style={styles.adviceText}>{advice.advice}</Text>
+          {advice.evidenceQuality ? (
+            <EvidenceMeter level={advice.evidenceQuality}
+              label={t(`routes.advice.evidence.${advice.evidenceQuality}`)} />
+          ) : null}
+          <View style={styles.reasonRow}>
+            <Icon source={advice.source === 'route_risk_agent' ? 'shield-check-outline' : 'file-document-outline'}
+              size={16} color={palette.mintDeep} />
+            <Text variant="bodySmall" style={[styles.muted, styles.flex]}>
+              {t(advice.source === 'route_risk_agent' ? 'routes.advice.agent' : 'routes.advice.template')}
+            </Text>
+          </View>
+        </>
+      ) : (
+        <View style={styles.reasonRow}>
+          <Icon source="dots-horizontal-circle-outline" size={18} color={palette.muted} />
+          <Text variant="bodyMedium" style={[styles.muted, styles.flex]}>{t('routes.advice.pending')}</Text>
+        </View>
+      )}
+      </View>
+    </View>
   );
 }
 
@@ -116,6 +234,8 @@ function RouteRow({
   const label = t(`routes.role.${route.role}`);
   const issues = routeIssues(route);
 
+  const passes = route.hotspotsPassed;
+
   return (
     <TouchableRipple
       onPress={onPress}
@@ -123,46 +243,56 @@ function RouteRow({
       accessibilityState={{ selected }}
       accessibilityLabel={`${label}. ${t('routes.duration', { minutes: minutes(route.durationSeconds) })}`}
       style={[styles.route, selected && styles.routeSelected]}
+      borderless={false}
     >
-      <View style={styles.routeContent}>
-        <View style={styles.routeHeader}>
-          <Text variant="labelLarge" style={styles.routeTitle}>{label}</Text>
-          {/* The recommendation is stated in words, never by colour alone. */}
-          {recommended ? <Chip compact icon="shield-check-outline">{t('routes.recommended')}</Chip> : null}
-          {lowestExposure ? (
-            <Chip compact icon="chart-line-variant">{t('routes.lowestExposure')}</Chip>
-          ) : null}
-          {clear && !recommended ? (
-            <Chip compact icon="shield-outline">{t('routes.clearRoute')}</Chip>
-          ) : null}
-        </View>
-
-        <Text variant="bodyMedium">
-          {t('routes.duration', { minutes: minutes(route.durationSeconds) })}
-          {route.extraDurationSeconds > 0
-            ? ` · ${t('routes.extraTime', { minutes: minutes(route.extraDurationSeconds) })}`
-            : ''}
-        </Text>
-
-        <Text variant="bodyMedium" style={styles.muted}>
-          {t('routes.hotspotsPassed', { count: route.hotspotsPassed })}
-        </Text>
-
-        {clear ? (
-          <Text variant="bodySmall" style={styles.muted}>{t('routes.clearRouteNote')}</Text>
-        ) : null}
-
-        {issues.length > 0 ? (
-          <View style={styles.issues}>
-            {issues.map((issue) => (
-              <Chip key={issue.key} compact icon={issue.icon} style={styles.issueChip}>
-                {t(issue.labelKey)}
-              </Chip>
-            ))}
+      <View style={styles.routeInner}>
+        {/* The same colour as this route's line on the map. */}
+        <View style={styles.routeContent}>
+          <View style={styles.routeHeader}>
+            <Text variant="labelMedium" style={[styles.kicker, styles.flex]}>{label}</Text>
+            {selected ? <Icon source="check-circle" size={20} color={palette.navy} /> : null}
           </View>
-        ) : (
-          <Text variant="bodyMedium" style={styles.muted}>{t('routes.noReportedIssues')}</Text>
-        )}
+
+          {/* The recommendation is stated in words, never by colour alone. */}
+          {recommended || lowestExposure || clear ? (
+            <View style={styles.badges}>
+              {recommended ? <Pill tone="accent" icon="shield-check" label={t('routes.recommended')} /> : null}
+              {lowestExposure ? <Pill icon="chart-line-variant" label={t('routes.lowestExposure')} /> : null}
+              {clear && !recommended ? <Pill tone="mint" icon="map-check-outline" label={t('routes.clearRoute')} /> : null}
+            </View>
+          ) : null}
+
+          <View style={styles.stats}>
+            <Text variant="headlineSmall" style={styles.time}>
+              {t('routes.duration', { minutes: minutes(route.durationSeconds) })}
+            </Text>
+            <Text variant="bodyMedium" style={styles.muted}>
+              {t('routes.distance', { km: (route.distanceMeters / 1000).toFixed(1) })}
+              {route.extraDurationSeconds > 0
+                ? ` · ${t('routes.extraTime', { minutes: minutes(route.extraDurationSeconds) })}`
+                : ''}
+            </Text>
+          </View>
+
+          <Pill tone={passes > 0 ? 'coral' : 'mint'} icon={passes > 0 ? 'map-marker-alert' : 'map-marker-check'}
+            label={t('routes.hotspotsPassed', { count: passes })} />
+
+          {clear ? <Text variant="bodySmall" style={styles.muted}>{t('routes.clearRouteNote')}</Text> : null}
+
+          {/* The issue breakdown only for the route in focus, so the list stays scannable. */}
+          {!selected ? null : issues.length > 0 ? (
+            <View style={styles.issues}>
+              {issues.map((issue) => (
+                <View key={issue.key} style={styles.issue}>
+                  <Icon source={issue.icon} size={14} color={issue.color} />
+                  <Text variant="labelSmall" style={styles.issueText}>{t(issue.labelKey)}</Text>
+                </View>
+              ))}
+            </View>
+          ) : (
+            <Text variant="bodySmall" style={styles.muted}>{t('routes.noReportedIssues')}</Text>
+          )}
+        </View>
       </View>
     </TouchableRipple>
   );
@@ -170,19 +300,59 @@ function RouteRow({
 
 const styles = StyleSheet.create({
   route: {
-    borderWidth: 1,
-    borderColor: tokens.colors.border,
-    borderRadius: tokens.radii.sm,
-    padding: tokens.spacing.md,
+    borderWidth: 1, borderColor: palette.border, borderRadius: tokens.radii.md,
+    backgroundColor: palette.surface, overflow: 'hidden',
   },
-  routeSelected: { borderColor: tokens.colors.primaryDark, borderWidth: 2 },
-  routeContent: { gap: tokens.spacing.xs },
-  routeHeader: { flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.sm, flexWrap: 'wrap' },
-  routeTitle: { color: tokens.colors.primaryDark, flexShrink: 1 },
-  issues: { flexDirection: 'row', flexWrap: 'wrap', gap: tokens.spacing.xs, marginTop: tokens.spacing.xs },
-  issueChip: { backgroundColor: tokens.colors.screenBackground },
-  muted: { color: tokens.colors.textSecondary },
-  notice: { flexDirection: 'row', gap: tokens.spacing.sm, alignItems: 'flex-start' },
+  routeSelected: { borderColor: palette.navy, borderWidth: 2, backgroundColor: palette.navySoft },
+  routeInner: { flexDirection: 'row' },
+  routeContent: { flex: 1, gap: tokens.spacing.sm, padding: tokens.spacing.md },
+  routeHeader: { flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.sm },
+  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: tokens.spacing.xs },
+  stats: { flexDirection: 'row', alignItems: 'baseline', gap: tokens.spacing.sm, flexWrap: 'wrap' },
+  time: { color: palette.navy, fontFamily: displayFont, fontWeight: '600' },
+  issues: { flexDirection: 'row', flexWrap: 'wrap', gap: tokens.spacing.xs },
+  issue: {
+    flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 3,
+    borderRadius: tokens.radii.pill, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface,
+  },
+  issueText: { color: palette.text },
+  muted: { color: palette.muted },
+  navyText: { color: palette.navy, fontWeight: '700' },
+  flex: { flex: 1 },
+  notice: {
+    flexDirection: 'row', gap: tokens.spacing.sm, alignItems: 'flex-start', padding: tokens.spacing.md,
+    borderRadius: tokens.radii.md, backgroundColor: palette.navySoft,
+  },
   noticeText: { flex: 1, gap: tokens.spacing.xs },
-  disclaimer: { color: tokens.colors.textSecondary },
+  reasons: { gap: tokens.spacing.sm },
+  reasonRow: { flexDirection: 'row', alignItems: 'flex-start', gap: tokens.spacing.sm },
+  reasonText: { flex: 1, color: palette.text },
+  ticket: { borderRadius: tokens.radii.md },
+  ticketTop: {
+    gap: 2, padding: tokens.spacing.md, paddingBottom: tokens.spacing.sm, backgroundColor: palette.navySoft,
+    borderTopLeftRadius: tokens.radii.md, borderTopRightRadius: tokens.radii.md,
+  },
+  ticketBottom: {
+    gap: tokens.spacing.sm, padding: tokens.spacing.md, paddingTop: tokens.spacing.sm, backgroundColor: palette.mintSoft,
+    borderBottomLeftRadius: tokens.radii.md, borderBottomRightRadius: tokens.radii.md,
+  },
+  tear: { height: 24, flexDirection: 'row', alignItems: 'center', overflow: 'hidden' },
+  perforation: {
+    flex: 1, height: 0, borderTopWidth: 2, borderStyle: 'dashed', borderColor: palette.border, marginHorizontal: 14,
+  },
+  // Notches take the screen's own colour, so they read as cut out.
+  notch: { position: 'absolute', width: 24, height: 24, borderRadius: 12, backgroundColor: palette.screen },
+  half: { position: 'absolute', left: 0, right: 0, height: 12 },
+  halfTop: { top: 0, backgroundColor: palette.navySoft },
+  halfBottom: { bottom: 0, backgroundColor: palette.mintSoft },
+  notchLeft: { left: -12 },
+  notchRight: { right: -12 },
+  stamp: {
+    transform: [{ rotate: '-6deg' }], borderWidth: 2, borderColor: palette.coral, borderRadius: 6,
+    paddingHorizontal: 6, paddingVertical: 1, backgroundColor: 'rgba(255,255,255,0.7)',
+  },
+  stampText: { color: palette.navy, fontSize: 10, fontWeight: '800', letterSpacing: 1.2, textTransform: 'uppercase' },
+  kicker: { color: palette.muted, fontWeight: '700', letterSpacing: 0.8, textTransform: 'uppercase' },
+  adviceHeader: { flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.sm },
+  adviceText: { color: palette.text },
 });

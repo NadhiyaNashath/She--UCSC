@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, View } from 'react-native';
+import { Keyboard, StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Divider, List, Surface, TextInput } from 'react-native-paper';
 
 import { services } from '../../../services';
@@ -9,13 +9,21 @@ import { tokens } from '../../../shared/theme/tokens';
 
 interface PlaceSearchFieldProps {
   label: string;
-  icon: string;
+  // The rail beside the field already marks start and destination, so the
+  // field itself carries no icon unless one is asked for.
+  icon?: string;
   value: string;
   placeholder: string;
   testID?: string;
   onSelect: (place: PlaceSuggestion) => void;
   onClear: () => void;
   onFocus?: () => void;
+  // Given only for the starting point: offers the current position, as an
+  // icon in the empty field and as the first choice while it is focused.
+  onUseCurrentLocation?: () => void;
+  locating?: boolean;
+  // A control drawn inside the input box, beside its own icon.
+  trailing?: ReactNode;
 }
 
 export function PlaceSearchField({
@@ -27,12 +35,21 @@ export function PlaceSearchField({
   onSelect,
   onClear,
   onFocus,
+  onUseCurrentLocation,
+  locating = false,
+  trailing,
 }: PlaceSearchFieldProps) {
   const { t } = useTranslation('safety');
   const [query, setQuery] = useState('');
   const [suggestions, setSuggestions] = useState<PlaceSuggestion[]>([]);
   const [searching, setSearching] = useState(false);
   const [open, setOpen] = useState(false);
+  const [focused, setFocused] = useState(false);
+  // Distinct from an honest empty result: the search itself could not be
+  // reached, so the message should not imply the place does not exist.
+  const [searchFailed, setSearchFailed] = useState(false);
+  const { i18n } = useTranslation();
+  const lang = (['en', 'si', 'ta'] as const).find((code) => i18n.language.startsWith(code)) ?? 'en';
 
   const searchable = open && query.trim().length >= 2;
   // Derived rather than cleared in the effect, so a short query simply shows
@@ -44,12 +61,12 @@ export function PlaceSearchField({
     let active = true;
     // Debounced so typing does not fire a lookup per keystroke.
     const timer = setTimeout(async () => {
-      if (active) setSearching(true);
+      if (active) { setSearching(true); setSearchFailed(false); }
       try {
-        const results = await services.places.searchPlaces({ query, limit: 6 });
+        const results = await services.places.searchPlaces({ query, limit: 6, lang });
         if (active) setSuggestions(results);
       } catch {
-        if (active) setSuggestions([]);
+        if (active) { setSuggestions([]); setSearchFailed(true); }
       } finally {
         if (active) setSearching(false);
       }
@@ -59,7 +76,7 @@ export function PlaceSearchField({
       active = false;
       clearTimeout(timer);
     };
-  }, [searchable, query]);
+  }, [searchable, query, lang]);
 
   const handleSelect = (place: PlaceSuggestion) => {
     setQuery('');
@@ -68,36 +85,75 @@ export function PlaceSearchField({
     onSelect(place);
   };
 
+  const useCurrentLocation = () => {
+    setQuery('');
+    setSuggestions([]);
+    setOpen(false);
+    setFocused(false);
+    Keyboard.dismiss();
+    onUseCurrentLocation?.();
+  };
+  const offerLocation = Boolean(onUseCurrentLocation) && open && focused;
+
+  const clearIcon = value || query ? (
+    <TextInput.Icon
+      icon="close"
+      accessibilityLabel={t('planner.clearField', { field: label })}
+      onPress={() => { setQuery(''); setSuggestions([]); setOpen(false); onClear(); }}
+    />
+  ) : undefined;
+  const locationIcon = onUseCurrentLocation ? (
+    <TextInput.Icon
+      icon={locating ? () => <ActivityIndicator size={18} color={tokens.colors.navy} /> : 'crosshairs-gps'}
+      color={tokens.colors.navy}
+      accessibilityLabel={t('planner.useMyLocation')}
+      forceTextInputFocus={false}
+      disabled={locating}
+      onPress={useCurrentLocation}
+    />
+  ) : undefined;
+
   return (
     <View style={styles.container}>
-      <TextInput
-        mode="outlined"
-        dense
-        label={label}
-        testID={testID}
-        value={open ? query : value}
-        placeholder={placeholder}
-        onFocus={() => { setOpen(true); onFocus?.(); }}
-        onChangeText={setQuery}
-        left={<TextInput.Icon icon={icon} />}
-        right={
-          value || query ? (
-            <TextInput.Icon
-              icon="close"
-              accessibilityLabel={t('planner.clearField', { field: label })}
-              onPress={() => { setQuery(''); setSuggestions([]); setOpen(false); onClear(); }}
-            />
-          ) : undefined
-        }
-      />
+      <View>
+        <TextInput
+          mode="outlined"
+          dense
+          label={label}
+          testID={testID}
+          // Keeps long place names clear of the control inside the box.
+          contentStyle={trailing ? styles.roomForTrailing : undefined}
+          value={open ? query : value}
+          placeholder={placeholder}
+          onFocus={() => { setOpen(true); setFocused(true); onFocus?.(); }}
+          onBlur={() => setFocused(false)}
+          onChangeText={setQuery}
+          left={icon ? <TextInput.Icon icon={icon} /> : undefined}
+          right={clearIcon ?? locationIcon}
+        />
+        {trailing ? (
+          <View style={[styles.trailing, (clearIcon ?? locationIcon) ? styles.besideIcon : null]}
+            pointerEvents="box-none">
+            {trailing}
+          </View>
+        ) : null}
+      </View>
 
-      {searchable ? (
+      {searchable || offerLocation ? (
         <Surface elevation={2} style={styles.suggestions}>
-          {searching && visible.length === 0 ? (
+          {offerLocation ? (
+            <List.Item
+              title={t('planner.useMyLocation')}
+              left={(props) => <List.Icon {...props} icon="crosshairs-gps" color={tokens.colors.navy} />}
+              onPress={useCurrentLocation}
+            />
+          ) : null}
+          {offerLocation && searchable ? <Divider /> : null}
+          {searchable && searching && visible.length === 0 ? (
             <ActivityIndicator style={styles.spinner} accessibilityLabel={t('planner.searching')} />
           ) : null}
-          {!searching && visible.length === 0 ? (
-            <List.Item title={t('planner.noResults')} titleNumberOfLines={2} />
+          {searchable && !searching && visible.length === 0 ? (
+            <List.Item title={t(searchFailed ? 'planner.searchUnavailable' : 'planner.noResults')} titleNumberOfLines={3} />
           ) : null}
           {visible.map((place, index) => (
             <View key={place.id}>
@@ -119,6 +175,10 @@ export function PlaceSearchField({
 
 const styles = StyleSheet.create({
   container: { gap: tokens.spacing.xs },
+  // Inside the outline (which starts 6 down), left of the field's own icon.
+  trailing: { position: 'absolute', top: 6, bottom: 0, right: 6, justifyContent: 'center' },
+  besideIcon: { right: 46 },
+  roomForTrailing: { paddingRight: 44 },
   suggestions: {
     borderRadius: tokens.radii.sm,
     overflow: 'hidden',

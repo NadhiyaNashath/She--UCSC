@@ -1,0 +1,15 @@
+# Owner A: SafeStep's own OSRM for Sri Lanka, one instance per travel mode
+# (an OSRM process serves exactly one profile). Run ./prepare.sh once first.
+services:
+  osrm-car:
+    image: ghcr.io/project-osrm/osrm-backend:v5.27.1
+    command: osrm-routed --algorithm mld /data/car/region.osrm
+    volumes: ["./data:/data:ro"]
+    ports: ["5000:5000"]
+    restart: unless-stopped
+  osrm-foot:
+    image: ghcr.io/project-osrm/osrm-backend:v5.27.1
+    command: osrm-routed --algorithm mld /data/foot/region.osrm
+    volumes: ["./data:/data:ro"]
+    ports: ["5001:5000"]
+    restart: unless-stopped

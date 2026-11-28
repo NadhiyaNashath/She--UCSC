@@ -16,8 +16,8 @@ from app.agents.integrity.agent import IntegrityAgent
 from app.agents.route_risk.agent import RouteRiskAgent
 from app.agents.orchestrator.rules import can_revise, decide_report, valid_route_wording
 from app.agents.orchestrator.trace import apply_message, run_agent
-from app.modules.journeys.schemas import RoutesRequest
-from app.modules.journeys.service import routes, score_route_exposure
+from app.modules.journeys.reasoning import template_advice
+from app.modules.journeys.service import score_route_exposure
 from app.modules.reports.service import redact
 from app.shared.schemas.agent_message import AgentMessage
 from app.shared.schemas.case_record import CaseRecord, RouteToolOutput
@@ -121,25 +121,49 @@ def build_report_graph(
 def build_route_graph(
     route_agent: Agent | None = None, integrity_agent: Agent | None = None,
 ) -> CompiledStateGraph:
-    """routes/scores -> draft -> audit -> revise once -> audit -> fixed fallback."""
+    """routes/scores || corridor evidence -> draft -> audit -> revise once -> audit -> fixed fallback.
+
+    Owner A (proposal 6.2): while the routing tool output is read, Integrity
+    assesses the evidence quality of areas in the journey corridor; Route Risk
+    then drafts with that uncertainty. The assessment runs only for journey
+    cases (``route_context`` set); other cases keep the original sequence.
+    """
     route = route_agent if route_agent is not None else RouteRiskAgent()
     integrity = integrity_agent if integrity_agent is not None else IntegrityAgent()
 
+    def language(case: CaseRecord) -> str:
+        return case.route_context.language if case.route_context else "en"
+
     def tools_node(state: WorkflowState) -> WorkflowState:
         case = CaseRecord.model_validate_json(state["case"].model_dump_json())
-        # Fixed fictional tool inputs; real route geometry is not built yet.
-        point = {"lat": 7.87, "lng": 80.77}
-        options = routes(RoutesRequest.model_validate({
-            "from": point, "to": point, "mode": "walk", "country": case.country, "region": case.region,
-        }))
-        score = score_route_exposure([], [])
-        outputs = [RouteToolOutput(
-            country=case.country, region=case.region, route_id=option.id,
-            time_minutes=option.time_minutes, distance_km=option.distance_km,
-            exposure_count=score.exposure_count,
-        ).model_dump() for option in options.routes]
+        if case.route_tools:
+            # Owner A: the journeys module ran OSRM + exposure scoring before
+            # enqueueing; the graph uses that tool output as-is.
+            outputs = [option.model_dump() for option in case.route_tools]
+        else:
+            # Fixed fictional tool output for cases built without a journey request.
+            score = score_route_exposure([], [])
+            outputs = [RouteToolOutput(
+                country=case.country, region=case.region, route_id="stub-route",
+                time_minutes=12, distance_km=1, exposure_count=score.exposure_count,
+            ).model_dump()]
         return {"case": _replace(case, route_tools=outputs, final_route_advice=None),
                 "route_revisions": 0, "processed_messages": len(state.get("messages", []))}
+
+    def corridor_node(state: WorkflowState) -> WorkflowState:
+        # Parallel with tools_node: proposes a message only, never writes the case.
+        case = state["case"]
+        if case.route_context is None:
+            return {"messages": []}
+        return {"messages": [run_agent(integrity, case, "integrity")]}
+
+    def evidence_node(state: WorkflowState) -> WorkflowState:
+        case = _merge_messages(state)
+        audit = case.integrity
+        if case.route_context is not None and audit is not None and audit.evidence_quality is not None:
+            # Orchestrator-owned copy, like the report graph's assessment step.
+            case = _replace(case, evidence_quality=audit.evidence_quality)
+        return {"case": case, "processed_messages": len(state.get("messages", []))}
 
     def draft_node(state: WorkflowState) -> WorkflowState:
         return {"messages": [run_agent(route, state["case"], "route_risk")]}
@@ -153,7 +177,8 @@ def build_route_graph(
         return {"case": _merge_messages(state), "processed_messages": len(state.get("messages", []))}
 
     def accepted(case: CaseRecord) -> bool:
-        return bool(case.integrity and case.integrity.passed and case.route_risk and valid_route_wording(case.route_risk.advice))
+        return bool(case.integrity and case.integrity.passed and case.route_risk
+                    and valid_route_wording(case.route_risk.advice, language(case)))
 
     def audit_path(state: WorkflowState) -> Literal["finish", "revise", "template"]:
         if accepted(state["case"]):
@@ -176,24 +201,24 @@ def build_route_graph(
         return {"case": _replace(case, final_route_advice=case.route_risk.advice)}
 
     def template_node(state: WorkflowState) -> WorkflowState:
+        # Owner A: the fixed template is built directly from tool output, in
+        # the viewer's language (shared locale files).
         case = state["case"]
-        if case.route_tools:
-            best = min(case.route_tools, key=lambda option: option.exposure_count)
-            advice = (f"STUB: Route {best.route_id} has the lowest reported exposure "
-                      f"among fictional options ({best.exposure_count} reports). Not enough data to assess actual conditions.")
-        else:
-            advice = "STUB: lowest reported exposure unavailable; not enough data."
-        if not valid_route_wording(advice):
+        advice = template_advice([option.model_dump() for option in case.route_tools], language(case))
+        if not valid_route_wording(advice, language(case)):
             raise ValueError("Fallback violates route wording rules")
         return {"case": _replace(case, final_route_advice=advice)}
 
     graph = StateGraph(WorkflowState)
-    for name, node in (("routes_scores", tools_node), ("draft", draft_node), ("audit", audit_node),
+    for name, node in (("routes_scores", tools_node), ("corridor_evidence", corridor_node),
+                       ("evidence", evidence_node), ("draft", draft_node), ("audit", audit_node),
                        ("collect", collect_node), ("revise", revise_node), ("reaudit", audit_node),
                        ("recollect", collect_node), ("finish", finish_node), ("template", template_node)):
         graph.add_node(name, node)
     graph.add_edge(START, "routes_scores")
-    graph.add_edge("routes_scores", "draft")
+    graph.add_edge(START, "corridor_evidence")
+    graph.add_edge(["routes_scores", "corridor_evidence"], "evidence")
+    graph.add_edge("evidence", "draft")
     graph.add_edge("draft", "audit")
     graph.add_edge("audit", "collect")
     graph.add_conditional_edges("collect", audit_path)
