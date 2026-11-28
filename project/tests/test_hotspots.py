@@ -13,7 +13,13 @@ from pydantic import ValidationError
 from app.core import db as app_db
 from app.core.countries import get_country
 from app.modules.hotspots import area_names, job, repository, service
-from app.modules.hotspots.clustering import EligibleReport, find_hotspots, geohash, overall_evidence
+from app.modules.hotspots.clustering import (
+    MAX_AREA_RADIUS_M,
+    EligibleReport,
+    find_hotspots,
+    geohash,
+    overall_evidence,
+)
 from app.modules.hotspots.schemas import Hotspot
 from app.modules.hotspots.store import Snapshot
 from app.modules.reports.service import coarsen
@@ -194,6 +200,42 @@ def test_dev_can_keep_synthetic_areas_while_supabase_is_configured(monkeypatch) 
     assert repository.uses_synthetic_data()
     monkeypatch.setenv("APP_ENV", "production")
     assert not repository.uses_synthetic_data()
+
+
+# --- stretched areas -------------------------------------------------------------------------------
+
+KILOMETRE = 0.009  # degrees of latitude
+
+
+def along(*counts: int) -> list[EligibleReport]:
+    """Reports in a line of neighbouring cells about 1 km apart."""
+    return [EligibleReport(latitude=6.9 + i * KILOMETRE, longitude=79.86, time_period="night", age_days=1)
+            for i, count in enumerate(counts) for _ in range(count)]
+
+
+def test_strays_do_not_stretch_a_busy_square_across_the_district() -> None:
+    clusters, withheld = find_hotspots(along(6, 1, 1))
+    assert [(c.report_count, c.radius_m) for c in clusters] == [(6, 500.0)]
+    assert clusters[0].latitude == pytest.approx(6.9, abs=0.001) and withheld == 2
+
+
+def test_each_busy_square_of_a_stretched_area_gets_its_own_circle() -> None:
+    clusters, withheld = find_hotspots(along(5, 1, 1, 3))
+    assert [(c.id, c.report_count, c.radius_m) for c in clusters] == [
+        ("hotspot-1", 5, 500.0), ("hotspot-2", 3, 500.0)]
+    assert withheld == 2 and clusters[0].intensity == 1.0 > clusters[1].intensity
+
+
+def test_a_thin_pattern_along_a_road_is_kept_whole() -> None:
+    clusters, withheld = find_hotspots(along(2, 2, 2, 2))
+    assert len(clusters) == 1 and clusters[0].report_count == 8 and withheld == 0
+    assert clusters[0].radius_m > MAX_AREA_RADIUS_M
+
+
+def test_a_compact_area_over_neighbouring_squares_is_left_alone() -> None:
+    clusters, withheld = find_hotspots(along(3, 2))
+    assert [c.report_count for c in clusters] == [5] and withheld == 0
+    assert 500 < clusters[0].radius_m <= MAX_AREA_RADIUS_M
 
 
 # --- the precompute job ---------------------------------------------------------------------------

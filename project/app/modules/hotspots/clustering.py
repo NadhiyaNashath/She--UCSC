@@ -33,6 +33,10 @@ EARTH_RADIUS_M = 6_371_008.8
 # ~1,414 m. 1,100 m joins the first and never the second.
 CLUSTER_EPS_M = 1_100.0
 
+# A few stray reports in neighbouring cells can chain onto a busy one and stretch
+# its circle across a district. Past this radius such an area is redrawn.
+MAX_AREA_RADIUS_M = 1_500.0
+
 # Half a cell: the furthest a report can be from its own cell centre along an axis.
 HALF_CELL_M = 500.0
 
@@ -158,6 +162,36 @@ def _peak_period(members: list[EligibleReport]) -> str | None:
     return Counter(periods).most_common(1)[0][0] if periods else None
 
 
+def _shape(members: list[EligibleReport]) -> tuple[tuple[float, float], float]:
+    """An area's weighted centre, and the radius that reaches its furthest report."""
+    weights = [report_weight(m) for m in members]
+    total = sum(weights)
+    centre = (
+        sum(m.latitude * w for m, w in zip(members, weights, strict=True)) / total,
+        sum(m.longitude * w for m, w in zip(members, weights, strict=True)) / total,
+    )
+    furthest = max(haversine_m(centre, (m.latitude, m.longitude)) for m in members)
+    return centre, float(max(MIN_HOTSPOT_RADIUS_M, round(furthest + HALF_CELL_M)))
+
+
+def _without_stretch(members: list[EligibleReport]) -> tuple[list[list[EligibleReport]], set[tuple[float, float]]]:
+    """The areas one DBSCAN group is published as, and the cells it leaves out.
+
+    A group wider than ``MAX_AREA_RADIUS_M`` becomes one area per cell holding
+    enough reports to be one on its own. With no such cell it stays whole:
+    reports spread thinly along a road are still a pattern worth showing.
+    """
+    if _shape(members)[1] <= MAX_AREA_RADIUS_M:
+        return [members], set()
+    cells: dict[tuple[float, float], list[EligibleReport]] = {}
+    for member in members:
+        cells.setdefault((member.latitude, member.longitude), []).append(member)
+    busy = [inside for inside in cells.values() if len(inside) >= MIN_REPORTS_PER_HOTSPOT]
+    if not busy:
+        return [members], set()
+    return busy, {cell for cell, inside in cells.items() if len(inside) < MIN_REPORTS_PER_HOTSPOT}
+
+
 def find_hotspots(reports: list[EligibleReport]) -> tuple[list[Cluster], int]:
     """Return publishable clusters and how many were withheld.
 
@@ -183,30 +217,29 @@ def find_hotspots(reports: list[EligibleReport]) -> tuple[list[Cluster], int]:
             continue
         grouped.setdefault(int(label), []).append(report)
 
-    totals = {label: sum(report_weight(m) for m in members) for label, members in grouped.items()}
-    busiest = max(totals.values(), default=0.0)
+    areas: list[list[EligibleReport]] = []
+    for _, members in sorted(grouped.items()):
+        published, left_out = _without_stretch(members)
+        areas += published
+        withheld_cells |= left_out
+
+    totals = [sum(report_weight(m) for m in members) for members in areas]
+    busiest = max(totals, default=0.0)
 
     clusters: list[Cluster] = []
     # Ordered by size so ids are stable for the same data: hotspot-1 is the largest.
-    for rank, (label, members) in enumerate(
-        sorted(grouped.items(), key=lambda item: (-len(item[1]), item[0])), start=1,
-    ):
-        weights = [report_weight(m) for m in members]
-        total = sum(weights)
-        centre = (
-            sum(m.latitude * w for m, w in zip(members, weights, strict=True)) / total,
-            sum(m.longitude * w for m, w in zip(members, weights, strict=True)) / total,
-        )
-        furthest = max(haversine_m(centre, (m.latitude, m.longitude)) for m in members)
+    for rank, index in enumerate(sorted(range(len(areas)), key=lambda i: (-len(areas[i]), i)), start=1):
+        members = areas[index]
+        centre, radius = _shape(members)
         confidences = [m.confidence for m in members if m.confidence is not None]
         mean_confidence = round(sum(confidences) / len(confidences), 2) if confidences else None
         clusters.append(Cluster(
             id=f"hotspot-{rank}",
             latitude=round(centre[0], CENTRE_DECIMALS),
             longitude=round(centre[1], CENTRE_DECIMALS),
-            radius_m=float(max(MIN_HOTSPOT_RADIUS_M, round(furthest + HALF_CELL_M))),
+            radius_m=radius,
             report_count=len(members),
-            intensity=round(min(1.0, totals[label] / busiest), 2) if busiest else 0.0,
+            intensity=round(min(1.0, totals[index] / busiest), 2) if busiest else 0.0,
             incident_categories=_top_values([m.incident_category for m in members]),
             safety_concerns=_top_values([m.safety_concern for m in members]),
             peak_time_period=_peak_period(members),
