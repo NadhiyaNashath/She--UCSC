@@ -6,14 +6,13 @@ import { tokens } from '../../../shared/theme/tokens';
 import { palette } from '../constants/palette';
 import type { LiveJourney } from '../hooks/useLiveJourney';
 
-// A small button in the map's corner that starts the chosen route. Anything
+// A small button in the map's bottom corner that starts the chosen route. Anything
 // that stopped a start is said above it.
 export function StartJourneyButton({ journey, canStart }: { journey: LiveJourney; canStart: boolean }) {
   const { t } = useTranslation('safety');
   const starting = journey.status === 'starting';
   const problem = journey.status === 'denied' ? 'journey.locationDenied'
-    : journey.status === 'unavailable' ? 'journey.locationUnavailable'
-      : journey.status === 'failed' ? 'journey.startFailed' : null;
+    : journey.status === 'unavailable' ? 'journey.locationUnavailable' : null;
   const disabled = !canStart || starting;
 
   return (
@@ -49,11 +48,8 @@ export function StartJourneyButton({ journey, canStart }: { journey: LiveJourney
 }
 
 const styles = StyleSheet.create({
-  // Bottom right: the map's own attribution sits bottom left.
-  dock: {
-    position: 'absolute', left: tokens.spacing.md, right: tokens.spacing.md, bottom: tokens.spacing.md,
-    alignItems: 'flex-end', gap: tokens.spacing.xs,
-  },
+  // Bottom right, within reach of a thumb. The map's foot stacks it above an open area card.
+  dock: { alignItems: 'flex-end', gap: tokens.spacing.xs },
   pill: {
     borderRadius: tokens.radii.pill, overflow: 'hidden', backgroundColor: palette.navy,
     borderWidth: 2, borderColor: palette.surface, ...tokens.shadows.lift,

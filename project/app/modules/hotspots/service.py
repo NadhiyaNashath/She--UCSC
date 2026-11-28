@@ -120,6 +120,8 @@ async def hotspot_areas(query: HotspotQuery) -> list[HotspotArea]:
             report_count=c.report_count, intensity=c.intensity,
             weight=c.mean_confidence if c.mean_confidence is not None else 1.0,
             incident_categories=c.incident_categories, safety_concerns=c.safety_concerns,
+            most_recent_report_days_ago=c.most_recent_report_days_ago,
+            peak_time_period=c.peak_time_period,  # type: ignore[arg-type]
         )
         for c in clusters
     ]

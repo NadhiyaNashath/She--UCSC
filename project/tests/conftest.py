@@ -15,10 +15,16 @@ def owner_a_offline(monkeypatch):
     """
     from app.core import config
     from app.modules.hotspots import area_names, repository
-    from app.modules.journeys import places, routing, store
-    from app.modules.journeys.config import get_journey_settings
+    from app.modules.journeys import jobs, places, routing, store
+    from app.modules.journeys.config import JourneySettings, get_journey_settings
     from app.modules.journeys.store import memory_store
 
+    # Nor may anything in the journeys settings come from a developer's .env, such
+    # as a real search key.
+    monkeypatch.setitem(JourneySettings.model_config, "env_file", None)
+    places.reset()
+    area_names.reset()
+    jobs.reset()
     monkeypatch.setenv("ROUTE_ADVICE_LLM_ENABLED", "false")
     monkeypatch.setenv("ROUTE_AUDIT_LLM_ENABLED", "false")
     offline = httpx.MockTransport(lambda request: httpx.Response(503))

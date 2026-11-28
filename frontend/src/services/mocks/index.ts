@@ -64,6 +64,11 @@ const mockJourneys: JourneyService = {
     mockJourneyStore.delete(journeyId);
     return stopped;
   },
+  async confirmArrival(journeyId) {
+    const session = mockJourneyStore.get(journeyId);
+    if (!session) throw new ApiError('not-found', 'Journey not found.', 404);
+    return session;
+  },
   async share() {
     throw new ApiError('not-implemented', 'Sharing a journey needs the backend (API data mode).');
   },

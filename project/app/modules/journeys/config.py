@@ -3,7 +3,7 @@
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.core.config import PROJECT_DIR
@@ -25,6 +25,10 @@ class JourneySettings(BaseSettings):
     osrm_timeout_seconds: float = Field(default=6.0, gt=0, le=30)
     photon_base_url: str = "https://photon.komoot.io"
     photon_timeout_seconds: float = Field(default=5.0, gt=0, le=30)
+    # Backup place search, used only when Photon cannot be reached. Free plan:
+    # 3,000 requests a day, with attribution. Backend only; never on the device.
+    geoapify_api_key: SecretStr | None = None
+    geoapify_base_url: str = "https://api.geoapify.com"
     # Public origin the emergency contact opens, e.g. https://api.example.lk.
     # Empty means "the origin this request came in on" (fine for a LAN demo).
     tracking_page_base_url: str = ""
@@ -32,7 +36,8 @@ class JourneySettings(BaseSettings):
     # Supabase is configured, so the rest of the app (signup, contacts) can use
     # Supabase before the journeys tables exist. Honoured only in APP_ENV=dev|test.
     journey_store: Literal["auto", "memory"] = "auto"
-    share_default_minutes: int = Field(default=30, ge=5, le=240)
+    # A link lasts the journey's expected time plus this, within the maximum.
+    share_buffer_minutes: int = Field(default=60, ge=5, le=240)
     share_max_minutes: int = Field(default=240, ge=5, le=720)
     # A journey nobody stopped is ended automatically after this long.
     journey_max_hours: int = Field(default=6, ge=1, le=24)

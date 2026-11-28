@@ -32,8 +32,8 @@ describe('navigation shell', () => {
     await fireEvent.press(screen.getByLabelText('Safety Map tab'));
     expect(await screen.findByText('Plan a journey')).toBeTruthy();
     // The caveat sits one tap inside "About this information", under the map.
-    await fireEvent.press(await screen.findByLabelText('About this information'));
-    expect(await screen.findByText('Safety information has limits')).toBeTruthy();
+    await fireEvent.press(await screen.findByTestId('about-map'));
+    expect(await screen.findByText(/No route is guaranteed to be safe/)).toBeTruthy();
     expect(screen.getAllByLabelText('SOS emergency help').length).toBeGreaterThan(0);
     queryClient.clear();
   });
