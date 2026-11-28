@@ -31,6 +31,11 @@ SAMPLE_SPACING_M = 25.0
 # An area's influence decays smoothly past its edge. Areas are at least 500 m
 # across (1 km report grid), so the kernel scales with the area.
 MIN_EXPOSURE_SIGMA_M = 120.0
+# A route much longer than the fastest is not offered, even to pass fewer
+# reported areas: up to 30% longer, with 5 to 15 extra minutes at the ends.
+MIN_DETOUR_S = 5 * 60
+MAX_DETOUR_S = 15 * 60
+DETOUR_SHARE = 0.3
 
 
 # Tests replace this with an httpx.MockTransport.
@@ -65,6 +70,8 @@ class Comparison:
     fastest_clear: bool = False
     # The only routes that may be recommended (the fewest reported areas).
     allowed_ids: tuple[str, ...] = ()
+    # A route passing fewer areas was found, but it is too much longer to offer.
+    long_detour_left_out: bool = False
 
 
 def haversine_m(a: Point, b: Point) -> float:
@@ -293,14 +300,31 @@ def _duration_s(geometry: list[Point], osrm_duration_s: float, mode: str, street
     return int(distance / WALKING_SPEED_MPS)
 
 
+def detour_limit_s(fastest_s: int) -> int:
+    return int(min(max(MIN_DETOUR_S, fastest_s * DETOUR_SHARE), MAX_DETOUR_S))
+
+
+def within_reach(candidates: list[Candidate], mode: str, *, street_network: bool = True,
+                 foot_profile: bool | None = None) -> list[Candidate]:
+    """The candidates short enough to offer, beside the fastest of them."""
+    if foot_profile is None:
+        foot_profile = get_journey_settings().osrm_foot_profile_available
+    times = [_duration_s(g, d, mode, street_network, foot_profile) for g, d in candidates]
+    if not times:
+        return []
+    longest = min(times) + detour_limit_s(min(times))
+    return [c for c, time in zip(candidates, times, strict=True) if time <= longest]
+
+
 def compare_routes(candidates: list[Candidate], areas: list[HotspotArea], mode: str, *,
                    avoidable: list[HotspotArea] | None = None, street_network: bool = True,
                    # EXTRA TIME LIMIT (removed for now): max_extra_seconds: int | None = None,
                    foot_profile: bool | None = None) -> Comparison:
     """Score every candidate. Reported exposure comes first.
 
-    * only routes passing the fewest avoidable reported areas may be chosen
-      (``allowed_ids``), however much longer they take;
+    * routes longer than the fastest by more than ``detour_limit_s`` are dropped;
+    * of the rest, only those passing the fewest avoidable reported areas may be
+      chosen (``allowed_ids``);
     * when those pass none there is nothing to weigh: the quickest of them is
       the only choice;
     * recommended: the rules' choice among them, named when it is not the
@@ -326,6 +350,13 @@ def compare_routes(candidates: list[Candidate], areas: list[HotspotArea], mode: 
     if not scored:
         return Comparison([], None, None, None)
 
+    quickest_s = min(r.duration_s for r in scored)
+    longest = quickest_s + detour_limit_s(quickest_s)
+    offered = [r for r in scored if r.duration_s <= longest]
+    left_out = min(r.avoidable_passed for r in scored) < min(r.avoidable_passed for r in offered)
+    # Numbered as offered, so the app never shows a gap.
+    scored = [replace(r, id=f"route-{index + 1}") for index, r in enumerate(offered)]
+
     fastest = min(scored, key=lambda r: r.duration_s)
     scored = [replace(r, role="fastest" if r.id == fastest.id else r.role,
                       extra_duration_s=max(0, r.duration_s - fastest.duration_s)) for r in scored]
@@ -341,10 +372,12 @@ def compare_routes(candidates: list[Candidate], areas: list[HotspotArea], mode: 
         best = min(safest, key=lambda r: (r.avoidable_score, r.duration_s))
         allowed = tuple(r.id for r in safest)
     # EXTRA TIME LIMIT (removed for now): when it returns, a traveller's limit
-    # narrows ``safest`` to routes within it before the rules above apply.
+    # replaces ``detour_limit_s`` above.
 
     if best.id == fastest.id:
-        return Comparison(scored, None, best.id, None, fastest_clear=fewest == 0, allowed_ids=allowed)
+        return Comparison(scored, None, best.id, None, fastest_clear=fewest == 0, allowed_ids=allowed,
+                          long_detour_left_out=left_out)
     scored = [replace(r, role="avoids-all" if fewest == 0 else "lower-exposure") if r.id == best.id else r
               for r in scored]
-    return Comparison(scored, best.id, best.id, best.id if fewest == 0 else None, allowed_ids=allowed)
+    return Comparison(scored, best.id, best.id, best.id if fewest == 0 else None, allowed_ids=allowed,
+                      long_detour_left_out=left_out)

@@ -116,7 +116,7 @@
     "lowestExposure": "Fewest reported areas of these",
     "roadNetworkWalking": "Walking paths follow the road network: the routing service has no separate pedestrian profile. Check crossings and footpaths yourself.",
     "clearRoute": "Avoids everything reported",
-    "clearRouteNote": "This route enters no reported area. It is offered however long it takes, so check the extra time before choosing it.",
+    "clearRouteNote": "This route enters no reported area. Check the extra time before choosing it.",
     "originInArea": "Your starting point is inside a reported area, so no route can avoid it.",
     "destinationInArea": "Your destination is inside a reported area, so no route can avoid it.",
     "noClearRouteTitle": "No route avoids every reported area",
@@ -128,7 +128,8 @@
       "fastest_already_clear": "The fastest route passes no reported area you could avoid, so there is no reason to travel further.",
       "no_better_route": "No other route passes fewer reported areas.",
       "clear_route_available": "A longer route that avoids every reported area it can is also shown.",
-      "no_reported_areas_nearby": "Not enough data: no reported areas are published near this journey. That says nothing about actual conditions."
+      "no_reported_areas_nearby": "Not enough data: no reported areas are published near this journey. That says nothing about actual conditions.",
+      "long_detour_left_out": "A route passing fewer reported areas takes much longer than the fastest, so it is not shown."
     },
     "advice": {
       "title": "Route advice (AI estimate)",
@@ -145,7 +146,9 @@
       "rulesTitle": "Route advice (estimate)",
       "rules": "Chosen by fixed rules and checked by the integrity agent. No AI model was used. It is an estimate, not a guarantee."
     },
-    "distance": "{{km}} km"
+    "distance": "{{km}} km",
+    "longDetourTitle": "No route of a reasonable length avoids more",
+    "longDetourDescription": "One that does is much longer, so it is not shown."
   },
   "timePeriod": {
     "label": "Time of day",

@@ -158,8 +158,11 @@ async def plan_routes(payload: RoutesRequest, source: HotspotSource | None,
     if not candidates:
         candidates = routing.fallback_candidates(start, end)
     # Every candidate runs through an area: ask the street network for one that
-    # goes round. It may be much longer; that is the traveller's call.
-    if street_network and avoidable and all(routing.score_route(g, avoidable)[1] for g, _ in candidates):
+    # goes round. One that is too much longer is not offered.
+    foot_profile = router.own_profile if payload.mode == "walk" else None
+    # A clear route too long to be offered does not count as one.
+    near = routing.within_reach(candidates, payload.mode, street_network=street_network, foot_profile=foot_profile)
+    if street_network and avoidable and all(routing.score_route(g, avoidable)[1] for g, _ in near):
         detour = await routing.find_clear_route(start, end, candidates, avoidable, payload.mode, region)
         if detour is not None:
             candidates = [*candidates, detour]
@@ -168,7 +171,7 @@ async def plan_routes(payload: RoutesRequest, source: HotspotSource | None,
         candidates, areas, payload.mode, avoidable=avoidable, street_network=street_network,
         # EXTRA TIME LIMIT (removed for now):
         # max_extra_seconds=None if payload.max_extra_minutes is None else payload.max_extra_minutes * 60,
-        foot_profile=router.own_profile if payload.mode == "walk" else None,
+        foot_profile=foot_profile,
     )
     pedestrian = routing.router_for(region, "walk").own_profile
     evidence = _evidence(areas)

@@ -27,6 +27,7 @@ ReasonCode = Literal[
     "fastest_already_clear",       # the quickest way passes no reported area
     "no_better_route",             # no other route passes fewer reported areas
     "clear_route_available",       # a longer route enters no reported area
+    "long_detour_left_out",        # a route passing fewer areas was too long to offer
     "no_reported_areas_nearby",    # not enough data near this journey
     "origin_in_reported_area",
     "destination_in_reported_area",
@@ -116,7 +117,9 @@ def explain(comparison: Comparison, *, evidence: EvidenceLevel, any_areas: bool,
         lowest = routes.get(comparison.lowest_exposure_id or "", fastest)
         codes.append("no_better_route")
         parts.append(
-            "No other route passes fewer reported areas. "
+            ("No route of a reasonable length passes fewer reported areas. "
+             if comparison.long_detour_left_out else "No other route passes fewer reported areas. ")
+            +
             f"{_name(lowest)} has the lowest reported exposure of those compared "
             f"({_areas(lowest.hotspots_passed)})."
         )
@@ -127,6 +130,9 @@ def explain(comparison: Comparison, *, evidence: EvidenceLevel, any_areas: bool,
             f"{_name(clear)} avoids every reported area it can, for {_more_minutes(clear.extra_duration_s)}; "
             "whether that is worth it is your choice."
         )
+    if comparison.long_detour_left_out:
+        codes.append("long_detour_left_out")
+        parts.append("A route passing fewer reported areas takes much longer than the fastest, so it is not shown.")
     if origin_in_area:
         codes.append("origin_in_reported_area")
         parts.append("Your starting point is inside a reported area, so no route can avoid it.")

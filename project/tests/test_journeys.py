@@ -81,11 +81,19 @@ def test_a_route_passing_fewer_reported_areas_is_recommended() -> None:
     assert roles == {"route-1": "fastest", "route-2": "avoids-all"}
 
 
-def test_reported_exposure_comes_before_time_however_long_the_detour() -> None:
+def test_a_much_longer_route_is_not_offered_to_avoid_an_area() -> None:
     result = routing.compare_routes([(DIRECT, 0), (LONG_DETOUR, 0)], [MIDDLE_AREA], "walk")
-    assert result.recommended_id == "route-2" and result.clear_id == "route-2"
-    assert result.lowest_exposure_id == "route-2" and result.allowed_ids == ("route-2",)
-    assert next(r for r in result.routes if r.id == "route-2").role == "avoids-all"
+    assert [r.id for r in result.routes] == ["route-1"] and result.long_detour_left_out
+    assert result.recommended_id is None and result.clear_id is None and result.allowed_ids == ("route-1",)
+    codes, summary, _ = explain(result, evidence="limited", any_areas=True, origin_in_area=False,
+                                destination_in_area=False, street_network=True, walking_on_roads=True)
+    assert "long_detour_left_out" in codes and "No route of a reasonable length" in summary
+
+
+def test_the_detour_limit_grows_with_the_journey_between_five_and_fifteen_minutes() -> None:
+    assert routing.detour_limit_s(10 * 60) == 5 * 60
+    assert routing.detour_limit_s(30 * 60) == 9 * 60
+    assert routing.detour_limit_s(230 * 60) == 15 * 60
 
 
 def test_routes_passing_the_same_fewest_areas_are_all_allowed() -> None:
@@ -94,7 +102,7 @@ def test_routes_passing_the_same_fewest_areas_are_all_allowed() -> None:
 
 
 def test_with_nothing_reported_only_the_fastest_is_allowed() -> None:
-    result = routing.compare_routes([(LONG_DETOUR, 0), (DIRECT, 0)], [], "walk")
+    result = routing.compare_routes([(DETOUR, 0), (DIRECT, 0)], [], "walk")
     assert result.allowed_ids == ("route-2",) and result.recommended_id is None
 
 

@@ -15,7 +15,7 @@ import { Disclosure, EvidenceMeter, InfoRow, Pill } from './SafetyUi';
 // dedicated notices below, so they are not repeated as reasons.
 const REASONS = [
   'recommended_lower_exposure', 'fastest_already_clear', 'no_better_route',
-  'clear_route_available', 'no_reported_areas_nearby',
+  'clear_route_available', 'long_detour_left_out', 'no_reported_areas_nearby',
 ] as const;
 
 interface RouteComparisonCardProps {
@@ -54,7 +54,9 @@ export function RouteComparisonCard({
   const quickest = comparison.routes.reduce(
     (best, route) => (route.durationSeconds < best.durationSeconds ? route : best), comparison.routes[0]);
   const nothingToAvoid = quickest.hotspotsPassed === 0 || comparison.reasonCodes.includes('fastest_already_clear');
-  const notice = nothingToAvoid ? 'nothingToAvoid' : comparison.clearRouteId === null ? 'noClearRoute' : 'noAlternative';
+  const notice = nothingToAvoid ? 'nothingToAvoid'
+    : comparison.reasonCodes.includes('long_detour_left_out') ? 'longDetour'
+      : comparison.clearRouteId === null ? 'noClearRoute' : 'noAlternative';
   // Swiped through from the fastest to the slowest.
   const byTime = [...comparison.routes].sort((a, b) => a.durationSeconds - b.durationSeconds);
   const reasons = REASONS.filter((code) => comparison.reasonCodes.includes(code));

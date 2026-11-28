@@ -54,7 +54,7 @@ Withheld places (distinct cells whose reports formed no area) are counted in `su
 3. If every candidate enters an avoidable area, search for a clear detour (perpendicular waypoints, widening berth, both sides).
 4. Score: 25 m resampling, Gaussian kernel (σ = max(120 m, radius/2)) weighted by intensity × confidence, plus areas entered.
 5. **Decisions use avoidable exposure only.** An area around the start or destination is crossed by every route, so it is stated (`origin_in_reported_area`) but cannot drive the choice. "Lowest reported exposure" ranks by avoidable areas entered, then score, then time.
-6. Three answers: `recommended_route_id` (≥25 % and ≥5-point drop, never more areas than the fastest, within max(5 min, 30 %) or the user's allowance); `lowest_exposure_route_id` (always named); `clear_route_id` (no avoidable area, offered however long).
+6. Three answers: `recommended_route_id` (≥25 % and ≥5-point drop, never more areas than the fastest, within max(5 min, 30 %) or the user's allowance); `lowest_exposure_route_id` (always named); `clear_route_id` (an offered route with no avoidable area). Routes longer than the fastest by more than 30 % (at least 5, at most 15 minutes) are not offered; `long_detour_left_out` says when that hid a route passing fewer areas.
 7. Deterministic reasoning: stable `reason_codes` (the app renders them in si/ta/en) and an English `reasoning` sentence that passes the wording rule.
 
 Timing: drive uses OSRM duration; walk uses distance ÷ 1.35 m/s, because the public OSRM has only the car profile (`pedestrian_profile_available: false` unless `OSRM_FOOT_PROFILE_AVAILABLE=true` on a self-hosted foot profile).

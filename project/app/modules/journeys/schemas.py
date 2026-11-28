@@ -97,7 +97,7 @@ class RoutesResponse(JourneyScope):
     recommended_route_id: str | None
     # Always set: the least-exposed option compared, even when not recommended.
     lowest_exposure_route_id: str | None
-    # A route entering no avoidable reported area, offered however long it is.
+    # An offered route entering no avoidable reported area.
     clear_route_id: str | None
     origin_in_reported_area: bool
     destination_in_reported_area: bool
