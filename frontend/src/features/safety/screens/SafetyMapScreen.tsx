@@ -55,6 +55,8 @@ export function SafetyMapScreen() {
   const [selectedHotspot, setSelectedHotspot] = useState<Hotspot | null>(null);
   const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
   const [travelMode, setTravelMode] = useState<TravelMode>('walk');
+  // The most extra time the traveller will give, used by every comparison.
+  const [extraTime, setExtraTime] = useState<ExtraTime>('default');
   const [showAbout, setShowAbout] = useState(false);
   // Compared routes fold the inputs away until the traveller asks to change them.
   const [editingTrip, setEditingTrip] = useState(false);
@@ -129,9 +131,7 @@ export function SafetyMapScreen() {
   }, []);
 
   const { compare } = comparison;
-  // Every new comparison starts with the usual extra time; more is asked for
-  // from the routes, once its real cost is known.
-  const runComparison = useCallback((extraTime: ExtraTime, period: TimePeriodFilter, reuse: boolean) => {
+  const runComparison = useCallback((extra: ExtraTime, period: TimePeriodFilter, reuse: boolean) => {
     if (!origin || !destination) return;
     compare(
       {
@@ -139,7 +139,7 @@ export function SafetyMapScreen() {
         destination: destination.coordinate,
         timePeriod: period,
         travelMode: mode,
-        extraTime,
+        extraTime: extra,
         // Route Risk drafts, and Integrity audits, in the language on screen.
         language: adviceLanguage(i18n.language),
       },
@@ -159,12 +159,13 @@ export function SafetyMapScreen() {
     cancelTimeRecompare();
     resetComparison();
     setEditingTrip(false);
-    runComparison('default', timePeriod, false);
-  }, [cancelTimeRecompare, resetComparison, runComparison, timePeriod]);
+    runComparison(extraTime, timePeriod, false);
+  }, [cancelTimeRecompare, extraTime, resetComparison, runComparison, timePeriod]);
 
   // "Show it" and "Back to shorter routes": the routes stay until the new ones arrive.
-  const handleChangeExtraTime = useCallback((extraTime: ExtraTime) => {
-    runComparison(extraTime, timePeriod, true);
+  const handleChangeExtraTime = useCallback((extra: ExtraTime) => {
+    setExtraTime(extra);
+    runComparison(extra, timePeriod, true);
   }, [runComparison, timePeriod]);
 
   // "Try again" on unavailable advice: a fresh comparison, routes kept on screen.
@@ -206,7 +207,7 @@ export function SafetyMapScreen() {
     setTimePeriod(period);
     cancelTimeRecompare();
     if (period === timePeriod || journey.active || !(comparison.data || comparison.isPending)) return;
-    timeRecompare.current = setTimeout(() => runComparison('default', period, true), TIME_RECOMPARE_MS);
+    timeRecompare.current = setTimeout(() => runComparison(extraTime, period, true), TIME_RECOMPARE_MS);
   };
 
   return (
@@ -235,6 +236,8 @@ export function SafetyMapScreen() {
         travelMode={mode}
         travelModes={travelModes}
         onSelectTravelMode={setTravelMode}
+        extraTime={extraTime}
+        onSelectExtraTime={setExtraTime}
         isLocating={location.status === 'loading'}
         locationProblem={location.status === 'denied' ? 'planner.locationDenied'
           : location.status === 'unavailable' ? 'planner.locationUnavailable' : null}
@@ -295,20 +298,19 @@ export function SafetyMapScreen() {
               </View>
             </View>
           ) : null}
-          {/* Once routes are compared, the chosen one is started from the map's top corner. */}
-          {compared && !journey.active ? (
-            <StartJourneyButton
-              journey={journey}
-              canStart={selectedRoute !== null && destination !== null}
-            />
-          ) : null}
-          {/* The tapped area's details sit at the foot of the map. */}
-          {openArea ? (
-            <View style={styles.areaCard} pointerEvents="box-none">
+          {/* The map's foot: starting the chosen route, in the corner, above the tapped area's details. */}
+          <View style={styles.mapFoot} pointerEvents="box-none">
+            {compared && !journey.active ? (
+              <StartJourneyButton
+                journey={journey}
+                canStart={selectedRoute !== null && destination !== null}
+              />
+            ) : null}
+            {openArea ? (
               <HotspotDetailCard hotspot={openArea} windowDays={windowDays}
                 onClose={() => setSelectedHotspot(null)} />
-            </View>
-          ) : null}
+            ) : null}
+          </View>
           {hotspotsQuery.isPending ? (
             <View style={styles.mapLoading}>
               <ActivityIndicator color={palette.navy} accessibilityLabel={t('map.loading')} />
@@ -387,7 +389,10 @@ const styles = StyleSheet.create({
   about: { alignSelf: 'center', borderRadius: tokens.radii.pill },
   aboutLabel: { fontWeight: '700' },
   mapHint: { color: tokens.colors.textSecondary, textAlign: 'center' },
-  areaCard: { position: 'absolute', left: tokens.spacing.sm, right: tokens.spacing.sm, bottom: tokens.spacing.sm },
+  mapFoot: {
+    position: 'absolute', left: tokens.spacing.sm, right: tokens.spacing.sm, bottom: tokens.spacing.sm,
+    gap: tokens.spacing.xs,
+  },
   mapLoading: {
     position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center',
     backgroundColor: 'rgba(254,252,247,0.6)', borderRadius: tokens.radii.md,

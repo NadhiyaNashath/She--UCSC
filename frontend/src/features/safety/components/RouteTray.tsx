@@ -7,6 +7,7 @@ import { tokens } from '../../../shared/theme/tokens';
 import { routeIssues } from '../constants/issueTypes';
 import { dockShadow, palette } from '../constants/palette';
 import { usePickedRoute } from '../hooks/usePickedRoute';
+import { AreaPill } from './AreaPill';
 import { RouteCarousel } from './RouteCarousel';
 import { Pill } from './SafetyUi';
 
@@ -40,6 +41,10 @@ export function RouteTray({ comparison, selectedRouteId, onSelectRoute, followin
             key={route.id}
             route={route}
             extraMeters={route.distanceMeters - quickest.distanceMeters}
+            // How far it runs inside areas, said when there are routes to tell apart.
+            showInside={comparison.routes.length > 1}
+            muchLessInside={route.hotspotsPassed > 0
+              && route.areaDistanceMeters < quickest.areaDistanceMeters * (2 / 3)}
             selected={route.id === selectedRouteId}
             recommended={route.id === recommendedId}
             // Marked even without a recommendation, so there is always a
@@ -66,6 +71,9 @@ interface RouteRowProps {
   route: Route;
   // How much further than the fastest route; negative when shorter.
   extraMeters: number;
+  showInside: boolean;
+  // At least a third less of it inside reported areas than the fastest route.
+  muchLessInside: boolean;
   selected: boolean;
   recommended: boolean;
   lowestExposure: boolean;
@@ -76,6 +84,8 @@ interface RouteRowProps {
 function RouteRow({
   route,
   extraMeters,
+  showInside,
+  muchLessInside,
   selected,
   recommended,
   lowestExposure,
@@ -83,12 +93,11 @@ function RouteRow({
   onPress,
 }: RouteRowProps) {
   const { t } = useTranslation('safety');
-  const label = t(`routes.role.${route.role}`);
+  // "Another route" would hide why a similar-looking one is offered.
+  const label = t(route.role === 'alternative' && muchLessInside
+    ? 'routes.lessNearReports' : `routes.role.${route.role}`);
   const issues = routeIssues(route);
 
-  const passes = route.hotspotsPassed;
-  // The heading already says it passes none.
-  const saysClear = route.role === 'avoids-all' && passes === 0;
 
   return (
     <TouchableRipple
@@ -104,6 +113,10 @@ function RouteRow({
         <View style={styles.routeContent}>
           <View style={styles.routeHeader}>
             <Text variant="labelLarge" style={[styles.name, styles.flex]}>{label}</Text>
+            {/* The number the written explanation calls this route. */}
+            <Text variant="labelSmall" style={styles.muted}>
+              {t('routes.number', { n: route.id.replace('route-', '') })}
+            </Text>
             {selected ? <Icon source="check-circle" size={20} color={palette.mintDeep} /> : null}
           </View>
 
@@ -122,20 +135,17 @@ function RouteRow({
             </Text>
           </View>
 
-          {/* The recommendation is stated in words, never by colour alone. Each
-              fact is said once: a card headed "avoids all reported areas" needs
-              no pill repeating it. */}
-          {followed || recommended || lowestExposure || !saysClear ? (
-            <View style={styles.badges}>
-              {followed ? <Pill tone="mint" icon="navigation-variant" label={t('journey.following')} /> : null}
-              {recommended ? <Pill tone="mint" icon="shield-check" label={t('routes.recommended')} /> : null}
-              {lowestExposure ? <Pill icon="chart-line-variant" label={t('routes.lowestExposure')} /> : null}
-              {saysClear ? null : (
-                <Pill tone={passes > 0 ? 'coral' : 'mint'} icon={passes > 0 ? 'map-marker-alert' : 'map-marker-check'}
-                  label={t('routes.hotspotsPassed', { count: passes })} />
-              )}
-            </View>
-          ) : null}
+          {/* The recommendation is stated in words, never by colour alone. */}
+          <View style={styles.badges}>
+            {followed ? <Pill tone="mint" icon="navigation-variant" label={t('journey.following')} /> : null}
+            {recommended ? <Pill tone="mint" icon="shield-check" label={t('routes.recommended')} /> : null}
+            {lowestExposure ? <Pill icon="chart-line-variant" label={t('routes.lowestExposure')} /> : null}
+            <AreaPill count={route.hotspotsPassed} />
+            {showInside && route.areaDistanceMeters >= 100 ? (
+              <Pill icon="map-marker-distance"
+                label={t('routes.insideKm', { km: (route.areaDistanceMeters / 1000).toFixed(1) })} />
+            ) : null}
+          </View>
 
           {/* Every kind of report along the way, wrapping rather than cut off. */}
           {issues.length > 0 ? (

@@ -88,7 +88,7 @@
     },
     "duration": "{{minutes}} min",
     "extraTime": "+{{minutes}} min, {{km}} km",
-    "hotspotsPassed_zero": "Passes no reported areas",
+    "hotspotsPassed_zero": "No reports on it",
     "hotspotsPassed_one": "Passes {{count}} reported area",
     "hotspotsPassed_other": "Passes {{count}} reported areas",
     "noAlternativeTitle": "No clearly better route",
@@ -109,7 +109,6 @@
       "unavailable": "Route advice is not available right now. The comparison above still applies.",
       "template": "The AI draft did not pass its check, so this advice is built directly from the route data.",
       "evidence": {
-        "insufficient": "Evidence: not enough reports",
         "limited": "Evidence: a small number of reports",
         "sufficient": "Evidence: repeated reports"
       },
@@ -142,7 +141,10 @@
       "moreAreas_other": "{{count}} more reported areas",
       "fewerAreas_one": "{{count}} fewer reported area",
       "fewerAreas_other": "{{count}} fewer reported areas"
-    }
+    },
+    "lessNearReports": "Less near reports",
+    "insideKm": "{{km}} km inside",
+    "number": "Route {{n}}"
   },
   "timePeriod": {
     "label": "Time of day",
@@ -220,5 +222,23 @@
     "showExtra": "+{{minutes}} min",
     "longerRoutes": "Longer routes",
     "back": "Shorter only"
+  },
+  "extraTime": {
+    "label": "Extra time you'd accept",
+    "intro": "How much longer a route may be to pass fewer reported areas, or less of them.",
+    "default": "Usual",
+    "more": "More",
+    "any": "Any",
+    "noLimit": "no limit",
+    "detail": {
+      "walk": {
+        "default": "up to 5–15 min",
+        "more": "up to 10–30 min"
+      },
+      "drive": {
+        "default": "up to 5–10 min",
+        "more": "up to 10–20 min"
+      }
+    }
   }
 }

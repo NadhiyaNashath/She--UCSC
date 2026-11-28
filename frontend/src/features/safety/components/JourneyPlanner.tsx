@@ -2,10 +2,11 @@ import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import { Button, Text } from 'react-native-paper';
 
-import type { PlaceSuggestion, TravelMode } from '../../../services/contracts';
+import type { ExtraTime, PlaceSuggestion, TravelMode } from '../../../services/contracts';
 import { tokens } from '../../../shared/theme/tokens';
 import { displayFont, palette } from '../constants/palette';
 import { RoadArt, type JourneyProgress } from './RoadArt';
+import { ExtraTimeSelect } from './ExtraTimeSelect';
 import { ModeToggle } from './ModeToggle';
 import { TripFields } from './TripFields';
 import { TripSummary } from './TripSummary';
@@ -30,6 +31,9 @@ interface JourneyPlannerProps {
   // The country's enabled modes, in its order. One mode needs no toggle.
   travelModes?: TravelMode[];
   onSelectTravelMode: (mode: TravelMode) => void;
+  // The most extra time the traveller will give, asked with the journey.
+  extraTime: ExtraTime;
+  onSelectExtraTime: (extra: ExtraTime) => void;
   onSelectPlace: (target: PlannerTarget, place: PlaceSuggestion) => void;
   onClearPoint: (target: PlannerTarget) => void;
   onUseCurrentLocation: () => void;
@@ -50,6 +54,8 @@ export function JourneyPlanner({
   travelMode,
   travelModes = ['walk', 'drive'],
   onSelectTravelMode,
+  extraTime,
+  onSelectExtraTime,
   onSelectPlace,
   onClearPoint,
   onUseCurrentLocation,
@@ -97,6 +103,8 @@ export function JourneyPlanner({
           {locationProblem ? (
             <Text variant="bodyMedium" style={styles.problem}>{t(locationProblem)}</Text>
           ) : null}
+
+          <ExtraTimeSelect value={extraTime} mode={travelMode} onChange={onSelectExtraTime} />
 
           <Button
             mode="contained"

@@ -54,9 +54,9 @@ export function SafetyMapCanvas({
   initialRegion = mapsConfig.initialRegion,
 }: SafetyMapCanvasProps) {
   const mapRef = useRef<MapView | null>(null);
-  // About half the screen, so what follows the map peeks into view.
+  // Under half the screen, so what follows the map comes into view.
   const { height: screenHeight } = useWindowDimensions();
-  const mapHeight = Math.round(Math.max(400, Math.min(500, screenHeight * 0.52)));
+  const mapHeight = Math.round(Math.max(360, Math.min(450, screenHeight * 0.46)));
   // The country's view arrives after mount. Move to it once, but only while
   // nothing else has framed the map: routes always take over the camera.
   const hasRoutes = routes.length > 0;
@@ -107,7 +107,8 @@ export function SafetyMapCanvas({
     const points = routes.flatMap((route) => route.geometry);
     if (points.length < 2) return;
     mapRef.current?.fitToCoordinates?.(points, {
-      edgePadding: { top: 48, right: 48, bottom: 48, left: 48 },
+      // Room at the foot for the start button.
+      edgePadding: { top: 48, right: 48, bottom: 80, left: 48 },
       animated: true,
     });
   }, [routes]);
@@ -119,8 +120,8 @@ export function SafetyMapCanvas({
         style={styles.map}
         initialRegion={initialRegion}
         testID="safety-map"
-        // The compass appears when the map is turned: kept below the start button.
-        compassOffset={{ x: 0, y: 52 }}
+        // Android's own buttons would sit under the start button.
+        toolbarEnabled={false}
         onRegionChangeComplete={(region) => { viewSpan.current = region.longitudeDelta; }}
       >
         {/* The key changes with the selection: iOS does not redraw a circle's colours. */}

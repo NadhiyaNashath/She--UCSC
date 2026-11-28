@@ -9,6 +9,7 @@ import { palette } from '../constants/palette';
 import { usePickedRoute } from '../hooks/usePickedRoute';
 import type { useRouteAdvice } from '../hooks/useRouteAdvice';
 import { routeDifference } from '../utils/routeDifference';
+import { AreaPill } from './AreaPill';
 import { EvidenceMeter, InfoRow, Pill } from './SafetyUi';
 
 interface RouteComparisonCardProps {
@@ -129,10 +130,7 @@ function RouteAdvicePanel({ state, initialStatus, routes, quickest, onRetry }: {
       {unavailable ? (
         <>
           <Text variant="bodyMedium" style={styles.muted}>{t('routes.advice.unavailable')}</Text>
-          <Button mode="contained-tonal" compact icon="refresh" buttonColor={palette.mintLight}
-            textColor={palette.navy} style={styles.retry} onPress={onRetry}>
-            {t('routes.advice.retry')}
-          </Button>
+          <RetryButton onPress={onRetry} />
         </>
       ) : advice?.status === 'ready' && advice.advice ? (
         <>
@@ -140,18 +138,21 @@ function RouteAdvicePanel({ state, initialStatus, routes, quickest, onRetry }: {
           {picked ? <RouteFacts route={picked} quickest={quickest} /> : null}
           <Text variant="bodyMedium" style={styles.adviceText}>{advice.advice}</Text>
           {/* How much the reports can say. That advice is checked is in "About the map". */}
-          {advice.evidenceQuality ? (
+          {advice.evidenceQuality && advice.evidenceQuality !== 'insufficient' ? (
             <EvidenceMeter level={advice.evidenceQuality}
               label={t(`routes.advice.evidence.${advice.evidenceQuality}`)} />
           ) : null}
-          {/* Said plainly when no AI model chose or worded it. */}
+          {/* Said plainly when no AI model chose or worded it, with another try. */}
           {advice.source !== 'route_risk_agent' || advice.pickedBy === 'rules' ? (
-            <View style={styles.reasonRow}>
-              <Icon source="file-document-outline" size={14} color={palette.mintDeep} />
-              <Text variant="bodySmall" style={[styles.muted, styles.flex]}>
-                {t(advice.source !== 'route_risk_agent' ? 'routes.advice.template' : 'routes.advice.rules')}
-              </Text>
-            </View>
+            <>
+              <View style={styles.reasonRow}>
+                <Icon source="file-document-outline" size={14} color={palette.mintDeep} />
+                <Text variant="bodySmall" style={[styles.muted, styles.flex]}>
+                  {t(advice.source !== 'route_risk_agent' ? 'routes.advice.template' : 'routes.advice.rules')}
+                </Text>
+              </View>
+              <RetryButton onPress={onRetry} />
+            </>
           ) : null}
         </>
       ) : (
@@ -164,11 +165,20 @@ function RouteAdvicePanel({ state, initialStatus, routes, quickest, onRetry }: {
   );
 }
 
+function RetryButton({ onPress }: { onPress: () => void }) {
+  const { t } = useTranslation('safety');
+  return (
+    <Button mode="contained-tonal" compact icon="refresh" buttonColor={palette.mintLight}
+      textColor={palette.navy} style={styles.retry} onPress={onPress}>
+      {t('routes.advice.retry')}
+    </Button>
+  );
+}
+
 function RouteFacts({ route, quickest }: { route: Route; quickest: Route }) {
   const { t } = useTranslation('safety');
   const extra = Math.round((route.durationSeconds - quickest.durationSeconds) / 60);
   const saved = quickest.areaDistanceMeters - route.areaDistanceMeters;
-  const passes = route.hotspotsPassed;
   return (
     <View style={styles.facts} testID="advice-facts">
       <Pill icon="timer-outline" label={extra >= 1 ? t('routes.facts.extra', { minutes: extra })
@@ -176,8 +186,8 @@ function RouteFacts({ route, quickest }: { route: Route; quickest: Route }) {
       {saved >= 100 ? (
         <Pill tone="mint" icon="arrow-down" label={t('routes.facts.saved', { km: (saved / 1000).toFixed(1) })} />
       ) : null}
-      <Pill tone={passes > 0 ? 'coral' : 'mint'} icon={passes > 0 ? 'map-marker-alert' : 'map-marker-check'}
-        label={t('routes.hotspotsPassed', { count: passes })} />
+      {/* None passed is already said by the route's card. */}
+      {route.hotspotsPassed > 0 ? <AreaPill count={route.hotspotsPassed} /> : null}
     </View>
   );
 }

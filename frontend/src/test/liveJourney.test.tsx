@@ -181,6 +181,24 @@ describe('live journey', () => {
     queryClient.clear();
   });
 
+  it('can start sharing straight into another app', async () => {
+    const create = jest.spyOn(testServices.journeys, 'share').mockResolvedValue(share);
+    const sms = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    const shareSheet = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction', activityType: undefined });
+    const { queryClient } = await planAndStart();
+    // Forget anything opened by earlier journeys in this file.
+    sms.mockClear();
+
+    await fireEvent.press(screen.getByLabelText('Share another way'));
+    await screen.findByTestId('sharing-on');
+    await waitFor(() => { expect(shareSheet).toHaveBeenCalledTimes(1); });
+    expect(shareSheet.mock.calls[0][0].message).toContain(share.trackingUrl);
+    expect(create).toHaveBeenCalledTimes(1);
+    // Only the chosen way is opened.
+    expect(sms).not.toHaveBeenCalled();
+    queryClient.clear();
+  });
+
   it('explains that sharing needs the server in offline demo mode', async () => {
     const { queryClient } = await planAndStart();
     await fireEvent.press(screen.getByText('Send link to Amma'));
@@ -444,6 +462,10 @@ describe('the advice and the traveller\'s own choice', () => {
     await waitFor(() => { expect(screen.queryByTestId('route-difference')).toBeNull(); });
     await fireEvent.press(screen.getByLabelText('Fastest route. 20 min'));
     expect(screen.getByText('3 min quicker · 2.4 km more near reports · same number of reported areas')).toBeTruthy();
+    // Both pass one area, so the cards say what tells them apart.
+    expect(screen.getByLabelText('Less near reports. 23 min')).toBeTruthy();
+    expect(screen.getByText('4.4 km inside')).toBeTruthy();
+    expect(screen.getByText('2.0 km inside')).toBeTruthy();
     queryClient.clear();
   });
 
@@ -464,7 +486,12 @@ describe('extra time', () => {
     const spy = jest.spyOn(testServices.safetyMap, 'compareRoutes').mockImplementation(async (request) => {
       const result = await compare(request);
       const extraTime = request.extraTime ?? 'default';
-      return { ...result, extraTime, extraTimeLimits: { default: 9, more: 18 },
+      // Asked for, the longer route is among those shown.
+      const routes = extraTime === 'any'
+        ? result.routes.map((route, index) => (index === result.routes.length - 1
+          ? { ...route, extraDurationSeconds: 24 * 60 } : route))
+        : result.routes;
+      return { ...result, routes, extraTime, extraTimeLimits: { default: 9, more: 18 },
         hiddenRoute: extraTime === 'any' ? null : { extraMinutes: 24, extraTime: 'any' as const } };
     });
     const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
@@ -474,8 +501,6 @@ describe('extra time', () => {
     await fireEvent.press(screen.getByText('Compare routes'));
     await screen.findByText('Fastest route');
     expect(spy.mock.calls[0][0]).toMatchObject({ extraTime: 'default', language: 'en' });
-    // No choice to make in advance.
-    expect(screen.queryByText(/Extra time I will accept|Default \+/)).toBeNull();
     expect(screen.queryByTestId('longer-routes')).toBeNull();
     expect(screen.getByLabelText('A route passing fewer reported areas takes 24 min longer.')).toBeTruthy();
     expect(screen.getByText('+24 min')).toBeTruthy();

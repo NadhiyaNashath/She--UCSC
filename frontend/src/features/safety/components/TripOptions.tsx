@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
-import { Button, Icon, Text, TouchableRipple } from 'react-native-paper';
+import { Button } from 'react-native-paper';
 
 import type { ExtraTime, RouteComparisonResult, TimePeriodFilter } from '../../../services/contracts';
 import { tokens } from '../../../shared/theme/tokens';
 import { palette } from '../constants/palette';
 import { BottomSheet } from './BottomSheet';
+import { OptionTile, SheetChoice } from './OptionTile';
 
 // The report screen's six periods, plus "any".
 const periods: TimePeriodFilter[] = [
@@ -33,7 +34,10 @@ export function TripOptions({
   const { t } = useTranslation('safety');
   const [choosingTime, setChoosingTime] = useState(false);
   const hidden = comparison?.hiddenRoute ?? null;
-  const longer = comparison !== undefined && comparison.extraTime !== 'default';
+  // Past the usual limit, and the usual one would show less: a way back.
+  const usualMinutes = comparison?.extraTimeLimits?.default;
+  const longer = comparison !== undefined && comparison.extraTime !== 'default'
+    && (usualMinutes === undefined || comparison.routes.some((route) => Math.round(route.extraDurationSeconds / 60) > usualMinutes));
   const periodName = (period: TimePeriodFilter) => (period === currentPeriod
     ? t('timePeriod.nowLabel', { period: t(`timePeriod.${period}`) })
     : t(`timePeriod.${period}`));
@@ -42,18 +46,21 @@ export function TripOptions({
   return (
     <View style={styles.options} testID="trip-options">
       <View style={styles.row}>
-        <Tile testID="time-select" icon="clock-outline" caption={t('timePeriod.label')}
+        <OptionTile style={styles.tile} testID="time-select"
+          icon="clock-outline" caption={t('timePeriod.label')}
           value={periodName(timePeriod)} trailing="chevron-down"
           accessibilityLabel={`${t('timePeriod.label')}: ${periodName(timePeriod)}`}
           onPress={() => setChoosingTime(true)} />
         {/* The real cost of the longer way, and one tap to see it. */}
         {hidden ? (
-          <Tile testID="hidden-route" icon="timer-plus-outline" caption={t('options.fewerAreas')}
+          <OptionTile style={styles.tile} testID="hidden-route"
+            icon="timer-plus-outline" caption={t('options.fewerAreas')}
             value={t('options.showExtra', { minutes: hidden.extraMinutes })} trailing="chevron-right"
             accessibilityLabel={t('routes.extraChoice.hidden', { minutes: hidden.extraMinutes })}
             disabled={busy} onPress={() => onChangeExtraTime(hidden.extraTime)} />
         ) : longer ? (
-          <Tile testID="longer-routes" icon="arrow-u-left-top" caption={t('options.longerRoutes')}
+          <OptionTile style={styles.tile} testID="longer-routes"
+            icon="arrow-u-left-top" caption={t('options.longerRoutes')}
             value={t('options.back')} accessibilityLabel={t('routes.extraChoice.back')}
             disabled={busy} onPress={back} />
         ) : null}
@@ -67,41 +74,12 @@ export function TripOptions({
 
       <BottomSheet visible={choosingTime} title={t('timePeriod.label')} closeLabel={t('map.closeAbout')}
         onClose={() => setChoosingTime(false)}>
-        {periods.map((period) => {
-          const selected = period === timePeriod;
-          return (
-            <TouchableRipple key={period} testID={`time-option-${period}`} accessibilityRole="button"
-              accessibilityState={{ selected }} style={[styles.choice, selected && styles.choiceSelected]}
-              borderless onPress={() => { setChoosingTime(false); onChangeTime(period); }}>
-              <View style={styles.choiceRow}>
-                <Text variant="bodyLarge" style={[styles.value, styles.flex]}>{periodName(period)}</Text>
-                {selected ? <Icon source="check" size={20} color={palette.navy} /> : null}
-              </View>
-            </TouchableRipple>
-          );
-        })}
+        {periods.map((period) => (
+          <SheetChoice key={period} testID={`time-option-${period}`} label={periodName(period)}
+            selected={period === timePeriod}
+            onPress={() => { setChoosingTime(false); onChangeTime(period); }} />
+        ))}
       </BottomSheet>
-    </View>
-  );
-}
-
-function Tile({ icon, caption, value, trailing, accessibilityLabel, onPress, disabled = false, testID }: {
-  icon: string; caption: string; value: string; trailing?: string; accessibilityLabel: string;
-  onPress: () => void; disabled?: boolean; testID: string;
-}) {
-  return (
-    <View style={[styles.tile, disabled && styles.disabled]}>
-      <TouchableRipple onPress={onPress} disabled={disabled} accessibilityRole="button"
-        accessibilityState={{ disabled }} accessibilityLabel={accessibilityLabel} testID={testID}>
-        <View style={styles.tileRow}>
-          <View style={styles.tileIcon}><Icon source={icon} size={18} color={palette.navy} /></View>
-          <View style={styles.flex}>
-            <Text variant="labelSmall" style={styles.caption} numberOfLines={2}>{caption}</Text>
-            <Text variant="labelLarge" style={styles.value} numberOfLines={2}>{value}</Text>
-          </View>
-          {trailing ? <Icon source={trailing} size={18} color={palette.navy} /> : null}
-        </View>
-      </TouchableRipple>
     </View>
   );
 }
@@ -109,17 +87,5 @@ function Tile({ icon, caption, value, trailing, accessibilityLabel, onPress, dis
 const styles = StyleSheet.create({
   options: { gap: tokens.spacing.xs },
   row: { flexDirection: 'row', gap: tokens.spacing.sm },
-  flex: { flex: 1 },
-  tile: { flex: 1, borderRadius: 16, overflow: 'hidden', backgroundColor: palette.surface, ...tokens.shadows.card },
-  disabled: { opacity: 0.6 },
-  tileRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, paddingVertical: 8 },
-  tileIcon: {
-    width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: palette.mintLight,
-  },
-  caption: { color: palette.muted },
-  value: { color: palette.navy, fontWeight: '700' },
-  choice: { borderRadius: tokens.radii.md },
-  choiceSelected: { backgroundColor: palette.mintLight },
-  choiceRow: { flexDirection: 'row', alignItems: 'center', minHeight: 48, paddingHorizontal: tokens.spacing.md },
+  tile: { flex: 1 },
 });

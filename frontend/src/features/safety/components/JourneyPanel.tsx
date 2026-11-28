@@ -41,9 +41,10 @@ export function JourneyPanel({ journey, destinationLabel, contact, handle = null
     // A dismissed share sheet is not an error.
     await Share.share({ title: t('journey.shareTitle'), message: message(share) }).catch(() => undefined);
   };
-  const startSharing = async () => {
+  // Sharing starts, then the link goes out the way that was pressed.
+  const startSharing = async (send: (share: ShareSession) => Promise<void>) => {
     const created = await journey.startSharing();
-    if (created && contact) await sendToContact(created);
+    if (created) await send(created);
   };
   const shareAction = contact ? t('journey.sendTo', { name: contact.name }) : t('journey.share');
   const unreachable = journey.shareProblem === 'unreachable' || journey.shareProblem === 'stop-failed' ? (
@@ -235,7 +236,8 @@ export function JourneyPanel({ journey, destinationLabel, contact, handle = null
           </View>
         ) : journey.arrival === 'asking' ? null : (
           <View style={[styles.person, journey.sharing && styles.disabled]}>
-            <TouchableRipple onPress={() => { void startSharing(); }} disabled={journey.sharing}
+            <TouchableRipple style={styles.flex}
+              onPress={() => { void startSharing(sendToContact); }} disabled={journey.sharing}
               accessibilityRole="button" accessibilityState={{ disabled: journey.sharing, busy: journey.sharing }}
               accessibilityLabel={shareAction}>
               <View style={styles.personRow}>
@@ -249,6 +251,10 @@ export function JourneyPanel({ journey, destinationLabel, contact, handle = null
                   : <View style={styles.send}><Icon source="send" size={16} color={palette.navy} /></View>}
               </View>
             </TouchableRipple>
+            {/* Any other app, from the start. */}
+            <IconButton icon="share-variant" size={16} iconColor={palette.navy} containerColor={palette.surface}
+              style={styles.shareStart} disabled={journey.sharing} accessibilityLabel={t('journey.shareOther')}
+              onPress={() => { void startSharing(shareElsewhere); }} />
           </View>
         )}
       </View>
@@ -282,8 +288,13 @@ const styles = StyleSheet.create({
     paddingVertical: 2, borderRadius: tokens.radii.pill, backgroundColor: palette.surface,
   },
   // Sharing is the foot of the same panel, set off by a thin line.
-  person: { borderTopWidth: 1, borderTopColor: palette.surface, marginTop: 2 },
-  personRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 8 },
+  person: {
+    flexDirection: 'row', alignItems: 'flex-end', gap: 6, borderTopWidth: 1, borderTopColor: palette.surface,
+    marginTop: 2,
+  },
+  // Level with the send circle beside it.
+  shareStart: { margin: 0, width: 28, height: 28, marginBottom: 3 },
+  personRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 8, paddingBottom: 3 },
   send: {
     width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center',
     backgroundColor: palette.coral,

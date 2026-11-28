@@ -369,6 +369,36 @@ describe('changing the time of day with routes on screen', () => {
   });
 });
 
+describe('the extra time asked with the journey', () => {
+  beforeEach(async () => { await i18n.changeLanguage('en'); });
+  afterEach(() => { jest.restoreAllMocks(); });
+
+  it('is the usual one unless the traveller gives more', async () => {
+    const spy = jest.spyOn(testServices.safetyMap, 'compareRoutes');
+    const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
+    await screen.findByTestId('about-map');
+    expect(screen.getByText('Usual · up to 5–15 min')).toBeTruthy();
+
+    await fireEvent.press(screen.getByTestId('extra-time-select'));
+    await fireEvent.press(screen.getByTestId('extra-time-option-more'));
+    expect(screen.getByText('More · up to 10–30 min')).toBeTruthy();
+    // Choosing alone asks for nothing.
+    expect(spy).not.toHaveBeenCalled();
+
+    await searchAndPick('planner-origin', 'Bamba', 'Bambalapitiya Railway Station');
+    await searchAndPick('planner-destination', 'Majestic', 'Majestic City');
+    await fireEvent.press(screen.getByText('Compare routes'));
+    await screen.findByText('Fastest route');
+    expect(spy.mock.calls[0][0]).toMatchObject({ extraTime: 'more' });
+
+    // A new time of day keeps what was asked for.
+    await chooseTime('morning');
+    await waitFor(() => { expect(spy).toHaveBeenCalledTimes(2); }, { timeout: 3000 });
+    expect(spy.mock.calls[1][0]).toMatchObject({ timePeriod: 'morning', extraTime: 'more' });
+    queryClient.clear();
+  });
+});
+
 describe('route cards', () => {
   beforeEach(async () => { await i18n.changeLanguage('en'); });
 
@@ -395,10 +425,34 @@ describe('route cards', () => {
     const tray = screen.getByTestId('route-tray');
     expect(tray).toBeTruthy();
     expect(screen.queryByText(/ · .* · /)).toBeNull();
+    // Nothing reported on a route is stated plainly, never as good news.
+    expect(screen.getByText('No reports on it')).toBeTruthy();
     expect(screen.queryByText(/Passes no reported areas|No reported issues|Avoids everything|enters no reported/))
       .toBeNull();
     queryClient.clear();
     jest.restoreAllMocks();
+  });
+});
+
+describe('routes with nothing reported on them', () => {
+  beforeEach(async () => { await i18n.changeLanguage('en'); });
+  afterEach(() => { jest.restoreAllMocks(); });
+
+  it('say so on their cards, without a separate warning', async () => {
+    const compare = testServices.safetyMap.compareRoutes.bind(testServices.safetyMap);
+    jest.spyOn(testServices.safetyMap, 'compareRoutes').mockImplementation(async (request) => {
+      const result = await compare(request);
+      return { ...result, hotspotDataAvailable: true,
+        routes: result.routes.map((route) => ({ ...route, hotspotsPassed: 0 })) };
+    });
+    const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
+    await screen.findByTestId('about-map');
+    await searchAndPick('planner-origin', 'Bamba', 'Bambalapitiya Railway Station');
+    await searchAndPick('planner-destination', 'Majestic', 'Majestic City');
+    await fireEvent.press(screen.getByText('Compare routes'));
+    expect((await screen.findAllByText('No reports on it')).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Not enough data|not enough reports/i)).toBeNull();
+    queryClient.clear();
   });
 });
 
