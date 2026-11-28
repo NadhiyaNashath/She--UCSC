@@ -98,6 +98,9 @@ export function PlaceSearchField({
     onUseCurrentLocation?.();
   };
   const offerLocation = Boolean(onUseCurrentLocation) && open && focused;
+  // A chosen place is drawn on one line with an ellipsis. The input itself lets
+  // a long name spill onto a second line, out of its box.
+  const chosen = !open && value !== '';
 
   const clearIcon = value || query ? (
     <TextInput.Icon
@@ -142,7 +145,17 @@ export function PlaceSearchField({
           onChangeText={setQuery}
           left={icon ? <TextInput.Icon icon={icon} /> : undefined}
           right={clearIcon ?? locationIcon}
+          textColor={chosen ? 'transparent' : undefined}
         />
+        {chosen ? (
+          <View style={[styles.chosen, trailing ? styles.chosenBesideTrailing : null]} pointerEvents="none"
+            // The input already reads the name out.
+            accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <Text style={styles.chosenText} numberOfLines={1} testID={testID ? `${testID}-chosen` : undefined}>
+              {value}
+            </Text>
+          </View>
+        ) : null}
         {trailing ? (
           <View style={[styles.trailing, (clearIcon ?? locationIcon) ? styles.besideIcon : null]}
             pointerEvents="box-none">
@@ -195,6 +208,10 @@ const styles = StyleSheet.create({
   trailing: { position: 'absolute', top: 0, bottom: 0, right: 2, justifyContent: 'center' },
   besideIcon: { right: 44 },
   roomForTrailing: { paddingRight: 44 },
+  // Over the input's own text, stopping short of the controls on its right.
+  chosen: { position: 'absolute', top: 0, bottom: 0, left: 16, right: 48, justifyContent: 'center' },
+  chosenBesideTrailing: { right: 92 },
+  chosenText: { color: tokens.colors.textPrimary, fontSize: 15 },
   suggestions: {
     borderRadius: tokens.radii.sm,
     overflow: 'hidden',
