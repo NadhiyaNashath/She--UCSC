@@ -87,7 +87,8 @@
     "timezoneLabel": "වේලාව සඳහා Asia/Colombo වේලා කලාපය භාවිත වේ.",
     "invalidDate": "වලංගු දින දර්ශන දිනයක් ඇතුළත් කරන්න.",
     "futureDate": "අද හෝ ඊට පෙර දිනයක් තෝරන්න.",
-    "invalidClock": "පැය 24 ආකෘතියෙන් වේලාවක් ඇතුළත් කරන්න; උදාහරණයක් ලෙස 17:30."
+    "invalidClock": "පැය 24 ආකෘතියෙන් වේලාවක් ඇතුළත් කරන්න; උදාහරණයක් ලෙස 17:30.",
+    "pickLocation": "Pick incident location (needs review)"
   },
   "details": {
     "title": "තවත් යමක් තිබේද?",
