@@ -28,6 +28,7 @@ How the journey planner, live journey, location sharing, hotspot clustering and 
 | `min_samples` | 3 | Same as the publication floor, so an area too small to publish is never formed |
 | `CLUSTER_EPS_M` | 1,100 m | Joins edge-adjacent 1 km cells (~1,000 m) but never diagonal ones (~1,414 m), so an area cannot snake across a city |
 | `MIN_HOTSPOT_RADIUS_M` | 500 m | Half a cell: the data cannot say where inside a cell a report was |
+| `MAX_AREA_RADIUS_M` | 1,500 m | A few stray reports in neighbouring cells can chain onto a busy one and stretch its circle across a district. A wider area is redrawn as one circle per cell with 3+ reports, and the rest are withheld; with no such cell it stays whole, so a thin pattern along a road is not lost |
 | Centre rounding | 3 decimals | On top of grid quantisation |
 | Weight | severity × confidence × 0.5^(age/30 d) | Neutral (0.5) until analysis exists; confidence discounts, never deletes |
 
@@ -65,7 +66,7 @@ Withheld places (distinct cells whose reports formed no area) are counted in `su
 | More | 60 % | 10–30 min | 10–20 min |
 | Any | none | no limit | no limit |
 
-Driving routes more than 50 % longer in distance than the fastest also need Any. The response carries this trip's minutes (`extra_time_limits`) and, when a route passing fewer areas is beyond the choice, `hidden_route` (its extra minutes and the choice that shows it), which the app offers with "Show it". The app has no up-front choice: a longer limit is offered only when it would change something, with its real cost, and "Back to shorter routes" returns. Every new comparison starts at Default. A change of the time filter compares again after 800 ms of rest, and an answer already received is reused for 10 minutes, which spares the model's allowance.
+Driving routes more than 50 % longer in distance than the fastest also need Any. The response carries this trip's minutes (`extra_time_limits`) and, when a route passing fewer areas is beyond the choice, `hidden_route` (its extra minutes and the choice that shows it), which the app offers in a tile under the map, beside the time of day. The app has no up-front choice: a longer limit is offered only when it would change something, with its real cost, and the same tile then leads back to shorter routes. Every new comparison starts at Default. A change of the time filter compares again after 800 ms of rest, and an answer already received is reused for 10 minutes, which spares the model's allowance.
 
 Timing: drive uses OSRM duration; walk uses distance ÷ 1.35 m/s, because the public OSRM has only the car profile (`pedestrian_profile_available: false` unless `OSRM_FOOT_PROFILE_AVAILABLE=true` on a self-hosted foot profile).
 
@@ -85,8 +86,9 @@ routing tool output (times, distances, exposure facts)  ||  Integrity: corridor 
 
 - **Integrity, corridor assessment** (`reasoning.assess_corridor`, run in parallel with the routing step): insufficient (no published area), limited (few or low-confidence reports) or sufficient (an area of 6+ reports at weight 0.6+). The orchestrator copies it to `case.evidence_quality`.
 - **Route Risk** chooses among the allowed routes and says why. Per route it reads: time and extra minutes, distance, areas passed, distance inside them and how much less that is than the fastest route, reports behind them, the newest report's age, peak report times, and incident categories and concerns; plus mode, time of day, extra-time choice and evidence quality. Aggregates only. It drafts deterministically by default; with `ROUTE_ADVICE_LLM_ENABLED=true` and `GROQ_API_KEY`, a Groq-hosted model drafts and picks.
-- **Integrity, draft audit** (`reasoning.audit_route_advice`, deterministic, in the viewer's language) rejects drafts that claim safety or omit the approved phrase, exceed the length limit, name a route that was not compared, quote a count or number the tool output does not support, pick a slower route without saying how many extra minutes it takes (`missing_tradeoff`), leave out the fixed sentence saying the picked route still passes reported areas (`missing_areas_passed`), misstate in English the picked route's extra minutes or distance saved, or say it avoids areas it passes (`wrong_claim`), or present an all-zero comparison without "not enough data". A rejection is the proposal's structured message: `{"verdict": "reject", "reasons": ["unsafe_claim"], "required": "use 'lowest reported exposure' ..."}`. With `ROUTE_AUDIT_LLM_ENABLED=true`, a model faithfulness check runs after the rules pass (without the fixed sentence the rules already verified); it can only reject, and no answer counts as a rejection.
+- **Integrity, draft audit** (`reasoning.audit_route_advice`, deterministic, in the viewer's language) rejects drafts that claim safety or omit the approved phrase, exceed the length limit, name a route that was not compared, quote a count or number the tool output does not support, pick a slower route without saying how many extra minutes it takes (the app shows the picked route's extra minutes, distance saved near reports and areas passed beside the advice, from tool output, so the advice gives the reason only), misstate in English the picked route's extra minutes or distance saved, or say it avoids areas it passes (`wrong_claim`), or present an all-zero comparison without "not enough data". A rejection is the proposal's structured message: `{"verdict": "reject", "reasons": ["unsafe_claim"], "required": "use 'lowest reported exposure' ..."}`. With `ROUTE_AUDIT_LLM_ENABLED=true`, a model faithfulness check runs after the rules pass; it can only reject, and no answer counts as a rejection.
 - **Revision.** Route Risk reads the message: the model is told the reasons and what is required; the deterministic path drops to the plainest supported statement.
+- **Reuse.** Approved advice is remembered in the API process for an hour. A trip with the same rounded facts, language and situation gets it without a model call, after passing the deterministic audit against the new figures.
 - **Languages.** Advice is drafted and audited in en, si or ta (`language` on `POST /journeys/routes`; the app sends the language on screen). The approved phrase, the forbidden safety terms and every advice sentence per language are in `app/shared/locales/*.json`. English "safe" is rejected in every language.
 - **Trace.** Every agent message (sender, receiver, content, time, latency) is stored with the advice record (`route_advice.trace`) for the trace viewer and evaluation. It never reaches the traveller.
 - The app polls `GET /journeys/routes/{case_id}/advice` and shows the result apart from the tool reasoning, labelled **AI estimate**, with `evidence_quality`. `source: "template"` means the audit did not pass.
@@ -110,7 +112,7 @@ routing tool output (times, distances, exposure facts)  ||  Integrity: corridor 
 | `POST /share-sessions` | owner | New tokenised link (replaces any previous one). Journey time + 60 min, max 240, never beyond the journey |
 | `POST /share-sessions/{id}/stop` | owner | Stops sharing without ending the journey |
 | `GET /track/{token}` | link holder | Status, route, destination label, latest position and accuracy, expiry. No account or report data |
-| `GET /t/{token}` | link holder | Static tracking page that polls `/track/{token}` every 5 s |
+| `GET /t/{token}` | link holder | Static tracking page that polls `/track/{token}` every 5 s: full-screen map with the travelled part marked, and a card with the state, progress, an estimated time left (only while positions are current), warnings and expiry |
 
 Privacy rules held in code: 256-bit tokens stored only as SHA-256; only the latest shared position is kept (one `share_points` row), never a track log; unknown, expired and stopped tokens give the identical 404; `/track` and `/t` send `no-store`, `no-referrer`, `noindex`, and the page has a nonce CSP with no token embedded server side; another traveller's journey answers 404, like a missing one.
 
@@ -142,7 +144,9 @@ Replay works while the advice row is kept (until it expires).
 |---|---|
 | `screens/SafetyMapScreen.tsx` | Composition |
 | `components/JourneyPlanner.tsx`, `PlaceSearchField.tsx` | From/To search (debounced; "search unavailable" distinct from "no results"), walk/drive |
-| `components/RouteComparisonCard.tsx` | Routes, Suggested badge, three-way "no recommendation" notice, hidden longer-route line and the way back, AI advice panel |
+| `components/TripOptions.tsx` | Under the map: time of day (chosen from a sheet) and, when it matters, the longer route |
+| `components/RouteTray.tsx`, `RouteCarousel.tsx` | Route cards fixed at the foot of the screen (Suggested badge); during a journey they are tucked under the live card, shown by dragging it up (`JourneyDock.tsx`) |
+| `components/RouteComparisonCard.tsx` | Three-way "no recommendation" notice, area and geometry notes, AI advice panel |
 | `components/SafetyMapCanvas.tsx` | Areas, labels, routes, **moving position dot** with accuracy ring, camera follow, opens framed on areas |
 | `components/JourneyPanel.tsx`, `hooks/useLiveJourney.ts` | Start/end, time and distance left, "you are in a reported area", share to the primary emergency contact (SMS draft) or the share sheet, stop sharing, arrival question, resume after the app was closed |
 | `storage/journeyMemory.ts` | The journey in progress, encrypted on the device |
