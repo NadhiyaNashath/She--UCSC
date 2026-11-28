@@ -19,7 +19,7 @@ class JourneySettings(BaseSettings):
     # Set true only for a self-hosted OSRM that actually runs the foot profile.
     osrm_foot_profile_available: bool = False
     # Self-hosted instances per routing region and travel mode, as JSON:
-    # {"lk": {"drive": "http://localhost:5000", "walk": "http://localhost:5001"}}
+    # {"lk": {"drive": "http://localhost:5100", "walk": "http://localhost:5101"}}
     # (see infra/osrm). A region or mode not listed uses osrm_base_url.
     osrm_regions: dict[str, dict[TravelMode, str]] = Field(default_factory=dict)
     osrm_timeout_seconds: float = Field(default=6.0, gt=0, le=30)
