@@ -92,7 +92,6 @@ export function ReportWhenScreen({ navigation }: Props) {
     <StepLayout
       step={{ current: 3, total: 5 }}
       title={t('when.title')}
-      subtitle={t('when.subtitle')}
       footer={(
         <>
           <AppButton mode="outlined" style={styles.flex} onPress={() => { navigation.goBack(); }}>
@@ -159,7 +158,6 @@ export function ReportWhenScreen({ navigation }: Props) {
 
       <View style={styles.where}>
         <Text variant="titleMedium" style={styles.heading} accessibilityRole="header">{t('when.whereLabel')}</Text>
-        <InfoNote text={t('when.approximationNote')} />
         <InfoNote text={t('when.locationOptional')} />
 
         {locationLabel ? (

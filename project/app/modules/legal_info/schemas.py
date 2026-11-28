@@ -173,6 +173,7 @@ class LegalPassage(BaseModel):
     verified_at: str = Field(min_length=20, max_length=40)
     passage: str = Field(min_length=1, max_length=LEGAL_CHUNK_MAX_CHARACTERS)
     relevance_score: float = Field(ge=0, le=1)
+    demo: bool = False
 
 
 class LegalAuthorityPointer(BaseModel):

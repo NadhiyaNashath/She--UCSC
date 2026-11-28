@@ -9,6 +9,7 @@ export type ReportStackParamList = {
   ReportDetails: undefined;
   ReportReview: undefined;
   ReportSubmitted: { demo?: boolean } | undefined;
+  ReportGuidance: { reportId: string };
 };
 
 export type MainTabParamList = {

@@ -1,0 +1,2 @@
+resource_id,category,name_si,name_ta,name_en,contact_details_json,languages_supported_json,districts_served_json,hours,hours_language,source_url,verified_by,verified_at,reverify_by,active
+11111111-1111-1111-1111-111111111111,helpline,1938 - kaantha,1938 - penngal,Women's Helpline 1938,"{""phones"": [""1938""]}","[""si"", ""ta"", ""en""]","[""colombo""]",24/7,si,https://www.women.gov.lk/,"Team checked against official website (prototype), not phone-verified",2026-11-28T00:00:00+00:00,2027-05-28T00:00:00+00:00,true

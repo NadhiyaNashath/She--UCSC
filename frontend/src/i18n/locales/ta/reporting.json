@@ -164,6 +164,7 @@
     "copyFailed": "குறிப்புக் குறியீட்டை நகலெடுக்க முடியவில்லை. அதைத் தேர்ந்தெடுத்து நகலெடுக்கலாம்.",
     "receivedAt": "பெறப்பட்ட நேரம்: {{time}}",
     "demoOnly": "DEMO ONLY: இது மாதிரி அறிக்கை. உண்மையான அறிக்கை எதுவும் அனுப்பப்படவோ சேமிக்கப்படவோ மாட்டாது.",
+    "seeWhatNext": "See what you can do next",
     "demoAction": "DEMO ONLY: இந்தச் செயல் உண்மையான அறிக்கையை மாற்றவில்லை.",
     "openSos": "SOS விருப்பங்களைத் திறக்கவும்",
     "identitySharing": "அடையாளப் பகிர்வு",
@@ -299,5 +300,13 @@
     "uncertain": "அனுப்பியதை உறுதிப்படுத்த முடியவில்லை. புகார் ஏற்கனவே சேமிக்கப்பட்டிருக்கலாம். மீண்டும் அனுப்பினால் நகல் உருவாகலாம்.",
     "accountChanged": "கணக்கு மாறியுள்ளது. தற்போதைய கணக்கில் புகாரை மதிப்பாய்வு செய்யவும்.",
     "generic": "புகாரை அனுப்ப முடியவில்லை. உள்நுழைந்திருக்கும் வரை வரைவு கிடைக்கும்."
+  },
+  "guidance": {
+    "title": "Guidance",
+    "loading": "Analysing...",
+    "tryAgain": "Try again",
+    "retry": "Retry",
+    "empty": "Nothing to show yet.",
+    "noEmergencyListed": "Emergency help is not listed for this report."
   }
 }

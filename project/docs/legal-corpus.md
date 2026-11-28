@@ -35,7 +35,7 @@ card is currently exposed through the report API.
 
 ## Corpus files and metadata
 
-`data/legal/sources/` contains templates only:
+`data/legal/sources/` currently contains 2 real sources (DV Act en, Online Safety Act en inactive/pending), 5 pending sources (active=false), and synthetic DEMO rules (marked DEMO). Remove demo data with scripts/remove_demo_legal_data.sql.
 
 - `source.template.json`: one metadata file per supplied source/version/language.
 - `document.template.md`: exact source text, organized under `##` provision headings

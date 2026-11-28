@@ -164,6 +164,7 @@
     "copyFailed": "යොමු කේතය පිටපත් කළ නොහැකි විය. එය තෝරා පිටපත් කළ හැක.",
     "receivedAt": "ලැබුණු වේලාව: {{time}}",
     "demoOnly": "DEMO ONLY: මෙය නියැදි වාර්තාවකි. සැබෑ වාර්තාවක් යැවීම හෝ සුරැකීම සිදු නොවේ.",
+    "seeWhatNext": "See what you can do next",
     "demoAction": "DEMO ONLY: මෙම ක්‍රියාව සැබෑ වාර්තාවක් වෙනස් කළේ නැත.",
     "openSos": "SOS විකල්ප විවෘත කරන්න",
     "identitySharing": "අනන්‍යතාව බෙදාගැනීම",
@@ -299,5 +300,13 @@
     "uncertain": "යැවීම තහවුරු කළ නොහැකි විය. වාර්තාව දැනටමත් සුරැකී තිබිය හැක. නැවත යැවීමෙන් අනුපිටපතක් සෑදිය හැක.",
     "accountChanged": "ගිණුම වෙනස් වී ඇත. වත්මන් ගිණුමෙන් වාර්තාව සමාලෝචනය කරන්න.",
     "generic": "වාර්තාව යැවිය නොහැකි විය. පිවිසී සිටින තෙක් කෙටුම්පත ලබා ගත හැක."
+  },
+  "guidance": {
+    "title": "Guidance",
+    "loading": "Analysing...",
+    "tryAgain": "Try again",
+    "retry": "Retry",
+    "empty": "Nothing to show yet.",
+    "noEmergencyListed": "Emergency help is not listed for this report."
   }
 }

@@ -211,6 +211,7 @@ class LegalInfoLookup:
                     verified_at=str(row["source_verified_at"]),
                     passage=text,
                     relevance_score=score,
+                    demo="DEMO" in str(row["source_title"]).upper() or "DEMO" in str(row["source_citation"]).upper(),
                 ))
                 authority_types.update(source.authority_types)
             if not passages:

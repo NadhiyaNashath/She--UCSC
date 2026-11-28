@@ -57,6 +57,7 @@ export function ReportSubmittedScreen({ navigation, route }: Props) {
   const { user } = useAuth();
   const { reportingReceipt, startOver, updateReportingReceipt } = useReportingDraft();
   const rootNavigation = useNavigation<NavigationProp<RootStackParamList>>();
+  const reportNavigation = useNavigation<NavigationProp<ReportStackParamList>>();
   const [dialog, setDialog] = useState<ConfirmationDialog>();
   const [busyAction, setBusyAction] = useState<ActionKind>();
   const [actionErrorKey, setActionErrorKey] = useState<string>();
@@ -263,7 +264,14 @@ export function ReportSubmittedScreen({ navigation, route }: Props) {
       title={t('submitted.receivedTitle')}
       subtitle={t('submitted.subtitle')}
       footer={(
-        <AppButton mode="contained" onPress={() => { finish('Home'); }}>{tc('done')}</AppButton>
+        <View style={{ gap: tokens.spacing.sm }}>
+          {receipt ? (
+            <AppButton mode="contained" onPress={() => { reportNavigation.navigate('ReportGuidance', { reportId: receipt.reportId }); }}>
+              {t('submitted.seeWhatNext', 'See what you can do next')}
+            </AppButton>
+          ) : null}
+          <AppButton mode="contained" onPress={() => { finish('Home'); }}>{tc('done')}</AppButton>
+        </View>
       )}
     >
       {receipt ? (

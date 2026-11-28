@@ -1,0 +1,30 @@
+{
+  "source_id": "6b316072-7ac8-438c-8d2c-cd6b2a74fa90",
+  "title": "DEMO Synthetic Demo Rule - unsafe_environment - English - SYNTHETIC DEMO RULE, NOT REAL LAW",
+  "jurisdiction": "LK",
+  "citation": "DEMO - SYNTHETIC DEMO RULE, NOT REAL LAW (unsafe_environment, en)",
+  "source_url": "https://example.com/demo-not-real",
+  "language": "en",
+  "version": "demo-1",
+  "version_date": "2026-11-28",
+  "retrieved_at": "2026-11-28T00:00:00+00:00",
+  "verified_by": "Synthetic demo data, not verified, not law",
+  "verified_at": "2026-11-28T00:00:00+00:00",
+  "reverify_by": "2027-05-28T00:00:00+00:00",
+  "active": true,
+  "legal_categories": [
+    "reporting_procedure",
+    "personal_safety"
+  ],
+  "incident_types": [
+    "unsafe_environment"
+  ],
+  "red_flags": [],
+  "subjects": [
+    "me",
+    "someone_else"
+  ],
+  "authority_types": [
+    "police"
+  ]
+}
