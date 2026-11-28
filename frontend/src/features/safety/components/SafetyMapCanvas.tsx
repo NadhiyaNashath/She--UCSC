@@ -25,6 +25,8 @@ interface SafetyMapCanvasProps {
   livePosition?: Coordinate | null;
   liveAccuracyMeters?: number | null;
   liveLabel?: string;
+  // The journey being followed, drawn when no compared routes are on screen.
+  followedPath?: Coordinate[] | null;
   // Start view from the country record; the built-in default until it loads.
   initialRegion?: MapConfiguration['initialRegion'];
 }
@@ -44,6 +46,7 @@ export function SafetyMapCanvas({
   livePosition = null,
   liveAccuracyMeters = null,
   liveLabel,
+  followedPath = null,
   initialRegion = mapsConfig.initialRegion,
 }: SafetyMapCanvasProps) {
   const mapRef = useRef<MapView | null>(null);
@@ -149,6 +152,10 @@ export function SafetyMapCanvas({
               }
             />
           ))}
+
+        {routes.length === 0 && followedPath ? (
+          <Polyline coordinates={followedPath} strokeWidth={6} strokeColor={tokens.colors.map.route} />
+        ) : null}
 
         {/* Walking time sits on each route, as on a familiar map. */}
         {routes.map((route) => {

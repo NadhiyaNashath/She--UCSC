@@ -1,7 +1,8 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
-import { Linking, Share } from 'react-native';
+import { Linking, Share, Vibration } from 'react-native';
 
 import { SafetyMapScreen } from '../features/safety';
+import { ARRIVAL_REMINDER_MS, ARRIVAL_TIMEOUT_MS } from '../features/safety/hooks/useLiveJourney';
 import i18n from '../i18n';
 import { ApiError } from '../services/api/ApiError';
 import type { ShareSession } from '../services/contracts';
@@ -31,6 +32,9 @@ function grantLocation() {
 async function at(latitude: number, longitude: number) {
   await act(async () => { emit?.({ coords: { latitude, longitude, accuracy: 15 } }); });
 }
+
+// The destination the journeys below are planned to.
+const FORT = [6.9335, 79.8507] as const;
 
 async function pick(testID: string, query: string, name: string) {
   await fireEvent(screen.getByTestId(testID), 'focus');
@@ -108,19 +112,23 @@ describe('live journey', () => {
     }));
     jest.spyOn(testServices.journeys, 'share').mockResolvedValue(share);
     const sms = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    const save = jest.spyOn(testServices.journeys, 'start');
     const { queryClient } = await planAndStart();
 
     await at(6.915, 79.849);
+    // Following alone saves and sends nothing.
+    expect(save).not.toHaveBeenCalled();
     expect(update).not.toHaveBeenCalled();
 
     await fireEvent.press(screen.getByText('Send link to Amma'));
     await screen.findByTestId('sharing-on');
+    expect(save).toHaveBeenCalledTimes(1);
     // One tap: the SMS draft opens to her emergency contact with the tokenised link.
     expect(sms).toHaveBeenCalledWith(expect.stringMatching(/^sms:\+94771234567[?&]body=/));
     expect(decodeURIComponent(sms.mock.calls[0][0])).toContain(share.trackingUrl);
     // The contact sees a dot straight away.
     await waitFor(() => expect(update).toHaveBeenCalledWith(expect.any(String),
-      { latitude: 6.915, longitude: 79.849 }, 15, expect.objectContaining({ userId: expect.any(String) })));
+      { latitude: 6.915, longitude: 79.849 }, 15, expect.objectContaining({ userId: expect.any(String) }), true));
     expect(screen.getByText('Sharing is on')).toBeTruthy();
     queryClient.clear();
   });
@@ -166,17 +174,172 @@ describe('live journey', () => {
     queryClient.clear();
   });
 
-  it('reports a backend failure to start honestly', async () => {
-    jest.spyOn(testServices.journeys, 'start').mockRejectedValue(new ApiError('network', 'offline'));
-    const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
-    await screen.findByText('About this information');
-    await pick('planner-origin', 'Kollupitiya Railway', 'Kollupitiya Railway Station');
-    await pick('planner-destination', 'Fort', 'Colombo Fort Railway Station');
-    await fireEvent.press(screen.getByText('Compare routes'));
-    await screen.findByText('Fastest route');
-    await fireEvent.press(screen.getByText('Start journey'));
-    expect(await screen.findByText(/The journey could not be started/)).toBeTruthy();
+  it('starts without the server, says when sharing fails, and leaves nothing saved', async () => {
+    jest.spyOn(testServices.journeys, 'share').mockRejectedValue(new ApiError('network', 'offline'));
+    const remove_ = jest.spyOn(testServices.journeys, 'stop');
+    const { queryClient } = await planAndStart();
+    await fireEvent.press(screen.getByText('Send link to Amma'));
+    expect(await screen.findByText(/The journey could not be shared/)).toBeTruthy();
+    // The journey saved for the link is removed again.
+    await waitFor(() => expect(remove_).toHaveBeenCalledTimes(1));
+    expect(screen.getByTestId('journey-live-card')).toBeTruthy();
     queryClient.clear();
+  });
+
+  // A shared journey whose server says whatever the test sets.
+  async function shareJourney(status: 'active' | 'arrived' = 'arrived') {
+    jest.spyOn(testServices.journeys, 'share').mockResolvedValue(share);
+    jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    const update = jest.spyOn(testServices.journeys, 'updateLocation').mockImplementation(async (id) => ({
+      id, status, startedAt: '', expiresAt: '', sharing: true, shareExpiresAt: share.expiresAt,
+    }));
+    const rendered = await planAndStart();
+    await fireEvent.press(screen.getByText('Send link to Amma'));
+    await screen.findByTestId('sharing-on');
+    return { ...rendered, update };
+  }
+
+  it('asks on arrival instead of ending the share, then confirms to the contact', async () => {
+    const until = new Date(Date.now() + 30 * 60_000).toISOString();
+    const confirm = jest.spyOn(testServices.journeys, 'confirmArrival').mockImplementation(async (id) => ({
+      id, status: 'stopped', startedAt: '', expiresAt: '', sharing: false, shareExpiresAt: until,
+    }));
+    const buzz = jest.spyOn(Vibration, 'vibrate').mockImplementation(() => undefined);
+    buzz.mockClear();
+    const deleted = jest.spyOn(testServices.journeys, 'stop');
+    const { queryClient, update } = await shareJourney();
+
+    await at(...FORT);
+    expect(await screen.findByText("You've arrived. Stop sharing?")).toBeTruthy();
+    expect(buzz).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('sharing-on')).toBeTruthy(); // still shared until answered
+    expect(confirm).not.toHaveBeenCalled();
+
+    await fireEvent.press(screen.getByText("Yes, I've arrived"));
+    expect(await screen.findByText(/Your contact can see that you confirmed arrival until/)).toBeTruthy();
+    expect(confirm).toHaveBeenCalledWith(expect.any(String), true, expect.anything());
+    expect(screen.queryByTestId('sharing-on')).toBeNull();
+    const sent = update.mock.calls.length;
+    await at(6.9336, 79.8508);
+    expect(update).toHaveBeenCalledTimes(sent); // nothing more leaves the phone
+    // Ending now keeps the short "arrived" notice for the contact.
+    await fireEvent.press(screen.getByText('End journey'));
+    await waitFor(() => expect(screen.queryByTestId('journey-live-card')).toBeNull());
+    expect(deleted).not.toHaveBeenCalled();
+    queryClient.clear();
+  });
+
+  it('keeps sharing when asked to, and does not ask again', async () => {
+    const confirm = jest.spyOn(testServices.journeys, 'confirmArrival').mockImplementation(async (id) => ({
+      id, status: 'active', startedAt: '', expiresAt: '', sharing: true, shareExpiresAt: share.expiresAt,
+    }));
+    const { queryClient, update } = await shareJourney();
+    await at(...FORT);
+    await fireEvent.press(await screen.findByText('Keep sharing'));
+    await waitFor(() => expect(screen.queryByTestId('arrival-prompt')).toBeNull());
+    expect(confirm).toHaveBeenCalledWith(expect.any(String), false, expect.anything());
+    expect(screen.getByTestId('sharing-on')).toBeTruthy();
+
+    // Later positions tell the server not to look for an arrival.
+    const now = Date.now();
+    jest.spyOn(Date, 'now').mockReturnValue(now + 11_000);
+    await at(...FORT);
+    expect(update.mock.calls.at(-1)?.[4]).toBe(false);
+    expect(screen.queryByTestId('arrival-prompt')).toBeNull();
+    queryClient.clear();
+  });
+
+  it('reminds after three minutes and stops sharing after an hour, claiming nothing', async () => {
+    const buzz = jest.spyOn(Vibration, 'vibrate').mockImplementation(() => undefined);
+    buzz.mockClear();
+    const stopSharing = jest.spyOn(testServices.journeys, 'stopSharing');
+    const confirm = jest.spyOn(testServices.journeys, 'confirmArrival');
+    const { queryClient } = await shareJourney();
+    // Only while arriving: the testing library mistakes a spied timer for a fake one.
+    const timeout = jest.spyOn(global, 'setTimeout');
+    await at(...FORT);
+    const scheduled = [...timeout.mock.calls];
+    timeout.mockRestore();
+    await screen.findByTestId('arrival-prompt');
+    const fire = async (delay: number) => {
+      const callback = scheduled.find((call) => call[1] === delay)?.[0] as () => void;
+      await act(async () => { callback(); });
+    };
+
+    await fire(ARRIVAL_REMINDER_MS);
+    expect(buzz).toHaveBeenCalledTimes(2);
+    await fire(ARRIVAL_TIMEOUT_MS);
+    expect(screen.getByText('Sharing ended because arrival was not confirmed.')).toBeTruthy();
+    expect(screen.queryByTestId('sharing-on')).toBeNull();
+    expect(stopSharing).toHaveBeenCalledWith('share-1', expect.anything());
+    expect(confirm).not.toHaveBeenCalled();
+    queryClient.clear();
+  });
+
+  it('only offers to end the journey on arrival when nothing is shared', async () => {
+    const confirm = jest.spyOn(testServices.journeys, 'confirmArrival');
+    const { queryClient } = await planAndStart();
+    await at(...FORT);
+    expect(screen.getByTestId('arrival-prompt')).toBeTruthy();
+    expect(screen.queryByText('Keep sharing')).toBeNull();
+    await fireEvent.press(screen.getAllByText('End journey').at(-1)!);
+    await waitFor(() => expect(screen.queryByTestId('journey-live-card')).toBeNull());
+    expect(confirm).not.toHaveBeenCalled();
+    queryClient.clear();
+  });
+
+  it('does not pretend the link is off when stopping cannot reach the server', async () => {
+    const deleted = jest.spyOn(testServices.journeys, 'stop').mockRejectedValueOnce(new ApiError('network', 'offline'));
+    const { queryClient } = await shareJourney('active');
+    await fireEvent.press(screen.getByText('End journey'));
+    expect(await screen.findByText(/your contact's link is still on/)).toBeTruthy();
+    expect(screen.getByTestId('sharing-on')).toBeTruthy();
+    // The next try gets through.
+    await fireEvent.press(screen.getByText('End journey'));
+    await waitFor(() => expect(screen.queryByTestId('journey-live-card')).toBeNull());
+    expect(deleted).toHaveBeenCalledTimes(2);
+    queryClient.clear();
+  });
+
+  it('brings a shared journey back after the app was closed, to resume or stop', async () => {
+    const first = await shareJourney('active');
+    await first.unmount();
+    first.queryClient.clear();
+
+    const again = await renderWithProviders(<SafetyMapScreen />, { signedIn: false });
+    expect(await screen.findByTestId('journey-interrupted')).toBeTruthy();
+    expect(screen.getByText(/Colombo Fort Railway Station was interrupted/)).toBeTruthy();
+    expect(screen.getByText(/but no new positions are being sent/)).toBeTruthy();
+
+    await fireEvent.press(screen.getByText('Resume journey'));
+    await screen.findByTestId('sharing-on');
+    first.update.mockClear();
+    await at(6.915, 79.849);
+    await waitFor(() => expect(first.update).toHaveBeenCalled());
+
+    await fireEvent.press(screen.getByText('End journey'));
+    await waitFor(() => expect(screen.queryByTestId('journey-live-card')).toBeNull());
+    await again.unmount();
+    again.queryClient.clear();
+    // Ended journeys are forgotten.
+    const last = await renderWithProviders(<SafetyMapScreen />, { signedIn: false });
+    await screen.findByText('About this information');
+    expect(screen.queryByTestId('journey-interrupted')).toBeNull();
+    last.queryClient.clear();
+  });
+
+  it('can end an interrupted journey without resuming it', async () => {
+    const deleted = jest.spyOn(testServices.journeys, 'stop');
+    const first = await shareJourney('active');
+    await first.unmount();
+    first.queryClient.clear();
+
+    const again = await renderWithProviders(<SafetyMapScreen />, { signedIn: false });
+    await screen.findByTestId('journey-interrupted');
+    await fireEvent.press(screen.getByText('End journey'));
+    await waitFor(() => expect(screen.queryByTestId('journey-interrupted')).toBeNull());
+    expect(deleted).toHaveBeenCalledTimes(1);
+    again.queryClient.clear();
   });
 });
 

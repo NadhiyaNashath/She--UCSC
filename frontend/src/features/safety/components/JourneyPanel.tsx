@@ -40,6 +40,48 @@ export function JourneyPanel({ journey, destinationLabel, contact }: JourneyPane
     const created = await journey.startSharing();
     if (created && contact) await sendToContact(created);
   };
+  const unreachable = journey.shareProblem === 'unreachable' || journey.shareProblem === 'stop-failed' ? (
+    <Text variant="bodySmall" style={styles.errorOnNavy} accessibilityRole="alert">
+      {t(journey.shareProblem === 'stop-failed' ? 'journey.stopFailed' : 'journey.unreachable')}
+    </Text>
+  ) : null;
+
+  // The app was closed mid-journey: offer to carry on, or to end it all.
+  const found = journey.interrupted;
+  if (!journey.active && found) {
+    return (
+      <View style={styles.live} testID="journey-interrupted">
+        <Text variant="titleMedium" style={styles.big} accessibilityRole="header">
+          {t('journey.interruptedTitle', { destination: found.destination.label || t('planner.end') })}
+        </Text>
+        <Text variant="bodySmall" style={styles.onNavy}>
+          {found.share
+            ? t('journey.interruptedSharing', { time: clock(found.share.expiresAt) })
+            : t('journey.interruptedPrivate')}
+        </Text>
+        {journey.status === 'denied' ? (
+          <Text variant="bodySmall" style={styles.errorOnNavy}>{t('journey.locationDenied')}</Text>
+        ) : null}
+        {unreachable}
+        <Button mode="contained" icon="play" buttonColor={palette.mintLight} textColor={palette.navy}
+          onPress={() => { void journey.resume(); }}>
+          {t('journey.resume')}
+        </Button>
+        <View style={styles.row}>
+          {found.share ? (
+            <Button mode="outlined" compact textColor={palette.onNavy} style={[styles.endButton, styles.flex]}
+              onPress={() => { void journey.stopSharing(); }}>
+              {t('journey.stopSharing')}
+            </Button>
+          ) : null}
+          <Button mode="outlined" compact textColor={palette.onNavy} style={[styles.endButton, styles.flex]}
+            onPress={() => { void journey.stop(); }}>
+            {t('journey.stop')}
+          </Button>
+        </View>
+      </View>
+    );
+  }
 
   const { share } = journey;
   // Metres up close; from a kilometre on, kilometres to one decimal.
@@ -95,14 +137,42 @@ export function JourneyPanel({ journey, destinationLabel, contact }: JourneyPane
       {journey.shareProblem === 'needs-backend' ? (
         <Text variant="bodySmall" style={styles.onNavyMuted}>{t('journey.shareNeedsBackend')}</Text>
       ) : null}
+      {unreachable}
 
-      {share ? (
+      {/* Arriving is asked about, never assumed. */}
+      {journey.arrival === 'asking' ? (
+        <View style={styles.prompt} testID="arrival-prompt" accessibilityRole="alert">
+          <Text variant="titleSmall" style={styles.navyText}>
+            {t(share ? 'journey.arrivedAsk' : 'journey.arrivedTitle')}
+          </Text>
+          <View style={styles.row}>
+            <Button mode="contained" compact buttonColor={palette.navy} textColor={palette.onNavy} style={styles.flex}
+              onPress={() => { void journey.confirmArrival(); }}>
+              {t(share ? 'journey.arrivedYes' : 'journey.stop')}
+            </Button>
+            {share ? (
+              <Button mode="text" compact textColor={palette.navy} onPress={() => { void journey.keepSharing(); }}>
+                {t('journey.keepSharing')}
+              </Button>
+            ) : null}
+          </View>
+        </View>
+      ) : null}
+
+      {journey.arrival === 'confirmed' && journey.arrivalSharedUntil ? (
+        <Text variant="bodySmall" style={styles.onNavy}>
+          {t('journey.contactSeesArrived', { time: clock(journey.arrivalSharedUntil) })}
+        </Text>
+      ) : journey.arrival === 'unanswered' ? (
+        <Text variant="bodySmall" style={styles.onNavy}>{t('journey.arrivalUnanswered')}</Text>
+      ) : share ? (
         <View style={styles.sharing} testID="sharing-on">
           <View style={styles.row}>
             <Icon source="access-point" size={18} color={palette.mintDeep} />
             <Text variant="labelLarge" style={styles.navyText}>{t('journey.sharingOn')}</Text>
           </View>
           <Text variant="bodySmall" style={styles.text}>{t('journey.sharingUntil', { time: clock(share.expiresAt) })}</Text>
+          <Text variant="bodySmall" style={styles.text}>{t('journey.keepOpen')}</Text>
           {contact ? (
             <Button mode="contained" compact icon="message-text-outline" buttonColor={palette.navy}
               textColor={palette.onNavy} labelStyle={styles.buttonLabel} onPress={() => { void sendToContact(share); }}>
@@ -120,7 +190,7 @@ export function JourneyPanel({ journey, destinationLabel, contact }: JourneyPane
             </Button>
           </View>
         </View>
-      ) : (
+      ) : journey.arrival === 'asking' ? null : (
         <Button mode="contained" icon="account-heart-outline" loading={journey.sharing}
           buttonColor={palette.mintLight} textColor={palette.navy} labelStyle={styles.buttonLabel}
           disabled={journey.sharing} onPress={() => { void startSharing(); }}>
@@ -156,6 +226,9 @@ const styles = StyleSheet.create({
   warning: {
     flexDirection: 'row', gap: tokens.spacing.sm, alignItems: 'flex-start', padding: tokens.spacing.sm,
     borderRadius: tokens.radii.md, backgroundColor: palette.coralSoft,
+  },
+  prompt: {
+    gap: tokens.spacing.sm, padding: tokens.spacing.sm, borderRadius: tokens.radii.md, backgroundColor: palette.coralSoft,
   },
   sharing: {
     gap: 4, paddingHorizontal: tokens.spacing.sm, paddingVertical: 8, borderRadius: tokens.radii.md,

@@ -12,8 +12,7 @@ export function StartJourneyButton({ journey, canStart }: { journey: LiveJourney
   const { t } = useTranslation('safety');
   const starting = journey.status === 'starting';
   const problem = journey.status === 'denied' ? 'journey.locationDenied'
-    : journey.status === 'unavailable' ? 'journey.locationUnavailable'
-      : journey.status === 'failed' ? 'journey.startFailed' : null;
+    : journey.status === 'unavailable' ? 'journey.locationUnavailable' : null;
   const disabled = !canStart || starting;
 
   return (

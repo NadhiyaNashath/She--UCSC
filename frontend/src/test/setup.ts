@@ -48,6 +48,11 @@ jest.mock('expo-location', () => ({
   watchPositionAsync: jest.fn(async () => ({ remove: jest.fn() })),
 }));
 
+jest.mock('expo-keep-awake', () => ({
+  activateKeepAwakeAsync: jest.fn(async () => undefined),
+  deactivateKeepAwake: jest.fn(async () => undefined),
+}));
+
 // Secure storage is native. An in-memory stand-in keeps the test account fixtures deterministic, and every test
 // starts with nothing stored.
 const mockSecureStore = new Map<string, string>();

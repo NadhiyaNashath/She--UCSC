@@ -176,7 +176,7 @@ export function SafetyMapScreen() {
       onScroll={handleScroll}
       belowHeader
       // While travelling, the live card stays fixed at the foot of the screen.
-      docked={journey.active ? (
+      docked={journey.active || journey.interrupted ? (
         <JourneyPanel
           journey={journey}
           destinationLabel={journey.destinationLabel || destination?.label || ''}
@@ -243,6 +243,7 @@ export function SafetyMapScreen() {
             livePosition={journey.position}
             liveAccuracyMeters={journey.accuracyMeters}
             liveLabel={t('journey.youAreHere')}
+            followedPath={journey.path}
             initialRegion={config?.initialRegion}
           />
           {/* Floating on the map, like the web map's pills: how many areas, and whether they are demo data. */}

@@ -127,7 +127,7 @@ describe('privacy and sharing terms', () => {
     const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
     await fireEvent.press(await screen.findByLabelText('About this information'));
     expect(await screen.findByText('Privacy and sharing')).toBeTruthy();
-    expect(screen.getByText(/Your location stays on this device unless you share it/)).toBeTruthy();
+    expect(screen.getByText(/Your journey stays on this phone unless you share it/)).toBeTruthy();
     expect(screen.getByText(/The link stops working when you end the journey/)).toBeTruthy();
     queryClient.clear();
   });
