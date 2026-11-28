@@ -245,7 +245,7 @@ export const mockDataServices: Omit<AppServices, 'auth' | 'contacts'> = {
       // Route Risk runs on the backend only; the app shows the tool reasoning instead.
       return {
         caseId, status: 'unavailable', advice: null, source: null, language: 'en', evidenceQuality: null,
-        recommendedRouteId: null, pickedBy: null,
+        recommendedRouteId: null, pickedBy: null, fallbackReason: null,
       };
     },
   },

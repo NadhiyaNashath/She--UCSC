@@ -243,6 +243,8 @@ export const routeAdviceSchema = z
     advice: z.string().nullable(),
     source: z.enum(['route_risk_agent', 'template']).nullable(),
     estimate: z.literal(true),
+    // Why the text comes from the route data: null when no AI model is switched on.
+    fallback_reason: z.enum(['single_route', 'nothing_reported', 'ai_unavailable', 'check_failed']).nullable().default(null),
     // In the language the routes were requested in.
     language: z.enum(['en', 'si', 'ta']).default('en'),
     // Integrity's assessment of the reported areas near the journey.
@@ -256,6 +258,7 @@ export const routeAdviceSchema = z
     status: advice.status,
     advice: advice.advice,
     source: advice.source,
+    fallbackReason: advice.fallback_reason,
     language: advice.language,
     evidenceQuality: advice.evidence_quality,
     recommendedRouteId: advice.recommended_route_id,

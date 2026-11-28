@@ -5,7 +5,7 @@ import { SafetyMapScreen } from '../features/safety';
 import { ARRIVAL_REMINDER_MS, ARRIVAL_TIMEOUT_MS } from '../features/safety/hooks/useLiveJourney';
 import i18n from '../i18n';
 import { ApiError } from '../services/api/ApiError';
-import type { ShareSession } from '../services/contracts';
+import type { RouteAdvice, ShareSession } from '../services/contracts';
 import { placeSuggestionSchema } from '../services/contracts/places';
 import { routeAdviceSchema, routeComparisonResultSchema } from '../services/contracts/safetyMap';
 import { demoHotspots } from '../services/mocks/fixtures/safetyMap';
@@ -396,7 +396,7 @@ describe('route reasoning and AI advice', () => {
   it('labels AI advice as an estimate', async () => {
     jest.spyOn(testServices.safetyMap, 'getRouteAdvice').mockResolvedValue({
       caseId: 'c', status: 'ready', source: 'route_risk_agent', language: 'en', evidenceQuality: 'limited', recommendedRouteId: null, pickedBy: 'ai',
-      advice: 'Route 2 has the lowest reported exposure for 3 more minutes.',
+      fallbackReason: null, advice: 'Route 2 has the lowest reported exposure for 3 more minutes.',
     });
     const compare = testServices.safetyMap.compareRoutes.bind(testServices.safetyMap);
     jest.spyOn(testServices.safetyMap, 'compareRoutes').mockImplementation(async (request) => ({
@@ -409,6 +409,9 @@ describe('route reasoning and AI advice', () => {
     await fireEvent.press(screen.getByText('Compare routes'));
 
     expect(await screen.findByText('Route 2 has the lowest reported exposure for 3 more minutes.')).toBeTruthy();
+    // One sentence is a point, not a headline with nothing under it.
+    expect(screen.getAllByTestId('advice-point')).toHaveLength(1);
+    expect(screen.queryByTestId('advice-headline')).toBeNull();
     expect(screen.getByText('AI estimate')).toBeTruthy();
     // That advice is checked is said once, in "About the map", not on every card.
     expect(screen.queryByText(/integrity agent|checked before/)).toBeNull();
@@ -443,7 +446,7 @@ describe('the advice and the traveller\'s own choice', () => {
     jest.spyOn(testServices.safetyMap, 'getRouteAdvice').mockResolvedValue({
       caseId: 'x', status: advice, source: advice === 'ready' ? 'route_risk_agent' : null, language: 'en',
       evidenceQuality: 'limited', recommendedRouteId: advice === 'ready' ? 'route-2' : null,
-      pickedBy: advice === 'ready' ? 'ai' : null,
+      pickedBy: advice === 'ready' ? 'ai' : null, fallbackReason: null,
       advice: advice === 'ready' ? 'This route has the lowest reported exposure.' : null,
     });
     const rendered = await renderWithProviders(<SafetyMapScreen />);
@@ -456,16 +459,23 @@ describe('the advice and the traveller\'s own choice', () => {
 
   it('shows the suggestion\'s figures as tags, and what another choice would change', async () => {
     const { queryClient } = await compareWith('ready');
-    expect(await screen.findByText('2.4 km less near reports')).toBeTruthy();
-    expect(screen.getByText('+3 min')).toBeTruthy();
+    expect(await screen.findByText('2.4 km less in reported areas than the quickest')).toBeTruthy();
+    expect(screen.getByText('3 min longer than the quickest')).toBeTruthy();
     // The suggested route is selected: there is nothing to compare.
     await waitFor(() => { expect(screen.queryByTestId('route-difference')).toBeNull(); });
+    expect(screen.getByText('About Route 2, the suggested route')).toBeTruthy();
+    expect(screen.queryByText(/You're viewing/)).toBeNull();
     await fireEvent.press(screen.getByLabelText('Fastest route. 20 min'));
-    expect(screen.getByText('3 min quicker · 2.4 km more near reports · same number of reported areas')).toBeTruthy();
+    expect(screen.getByText('3 min quicker · 2.4 km more in reported areas · same number of reported areas')).toBeTruthy();
+    // The advice says it is not about the route now selected, and leads back.
+    expect(screen.getByText("You're viewing Route 1. This advice is not about it.")).toBeTruthy();
+    await fireEvent.press(screen.getByText('Show Route 2'));
+    await waitFor(() => { expect(screen.queryByText(/You're viewing/)).toBeNull(); });
+    await fireEvent.press(screen.getByLabelText('Fastest route. 20 min'));
     // Both pass one area, so the cards say what tells them apart.
-    expect(screen.getByLabelText('Less near reports. 23 min')).toBeTruthy();
-    expect(screen.getByText('4.4 km inside')).toBeTruthy();
-    expect(screen.getByText('2.0 km inside')).toBeTruthy();
+    expect(screen.getByLabelText('Less in reported areas. 23 min')).toBeTruthy();
+    expect(screen.getByText('4.4 km in reported areas')).toBeTruthy();
+    expect(screen.getByText('2.0 km in reported areas')).toBeTruthy();
     queryClient.clear();
   });
 
@@ -548,7 +558,7 @@ describe('the agent\'s recommendation', () => {
   beforeEach(async () => { await i18n.changeLanguage('en'); });
   afterEach(() => { jest.restoreAllMocks(); });
 
-  async function compareWithPick(pickedBy: 'ai' | 'rules') {
+  async function compareWithPick(pickedBy: 'ai' | 'rules', fallbackReason: RouteAdvice['fallbackReason'] = null) {
     let picked = '';
     const compare = testServices.safetyMap.compareRoutes.bind(testServices.safetyMap);
     jest.spyOn(testServices.safetyMap, 'compareRoutes').mockImplementation(async (request) => {
@@ -561,7 +571,8 @@ describe('the agent\'s recommendation', () => {
         clearRouteId: null, advice: { caseId: 'p', status: 'pending' as const } };
     });
     jest.spyOn(testServices.safetyMap, 'getRouteAdvice').mockImplementation(async () => ({
-      caseId: 'p', status: 'ready', source: 'route_risk_agent', language: 'en', evidenceQuality: 'limited',
+      caseId: 'p', status: 'ready', source: fallbackReason ? 'template' : 'route_risk_agent', language: 'en',
+      evidenceQuality: 'limited', fallbackReason,
       advice: 'We recommend the last route, with the lowest reported exposure.', recommendedRouteId: picked, pickedBy,
     }));
     const rendered = await renderWithProviders(<SafetyMapScreen />);
@@ -582,11 +593,42 @@ describe('the agent\'s recommendation', () => {
     queryClient.clear();
   });
 
+  it.each([
+    ['single_route', /Only one route to compare/, false],
+    ['nothing_reported', /Nothing is reported on these routes/, false],
+    ['ai_unavailable', /The AI is unavailable right now/, true],
+    ['check_failed', /did not pass its check/, true],
+  ] as const)('says why there is no AI advice: %s', async (reason, words, retry) => {
+    const { queryClient } = await compareWithPick('rules', reason);
+    expect(screen.getByText(words)).toBeTruthy();
+    expect(screen.queryByText(/No AI model was used/)).toBeNull();
+    expect(screen.queryByText('Try again') !== null).toBe(retry);
+    queryClient.clear();
+  });
+
   it('does not call the advice AI when the rules chose it', async () => {
     const { queryClient } = await compareWithPick('rules');
     expect(screen.getByText('Estimate')).toBeTruthy();
     expect(screen.getByText(/No AI model was used/)).toBeTruthy();
     expect(screen.queryByText('AI estimate')).toBeNull();
+    queryClient.clear();
+  });
+});
+
+describe('a place field', () => {
+  beforeEach(async () => { await i18n.changeLanguage('en'); });
+
+  it('takes typing again straight after the cross, without leaving the field', async () => {
+    const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
+    await screen.findByTestId('about-map');
+    await pick('planner-origin', 'Kollupitiya Railway', 'Kollupitiya Railway Station');
+    const field = screen.getByTestId('planner-origin');
+    await fireEvent(field, 'focus');
+    await fireEvent.press(screen.getByLabelText('Clear Start'));
+    // No new focus event: the cursor never left.
+    await fireEvent.changeText(screen.getByTestId('planner-origin'), 'Fort');
+    expect(screen.getByTestId('planner-origin').props.value).toBe('Fort');
+    expect(await screen.findByText('Colombo Fort Railway Station')).toBeTruthy();
     queryClient.clear();
   });
 });

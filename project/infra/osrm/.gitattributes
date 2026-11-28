@@ -1,0 +1,2 @@
+# Run in Linux, macOS or WSL: Windows line endings would break it.
+*.sh text eol=lf

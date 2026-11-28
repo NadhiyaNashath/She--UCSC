@@ -167,10 +167,13 @@ function RouteRow({
 const styles = StyleSheet.create({
   tray: {
     backgroundColor: palette.surface, borderTopLeftRadius: tokens.radii.lg, borderTopRightRadius: tokens.radii.lg,
-    paddingHorizontal: tokens.spacing.lg, paddingVertical: tokens.spacing.sm, ...dockShadow,
+    paddingHorizontal: tokens.spacing.lg, paddingTop: tokens.spacing.md, paddingBottom: tokens.spacing.sm,
+    ...dockShadow,
   },
   // Under the live card, as one panel.
-  attached: { borderTopLeftRadius: 0, borderTopRightRadius: 0, shadowOpacity: 0, elevation: 0 },
+  attached: {
+    borderTopLeftRadius: 0, borderTopRightRadius: 0, paddingTop: tokens.spacing.sm, shadowOpacity: 0, elevation: 0,
+  },
   // Soft fills, no outlines. The chosen card turns mint and carries a tick.
   route: { flexGrow: 1, borderRadius: 18, backgroundColor: palette.navySoft, overflow: 'hidden' },
   routeSelected: { backgroundColor: palette.mintSoft },

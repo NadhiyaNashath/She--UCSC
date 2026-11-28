@@ -217,11 +217,17 @@ describe('route options', () => {
     const chosen = () => cards().findIndex((card) => card.props.accessibilityState.selected);
     expect(cards().length).toBeGreaterThan(1);
 
+    // The side with more cards fades; the other is left clear.
+    const faded = (side: 'left' | 'right') =>
+      screen.queryByTestId(`route-fade-${side}`, { includeHiddenElements: true }) !== null;
+    expect([faded('left'), faded('right')]).toEqual([chosen() > 0, chosen() < cards().length - 1]);
+
     const target = chosen() === 0 ? cards().length - 1 : 0;
     // An offset past the end settles on the last card.
     await fireEvent(screen.getByTestId('route-carousel'), 'momentumScrollEnd',
       { nativeEvent: { contentOffset: { x: target === 0 ? 0 : 100_000 } } });
     await waitFor(() => { expect(chosen()).toBe(target); });
+    expect([faded('left'), faded('right')]).toEqual([target > 0, target === 0]);
     queryClient.clear();
   });
 });
@@ -300,8 +306,7 @@ describe('travel mode', () => {
     await screen.findByText('Fastest route');
     const walking = screen.getAllByText(/^\d+ min$/).map((node) => node.props.children);
 
-    // The inputs are folded away after comparing: open them to change the mode.
-    await fireEvent.press(screen.getByLabelText(/^Change start or destination/));
+    // The planner stays after comparing: the mode can be changed at once.
     await fireEvent.press(screen.getByLabelText('Drive'));
     await fireEvent.press(screen.getByText('Compare routes'));
     await waitFor(() => {
@@ -312,26 +317,23 @@ describe('travel mode', () => {
   });
 });
 
-describe('the places once routes are compared', () => {
+describe('the planner once routes are compared', () => {
   beforeEach(async () => { await i18n.changeLanguage('en'); });
 
-  it('fold into the compact card, and open again to be changed', async () => {
+  it('stays on screen with its places and buttons', async () => {
     const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
     await screen.findByTestId('about-map');
     await searchAndPick('planner-origin', 'Bamba', 'Bambalapitiya Railway Station');
     await searchAndPick('planner-destination', 'Majestic', 'Majestic City');
-    expect(screen.queryByTestId('trip-summary')).toBeNull();
-
     await fireEvent.press(screen.getByText('Compare routes'));
-    expect(await screen.findByTestId('trip-summary')).toBeTruthy();
-    expect(screen.queryByTestId('planner-origin')).toBeNull();
-    expect(screen.queryByText('Compare routes')).toBeNull();
+    await screen.findByText('Fastest route');
 
-    await fireEvent.press(screen.getByLabelText(/^Change start or destination/));
     expect(screen.getByTestId('planner-origin')).toBeTruthy();
+    expect(screen.getByTestId('planner-destination')).toBeTruthy();
+    expect(screen.getByTestId('extra-time-select')).toBeTruthy();
+    expect(screen.getByTestId('time-select')).toBeTruthy();
+    expect(screen.getByLabelText('Drive')).toBeTruthy();
     expect(screen.getByText('Compare routes')).toBeTruthy();
-    // The routes stay until a place actually changes.
-    expect(screen.getByText('Fastest route')).toBeTruthy();
     queryClient.clear();
   });
 });
@@ -377,11 +379,13 @@ describe('the extra time asked with the journey', () => {
     const spy = jest.spyOn(testServices.safetyMap, 'compareRoutes');
     const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
     await screen.findByTestId('about-map');
-    expect(screen.getByText('Usual · up to 5–15 min')).toBeTruthy();
+    // Each button says its amount, with no names for them.
+    for (const amount of ['+5–15 min', '+10–30 min', 'No limit']) expect(screen.getByText(amount)).toBeTruthy();
+    expect(screen.queryByText(/^(Usual|More|Any)$/)).toBeNull();
+    expect(screen.getByTestId('extra-time-option-default').props.accessibilityState.selected).toBe(true);
 
-    await fireEvent.press(screen.getByTestId('extra-time-select'));
     await fireEvent.press(screen.getByTestId('extra-time-option-more'));
-    expect(screen.getByText('More · up to 10–30 min')).toBeTruthy();
+    expect(screen.getByTestId('extra-time-option-more').props.accessibilityState.selected).toBe(true);
     // Choosing alone asks for nothing.
     expect(spy).not.toHaveBeenCalled();
 
@@ -395,6 +399,11 @@ describe('the extra time asked with the journey', () => {
     await chooseTime('morning');
     await waitFor(() => { expect(spy).toHaveBeenCalledTimes(2); }, { timeout: 3000 });
     expect(spy.mock.calls[1][0]).toMatchObject({ timePeriod: 'morning', extraTime: 'more' });
+
+    // With routes on screen, another button compares them again at once.
+    await fireEvent.press(screen.getByTestId('extra-time-option-any'));
+    await waitFor(() => { expect(spy).toHaveBeenCalledTimes(3); });
+    expect(spy.mock.calls[2][0]).toMatchObject({ timePeriod: 'morning', extraTime: 'any' });
     queryClient.clear();
   });
 });
@@ -509,7 +518,6 @@ describe('changing the places', () => {
     await fireEvent.press(screen.getByText('Compare routes'));
     await screen.findByText('Fastest route');
 
-    await fireEvent.press(screen.getByLabelText(/^Change start or destination/));
     await fireEvent.press(screen.getByLabelText('Swap'));
     await waitFor(() => { expect(screen.queryByText('Fastest route')).toBeNull(); });
     queryClient.clear();
