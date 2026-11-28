@@ -1,34 +1,28 @@
 {
   "title": "Explore your journey",
   "description": "The incident map and walking-route comparisons are being developed. This preview does not access your location.",
-  "estimateTitle": "Safety information has limits",
-  "estimateDescription": "AI classifications, hotspots, and route indicators will be estimates. No route can be guaranteed safe.",
   "map": {
     "areaTitle": "About this area",
-    "legendTitle": "What these areas mean",
-    "legendDescription": "Each shaded area covers a place where several incidents were reported. Areas are approximate and never show an exact incident location.",
+    "legendDescription": "Each circle marks a place with {{reports}} or more reports in the last {{days}} days. Locations are approximate.",
     "reportCount_one": "{{count}} report in the last {{days}} days",
     "reportCount_other": "{{count}} reports in the last {{days}} days",
     "recency": "Most recent report {{days}} days ago",
     "peakTime": "Most reports: {{bucket}}",
-    "suppressed_one": "{{count}} area is not shown because too few reports were available.",
-    "suppressed_other": "{{count}} areas are not shown because too few reports were available.",
-    "disclaimer": "These areas show where incidents were reported, not where harassment actually occurs. Reporting is uneven, so busy areas may show more reports.",
     "loading": "Loading reported areas",
     "loadFailed": "Reported areas could not be loaded. Please try again.",
     "syntheticData": "Demo data: these areas are invented for testing. They are not real reports.",
-    "gridNote": "Reports are located only to about 1 km, so areas are drawn large.",
     "heroSubtitle": "See where incidents were reported, compare routes, and share your trip with someone you trust.",
-    "areaCount_one": "{{count}} reported area",
-    "areaCount_other": "{{count}} reported areas",
     "demoBadge": "Demo data",
-    "aboutTitle": "About this information",
+    "aboutTitle": "About the map",
     "closeArea": "Close area details",
-    "blankNote": "Shaded areas show reported incidents. A blank space doesn't mean it's safe.",
+    "blankNote": "No circle doesn't mean a place is safe. It may have few reports or none.",
     "privacyTitle": "Privacy and sharing",
     "emptyShort": "No reports for this time. That doesn't mean it's safe.",
     "showAnyTime": "Show any time",
-    "recencyToday": "Most recent report today"
+    "recencyToday": "Most recent report today",
+    "areasTitle": "Reported areas",
+    "routesTitle": "Routes",
+    "closeAbout": "Close"
   },
   "planner": {
     "title": "Plan a journey",
@@ -49,17 +43,7 @@
     "walk": "Walk",
     "drive": "Drive",
     "searchUnavailable": "Place search is unavailable right now. Try again, or use your location.",
-    "extraTitle": "Extra time I will accept for fewer reported areas",
-    "extraAuto": "Default",
-    "extraAutoLabel": "Default extra time: the larger of 5 minutes or 30% of the fastest route",
-    "extraMinutes": "+{{minutes}} min",
-    "extraMinutesLabel": "Up to {{minutes}} extra minutes",
     "editTrip": "Change start or destination"
-  },
-  "evidence": {
-    "insufficient": "Not enough reports to show a pattern",
-    "limited": "Based on a small number of reports",
-    "moderate": "Based on a moderate number of reports"
   },
   "issues": {
     "incident": {
@@ -103,52 +87,47 @@
       "avoids-all": "Avoids all reported areas"
     },
     "duration": "{{minutes}} min",
-    "extraTime": "{{minutes}} min longer",
+    "extraTime": "+{{minutes}} min, {{km}} km",
     "hotspotsPassed_zero": "Passes no reported areas",
     "hotspotsPassed_one": "Passes {{count}} reported area",
     "hotspotsPassed_other": "Passes {{count}} reported areas",
-    "noReportedIssues": "No reported issues along this route",
     "noAlternativeTitle": "No clearly better route",
     "noAlternativeDescription": "No other route passes fewer. It is marked below.",
     "loadFailed": "Routes could not be compared. Please try again.",
-    "disclaimer": "Estimates based on reports. No route is guaranteed to be safe, even where nothing was reported.",
+    "disclaimer": "Suggestions are estimates based on reports. No route is guaranteed to be safe.",
     "approximateGeometry": "These paths are approximate. The routing service could not be reached, so they do not follow real streets.",
     "lowestExposure": "Fewest reported areas of these",
-    "roadNetworkWalking": "Walking paths follow the road network: the routing service has no separate pedestrian profile. Check crossings and footpaths yourself.",
-    "clearRoute": "Avoids everything reported",
-    "clearRouteNote": "This route enters no reported area. Check the extra time before choosing it.",
+    "roadNetworkWalking": "Walking routes follow roads, so check crossings and footpaths.",
     "originInArea": "Your starting point is inside a reported area, so no route can avoid it.",
     "destinationInArea": "Your destination is inside a reported area, so no route can avoid it.",
     "noClearRouteTitle": "No route avoids every reported area",
     "noClearRouteDescription": "The route with the fewest is marked below.",
     "noHotspotData": "Reported areas could not be loaded, so these routes are compared on time only.",
-    "reasonsTitle": "Why these routes",
-    "reasons": {
-      "recommended_lower_exposure": "The suggested route passes fewer reported areas. It may take longer: reported areas come first.",
-      "fastest_already_clear": "The fastest route passes no reported area you could avoid, so there is no reason to travel further.",
-      "no_better_route": "No other route passes fewer reported areas.",
-      "clear_route_available": "A longer route that avoids every reported area it can is also shown.",
-      "no_reported_areas_nearby": "Not enough data: no reported areas are published near this journey. That says nothing about actual conditions.",
-      "long_detour_left_out": "A route passing fewer reported areas takes much longer than the fastest, so it is not shown."
-    },
     "advice": {
-      "title": "Route advice (AI estimate)",
+      "title": "Route advice",
       "pending": "The route agent is preparing advice…",
       "unavailable": "Route advice is not available right now. The comparison above still applies.",
-      "agent": "Drafted by the route agent and checked by the integrity agent. It is an estimate, not a guarantee.",
       "template": "The AI draft did not pass its check, so this advice is built directly from the route data.",
       "evidence": {
         "insufficient": "Evidence: not enough reports",
         "limited": "Evidence: a small number of reports",
         "sufficient": "Evidence: repeated reports"
       },
-      "stamp": "Estimate · not a verdict",
-      "rulesTitle": "Route advice (estimate)",
-      "rules": "Chosen by fixed rules and checked by the integrity agent. No AI model was used. It is an estimate, not a guarantee."
+      "rules": "No AI model was used. Not a guarantee.",
+      "badgeAi": "AI estimate",
+      "badgeRules": "Estimate"
     },
     "distance": "{{km}} km",
-    "longDetourTitle": "No route of a reasonable length avoids more",
-    "longDetourDescription": "One that does is much longer, so it is not shown."
+    "extraChoice": {
+      "title": "Extra time I will accept",
+      "default": "Default +{{minutes}}",
+      "more": "More +{{minutes}}",
+      "any": "Any",
+      "hidden": "A route passing fewer reported areas takes {{minutes}} min longer.",
+      "show": "Show it",
+      "updating": "Comparing again"
+    },
+    "adviceChecked": "AI route advice is checked before it's shown."
   },
   "timePeriod": {
     "label": "Time of day",
@@ -174,7 +153,7 @@
     "shareTitle": "Follow my journey",
     "sharingOn": "Sharing is on",
     "shareFailed": "The journey could not be shared. You can still follow it; nothing was sent.",
-    "privacyNote": "Your journey stays on this phone unless you share it. A shared journey is deleted when sharing or the journey ends.",
+    "privacyNote": "Your journey stays on your phone unless you share it.",
     "locationDenied": "Location permission was declined, so the journey cannot follow you.",
     "locationUnavailable": "Your location could not be determined, so the journey cannot follow you.",
     "remainingTime": "{{minutes}} min to go",
@@ -186,7 +165,7 @@
     "sharingUntil": "Your contact can follow until {{time}}.",
     "stopSharing": "Stop sharing",
     "shareNeedsBackend": "Sharing needs a connection to the SafeStep server. Your journey still works on this phone.",
-    "shareExpiry": "The link stops working when you end the journey or stop sharing, or an hour after the journey should have finished.",
+    "shareExpiry": "The link ends when you stop sharing or end the journey. Otherwise it ends after the journey's expected time plus an hour, 4 hours at most.",
     "liveBadge": "Live",
     "remainingKm": "{{distance}} km to go",
     "contactSeesArrived": "Your contact can see that you confirmed arrival until {{time}}. Your location is no longer shared.",
@@ -201,7 +180,10 @@
     "interruptedPrivate": "It is not being shared.",
     "resume": "Resume journey",
     "unreachable": "Could not reach SafeStep. Try again.",
-    "stopFailed": "Could not reach SafeStep, so your contact's link is still on. Try again."
+    "stopFailed": "Could not reach SafeStep, so your contact's link is still on. Try again.",
+    "shareSees": "While sharing, your contact sees your latest location. It only updates while SafeStep is open.",
+    "shareDeleted": "Your location is deleted from our server when sharing or the journey ends.",
+    "shareArrival": "If you confirm you've arrived, your contact can see that for 30 minutes."
   },
   "steps": {
     "plan": "Plan",

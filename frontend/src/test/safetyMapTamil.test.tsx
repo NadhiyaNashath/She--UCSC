@@ -12,13 +12,13 @@ describe('safety map in Tamil', () => {
     await i18n.changeLanguage('ta');
     const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
 
-    expect(await screen.findByText('இந்தத் தகவல் பற்றி')).toBeTruthy();
+    expect(await screen.findByTestId('about-map')).toBeTruthy();
     expect(screen.getByText('ஒரு பயணத்தைத் திட்டமிடுங்கள்')).toBeTruthy();
-    await fireEvent.press(screen.getByLabelText('இந்தத் தகவல் பற்றி'));
-    expect(await screen.findByText('இந்தப் பகுதிகளின் பொருள்')).toBeTruthy();
-    expect(screen.getByText('பாதுகாப்புத் தகவலுக்கு வரம்புகள் உண்டு')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('about-map'));
+    expect((await screen.findAllByText('வரைபடம் பற்றி')).length).toBe(2);
+    expect(screen.getByText(/எந்தப் பாதையும் பாதுகாப்பானது என்று உத்தரவாதம் இல்லை/)).toBeTruthy();
     // The English strings are not what is on screen.
-    expect(screen.queryByText('What these areas mean')).toBeNull();
+    expect(screen.queryByText('About the map')).toBeNull();
     expect(screen.queryByText('Plan a journey')).toBeNull();
     queryClient.clear();
   });
@@ -26,7 +26,7 @@ describe('safety map in Tamil', () => {
   it('translates the journey planner controls', async () => {
     await i18n.changeLanguage('ta');
     const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
-    await screen.findByText('இந்தத் தகவல் பற்றி');
+    await screen.findByTestId('about-map');
 
     expect(screen.getByText('பாதைகளை ஒப்பிடு')).toBeTruthy();
     expect(screen.getByLabelText('எனது இருப்பிடத்தைப் பயன்படுத்து')).toBeTruthy();

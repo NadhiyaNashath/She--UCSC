@@ -49,7 +49,7 @@ async function anyTime() {
 
 async function planAndStart() {
   const rendered = await renderWithProviders(<SafetyMapScreen />);
-  await screen.findByText('About this information');
+  await screen.findByTestId('about-map');
   await anyTime();
   await pick('planner-origin', 'Kollupitiya Railway', 'Kollupitiya Railway Station');
   await pick('planner-destination', 'Fort', 'Colombo Fort Railway Station');
@@ -163,7 +163,7 @@ describe('live journey', () => {
     Location.requestForegroundPermissionsAsync.mockResolvedValue({ granted: false });
     const start = jest.spyOn(testServices.journeys, 'start');
     const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
-    await screen.findByText('About this information');
+    await screen.findByTestId('about-map');
     await pick('planner-origin', 'Kollupitiya Railway', 'Kollupitiya Railway Station');
     await pick('planner-destination', 'Fort', 'Colombo Fort Railway Station');
     await fireEvent.press(screen.getByText('Compare routes'));
@@ -323,7 +323,7 @@ describe('live journey', () => {
     again.queryClient.clear();
     // Ended journeys are forgotten.
     const last = await renderWithProviders(<SafetyMapScreen />, { signedIn: false });
-    await screen.findByText('About this information');
+    await screen.findByTestId('about-map');
     expect(screen.queryByTestId('journey-interrupted')).toBeNull();
     last.queryClient.clear();
   });
@@ -346,7 +346,7 @@ describe('live journey', () => {
 describe('route reasoning and AI advice', () => {
   beforeEach(async () => { await i18n.changeLanguage('en'); });
 
-  it('shows why, and labels AI advice as an estimate apart from the reasoning', async () => {
+  it('labels AI advice as an estimate', async () => {
     jest.spyOn(testServices.safetyMap, 'getRouteAdvice').mockResolvedValue({
       caseId: 'c', status: 'ready', source: 'route_risk_agent', language: 'en', evidenceQuality: 'limited', recommendedRouteId: null, pickedBy: 'ai',
       advice: 'Route 2 has the lowest reported exposure for 3 more minutes.',
@@ -356,39 +356,60 @@ describe('route reasoning and AI advice', () => {
       ...(await compare(request)), advice: { caseId: 'c', status: 'pending' as const },
     }));
     const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
-    await screen.findByText('About this information');
+    await screen.findByTestId('about-map');
     await pick('planner-origin', 'Kollupitiya Railway', 'Kollupitiya Railway Station');
     await pick('planner-destination', 'Fort', 'Colombo Fort Railway Station');
     await fireEvent.press(screen.getByText('Compare routes'));
 
-    await fireEvent.press(await screen.findByLabelText('Why these routes'));
-    expect(await screen.findByTestId('route-reasons')).toBeTruthy();
     expect(await screen.findByText('Route 2 has the lowest reported exposure for 3 more minutes.')).toBeTruthy();
-    expect(screen.getByText('Route advice (AI estimate)')).toBeTruthy();
-    expect(screen.getByText(/checked by the integrity agent/)).toBeTruthy();
+    expect(screen.getByText('AI estimate')).toBeTruthy();
+    // That advice is checked is said once, in "About the map", not on every card.
+    expect(screen.queryByText(/integrity agent|checked before/)).toBeNull();
+    await fireEvent.press(screen.getByTestId('about-map'));
+    expect(await screen.findByText(/AI route advice is checked before/)).toBeTruthy();
+    // Estimate is said once: no stamp repeating it.
+    expect(screen.queryByText(/not a verdict/)).toBeNull();
+    // The fixed "why" section is gone; drawn demo lines are still said plainly.
+    expect(screen.queryByText('Why these routes')).toBeNull();
+    expect(screen.getByText(/These paths are approximate/)).toBeTruthy();
     queryClient.clear();
     jest.restoreAllMocks();
   });
 
-  // EXTRA TIME LIMIT (removed for now):
-  // it('sends the extra time the traveller accepts with the comparison', async () => {
-    // const spy = jest.spyOn(testServices.safetyMap, 'compareRoutes');
-    // const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
-    // await screen.findByText('About this information');
-    // await pick('planner-origin', 'Kollupitiya Railway', 'Kollupitiya Railway Station');
-    // await pick('planner-destination', 'Fort', 'Colombo Fort Railway Station');
-    // await fireEvent.press(screen.getByText('Compare routes'));
-    // await waitFor(() => { expect(spy).toHaveBeenCalledTimes(1); });
-    // expect(spy.mock.calls[0][0]).not.toHaveProperty('maxExtraMinutes');
+});
 
-    // await fireEvent.press(screen.getByLabelText('Extra time I will accept for fewer reported areas'));
-    // await fireEvent.press(screen.getByLabelText('Up to 10 extra minutes'));
-    // await fireEvent.press(screen.getByText('Compare routes'));
-    // await waitFor(() => { expect(spy).toHaveBeenCalledTimes(2); });
-    // expect(spy.mock.calls[1][0]).toMatchObject({ maxExtraMinutes: 10, language: 'en' });
-    // queryClient.clear();
-    // jest.restoreAllMocks();
-  // });
+describe('extra time', () => {
+  beforeEach(async () => { await i18n.changeLanguage('en'); });
+  afterEach(() => { jest.restoreAllMocks(); });
+
+  it('offers choices in this trip\'s minutes, and shows what is left out on request', async () => {
+    const compare = testServices.safetyMap.compareRoutes.bind(testServices.safetyMap);
+    const spy = jest.spyOn(testServices.safetyMap, 'compareRoutes').mockImplementation(async (request) => {
+      const result = await compare(request);
+      const extraTime = request.extraTime ?? 'default';
+      return { ...result, extraTime, extraTimeLimits: { default: 9, more: 18 },
+        hiddenRoute: extraTime === 'any' ? null : { extraMinutes: 24, extraTime: 'any' as const } };
+    });
+    const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
+    await screen.findByTestId('about-map');
+    await pick('planner-origin', 'Kollupitiya Railway', 'Kollupitiya Railway Station');
+    await pick('planner-destination', 'Fort', 'Colombo Fort Railway Station');
+    await fireEvent.press(screen.getByText('Compare routes'));
+    await screen.findByText('Fastest route');
+    expect(spy.mock.calls[0][0]).toMatchObject({ extraTime: 'default', language: 'en' });
+    expect(screen.getByText('Default +9')).toBeTruthy();
+    expect(screen.getByText('A route passing fewer reported areas takes 24 min longer.')).toBeTruthy();
+
+    await fireEvent.press(screen.getByText('More +18'));
+    await waitFor(() => { expect(spy).toHaveBeenCalledTimes(2); });
+    expect(spy.mock.calls[1][0]).toMatchObject({ extraTime: 'more' });
+
+    await fireEvent.press(await screen.findByText('Show it'));
+    await waitFor(() => { expect(screen.queryByTestId('hidden-route')).toBeNull(); });
+    expect(spy.mock.calls[2][0]).toMatchObject({ extraTime: 'any' });
+    expect(screen.getByLabelText('Any').props.accessibilityState.selected).toBe(true);
+    queryClient.clear();
+  });
 });
 
 describe('a reported area on the map', () => {
@@ -396,7 +417,7 @@ describe('a reported area on the map', () => {
 
   it('opens its card on the map, with what was reported and no technical detail', async () => {
     const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
-    await screen.findByText('About this information');
+    await screen.findByTestId('about-map');
     await anyTime();
     await fireEvent.press(await screen.findByLabelText(/^5 reports/));
     expect(await screen.findByTestId('area-card')).toBeTruthy();
@@ -409,7 +430,7 @@ describe('a reported area on the map', () => {
     expect(screen.getByText('Demo data')).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('Close area details'));
     expect(screen.queryByTestId('area-card')).toBeNull();
-    await fireEvent.press(screen.getByLabelText('About this information'));
+    await fireEvent.press(screen.getByTestId('about-map'));
     expect(await screen.findByText(/Demo data: these areas are invented/)).toBeTruthy();
     queryClient.clear();
   });
@@ -436,7 +457,7 @@ describe('the agent\'s recommendation', () => {
       advice: 'We recommend the last route, with the lowest reported exposure.', recommendedRouteId: picked, pickedBy,
     }));
     const rendered = await renderWithProviders(<SafetyMapScreen />);
-    await screen.findByText('About this information');
+    await screen.findByTestId('about-map');
     await pick('planner-origin', 'Kollupitiya Railway', 'Kollupitiya Railway Station');
     await pick('planner-destination', 'Fort', 'Colombo Fort Railway Station');
     await fireEvent.press(screen.getByText('Compare routes'));
@@ -449,15 +470,15 @@ describe('the agent\'s recommendation', () => {
     const cards = screen.getAllByLabelText(/\. \d+ min$/);
     await waitFor(() => { expect(cards[cards.length - 1].props.accessibilityState.selected).toBe(true); });
     expect(screen.getAllByText('Suggested').length).toBeGreaterThan(0);
-    expect(screen.getByText('Route advice (AI estimate)')).toBeTruthy();
+    expect(screen.getByText('AI estimate')).toBeTruthy();
     queryClient.clear();
   });
 
   it('does not call the advice AI when the rules chose it', async () => {
     const { queryClient } = await compareWithPick('rules');
-    expect(screen.getByText('Route advice (estimate)')).toBeTruthy();
+    expect(screen.getByText('Estimate')).toBeTruthy();
     expect(screen.getByText(/No AI model was used/)).toBeTruthy();
-    expect(screen.queryByText('Route advice (AI estimate)')).toBeNull();
+    expect(screen.queryByText('AI estimate')).toBeNull();
     queryClient.clear();
   });
 });
@@ -475,8 +496,11 @@ describe('backend wire contract', () => {
       origin_in_reported_area: true, destination_in_reported_area: false, evidence_level: 'limited',
       uses_street_network: true, pedestrian_profile_available: false, hotspot_data_available: true,
       reason_codes: ['fastest_already_clear', 'origin_in_reported_area'], reasoning: 'x',
-      advice: { case_id: 'abc', status: 'pending' },
+      advice: { case_id: 'abc', status: 'pending' }, extra_time: 'more',
+      extra_time_limits: { default: 5, more: 10 }, hidden_route: { extra_minutes: 24, extra_time: 'any' },
     });
+    expect(result).toMatchObject({ extraTime: 'more', extraTimeLimits: { default: 5, more: 10 },
+      hiddenRoute: { extraMinutes: 24, extraTime: 'any' } });
     expect(result.routes[0]).toMatchObject({
       durationSeconds: 750, distanceMeters: 1010, hotspotsPassed: 1,
       geometry: [{ latitude: 6.9, longitude: 79.85 }, { latitude: 6.91, longitude: 79.85 }],
