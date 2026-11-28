@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from 'react-native';
+import { Keyboard, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from 'react-native';
 import { ActivityIndicator, Icon, Text } from 'react-native-paper';
 
 import type {
@@ -124,6 +124,8 @@ export function SafetyMapScreen() {
 
   const handleCompare = useCallback(() => {
     if (!origin || !destination) return;
+    // Out of the way, so the map and the routes can be seen.
+    Keyboard.dismiss();
     comparison.mutate(
       {
         origin: origin.coordinate,

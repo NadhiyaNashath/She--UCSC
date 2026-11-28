@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { Keyboard } from 'react-native';
 
 import { SafetyMapScreen } from '../features/safety';
 import i18n from '../i18n';
@@ -214,6 +215,24 @@ describe('route options', () => {
       { nativeEvent: { contentOffset: { x: target === 0 ? 0 : 100_000 } } });
     await waitFor(() => { expect(chosen()).toBe(target); });
     queryClient.clear();
+  });
+});
+
+describe('the keyboard', () => {
+  beforeEach(async () => { await i18n.changeLanguage('en'); });
+
+  it('goes away when routes are compared', async () => {
+    const dismiss = jest.spyOn(Keyboard, 'dismiss');
+    const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
+    await screen.findByText('About this information');
+    await searchAndPick('planner-origin', 'Bamba', 'Bambalapitiya Railway Station');
+    await searchAndPick('planner-destination', 'Majestic', 'Majestic City');
+    dismiss.mockClear();
+    await fireEvent.press(screen.getByText('Compare routes'));
+    expect(dismiss).toHaveBeenCalled();
+    await screen.findByText('Fastest route');
+    queryClient.clear();
+    dismiss.mockRestore();
   });
 });
 
