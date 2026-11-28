@@ -31,7 +31,7 @@ How the journey planner, live journey, location sharing, hotspot clustering and 
 | Centre rounding | 3 decimals | On top of grid quantisation |
 | Weight | severity × confidence × 0.5^(age/30 d) | Neutral (0.5) until analysis exists; confidence discounts, never deletes |
 
-Withheld places (distinct cells whose reports formed no area) are counted in `suppressed_area_count` so the map says areas were held back instead of showing blank space that reads as safety. No areas means `evidence_level: "insufficient"`, never "low".
+Withheld places (distinct cells whose reports formed no area) are counted in `suppressed_area_count` and returned to the app. The app no longer shows the number; its "About the map" pop-up says a blank space doesn't mean safety, as some places have few reports or none. No areas means `evidence_level: "insufficient"`, never "low".
 
 `GET /hotspots?country=lk&time_period=night&window_days=30[&bbox=min_lng,min_lat,max_lng,max_lat]`. With no `bbox` the whole country is clustered. This fixes the old bug where zooming in made areas shrink or vanish. Area names come from Photon reverse geocoding at district/city level only, best effort.
 
@@ -47,15 +47,25 @@ Withheld places (distinct cells whose reports formed no area) are counted in `su
 
 `POST /journeys/search-places` proxies Photon, bounded by the country record's bounding box (no hard-coded Sri Lanka box).
 
-`POST /journeys/routes` with `{from, to, mode, time_period}` (the traveller's own extra-time limit, `max_extra_minutes`, is commented out for now; the default allowance applies):
+`POST /journeys/routes` with `{from, to, mode, time_period, extra_time}` (`extra_time`: `default`, `more` or `any`; see Extra time below):
 
 1. Read published areas around the journey (±0.03°). If they cannot be read, routes are still compared on time and `hotspot_data_available: false` says so.
-2. OSRM candidates (alternatives, then side waypoints for distinct streets). OSRM unreachable means bent lines with `uses_street_network: false`.
-3. If every candidate enters an avoidable area, search for a clear detour (perpendicular waypoints, widening berth, both sides).
+2. Up to 6 OSRM candidates (alternatives, then side waypoints), keeping only ones on materially different streets (less than 80 % shared path). OSRM unreachable means bent lines with `uses_street_network: false`.
+3. If every candidate within the extra time enters an avoidable area, search for a clear detour (perpendicular waypoints, widening berth, both sides).
 4. Score: 25 m resampling, Gaussian kernel (σ = max(120 m, radius/2)) weighted by intensity × confidence, plus areas entered.
 5. **Decisions use avoidable exposure only.** An area around the start or destination is crossed by every route, so it is stated (`origin_in_reported_area`) but cannot drive the choice. "Lowest reported exposure" ranks by avoidable areas entered, then score, then time.
-6. Three answers: `recommended_route_id` (≥25 % and ≥5-point drop, never more areas than the fastest, within max(5 min, 30 %) or the user's allowance); `lowest_exposure_route_id` (always named); `clear_route_id` (an offered route with no avoidable area). Routes longer than the fastest by more than 30 % (at least 5, at most 15 minutes) are not offered; `long_detour_left_out` says when that hid a route passing fewer areas.
-7. Deterministic reasoning: stable `reason_codes` (the app renders them in si/ta/en) and an English `reasoning` sentence that passes the wording rule.
+6. **Shown** (at most 4): the fastest; routes within 5 minutes of it; and longer ones only when they pass fewer areas than every quicker route shown. **Allowed** (what may be chosen): the fewest avoidable areas, within 5 minutes of the quickest such route; when that is no area, only the quickest. `recommended_route_id` is the quickest allowed route when it is not the fastest; `lowest_exposure_route_id` is always named; `clear_route_id` is the recommendation when it enters no avoidable area.
+7. Deterministic reasoning: stable `reason_codes` (the app no longer lists them) and an English `reasoning` sentence that passes the wording rule.
+
+**Extra time.** A share of the fastest route, within a floor and ceiling per mode (`EXTRA_TIME_LIMITS` in `routing.py`; starting values to adjust from real trips):
+
+| Choice | Share | Walking | Driving |
+|---|---|---|---|
+| Default | 30 % | 5–15 min | 5–10 min |
+| More | 60 % | 10–30 min | 10–20 min |
+| Any | none | no limit | no limit |
+
+Driving routes more than 50 % longer in distance than the fastest also need Any. The response carries this trip's minutes (`extra_time_limits`) and, when a route passing fewer areas is beyond the choice, `hidden_route` (its extra minutes and the choice that shows it), which the app offers with "Show it".
 
 Timing: drive uses OSRM duration; walk uses distance ÷ 1.35 m/s, because the public OSRM has only the car profile (`pedestrian_profile_available: false` unless `OSRM_FOOT_PROFILE_AVAILABLE=true` on a self-hosted foot profile).
 
@@ -64,24 +74,24 @@ Timing: drive uses OSRM duration; walk uses distance ÷ 1.35 m/s, because the pu
 The route graph (`build_route_graph`) runs as a background job (`jobs.run_route_advice`) after the routes response is sent, never inside the request. It follows proposal 6.2:
 
 ```
-routing tool output (route_id, time, distance, exposure_count)  ||  Integrity: corridor evidence assessment
-  -> Route Risk drafts in the viewer's language, with that uncertainty and the traveller's extra-time limit
+routing tool output (times, distances, exposure facts)  ||  Integrity: corridor evidence assessment
+  -> Route Risk drafts in the viewer's language, with that uncertainty and the traveller's extra-time choice
   -> Integrity audits the draft (structured verdict)
   -> rejected? Route Risk revises once on Integrity's message -> re-audit
   -> still rejected? fixed template from tool output, in the viewer's language
 ```
 
-**Case record (proposal 5.2).** The journeys module adds two orchestrator-owned sections to the case: `route_context` (mode, time of day, `max_extra_minutes`, language, how many areas sit around the start or destination) and `route_corridor` (per nearby area: report count, weight, avoidable). Neither carries coordinates or identity.
+**Case record (proposal 5.2).** The journeys module adds two orchestrator-owned sections to the case: `route_context` (mode, time of day, `extra_time`, language, how many areas sit around the start or destination) and `route_corridor` (per nearby area: report count, weight, avoidable). Neither carries coordinates or identity.
 
 - **Integrity, corridor assessment** (`reasoning.assess_corridor`, run in parallel with the routing step): insufficient (no published area), limited (few or low-confidence reports) or sufficient (an area of 6+ reports at weight 0.6+). The orchestrator copies it to `case.evidence_quality`.
-- **Route Risk** weighs extra time against reported exposure using the traveller's own limit (default max(5 min, 30 %)), states the evidence quality, and recommends an option. It drafts deterministically by default. With `ROUTE_ADVICE_LLM_ENABLED=true` and `GROQ_API_KEY`, a Groq-hosted model drafts from aggregate input only; a model draft that fails the audit checks is replaced by the deterministic draft.
-- **Integrity, draft audit** (`reasoning.audit_route_advice`, deterministic, in the viewer's language) rejects drafts that claim safety or omit the approved phrase, exceed the length limit, name a route that was not compared, quote a count or number the tool output does not support, or present an all-zero comparison without "not enough data". A rejection is the proposal's structured message: `{"verdict": "reject", "reasons": ["unsafe_claim"], "required": "use 'lowest reported exposure' ..."}`. With `ROUTE_AUDIT_LLM_ENABLED=true`, a model faithfulness check runs after the rules pass; it can only reject, and no answer counts as a rejection.
+- **Route Risk** chooses among the allowed routes and says why. Per route it reads: time and extra minutes, distance, areas passed, distance inside them and how much less that is than the fastest route, reports behind them, the newest report's age, peak report times, and incident categories and concerns; plus mode, time of day, extra-time choice and evidence quality. Aggregates only. It drafts deterministically by default; with `ROUTE_ADVICE_LLM_ENABLED=true` and `GROQ_API_KEY`, a Groq-hosted model drafts and picks.
+- **Integrity, draft audit** (`reasoning.audit_route_advice`, deterministic, in the viewer's language) rejects drafts that claim safety or omit the approved phrase, exceed the length limit, name a route that was not compared, quote a count or number the tool output does not support, pick a slower route without saying how many extra minutes it takes (`missing_tradeoff`), leave out the fixed sentence saying the picked route still passes reported areas (`missing_areas_passed`), misstate in English the picked route's extra minutes or distance saved, or say it avoids areas it passes (`wrong_claim`), or present an all-zero comparison without "not enough data". A rejection is the proposal's structured message: `{"verdict": "reject", "reasons": ["unsafe_claim"], "required": "use 'lowest reported exposure' ..."}`. With `ROUTE_AUDIT_LLM_ENABLED=true`, a model faithfulness check runs after the rules pass (without the fixed sentence the rules already verified); it can only reject, and no answer counts as a rejection.
 - **Revision.** Route Risk reads the message: the model is told the reasons and what is required; the deterministic path drops to the plainest supported statement.
 - **Languages.** Advice is drafted and audited in en, si or ta (`language` on `POST /journeys/routes`; the app sends the language on screen). The approved phrase, the forbidden safety terms and every advice sentence per language are in `app/shared/locales/*.json`. English "safe" is rejected in every language.
 - **Trace.** Every agent message (sender, receiver, content, time, latency) is stored with the advice record (`route_advice.trace`) for the trace viewer and evaluation. It never reaches the traveller.
 - The app polls `GET /journeys/routes/{case_id}/advice` and shows the result apart from the tool reasoning, labelled **AI estimate**, with `evidence_quality`. `source: "template"` means the audit did not pass.
 
-**Other owners' files touched for this (additive; defaults keep their behaviour):** D's `shared/schemas/case_record.py` and `agent_message.py` (new optional fields) and `shared/locales/*.json` (route keys); C's `orchestrator/graphs.py` (route graph only) and `rules.py` (optional language); B's `integrity/agent.py` (route branch only; report audits unchanged) and `prompts.py`.
+**Other owners' files touched for this (additive; defaults keep their behaviour):** D's `shared/schemas/case_record.py` and `agent_message.py` (new optional fields), the shared `hotspots.py` contract (report age and peak time) and `shared/locales/*.json` (route keys); C's `orchestrator/graphs.py` (route graph only) and `rules.py` (optional language); B's `integrity/agent.py` (route branch only; report audits unchanged) and `prompts.py`.
 
 ## 5. Live journey and sharing
 
@@ -106,7 +116,9 @@ Privacy rules held in code: 256-bit tokens stored only as SHA-256; only the late
 
 **Country config.** `GET /journeys/config?country=lk` returns the country record's map bounds, default centre and zoom, enabled travel modes and languages. The mobile Safety Map reads it at start-up for its start view and Walk/Drive choices (a single enabled mode hides the toggle), so another country is a config row, not a code change.
 
-**The rules narrow, the agent recommends.** Reported exposure comes first: only routes passing the fewest avoidable reported areas are `allowed` (when that is none, only the quickest of them). The scorer's `suggested` route is the default among those. With `ROUTE_ADVICE_LLM_ENABLED=true` and `GROQ_API_KEY`, Route Risk's model picks one allowed route and gives its reason; Integrity rejects a pick outside the allowed set (`pick_not_allowed`) or advice recommending any other route. If the model is off, fails or its draft is rejected twice, no advice is shown (`unavailable`) and the app keeps the rules' suggested route. The fixed rule-written template that proposal 6.2 asks for as the fallback is commented out for now (`RULE-BASED ADVICE` in `jobs.py`). `GET /journeys/routes/{case_id}/advice` returns `recommended_route_id` and `picked_by` (`ai` or `rules`), and the app marks that route and says when no AI was used. The traveller's own extra-time limit is commented out for now.
+**The rules narrow, the agent recommends.** Reported exposure comes first, and only `allowed` routes (step 6 of section 3) may be chosen. The quickest allowed route is the rules' default. With `ROUTE_ADVICE_LLM_ENABLED=true` and `GROQ_API_KEY`, Route Risk's model picks one allowed route and gives its reason; it may prefer a few extra minutes that clearly cut the distance or reports passed. Integrity rejects a pick outside the allowed set (`pick_not_allowed`) or advice recommending any other route. If the model is off, fails or its draft is rejected twice, no advice is shown (`unavailable`) and the app keeps the rules' suggested route. The fixed rule-written template that proposal 6.2 asks for as the fallback is commented out for now (`RULE-BASED ADVICE` in `jobs.py`). `GET /journeys/routes/{case_id}/advice` returns `recommended_route_id` and `picked_by` (`ai` or `rules`), and the app marks that route and says when no AI was used.
+
+The model client waits once when Groq answers "rate limited" with 10 seconds or less to wait. On the free tier (8,000 tokens a minute for `openai/gpt-oss-20b`) that covers about two or three comparisons a minute; beyond it advice is unavailable.
 
 **Retention and expiry.** The app can fetch an advice for one hour. The row, with its case record and trace, is kept `ROUTE_TRACE_RETENTION_DAYS` (30). The API deletes expired positions, journeys and advice every `JOURNEY_PURGE_MINUTES` (5).
 
@@ -130,7 +142,7 @@ Replay works while the advice row is kept (until it expires).
 |---|---|
 | `screens/SafetyMapScreen.tsx` | Composition |
 | `components/JourneyPlanner.tsx`, `PlaceSearchField.tsx` | From/To search (debounced; "search unavailable" distinct from "no results"), walk/drive |
-| `components/RouteComparisonCard.tsx` | Routes, Suggested badge, three-way "no recommendation" notice, localised reasons, AI advice panel |
+| `components/RouteComparisonCard.tsx` | Routes, Suggested badge, three-way "no recommendation" notice, extra-time choice, AI advice panel |
 | `components/SafetyMapCanvas.tsx` | Areas, labels, routes, **moving position dot** with accuracy ring, camera follow, opens framed on areas |
 | `components/JourneyPanel.tsx`, `hooks/useLiveJourney.ts` | Start/end, time and distance left, "you are in a reported area", share to the primary emergency contact (SMS draft) or the share sheet, stop sharing, arrival question, resume after the app was closed |
 | `storage/journeyMemory.ts` | The journey in progress, encrypted on the device |
