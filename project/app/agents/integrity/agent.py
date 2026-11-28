@@ -23,6 +23,7 @@ from app.agents.integrity.missing_information import (
     MissingInformationResult, ReportInformation, check_missing_information as inspect_missing_information,
 )
 from app.agents.integrity.spam import SpamCheckResult, SpamPolicy, check_spam_patterns
+from app.agents.integrity.patterns import ReportPatternResult, pattern_result
 from app.agents.integrity.redaction import (
     RedactionRecheckResult, redact_and_recheck as clean_and_recheck,
 )
@@ -158,6 +159,21 @@ class IntegrityAgent(Agent):
             return FollowUpSuggestionResult.model_validate(result.model_dump(warnings=False))
         except Exception:
             return FollowUpSuggestionResult(status="unavailable")
+
+    def check_report_patterns(self, case_record: CaseRecord) -> ReportPatternResult:
+        """Run only privacy preflight, duplicates and spam on one shared snapshot."""
+        try:
+            privacy = self.check_identifying_details(case_record)
+            if privacy.possible_identifying_details:
+                return ReportPatternResult(status="blocked", reason="SUPPORTED_IDENTIFIERS_REMAIN", privacy=privacy)
+            if privacy.status == "insufficient_text":
+                return ReportPatternResult(status="blocked", reason="TEXT_UNAVAILABLE", privacy=privacy)
+            if privacy.status != "partial":
+                return ReportPatternResult(status="unavailable", reason="PRIVACY_CHECK_UNAVAILABLE", privacy=privacy)
+            context, missing_status = self._load_context(case_record)
+            return pattern_result(privacy, self._duplicates(context, missing_status), self._spam(context, missing_status))
+        except Exception:
+            return ReportPatternResult(status="unavailable", reason="PATTERN_CHECK_UNAVAILABLE")
 
     def redact_and_recheck(self, case_record: CaseRecord) -> RedactionRecheckResult:
         """Return a checked text copy, without mutating the case or loading history."""

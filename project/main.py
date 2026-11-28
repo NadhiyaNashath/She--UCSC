@@ -19,6 +19,7 @@ from app.modules.hotspots.router import router as hotspots_router
 from app.modules.journeys.router import router as journeys_router
 from app.modules.reports.router import router as reports_router
 from app.modules.reports.cleanup import report_purge_loop
+from app.agents.integrity.jobs import report_integrity_loop
 from app.modules.sos.router import router as sos_router
 from app.modules.sos.router import location_router
 from app.shared.schemas.common import StubResponse
@@ -58,14 +59,16 @@ async def lifespan(application: FastAPI):
     settings.validate_startup()
     stop = asyncio.Event()
     task = asyncio.create_task(report_purge_loop(stop)) if settings.report_purge_enabled else None
+    integrity_task = asyncio.create_task(report_integrity_loop(stop)) if settings.report_integrity_enabled else None
     try:
         yield
     finally:
-        if task is not None:
-            stop.set()
-            task.cancel()
-            with suppress(asyncio.CancelledError):
-                await task
+        stop.set()
+        for running_task in (task, integrity_task):
+            if running_task is not None:
+                running_task.cancel()
+                with suppress(asyncio.CancelledError):
+                    await running_task
 
 
 def create_app() -> FastAPI:

@@ -15,6 +15,67 @@ new preparation text; API request/response contracts remain unchanged.
 
 ## Decision layer
 
+### Saved-report duplicate/spam integration
+
+Migration `008_report_integrity_checks.sql` adds a durable pending row for every
+new report in the same transaction as report creation. The backend lifespan
+starts Integrity's `jobs.report_integrity_loop`, which polls every five seconds,
+claims up to ten jobs per batch, and stores metadata-only results against each
+report in `public.report_integrity_checks`. Apply the migration in Supabase and
+restart the backend before testing NEW submissions. Older reports are not
+backfilled. Set `REPORT_INTEGRITY_ENABLED=false` to disable this worker.
+
+`agent.check_report_patterns(case_record)` performs the privacy preflight, loads
+one shared history snapshot, then checks duplicates and spam. It does not run
+missing-information tools, follow-up generation, Incident Analysis, the decision
+layer, or any AI model. The existing before-save privacy flow remains intact.
+The worker's payload contains only the report reference/scope/lease. It reads
+the stored redacted source text with exact report ID, country, region and active
+status filters, never an ownership/identity table or raw GPS coordinates.
+
+The check row stores `state`, `attempts`, `flags`, and a `result` containing only
+fixed statuses/reasons, privacy category/count summaries, duplicate references,
+candidate counts/precision/truncation, and spam signal/count metadata. No
+narratives, snippets, contact values, owner IDs, provider calls or error text are
+stored in these findings. Personal-detail findings block comparisons; they do
+not automatically rewrite an existing report. Names/addresses remain unassessed.
+
+| State | Meaning |
+| --- | --- |
+| `pending` | Queued, including bounded retries after a tool/storage failure |
+| `processing` | Claimed with a rotating 60-second lease |
+| `completed` | Both pattern tools checked their available bounded evidence |
+| `partial` | Pattern tools ran but burst history/metadata was incomplete or candidates were truncated |
+| `blocked` | Supported personal details or blank text prevented comparison |
+| `failed` | Three total attempts exhausted, including expired worker leases |
+| `cancelled` | Report withdrawn; findings cleared |
+
+Failures wait 15 seconds after attempt one and 30 after attempt two, then fail
+on attempt three. Database leases reject late/stale completions, so multiple
+workers or replayed submissions do not duplicate queue rows. Process termination
+does not lose queued work. Withdrawal prevents further findings from being
+written; report deletion cascades to its check row. Result references to other
+reports are opaque internal metadata, never a public report list.
+
+Duplicate matches can coexist with every spam signal. Five normalized matching
+submissions within five minutes in a known shared grid/district can set
+`possible_duplicate`, `possible_spam`, and `similar_report_burst` on the latest
+report. Earlier reports are not retrospectively rescored. No flag changes a
+report's `received` status, counts incidents, merges/deletes reports, bans users,
+or proves fraud. History is bounded to the existing 500 same-scope candidates.
+
+There is no new API response field or UI. For a phone test, submit a new report
+in API mode, note its report ID, and inspect the corresponding check row in
+Supabase after a few seconds. Use the same fictional text and known district
+on five NEW reports to test the burst threshold. Idempotent retries of one
+submission remain one report/job, not five. Missing time/location and a change
+in wording can affect matches; links/repetition alone are heuristic signals.
+
+The Python transport tests use fake database clients. A separate rollback-only
+SQL smoke script is available at `tests/report_integrity_queue_smoke.sql` for
+testing the migration in a development database; pytest does not execute SQL
+against your Supabase project.
+
 Call `IntegrityAgent.assess_report(case_record, completed_retries=0)` for the new
 rule-based assessment. It returns an integrity-local `IntegrityDecision`, separate
 from the existing shared `IntegrityOutput`. It performs the privacy preflight,
@@ -529,4 +590,5 @@ Run the focused tests from `project/`:
 .\.venv\Scripts\python.exe -m pytest tests/test_integrity_decisions.py tests/test_integrity_decision_agent.py -q
 .\.venv\Scripts\python.exe -m pytest tests/test_integrity_redaction.py tests/test_integrity_redaction_agent.py -q
 .\.venv\Scripts\python.exe -m pytest tests/test_reporting_integrity_prepare.py tests/test_reporting_prepare.py tests/test_reporting_create.py -q
+.\.venv\Scripts\python.exe -m pytest tests/test_integrity_background_patterns.py tests/test_integrity_jobs.py -q
 ```
