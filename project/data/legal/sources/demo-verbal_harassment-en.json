@@ -1,20 +1,20 @@
 {
   "source_id": "a1b3d735-a91d-4a0d-af63-136936218ced",
-  "title": "DEMO Synthetic Demo Rule - verbal_harassment - English - SYNTHETIC DEMO RULE, NOT REAL LAW",
+  "title": "DEMO Synthetic Example - verbal_harassment - English - NOT LAW",
   "jurisdiction": "LK",
-  "citation": "DEMO - SYNTHETIC DEMO RULE, NOT REAL LAW (verbal_harassment, en)",
+  "citation": "DEMO - SYNTHETIC EXAMPLE, NOT LAW (verbal_harassment, en)",
   "source_url": "https://example.com/demo-not-real",
   "language": "en",
-  "version": "demo-1",
+  "version": "demo-2",
   "version_date": "2026-11-28",
   "retrieved_at": "2026-11-28T00:00:00+00:00",
-  "verified_by": "Synthetic demo data, not verified, not law",
+  "verified_by": "DEMO synthetic data, not verified, not law",
   "verified_at": "2026-11-28T00:00:00+00:00",
-  "reverify_by": "2027-05-28T00:00:00+00:00",
+  "reverify_by": "2035-12-31T23:59:59+00:00",
   "active": true,
   "legal_categories": [
-    "reporting_procedure",
-    "personal_safety"
+    "harassment",
+    "reporting_procedure"
   ],
   "incident_types": [
     "verbal_harassment"

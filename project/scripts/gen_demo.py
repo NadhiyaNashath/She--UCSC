@@ -1,34 +1,113 @@
-import json, uuid
-base="data/legal/sources"
-types=["verbal_harassment","physical_harassment","stalking","indecent_exposure","sexual_assault","assault","threat","theft","unsafe_environment"]
-langs={"en":"English","si":"Sinhala","ta":"Tamil"}
-today="2026-11-28T00:00:00+00:00"
-for it in types:
-    for lang in langs:
-        sid=str(uuid.uuid4())
-        title=f"DEMO Synthetic Demo Rule - {it} - {langs[lang]} - SYNTHETIC DEMO RULE, NOT REAL LAW"
-        meta={
-          "source_id":sid,
-          "title":title,
-          "jurisdiction":"LK",
-          "citation":f"DEMO - SYNTHETIC DEMO RULE, NOT REAL LAW ({it}, {lang})",
-          "source_url":"https://example.com/demo-not-real",
-          "language":lang,
-          "version":"demo-1",
-          "version_date":"2026-11-28",
-          "retrieved_at":today,
-          "verified_by":"Synthetic demo data, not verified, not law",
-          "verified_at":today,
-          "reverify_by":"2027-05-28T00:00:00+00:00",
-          "active":True,
-          "legal_categories":["reporting_procedure","personal_safety"],
-          "incident_types":[it],
-          "red_flags":[],
-          "subjects":["me","someone_else"],
-          "authority_types":["police"]
-        }
-        name=f"demo-{it}-{lang}"
-        json.dump(meta,open(f"{base}/{name}.json","w",encoding='utf-8'),ensure_ascii=False,indent=2)
-        md=f"# {title}\n\n## Section 1 - General guidance (DEMO)\n\nThis is a synthetic demo rule, not real law. Consider reporting to the nearest authority. Keep a record of what happened. Seek support from trusted people.\n"
-        open(f"{base}/{name}.md","w",encoding='utf-8').write(md)
-print("generated demo files")
+"""Generate synthetic legal demo sources for lookup-eligible incident types."""
+
+import json
+from pathlib import Path
+from uuid import UUID, uuid5
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+SOURCES = PROJECT_ROOT / "data" / "legal" / "sources"
+MAPPING_PATH = (
+    PROJECT_ROOT
+    / "app"
+    / "agents"
+    / "incident_analysis"
+    / "resource_lookup_mapping.json"
+)
+SOURCE_NAMESPACE = UUID("a35fb21b-2b98-5f8c-bb43-0c817c291f20")
+VERIFIED_AT = "2026-11-28T00:00:00+00:00"
+REVERIFY_BY = "2035-12-31T23:59:59+00:00"
+LANGUAGES = {
+    "en": "English",
+    "si": "Sinhala",
+    "ta": "Tamil",
+}
+PASSAGES = {
+    "en": (
+        "Synthetic DEMO text only. This is not law or legal advice. "
+        "Contact an appropriate authority or qualified professional for real assistance."
+    ),
+    "si": (
+        "මෙය කෘත්‍රිම DEMO පාඨයක් පමණි. මෙය නීතියක් හෝ නීති උපදෙසක් නොවේ. "
+        "සැබෑ සහාය සඳහා සුදුසු බලධාරියෙකු හෝ සුදුසුකම් ලත් වෘත්තිකයෙකු අමතන්න."
+    ),
+    "ta": (
+        "இது கற்பனை DEMO உரை மட்டுமே. இது சட்டமோ சட்ட ஆலோசனையோ அல்ல. "
+        "உண்மையான உதவிக்கு பொருத்தமான அதிகாரியை அல்லது தகுதியான நிபுணரை அணுகவும்."
+    ),
+}
+
+
+def _existing_source_id(path: Path, incident_type: str, language: str) -> str:
+    if path.exists():
+        existing = json.loads(path.read_text(encoding="utf-8"))
+        return str(UUID(existing["source_id"]))
+    return str(uuid5(SOURCE_NAMESPACE, f"{incident_type}:{language}"))
+
+
+def main() -> int:
+    mapping = json.loads(MAPPING_PATH.read_text(encoding="utf-8"))
+    incident_types = sorted(
+        incident_type
+        for incident_type in mapping["incident_types"]
+        if incident_type != "garbage"
+    )
+    SOURCES.mkdir(parents=True, exist_ok=True)
+    generated = 0
+
+    for incident_type in incident_types:
+        for language, language_name in LANGUAGES.items():
+            stem = f"demo-{incident_type}-{language}"
+            metadata_path = SOURCES / f"{stem}.json"
+            document_path = SOURCES / f"{stem}.md"
+            title = (
+                f"DEMO Synthetic Example - {incident_type} - {language_name} "
+                "- NOT LAW"
+            )
+            source_id = _existing_source_id(
+                metadata_path,
+                incident_type,
+                language,
+            )
+            metadata = {
+                "source_id": source_id,
+                "title": title,
+                "jurisdiction": "LK",
+                "citation": (
+                    f"DEMO - SYNTHETIC EXAMPLE, NOT LAW "
+                    f"({incident_type}, {language})"
+                ),
+                "source_url": "https://example.com/demo-not-real",
+                "language": language,
+                "version": "demo-2",
+                "version_date": "2026-11-28",
+                "retrieved_at": VERIFIED_AT,
+                "verified_by": "DEMO synthetic data, not verified, not law",
+                "verified_at": VERIFIED_AT,
+                "reverify_by": REVERIFY_BY,
+                "active": True,
+                "legal_categories": mapping["incident_types"][incident_type][
+                    "legal_tags"
+                ],
+                "incident_types": [incident_type],
+                "red_flags": [],
+                "subjects": ["me", "someone_else"],
+                "authority_types": ["police"],
+            }
+            metadata_path.write_text(
+                json.dumps(metadata, ensure_ascii=False, indent=2) + "\n",
+                encoding="utf-8",
+            )
+            document = (
+                f"# {title}\n\n"
+                "## Synthetic DEMO passage, not law\n\n"
+                f"{PASSAGES[language]}\n"
+            )
+            document_path.write_text(document, encoding="utf-8")
+            generated += 1
+
+    print(f"Generated {generated} DEMO source pairs for {len(incident_types)} incident types.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

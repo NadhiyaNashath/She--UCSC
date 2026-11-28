@@ -26,9 +26,9 @@ def analysis(**changes) -> IncidentAnalysisOutput:
     "flag",
     ["sexual_violence", "weapon", "injury", "threat_to_life", "minor_involved", "in_danger_now"],
 )
-def test_each_serious_red_flag_forces_high_escalation(flag):
+def test_each_serious_red_flag_escalates_without_changing_agent_severity(flag):
     assert escalation_decision(analysis(severity="low", red_flags=[flag])) == (
-        True, "high", "red_flag", "high",
+        True, "high", "red_flag", "low",
     )
 
 
@@ -38,15 +38,15 @@ def test_high_severity_escalates_when_no_serious_flag_is_present():
     )
 
 
-def test_unknown_severity_escalates_at_standard_priority():
+def test_unknown_severity_does_not_escalate_without_a_serious_red_flag():
     assert escalation_decision(analysis(severity="unknown", confidence=0.99)) == (
-        True, "standard", "unknown_severity", "unknown",
+        False, None, None, "unknown",
     )
 
 
-def test_confidence_below_half_escalates_but_boundary_does_not():
+def test_classifier_confidence_does_not_change_escalation():
     assert escalation_decision(analysis(severity="medium", confidence=0.49)) == (
-        True, "standard", "low_confidence", "medium",
+        False, None, None, "medium",
     )
     assert escalation_decision(analysis(severity="medium", confidence=0.5)) == (
         False, None, None, "medium",
@@ -62,6 +62,12 @@ def test_repeated_offender_alone_is_retained_without_escalation():
 def test_severity_is_never_lowered():
     assert escalation_decision(analysis(severity="high", red_flags=["weapon"])) == (
         True, "high", "red_flag", "high",
+    )
+
+
+def test_red_flag_escalation_keeps_the_assessor_severity():
+    assert escalation_decision(analysis(severity="medium", red_flags=["weapon"])) == (
+        True, "high", "red_flag", "medium",
     )
 
 

@@ -2,12 +2,14 @@ import { env } from '../config/env';
 import { reportErrorKey } from '../features/reporting/reportErrors';
 import { getSupabaseClient } from '../services/auth/supabaseClient';
 import { ApiError } from '../services/api/ApiError';
+import { reportGuidanceResponseSchema } from '../services/contracts/reporting';
 import {
   addTapDetails,
   createReport,
   deleteReport,
   getConsentNotice,
   getReport,
+  getReportGuidance,
   listReports,
   prepareReport,
   updateConsent,
@@ -94,6 +96,47 @@ const notice = {
   option_share_text: 'The reviewer can see your name and email.',
   footer: 'You can change this later.',
 };
+const guidanceNotice = {
+  si: 'මෙය සාමාන්‍ය තොරතුරු පමණක් වන අතර නීති උපදෙස් නොවේ.',
+  ta: 'இது பொதுவான தகவல் மட்டுமே; சட்ட ஆலோசனை அல்ல.',
+  en: 'General information only; not legal advice.',
+};
+const guidance = {
+  status: 'ready',
+  reason_codes: [],
+  language: 'en',
+  resources: [{
+    resource_id: '00000000-0000-4000-8000-000000000503',
+    category: 'helpline',
+    display_name: 'Fictional Helpline',
+    display_language: 'en',
+    contact_details: {
+      phones: ['0110000000'],
+      emails: [],
+      websites: ['https://example.invalid/support'],
+      addresses: {},
+    },
+    hours: '24/7',
+    hours_language: 'en',
+    source_url: 'https://example.invalid/support',
+  }],
+  legal_passages: [{
+    source_id: '00000000-0000-4000-8000-000000000504',
+    chunk_id: '00000000-0000-4000-8000-000000000505',
+    title: 'Fictional legal source',
+    citation: 'Fixture Act, Section 1',
+    source_url: 'https://example.invalid/legal',
+    language: 'en',
+    version: '1.0',
+    verified_at: '2026-01-01T00:00:00Z',
+    passage: 'Fictional verified passage.',
+    relevance_score: 1,
+    demo: true,
+  }],
+  notice: guidanceNotice,
+  localized_notice: guidanceNotice.en,
+};
+const guidanceUrl = `https://reports.example.invalid/reports/${REPORT}/guidance`;
 const getSession = jest.fn();
 const session = {
   user: { id: OWNER },
@@ -143,6 +186,92 @@ describe('reporting API adapters', () => {
     expect((options?.headers as Headers).get('Authorization')).toBe('Bearer test-user-access');
     await expect(listReports({ limit: 51 })).rejects.toMatchObject({ kind: 'validation' });
     expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('fetches report guidance from the configured API base with the user bearer token', async () => {
+    const diagnosticLog = jest.spyOn(console, 'info').mockImplementation(() => undefined);
+    const fetch = jest.spyOn(global, 'fetch').mockResolvedValueOnce(response(guidance));
+
+    await expect(getReportGuidance(REPORT)).resolves.toEqual(guidance);
+
+    const [url, options] = fetch.mock.calls[0];
+    expect(url).toBe(guidanceUrl);
+    expect(options?.method ?? 'GET').toBe('GET');
+    expect((options?.headers as Headers).get('Authorization')).toBe('Bearer test-user-access');
+    expect(diagnosticLog).toHaveBeenCalledWith('[ReportGuidance API]', {
+      url: guidanceUrl,
+      authorizationAttached: true,
+      status: 200,
+      failure: null,
+    });
+  });
+
+  it('accepts backend guidance payload extras and nullable fields', () => {
+    const payload = {
+      ...guidance,
+      resources: [{
+        ...guidance.resources[0],
+        source_url: null,
+        hours: null,
+        future_card_field: true,
+        contact_details: {
+          ...guidance.resources[0].contact_details,
+          phones: null,
+          future_contact_field: 'ignored',
+        },
+      }],
+      legal_passages: [{
+        ...guidance.legal_passages[0],
+        source_url: null,
+        future_passage_field: 'ignored',
+      }],
+      notice: { ...guidanceNotice, future_notice_field: 'ignored' },
+      localized_notice: null,
+      future_response_field: { sample: true },
+    };
+
+    const parsed = reportGuidanceResponseSchema.safeParse(payload);
+
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.resources[0].hours).toBeNull();
+      expect(parsed.data.resources[0].contact_details?.phones).toEqual([]);
+      expect(parsed.data.legal_passages[0].source_url).toBeNull();
+      expect(parsed.data.future_response_field).toEqual({ sample: true });
+    }
+  });
+
+  it('logs guidance failure class, URL, auth presence and status without response content', async () => {
+    const diagnosticLog = jest.spyOn(console, 'info').mockImplementation(() => undefined);
+    jest.spyOn(global, 'fetch')
+      .mockResolvedValueOnce(response({ detail: 'do not log this body' }, 401))
+      .mockResolvedValueOnce(response({ status: 'ready' }))
+      .mockRejectedValueOnce(new Error('do not log this network detail'));
+
+    await expect(getReportGuidance(REPORT)).rejects.toMatchObject({ kind: 'unauthorized' });
+    await expect(getReportGuidance(REPORT)).rejects.toMatchObject({ kind: 'invalid-response' });
+    await expect(getReportGuidance(REPORT)).rejects.toMatchObject({ kind: 'network' });
+
+    expect(diagnosticLog.mock.calls).toEqual([
+      ['[ReportGuidance API]', {
+        url: guidanceUrl,
+        authorizationAttached: true,
+        status: 401,
+        failure: 'non_ok_response',
+      }],
+      ['[ReportGuidance API]', {
+        url: guidanceUrl,
+        authorizationAttached: true,
+        status: 200,
+        failure: 'response_validation_error',
+      }],
+      ['[ReportGuidance API]', {
+        url: guidanceUrl,
+        authorizationAttached: true,
+        status: null,
+        failure: 'network_error',
+      }],
+    ]);
   });
 
   it('rejects history with unexpected private fields', async () => {

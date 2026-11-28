@@ -1,5 +1,5 @@
-# DEMO Synthetic Demo Rule - sexual_assault - Sinhala - SYNTHETIC DEMO RULE, NOT REAL LAW
+# DEMO Synthetic Example - sexual_assault - Sinhala - NOT LAW
 
-## Section 1 - General guidance (DEMO)
+## Synthetic DEMO passage, not law
 
-This is a synthetic demo rule, not real law. Consider reporting to the nearest authority. Keep a record of what happened. Seek support from trusted people.
+මෙය කෘත්‍රිම DEMO පාඨයක් පමණි. මෙය නීතියක් හෝ නීති උපදෙසක් නොවේ. සැබෑ සහාය සඳහා සුදුසු බලධාරියෙකු හෝ සුදුසුකම් ලත් වෘත්තිකයෙකු අමතන්න.

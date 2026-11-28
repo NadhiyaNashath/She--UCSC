@@ -23,6 +23,7 @@ from app.modules.reports.analysis_review import (
     MockIncidentAnalysisReviewer,
     MockIncidentAnalysisReviser,
 )
+from severity_support import default_severity_assessor
 
 REPORT_ID = UUID("00000000-0000-4000-8000-000000000091")
 TOKEN = UUID("00000000-0000-4000-8000-000000000092")
@@ -576,9 +577,10 @@ async def test_tool_exception_falls_back_to_baseline_and_cannot_lower_signals():
         repository,
         baseline,
         MockIncidentAnalysisReviewer([{
-            "verdict": "approve", "reasons": [], "suggested_severity": None,
+            "reason_code": "agree", "factor_values": {"weapon_involved": "yes"},
         }]),
         MockIncidentAnalysisReviser(),
+        severity_assessor=default_severity_assessor("medium"),
         model_id="fixture-model",
         tool_runner=runner,
     )
@@ -588,26 +590,28 @@ async def test_tool_exception_falls_back_to_baseline_and_cannot_lower_signals():
     assert len(runner.calls) == 1
     assert set(runner.calls[0]) == {
         "english_text", "redacted_source_text", "subject", "time_period",
-        "reporter_language", "mandatory_tool_calls",
+        "reporter_language", "mandatory_tool_calls", "lookup_policy",
     }
     complete = next(call for call in repository.calls if call[0] == "complete")
-    assert complete[1][4].severity == "high"
+    assert complete[1][4].severity == "medium"
     assert complete[1][4].red_flags == ["weapon"]
     assert complete[2]["escalate"] is True
 
 
 @pytest.mark.asyncio
-async def test_successful_tool_signals_can_raise_but_not_lower_baseline_severity():
+async def test_successful_tool_adds_red_flags_without_changing_agent_severity():
     repository = FakeAnalysisRepository()
     baseline = FakeClassifier(analysis(severity="medium"))
     runner = FakeToolRunner(result=analysis(severity="high", red_flags=["weapon"]))
+    assessor = default_severity_assessor("medium")
     job = IncidentAnalysisJob(
         repository,
         baseline,
         MockIncidentAnalysisReviewer([{
-            "verdict": "approve", "reasons": [], "suggested_severity": None,
+            "reason_code": "agree", "factor_values": {"weapon_involved": "yes"},
         }]),
         MockIncidentAnalysisReviser(),
+        severity_assessor=assessor,
         model_id="fixture-model",
         tool_runner=runner,
     )
@@ -615,9 +619,10 @@ async def test_successful_tool_signals_can_raise_but_not_lower_baseline_severity
     await job(REPORT_ID, "lk", "western")
 
     complete = next(call for call in repository.calls if call[0] == "complete")
-    assert complete[1][4].severity == "high"
+    assert complete[1][4].severity == "medium"
     assert complete[1][4].red_flags == ["weapon"]
     assert complete[2]["escalate"] is True
+    assert assessor.calls[0]["red_flags"] == []
 
 
 @pytest.mark.asyncio
@@ -630,9 +635,10 @@ async def test_flags_off_leave_existing_job_path_unchanged():
         repository,
         baseline,
         MockIncidentAnalysisReviewer([{
-            "verdict": "approve", "reasons": [], "suggested_severity": None,
+            "reason_code": "agree", "factor_values": {"physical_contact": "no"},
         }]),
         MockIncidentAnalysisReviser(),
+        severity_assessor=default_severity_assessor("low"),
         model_id="fixture-model",
         tool_runner=runner,
     )
@@ -666,6 +672,7 @@ async def test_global_deadline_covers_reviewer_and_fails_analysis_for_human_revi
         baseline,
         SlowReviewer(),
         MockIncidentAnalysisReviser(),
+        severity_assessor=default_severity_assessor(),
         model_id="fixture-model",
         tool_runner=SlowToolRunner(),
         tool_deadline_seconds=0.05,

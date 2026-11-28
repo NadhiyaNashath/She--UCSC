@@ -1,20 +1,21 @@
 {
   "source_id": "65fd4d73-2621-42f4-8047-030715dd96d6",
-  "title": "DEMO Synthetic Demo Rule - threat - Tamil - SYNTHETIC DEMO RULE, NOT REAL LAW",
+  "title": "DEMO Synthetic Example - threat - Tamil - NOT LAW",
   "jurisdiction": "LK",
-  "citation": "DEMO - SYNTHETIC DEMO RULE, NOT REAL LAW (threat, ta)",
+  "citation": "DEMO - SYNTHETIC EXAMPLE, NOT LAW (threat, ta)",
   "source_url": "https://example.com/demo-not-real",
   "language": "ta",
-  "version": "demo-1",
+  "version": "demo-2",
   "version_date": "2026-11-28",
   "retrieved_at": "2026-11-28T00:00:00+00:00",
-  "verified_by": "Synthetic demo data, not verified, not law",
+  "verified_by": "DEMO synthetic data, not verified, not law",
   "verified_at": "2026-11-28T00:00:00+00:00",
-  "reverify_by": "2027-05-28T00:00:00+00:00",
+  "reverify_by": "2035-12-31T23:59:59+00:00",
   "active": true,
   "legal_categories": [
-    "reporting_procedure",
-    "personal_safety"
+    "threats",
+    "personal_safety",
+    "reporting_procedure"
   ],
   "incident_types": [
     "threat"

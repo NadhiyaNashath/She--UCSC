@@ -1,5 +1,5 @@
-# DEMO Synthetic Demo Rule - unsafe_environment - Tamil - SYNTHETIC DEMO RULE, NOT REAL LAW
+# DEMO Synthetic Example - unsafe_environment - Tamil - NOT LAW
 
-## Section 1 - General guidance (DEMO)
+## Synthetic DEMO passage, not law
 
-This is a synthetic demo rule, not real law. Consider reporting to the nearest authority. Keep a record of what happened. Seek support from trusted people.
+இது கற்பனை DEMO உரை மட்டுமே. இது சட்டமோ சட்ட ஆலோசனையோ அல்ல. உண்மையான உதவிக்கு பொருத்தமான அதிகாரியை அல்லது தகுதியான நிபுணரை அணுகவும்.

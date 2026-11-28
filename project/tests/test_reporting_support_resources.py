@@ -26,6 +26,7 @@ from app.modules.reports.analysis_review import (
 )
 from scripts.import_support_resources import emit_sql, read_validated_rows
 from app.core.config import Settings
+from severity_support import default_severity_assessor
 
 NOW = datetime(2026, 11, 27, 12, 0, tzinfo=timezone.utc)
 DISTRICTS = sorted(get_country("lk").districts)
@@ -468,9 +469,8 @@ async def test_job_forces_emergency_categories_and_reviewer_gets_no_resource_dat
         async def review(self, **kwargs):
             self.calls.append(kwargs)
             return IncidentAnalysisReview(
-                verdict="approve",
-                reasons=[],
-                suggested_severity=None,
+                reason_code="agree",
+                factor_values={"physical_contact": "no"},
             )
 
     class Runner:
@@ -503,6 +503,7 @@ async def test_job_forces_emergency_categories_and_reviewer_gets_no_resource_dat
         Classifier(),
         reviewer,
         MockIncidentAnalysisReviser(),
+        severity_assessor=default_severity_assessor("high"),
         model_id="fictional-model",
         tool_runner=runner,
         support_resource_lookup=CardLookup(),
@@ -522,11 +523,10 @@ async def test_job_forces_emergency_categories_and_reviewer_gets_no_resource_dat
     assert result.emergency_state == "not_configured"
     assert reviewer.calls
     assert set(reviewer.calls[0]) == {
-        "english_text",
-        "redacted_source_text",
-        "subject",
-        "time_period",
-        "analyst_draft",
+        "report_text",
+        "incident_type",
+        "red_flags",
+        "assessments",
     }
 
 
@@ -596,7 +596,7 @@ def test_template_and_migration_have_no_real_seed_data_and_service_read_only():
 
 
 def test_support_prompt_is_versioned_and_never_asks_model_for_contact_details():
-    assert "analysis-tools-v3" in INCIDENT_ANALYSIS_TOOLS_SYSTEM_PROMPT
+    assert "analysis-tools-v4" in INCIDENT_ANALYSIS_TOOLS_SYSTEM_PROMPT
     assert "resource IDs and categories only" in INCIDENT_ANALYSIS_TOOLS_SYSTEM_PROMPT
     assert "Never invent or return contact names, phone numbers, addresses, hours, or URLs" in (
         INCIDENT_ANALYSIS_TOOLS_SYSTEM_PROMPT

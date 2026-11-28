@@ -2,7 +2,7 @@
 
 This document is the shared context for everyone working in `project/`. Read it before writing code. It explains what the system is, how it is organised, who owns what, and the rules that must not be broken.
 
-- **Status:** Phase 1 prototype. Auth and the core traveller reporting path are implemented: prepare/create/owner retrieval/lifecycle/tap-detail/guidance routes, reporting persistence (migrations 004–011), Groq preparation/analysis adapters, and a reference-only background analysis job. The generic opt-in analysis-tool framework, unlinkable audit table, default-off support-resource lookup, and default-off legal-source lookup are implemented. Neither corpus contains real entries. Similar-case lookup remains unimplemented; follow-up generation/answers, Integrity and Route Risk processing, durable job delivery, and authority case APIs remain unimplemented or stubbed. Groq ZDR, migration deployment, and deployment logging/storage controls are not verified by this code.
+- **Status:** Phase 1 prototype. Auth and the core traveller reporting path are implemented: prepare/create/owner retrieval/lifecycle/tap-detail/guidance routes, reporting persistence (migrations 004–012), Groq preparation/analysis adapters, and a reference-only background analysis job. The generic opt-in analysis-tool framework, unlinkable audit table, default-off support-resource lookup, and default-off legal-source lookup are implemented. The configured demo database returned two active support rows and one demo-marked legal source; production curation and deployment are unverified, and support rows lack explicit demo metadata. Similar-case lookup remains unimplemented; follow-up generation/answers, Integrity and Route Risk processing, durable job delivery, and authority case APIs remain unimplemented or stubbed. Groq ZDR, migration deployment, and deployment logging/storage controls are not verified by this code.
 - **Stack:** Python, FastAPI, LangGraph, Supabase (Postgres with PostGIS, Auth, row-level security), OSRM, Groq (Whisper whisper-large-v3 speech-to-text and Groq-hosted text translation/analysis).
 
 ---
@@ -52,7 +52,7 @@ SafeStep also provides live location sharing with an emergency contact and an SO
  +----------+----------+----------------+---------------+
 ```
 
-The API modules use their services and database interfaces; the live report-analysis worker uses the service-role repository and configured Groq adapters. Journeys also calls OSRM. SOS calls the places source. Groq Whisper is used for transcription, and Groq-hosted models are used for translation and post-submission analysis. Provider availability, model quality, and ZDR settings are deployment gates, not guarantees made by this architecture. Support and legal lookups are registered behind default-off flags, have no seeded data, and expose computed-on-request guidance via `GET /reports/{report_id}/guidance`; similar-case lookup is not registered.
+The API modules use their services and database interfaces; the live report-analysis worker uses the service-role repository and configured Groq adapters. Journeys also calls OSRM. SOS calls the places source. Groq Whisper is used for transcription, and Groq-hosted models are used for translation and post-submission analysis. Provider availability, model quality, and ZDR settings are deployment gates, not guarantees made by this architecture. Support and legal lookups are registered behind default-off flags and expose computed-on-request guidance via `GET /reports/{report_id}/guidance`; similar-case lookup is not registered.
 
 ---
 
@@ -142,11 +142,11 @@ Changes to anything in `app/shared/` need agreement from all four owners, becaus
 
 | Agent | Owner | Judgement tasks | Tools |
 |---|---|---|---|
-| Incident Analysis | D | The live worker classifies prepared English/redacted text, reviews the draft, may revise once from fixed reason codes, and passes the result to deterministic escalation | Groq analyst/reviewer/reviser adapters; deterministic escalation rules |
+| Incident Analysis | D | The classifier supplies incident type/red flags; the Severity Assessor owns severity using observable evidence factors, the Severity Critic challenges it, and one reviser may resolve a challenge before code decides escalation | Groq classifier, Severity Assessor, critic/reviser adapters; escalation from final severity and existing serious red flags |
 | Integrity and Anomaly | B | Detects identifying details, finds semantic duplicates across languages, assesses evidence quality, detects spam and manipulation, analyses patterns over time and place, audits route advice | Similarity and anomaly checks, location coarsening, area report-count lookup |
 | Route Risk | A | Weighs time cost against reported exposure for the user's mode and situation, explains uncertainty, recommends an option | OSRM routing, route-exposure scorer, hotspot data |
 
-**Tools and adapters:** Groq Whisper transcription; regex/name-address redaction; script-first language classification; Groq-hosted faithful translation; location coarsening; and the live post-submission analyst, reviewer, and one-revision adapters. `IncidentAnalysisAgent.run` and `prompts.py` remain legacy stubs; the live report-analysis job is not a LangGraph run. Support-resource lookup and structured legal-source retrieval are implemented behind default-off flags. Their data tables have no real entries; `GET /reports/{report_id}/guidance` computes localized guidance on request from persisted IDs. Similar-case lookup remains unimplemented. Model-backed outputs are bounded and validated, but are not mathematically deterministic.
+**Tools and adapters:** Groq Whisper transcription; regex/name-address redaction; script-first language classification; Groq-hosted faithful translation; location coarsening; and the live post-submission classifier, Severity Assessor, Severity Critic, and one-revision adapters. The assessor, critic, and reviser receive redacted source text only. `IncidentAnalysisAgent.run` and `prompts.py` remain legacy stubs; the live report-analysis job is not a LangGraph run. Support-resource lookup and structured legal-source retrieval are implemented behind default-off flags. The configured demo database contains active support rows and a demo-marked legal source, but production curation is unverified. `GET /reports/{report_id}/guidance` computes localized guidance on request from persisted IDs. Similar-case lookup remains unimplemented. Model-backed outputs are bounded and validated, but are not mathematically deterministic.
 
 ### 6.2 The agent interface
 
@@ -183,17 +183,26 @@ create transaction: consume preparation; persist report/owner/consent
    |
 201 newly created only -> best-effort reference-only background job
    |
-read report's analysis-safe fields -> Groq analyst -> Groq reviewer
-   |                                         |
-   |                              one fixed-code revision/re-review
-   +---------------------------> deterministic escalation_decision
-                                             |
-                     persist analysis; open a human case when required
+read report's analysis-safe fields -> Groq classifier
+   |                                   |
+redacted source + classifier type/red flags -> Severity Assessor
+                                                   |
+                                           Severity Critic
+                                           one revision/re-review
+                                                   |
+                                  final reviewed incident analysis
+                                                   |
+                                 one mapped lookup gate and policy
+                                  /                         \
+                    optional model tool loop       deterministic lookups
+                                  \                         /
+                                  persist analysis; open a human case
+                                  when required by escalation_decision
 ```
 
-The job payload contains only report ID, country, and region. Model input excludes those references, identity, consent, coordinates, and exact timestamps. The support tool is registered but flags default off; see section 17. Analysis failure creates a human case; withdrawal and superseded work stop quietly. The job is best-effort, not a durable queue.
+The job payload contains only report ID, country, and region. Model input excludes those references, identity, consent, coordinates, and exact timestamps. The Severity Assessor owns severity; its factor values and fixed stage reason codes are logged without report text. Below the configurable confidence threshold, it runs parallel samples which the critic arbitrates. One challenge can trigger one severity-only revision. Escalation uses only final agent severity and existing serious red flags; reviewer disagreement or uncertainty alone does not escalate or rewrite severity. The support and legal tools are registered but their flags default off; see section 17. Analysis failure creates a human case; withdrawal and superseded work stop quietly. The job is best-effort, not a durable queue.
 
-Only eligible, non-withdrawn reports may join aggregated map data. DBSCAN/hotspot processing remains a stub. High severity, serious red flags, uncertainty, and reviewer disagreement are handled by deterministic rules, not an agent's authority.
+Only eligible, non-withdrawn reports may join aggregated map data. DBSCAN/hotspot processing remains a stub. The Severity Assessor's final severity is an agent judgment; code deterministically escalates for final high severity or existing serious red flags.
 
 ### 6.5 Route graph
 
@@ -403,12 +412,12 @@ The first service to split out later is the agents (as a worker service), then j
 
 ## 16. Reporting implementation status and provider/privacy gates
 
-Authoritative contract and implementation history: [API/privacy contract](docs/reporting-contract.md), [database requirements and migration alignment](docs/reporting-tables.md), [mobile mirror plan](../frontend/docs/reporting-contract-mobile.md). The core reporting routes, migrations 004–011, Groq adapters, post-submission analyst/reviewer job, default-off support/legal lookup tools, and `GET /reports/{report_id}/guidance` are implemented in the repository. Their corpora are empty. Follow-up question generation/answers, report listing, durable queuing, full Integrity/authority integration, mobile report screens, and similar-case lookup remain outside the live backend path.
+Authoritative contract and implementation history: [API/privacy contract](docs/reporting-contract.md), [database requirements and migration alignment](docs/reporting-tables.md), [mobile mirror plan](../frontend/docs/reporting-contract-mobile.md). The core reporting routes, migrations 004–012, Groq adapters, classifier/Severity Assessor/Critic/Reviser job, default-off support/legal lookup tools, and `GET /reports/{report_id}/guidance` are implemented in the repository. The configured demo database contains test data, while production curation remains unverified. Follow-up question generation/answers, report listing, durable queuing, full Integrity/authority integration, mobile report screens, and similar-case lookup remain outside the live backend path.
 
 The Build Step/Task paragraphs below are historical implementation snapshots. Use
-the current status above and contract section 26 for the runtime behavior; the
-analysis lookup functions remain planned only. The empty-by-default generic
-protocol and audit writer are implemented; no tool is registered.
+the current status above and contract section 26 for runtime behavior. The
+application-controlled protocol and audit writer are implemented; support and
+legal lookup tools are registered but default off.
 
 Voice uses Groq Whisper whisper-large-v3 audio transcription, verbose_json with segment avg_logprob/no_speech_prob and needs_review (guessed -0.5/0.6 thresholds, unverified). Capture mono LINEAR16 PCM in memory on the phone, at most 55 seconds and 10,000,000 bytes, upload once, wrap as WAV in backend memory, never write audio to disk or retry its upload. The existing demo/installed audio package does not establish native memory-only recording support. Always edit/confirm the transient transcript; trying another recognition language needs a new recording.
 
@@ -416,7 +425,7 @@ Prepare is synchronous: confirmed text -> regex redaction -> language classifica
 
 The names-only project/.env.example lists GROQ_API_KEY and REPORT_OWNER_PEPPER. No Google Cloud speech/translation project or credential-path settings are used. REPORT_OWNER_PEPPER is validated as a distinct backend-only stable secret of at least 32 characters outside explicit tests; rotation/account deletion still need a private lifecycle plan. Groq adapters are wired into preparation and post-submission analysis, but that does not confirm ZDR or establish model quality.
 
-Known limitations: Sinhala/Tamil and mixed-speech transcription quality, romanised classification and faithful translation quality are unverified. Edit/confirm and side-by-side review are safeguards, not proof of accuracy; segment scores are not calibrated correctness probabilities. Regex/model redaction can miss identifying text. An unlocked signed-in phone can expose its encrypted draft. Timezone/country membership, external retention/backup purge, ZDR, native memory-only audio and deployment logging remain verification gates. See contract section 26 for current implementation status and [analysis-tools-design.md](docs/analysis-tools-design.md) for the explicitly planned lookup tools.
+Known limitations: Sinhala/Tamil and mixed-speech transcription quality, romanised classification and faithful translation quality are unverified. Edit/confirm and side-by-side review are safeguards, not proof of accuracy; segment scores are not calibrated correctness probabilities. Regex/model redaction can miss identifying text. An unlocked signed-in phone can expose its encrypted draft. Timezone/country membership, external retention/backup purge, ZDR, native memory-only audio and deployment logging remain verification gates. See contract section 26 for current implementation status and [analysis-tools-design.md](docs/analysis-tools-design.md) for implemented-but-default-off lookup tools.
 
 
 Build Step 3 implements the global safe-validation handler/shared diagnostic models and current-report-route leak tests (contract section 19). English spoken digits (zero/oh, one-nine, double/triple, plus-nine-four/nine-four prefixes and grouped speech) must be implemented/tested before voice transcription is enabled. Sinhala/Tamil words remain unsupported pending fluent review. The future comparison screen must clearly display redacted source, ask her to check for missed names/numbers, and state that redaction reduces but never guarantees removal. No frontend or district data is changed by this build step.
@@ -438,7 +447,7 @@ Task 2 implements bounded English spoken-digit phone redaction in the existing p
 
 Historical Task 3 note: the adapters were initially unwired. Subsequent implementation connected Groq transcription/translation to preparation and the Groq analyst/reviewer/reviser to the background report-analysis job. Tests mock provider HTTP; no live inference or ZDR verification is implied. See reporting-contract section 25 for provider limits and section 26 for current implementation status. Spoken redaction now has the narrow punctuation join and twelve-digit ID rules; old spoken V/X NICs remain unsupported.
 
-## 17. Analysis tools: framework implemented, no tools registered
+## 17. Analysis tools: framework and two tools implemented
 
 The generic, opt-in framework is implemented in
 `app/agents/incident_analysis/tool_framework.py`, its service-role audit writer is
@@ -447,23 +456,36 @@ The generic, opt-in framework is implemented in
 It uses an application-controlled JSON protocol (not provider-native tool
 execution), strict enum-only argument schemas, strict bounded result schemas, at
 most three tool steps, per-tool timeouts capped at two seconds, and a 90-second
-overall deadline on the opt-in worker path. The current baseline analyst result is
-retained on optional-tool failure. Successful tool-assisted output can only raise
-severity or add red flags; reviewer/reviser and deterministic escalation remain
-authoritative.
+overall deadline on the opt-in worker path. The classifier result is retained on
+optional-tool failure. Tool-assisted output may contribute red flags and references,
+but never severity. The Severity Assessor owns severity; the Critic may challenge
+it and one reviser may change it. Deterministic code escalates from final agent
+severity or existing serious red flags and never adjusts severity itself.
 
 **Two tools are registered:** `lookup_support_resources` and `lookup_legal_info`,
 each behind the master and its per-tool flag, all default off. Support lookup uses
 curated LK records, code-injected countrywide scope and stored reporter language;
-the model sees resource IDs/categories, never contacts. Legal retrieval uses only
-the structured incident type, red-flag and subject enums plus code-injected
+the model sees resource IDs/categories, never contacts. Legal retrieval uses the
+structured incident type, final severity, red-flag and subject enums plus code-injected
 language. It selects active, verified source chunks by reviewed tags and exact
 language, applies a deterministic 0.5 tag-match relevance threshold, and returns
 verbatim passages, citations, fixed notices, mapped categories and ID-only
-authority pointers. No law text or support resources are seeded. Emergency reports
-force verified helpline, police and medical lookups in code. Both result types are
-ephemeral backend data; no report API field or storage is added, so they are not
-delivered to reporters. Similar-case lookup is being built separately by a teammate.
+authority pointers. `GET /reports/{report_id}/guidance` returns localized,
+ephemeral guidance from persisted verified IDs. Final analysis selects support
+categories and legal tags from
+`app/agents/incident_analysis/resource_lookup_mapping.json`. The mapping applies
+to both the model tool policy and deterministic lookup; garbage and unknown
+analysis below 0.5 confidence skip both. High severity and life-threat red flags
+put helpline, police, and medical resources first. Guidance limits are configured
+by `REPORT_GUIDANCE_RESOURCE_LIMIT` (default 5) and
+`REPORT_GUIDANCE_LEGAL_PASSAGE_LIMIT` (default 3), and `lookup_failed` is distinct
+from an empty match (`unavailable`). Legal passage demo markers come from source
+title/citation metadata. Support-resource records currently have no demo marker
+in their row schema or source CSV, so guidance cannot label them as demo without
+adding explicit source metadata.
+Both lookup result types are ephemeral backend data; only verified reference IDs
+are persisted with the analysis. Similar-case lookup is being built separately by
+a teammate.
 District-specific support serving stays disabled until the district-to-region
 mapping is reviewed. Migration 010 is checked in but deployment is unverified.
 
