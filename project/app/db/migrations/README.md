@@ -39,6 +39,32 @@ apply migrations at startup.
 
 Every future domain table must carry `country` and `region` columns.
 Reporter identity belongs only in a separate identity vault, which is not built here.
+
+`011_report_history.sql` enables **Account → My reports** in the mobile app.
+Apply the complete file in Supabase SQL Editor after the reporting, incident
+analysis (`006_incident_analysis.sql`) and integrity (`008`) migrations, then
+restart the backend. It adds one read-only service-role RPC; it does not change
+or delete existing reports. The authenticated traveller's private ownership hash
+is derived on the backend. No caller can select another owner or read the vault.
+
+History includes existing owned reports, newest first, with prepared text,
+reference, submission date and a status badge. A `report_cases` row supplies
+Escalated for review (`open`), Under review, More information requested,
+Confirmed or Dismissed; withdrawal takes precedence. Reports without a case
+show Received. This does not confirm delivery to a higher authority. Severity
+is read only from completed `report_analyses` rows with low/medium/high values;
+unknown or unavailable severity is hidden. No new severity analysis is added.
+Analysis/integrity processing states are not displayed. Deleted reports disappear.
+Re-run the updated 011 file if already applied: `create or replace` updates the
+read-only function without deleting data. Refresh updates the saved states. Raw
+input, identity, integrity findings and other reporters' text are not returned.
+History is paginated through authenticated `POST /reports/history` (cursor in
+the body), marked `no-store`, and its in-memory cache is cleared on sign-out or
+account change. Mock mode displays explicitly labelled sample data.
+
+`project/tests/report_history_smoke.sql` is a rollback-only development SQL
+test for owner isolation, tied timestamps, pagination, withdrawal, deletion and
+function privileges. Run it after 011; pytest does not run SQL smoke scripts.
 Never store NIC numbers; verification retains only a verified flag and timestamp.
 
 Apply the numbered migrations in order: 001–003 configure authentication,

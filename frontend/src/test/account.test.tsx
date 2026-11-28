@@ -33,6 +33,17 @@ async function addContact(name: string, phone: string) {
 describe('login gate', () => {
   beforeEach(async () => { await i18n.changeLanguage('en'); });
 
+  it('opens My reports from Account and returns with Back', async () => {
+    const { queryClient } = await renderWithProviders(<RootNavigator />);
+    await screen.findByLabelText('Account tab');
+    await openAccountTab();
+    await fireEvent.press(await screen.findByText('My reports'));
+    expect(await screen.findByText('Sample report history. These are not your submitted reports.')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Back'));
+    expect(await screen.findByText('Add a contact')).toBeTruthy();
+    queryClient.clear();
+  });
+
   it('opens on login when nobody is signed in, with no SOS button to mistake for a working one', async () => {
     const { queryClient } = await renderWithProviders(<RootNavigator />, { signedIn: false });
     expect(await screen.findByText('Welcome back')).toBeTruthy();

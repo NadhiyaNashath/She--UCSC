@@ -379,6 +379,27 @@ class ReportReceipt(PreparedText, ReportScope):
         return _check_location_kind(self)
 
 
+class ReportHistoryRequest(ReportingModel):
+    cursor: Cursor | None = None
+    limit: Annotated[int, Field(ge=1, le=50, strict=True)] = 20
+
+
+class ReportHistoryItem(ReportScope):
+    report_id: Id
+    reference_code: ReferenceCode
+    received_at: UtcTimestamp
+    status: Literal["received", "escalated", "in_review", "info_requested", "confirmed", "dismissed", "withdrawn"]
+    severity: Literal["low", "medium", "high"] | None = None
+    redacted_source_text: ReportText = Field(repr=False)
+    analysis_state: Literal["pending", "completed", "failed"] | None = None
+    integrity_state: Literal["pending", "processing", "completed", "partial", "blocked", "failed", "cancelled"] | None = None
+
+
+class ReportHistoryResponse(ReportingModel):
+    items: Annotated[list[ReportHistoryItem], Field(max_length=50)]
+    next_cursor: Cursor | None = None
+
+
 class TapDetailsRequest(ReportingModel):
     lighting: Literal["daylight", "well_lit", "dim", "dark", "unknown", "prefer_not_to_say"] | None = None
     crowd: Literal["crowded", "some_people", "quiet", "alone", "unknown", "prefer_not_to_say"] | None = None

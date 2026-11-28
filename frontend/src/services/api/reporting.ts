@@ -10,6 +10,8 @@ import {
   prepareReportRequestSchema,
   preparationResponseSchema,
   reportReceiptSchema,
+  reportHistoryRequestSchema,
+  reportHistoryResponseSchema,
   tapDetailsRequestSchema,
   tapDetailsResponseSchema,
   type ConsentChangeRequest,
@@ -19,6 +21,8 @@ import {
   type PreparationResponse,
   type PrepareReportRequest,
   type ReportReceipt,
+  type ReportHistoryRequest,
+  type ReportHistoryResponse,
   type TapDetailsRequest,
   type TapDetailsResponse,
 } from '../contracts/reporting';
@@ -33,6 +37,14 @@ const reportIdError = 'A valid report identifier is required.';
 const idempotencyKeyError = 'A valid idempotency key is required.';
 const PREPARE_TIMEOUT_MS = 35_000;
 const CREATE_TIMEOUT_MS = 30_000;
+
+export async function listReports(request: ReportHistoryRequest, signal?: AbortSignal,
+  expectedUserId?: string): Promise<ReportHistoryResponse> {
+  const body = parseRequest(reportHistoryRequestSchema, request, 'Check the history page request.');
+  return authenticatedRequest('/reports/history', reportHistoryResponseSchema, {
+    method: 'POST', json: body, signal, expectedUserId,
+  });
+}
 
 const countryConsentConfigSchema = z.object({
   reporting: z.object({
