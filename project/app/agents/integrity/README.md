@@ -283,13 +283,42 @@ links, accounts, or other people's narratives. It uses no language model.
 
 | Signal | Default threshold |
 | --- | --- |
-| `repeated_characters` | A run of at least 24 identical letters/digits; punctuation alone is excluded |
-| `repeated_words` | At least 20 words, with one word accounting for at least 80% of them |
+| `repeated_characters` | A run of at least 12 identical letters/digits, or runs of at least four identical letters/digits totalling at least 24 characters and covering at least 80% of the alphanumeric content; punctuation alone is excluded |
+| `repeated_words` | At least 20 words with one word accounting for at least 80%, or at least eight words with two distinct words each occurring at least three times and together accounting for at least 80% |
 | `repeated_passages` | A block of 4–12 words with at least two distinct words, repeated at least four consecutive times and covering at least 80% of the report |
 | `excessive_links` | At least five HTTP(S) or `www.` links |
 | `similar_report_burst` | At least five matching submissions, including the current report, within five minutes and in the same known coarse grid/district |
 
 These are adjustable first-version heuristics, not calibrated fraud scores.
+The grouped rules cover `aaaaaaaaaaaaaa bbbbbbbbbbbb cccccccc aaaaaaa`
+and `cat cat cat cat dog dog dog dog`. They use the existing signal codes,
+so no new database migration is needed. Single-word reports still use the
+existing 20-word rule. Grouped-character size/total and the short two-word
+minimum can be adjusted through `SpamPolicy`.
+
+The mobile review screen checks both the original in-memory draft and prepared
+source text for repetition using the default advisory rules, so preparation
+cannot hide the original pattern from this advisory check. A visible warning
+appears directly below the source-text box in a red shade before submission
+whenever either copy is repetitive. Pressing Submit also shows a localized confirmation
+only when a repetition pattern is found, with Edit report and Submit anyway.
+Editing preserves the draft. Confirmation is scoped to the current account,
+draft revision and preparation ID; it is not reused after edits or refreshed
+preparation. Ordinary reports use the existing submission flow without a
+dialog. The advisory helper does not send, persist or log report text and
+does not inspect submission history. Custom backend policies can differ from
+these frontend defaults.
+
+The permanent names/numbers reminder has been removed from this screen. The
+source heading is Your text unless the displayed source contains supported
+personal-detail placeholders (PHONE, EMAIL, ID, PERSON, ADDRESS, PLATE or HANDLE),
+in which case it is Your text with personal details hidden. This presentation
+does not change personal-detail detection, redaction, or backend privacy checks.
+
+Submit anyway uses the unchanged create-report API and idempotency handling.
+It neither disables nor bypasses the background worker: the saved prepared
+text is checked and the normal `possible_spam` and repetition flags are
+persisted in `report_integrity_checks`. A warning is not automatic rejection.
 URLs are counted as text; the tool never opens them. Redaction placeholders do
 not manufacture repeated-word evidence. Short reports, urgent punctuation,
 spelling, grammar, and Sinhala/Tamil/mixed-language text are not automatic spam

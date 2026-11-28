@@ -32,9 +32,39 @@ def test_normal_short_urgent_and_multilingual_reports_are_not_spam_by_language_o
 
 
 def test_long_repeated_alphanumeric_run_is_a_review_signal():
-    result = check(report(text="x" * 24))
+    result = check(report(text="x" * 12))
     assert result.signals == ("repeated_characters",)
-    assert not check(report(text="x" * 23)).possible_spam
+    assert not check(report(text="x" * 11)).possible_spam
+    assert "repeated_characters" in check(report(text="aaaaaaaaaaaaaaaaaaaaa")).signals
+
+
+@pytest.mark.parametrize("text,signal", [
+    ("aaaaaaaaaaaaaa bbbbbbbbbbbb cccccccc aaaaaaa", "repeated_characters"),
+    ("aaaa bbbb cccc dddd eeee ffff", "repeated_characters"),
+    ("cat cat cat cat dog dog dog dog", "repeated_words"),
+    ("CAT cat, cat cat DOG dog dog dog", "repeated_words"),
+])
+def test_grouped_repetition_examples_are_flags_not_rejections(text, signal):
+    result = check(report(text=text))
+    assert signal in result.signals and result.possible_spam
+    assert text not in result.model_dump_json()
+
+
+@pytest.mark.parametrize("text", [
+    "aaaa bbbb cccc dddd eeee fff", "cat cat cat dog dog dog dog",
+    "cat cat cat cat dog dog bird fish",
+    "aaaa bbbb cccc dddd eeee ffff A fictional incident near the bus station with many people waiting.",
+])
+def test_grouped_repetition_requires_minimum_length_dominance_and_repeats(text):
+    assert not check(report(text=text)).possible_spam
+
+
+def test_grouped_repetition_thresholds_are_configurable():
+    text = "aaaaaaaaaaaaaa bbbbbbbbbbbb cccccccc aaaaaaa"
+    result = check(report(text=text), policy=SpamPolicy(repeated_character_count=50, repeated_character_group_total=50))
+    assert not result.possible_spam
+    result = check(report(text="cat cat cat cat dog dog dog dog"), policy=SpamPolicy(small_vocabulary_minimum=10))
+    assert not result.possible_spam
 
 
 def test_urgent_punctuation_is_not_a_repeated_character_spam_signal():

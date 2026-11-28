@@ -77,3 +77,16 @@ def test_wrong_scope_does_not_load_history():
     loader = Mock()
     assert IntegrityAgent(history_loader=loader).check_report_patterns(original).status == "unavailable"
     loader.assert_not_called()
+
+
+@pytest.mark.parametrize("text,signal", [
+    ("aaaaaaaaaaaaaa bbbbbbbbbbbb cccccccc aaaaaaa", "repeated_characters"),
+    ("cat cat cat cat dog dog dog dog", "repeated_words"),
+])
+def test_grouped_repetition_is_included_in_saved_report_findings(text, signal):
+    snapshot = context()
+    snapshot = snapshot.model_copy(update={"current": snapshot.current.model_copy(update={"redacted_text": text})})
+    result = IntegrityAgent(history_loader=lambda report: snapshot).check_report_patterns(case(text))
+    assert result.status == "completed"
+    assert result.flags == ("possible_spam", signal)
+    assert text not in result.model_dump_json()

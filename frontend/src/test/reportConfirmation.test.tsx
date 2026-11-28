@@ -20,6 +20,7 @@ import type {
 } from '../services/contracts/reporting';
 import i18n from '../i18n';
 import { theme } from '../shared/theme/theme';
+import { tokens } from '../shared/theme/tokens';
 import { testServices } from './fakes/services';
 
 jest.mock('../features/account/authContext', () => ({ useAuth: jest.fn() }));
@@ -192,13 +193,15 @@ function mockServices() {
   };
 }
 
-async function enterConfirmation(
+async function enterReview(
   navigationRef: ReturnType<typeof createNavigationContainerRef<RootStackParamList>>,
   identitySharing: 'anonymous' | 'share_identity' = 'anonymous',
+  preparedText = REDACTED_TEXT,
+  rawText = RAW_TEXT,
 ) {
   await render(testTree(navigationRef));
   await screen.findByLabelText('What happened?');
-  await fireEvent.changeText(screen.getByLabelText('What happened?'), RAW_TEXT);
+  await fireEvent.changeText(screen.getByLabelText('What happened?'), rawText);
   await fireEvent.press(screen.getByRole('button', { name: 'Next' }));
   await fireEvent.press(await screen.findByText('This happened to me'));
   await fireEvent.press(screen.getByRole('button', { name: 'Next' }));
@@ -209,7 +212,14 @@ async function enterConfirmation(
     await fireEvent.press(screen.getByRole('radio', { name: 'Share my identity' }));
   }
   await fireEvent.press(screen.getByRole('button', { name: 'Next' }));
-  await screen.findByText(REDACTED_TEXT);
+  await screen.findByText(preparedText);
+}
+
+async function enterConfirmation(
+  navigationRef: ReturnType<typeof createNavigationContainerRef<RootStackParamList>>,
+  identitySharing: 'anonymous' | 'share_identity' = 'anonymous',
+) {
+  await enterReview(navigationRef, identitySharing);
   await fireEvent.press(screen.getByRole('button', { name: 'Submit report' }));
   await screen.findByText('Your report was received');
 }
@@ -224,6 +234,85 @@ describe('report confirmation screen', () => {
 
   afterEach(() => {
     jest.restoreAllMocks();
+  });
+
+  it('shows a red warning under the text even if preparation changes repetitive input', async () => {
+    const mocked = mockServices(); // Preparation returns an ordinary-looking redacted copy.
+    const navigationRef = createNavigationContainerRef<RootStackParamList>();
+    await enterReview(navigationRef, 'anonymous', REDACTED_TEXT, 'aaaaaaaaaaaaaaaaaaaaa');
+    const warning = await screen.findByText('Your report contains repeated text. Adding a short description of what happened may help. You can edit it or submit it as it is.');
+    expect(warning.parent).toHaveStyle({ backgroundColor: tokens.colors.status.errorContainer });
+    expect(mocked.create).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: 'Submit report' }));
+    await screen.findByText('Check your report');
+    expect(mocked.create).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: 'Submit anyway' }));
+    await screen.findByText('Your report was received');
+    expect(mocked.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows Your text and omits the permanent reminder for an ordinary report', async () => {
+    mockServices();
+    await enterReview(createNavigationContainerRef<RootStackParamList>());
+    expect(screen.getByRole('header', { name: 'Your text' })).toBeTruthy();
+    expect(screen.queryByText('Your text with personal details hidden')).toBeNull();
+    expect(screen.queryByText('Check for names or numbers we may have missed. You can edit your text if anything is still visible.')).toBeNull();
+  });
+
+  it('uses the hidden-details heading when the displayed text contains personal placeholders', async () => {
+    const mocked = mockServices();
+    const text = 'Contact [EMAIL_1] about the incident with [PERSON_1].';
+    mocked.prepare.mockImplementation(async (request) => ({
+      mode: 'api', data: { ...preparation(request), redacted_source_text: text },
+    }));
+    await enterReview(createNavigationContainerRef<RootStackParamList>(), 'anonymous', text);
+    expect(screen.getByRole('header', { name: 'Your text with personal details hidden' })).toBeTruthy();
+    expect(screen.queryByText('Check for names or numbers we may have missed. You can edit your text if anything is still visible.')).toBeNull();
+  });
+
+  it.each(['cat cat cat cat dog dog dog dog', 'aaaaaaaaaaaaaaaaaaaaa'])(
+    'warns at final submission but still allows submitting: %s', async (repeated) => {
+    const mocked = mockServices();
+    mocked.prepare.mockImplementation(async (request) => ({
+      mode: 'api', data: { ...preparation(request), redacted_source_text: repeated },
+    }));
+    const navigationRef = createNavigationContainerRef<RootStackParamList>();
+    await enterReview(navigationRef, 'anonymous', repeated);
+    await fireEvent.press(screen.getByRole('button', { name: 'Submit report' }));
+    await screen.findByText('Check your report');
+    expect(mocked.create).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: 'Submit anyway' }));
+    await screen.findByText('Your report was received');
+    expect(mocked.create).toHaveBeenCalledTimes(1);
+    expect(mocked.create.mock.calls[0][0]).not.toHaveProperty('skip_integrity');
+    expect(mocked.create.mock.calls[0][1]).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it('lets the user return to editing without submitting a repetitive report', async () => {
+    const mocked = mockServices();
+    const repeated = 'aaaaaaaaaaaaaa bbbbbbbbbbbb cccccccc aaaaaaa';
+    mocked.prepare.mockImplementation(async (request) => ({
+      mode: 'api', data: { ...preparation(request), redacted_source_text: repeated },
+    }));
+    const navigationRef = createNavigationContainerRef<RootStackParamList>();
+    await enterReview(navigationRef, 'anonymous', repeated);
+    await fireEvent.press(screen.getByRole('button', { name: 'Submit report' }));
+    await screen.findByText('Check your report');
+    await fireEvent.press(screen.getByRole('button', { name: 'Edit report' }));
+    expect(await screen.findByLabelText('What happened?')).toHaveProp('value', RAW_TEXT);
+    expect(mocked.create).not.toHaveBeenCalled();
+    await fireEvent.changeText(screen.getByLabelText('What happened?'), 'A different report about a fictional incident.');
+    await fireEvent.press(screen.getByRole('button', { name: 'Next' }));
+    await screen.findByText('This happened to me');
+    await fireEvent.press(screen.getByRole('button', { name: 'Next' }));
+    await screen.findByText('When and where?');
+    await fireEvent.press(screen.getByRole('button', { name: 'Next' }));
+    await screen.findByText('Consent title');
+    await fireEvent.press(screen.getByRole('button', { name: 'Next' }));
+    await screen.findByText(repeated);
+    await fireEvent.press(screen.getByRole('button', { name: 'Submit report' }));
+    await screen.findByText('Check your report');
+    expect(mocked.create).not.toHaveBeenCalled();
   });
 
   it('shows only notice-sourced anonymous wording and copies the reference code', async () => {

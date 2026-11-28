@@ -23,8 +23,11 @@ _URL = re.compile(r"(?<![\w@])(?:https?://|www\.)[^\s<>\[\]]+", re.IGNORECASE)
 class SpamPolicy(DuplicateModel):
     """Adjustable review thresholds, not calibrated fraud probabilities."""
 
-    repeated_character_count: int = Field(default=24, ge=8, le=1000, strict=True)
+    repeated_character_count: int = Field(default=12, ge=8, le=1000, strict=True)
+    repeated_character_group_size: int = Field(default=4, ge=3, le=100, strict=True)
+    repeated_character_group_total: int = Field(default=24, ge=12, le=1000, strict=True)
     repeated_word_minimum: int = Field(default=20, ge=8, le=2000, strict=True)
+    small_vocabulary_minimum: int = Field(default=8, ge=8, le=2000, strict=True)
     repetition_fraction: float = Field(default=0.8, gt=0.5, le=1, allow_inf_nan=False, strict=True)
     repeated_passage_minimum: int = Field(default=4, ge=3, le=100, strict=True)
     link_minimum: int = Field(default=5, ge=3, le=100, strict=True)
@@ -123,12 +126,23 @@ def check_spam_patterns(context: DuplicateContext, *, policy: SpamPolicy | None 
 
     signals: list[SpamSignal] = []
     repeated_character = re.compile(r"([^\W_])\1{" + str(policy.repeated_character_count - 1) + r",}")
-    if repeated_character.search(content):
+    groups = re.compile(r"([^\W_])\1{" + str(policy.repeated_character_group_size - 1) + r",}")
+    grouped_count = sum(len(match[0]) for match in groups.finditer(content))
+    alphanumeric_count = sum(character.isalnum() for character in content)
+    if (repeated_character.search(content) or
+            grouped_count >= policy.repeated_character_group_total
+            and grouped_count >= policy.repetition_fraction * alphanumeric_count):
         signals.append("repeated_characters")
     words = [word.strip('.,!?;:()"\u2026\u2014-') for word in content.split()]
     words = [word for word in words if any(character.isalnum() for character in word)]
-    most_common_count = Counter(words).most_common(1)[0][1] if words else 0
-    if len(words) >= policy.repeated_word_minimum and most_common_count >= policy.repetition_fraction * len(words):
+    common = Counter(words).most_common(2)
+    most_common_count = common[0][1] if common else 0
+    # Two heavily repeated words can dominate a short report without either
+    # word reaching 80% alone. Do not lower the existing single-word threshold.
+    small_vocabulary = (len(words) >= policy.small_vocabulary_minimum and len(common) == 2
+        and common[1][1] >= 3 and sum(count for _, count in common) >= policy.repetition_fraction * len(words))
+    if (len(words) >= policy.repeated_word_minimum and most_common_count >= policy.repetition_fraction * len(words)
+            or small_vocabulary):
         signals.append("repeated_words")
     elif _repeated_passage(words, policy):
         signals.append("repeated_passages")
