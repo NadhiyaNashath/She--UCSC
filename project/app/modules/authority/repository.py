@@ -1,4 +1,4 @@
-"""Owner C: backend-only authority storage, matching migration 010_authority_console.sql.
+"""Owner C: backend-only authority storage, matching migration 012_authority_console.sql.
 
 Every read and write goes through a SQL function that checks the officer's jurisdiction itself, so a
 missing filter here cannot widen access. Synchronous: call from a threadpool (plain `def` routes).
@@ -21,7 +21,7 @@ from app.modules.authority.schemas import (
 
 logger = logging.getLogger("safestep.authority")
 
-# Fixed messages raised by the 010 functions. Anything else is reported as unavailable.
+# Fixed messages raised by the 012 functions. Anything else is reported as unavailable.
 DATABASE_ERRORS = frozenset({"no_jurisdiction", "outside_jurisdiction", "case_not_found", "case_closed",
                              "idempotency_conflict", "invalid_input"})
 STATUS = {

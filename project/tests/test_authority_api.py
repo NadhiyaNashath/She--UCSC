@@ -32,7 +32,7 @@ LIST_ROUTES = {"/authority/cases", "/authority/hotspots", "/authority/actions", 
 
 
 def case_row(**changes):
-    """Shape returned by authority_list_cases / authority_get_case (migration 010)."""
+    """Shape returned by authority_list_cases / authority_get_case (migration 012)."""
     row = {
         "id": CASE, "reference_code": "SS-FICT0001", "country": "lk", "region": "western", "state": "open",
         "priority": "high", "reason": "red_flag", "analysis_state": "completed", "incident_type": "stalking",

@@ -1,7 +1,7 @@
 # Authority console API
 
 Owner C. Status: implemented in `app/modules/authority`, with officer access and the action log in
-[`010_authority_console.sql`](../app/db/migrations/010_authority_console.sql). **The migration is a draft for B's
+[`012_authority_console.sql`](../app/db/migrations/012_authority_console.sql). **The migration is a draft for B's
 review and has not been applied to the shared Supabase project.** Until it is, these routes return 503 there.
 
 The web console that uses this API is in [`webfrontend/`](../../webfrontend/README.md) (`VITE_DATA_MODE=api`).
@@ -14,12 +14,12 @@ produces:
 | Console | Comes from | Written by |
 | --- | --- | --- |
 | Case queue and case detail | `report_cases` joined with `report_analyses` and the report's metadata (migrations 006/007) | The incident-analysis worker (`app/agents/incident_analysis/job.py`) when the decision rules (`agents/orchestrator/rules.py`) escalate a report or the analysis fails |
-| Officer decisions | `report_cases.state`, plus a new append-only `authority_actions` log (010) | This API |
+| Officer decisions | `report_cases.state`, plus a new append-only `authority_actions` log (012) | This API |
 | Hotspot areas | The hotspots module's published areas, through the shared `HotspotSource` contract (`app.state.hotspot_source`, the same source journeys uses) | The DBSCAN job (`009_hotspot_areas.sql`) or live clustering |
 | District totals | District-only reports in `reports`, counted at read time | The reporting API |
 
 So the vocabulary is the analysis worker's: the same incident types, severities, red flags and case reasons the
-mobile app's reports produce. Migration 010 adds only `officer_jurisdictions`, `authority_actions` and functions;
+mobile app's reports produce. Migration 012 adds only `officer_jurisdictions`, `authority_actions` and functions;
 it changes no existing table.
 
 ## Rules this API enforces
@@ -34,7 +34,7 @@ it changes no existing table.
 | The system recommends, the officer decides and every action is logged with who, when and why | `authority_actions` is append-only: no client access, `service_role` may only select and insert, and a trigger refuses updates and direct deletes |
 | Minimum 3 reports | Hotspot areas come from the hotspots module, which never forms an area under three reports; the API also refuses (503) an area or district total under three |
 | District-only reports are never mapped | They count only in district totals |
-| Withdrawal and deletion remove evidence | Withdrawn reports drop out of every officer view at once. Deleting a report cascades to its `report_cases` row (006) and that case's log entries (010). Hotspot areas follow the hotspots module's withdrawal handling |
+| Withdrawal and deletion remove evidence | Withdrawn reports drop out of every officer view at once. Deleting a report cascades to its `report_cases` row (006) and that case's log entries (012). Hotspot areas follow the hotspots module's withdrawal handling |
 
 ## Routes
 
@@ -97,7 +97,7 @@ more).
 
 ## Setup
 
-1. B reviews and applies `010_authority_console.sql` after 004–007 (Supabase SQL editor).
+1. B reviews and applies `012_authority_console.sql` after 004–007 (Supabase SQL editor).
 2. Give each officer a jurisdiction, as an administrator, alongside the role and profile (see the web README):
 
    ```sql
@@ -113,7 +113,7 @@ Cases appear as soon as the analysis worker escalates reports in that region. No
 
 - `python -m pytest tests/test_authority_api.py`: routes, paging, errors, privacy, masking, the analysis vocabulary
   and hotspot areas, with mocked storage and a fake `HotspotSource`.
-- `node scripts/test_authority_console.mjs`: runs 004, 005, 006, 007 and 010 in an in-memory PostgreSQL (PGlite,
+- `node scripts/test_authority_console.mjs`: runs 004, 005, 006, 007 and 012 in an in-memory PostgreSQL (PGlite,
   installed separately or via `PGLITE_MODULE`). It opens cases through the worker's own
   `start/complete/fail_report_analysis` functions, then checks jurisdiction, failed-analysis cases, consented
   identity, the whole-country read-only view (no identity and no decisions outside the officer's area), decisions
@@ -127,8 +127,8 @@ lookup against real accounts.
 
 | Question | Owner |
 | --- | --- |
-| Review 010: table names, grants, the trigger-depth rule that permits only cascaded deletes of log entries | B |
-| `report_cases` has no guard of its own: the API refuses to change a decided case, but `service_role` could still update `state` directly. Add a trigger on `report_cases`? (010 deliberately leaves existing tables unchanged) | B |
+| Review 012: table names, grants, the trigger-depth rule that permits only cascaded deletes of log entries | B |
+| `report_cases` has no guard of its own: the API refuses to change a decided case, but `service_role` could still update `state` directly. Add a trigger on `report_cases`? (012 deliberately leaves existing tables unchanged) | B |
 | Deleting a report (or a `report_cases` row) also deletes its officer log entries (privacy over audit). Keep, or keep a content-free tombstone (who, when, decision)? | B, C, product |
 | How officers get jurisdictions (agency model, admin process) | B, D |
 | The whole-country read-only view changes the jurisdiction rule in ARCHITECTURE (section 8 and the scaling notes): agree it with the team and any agency policy on cross-area access | All, product |

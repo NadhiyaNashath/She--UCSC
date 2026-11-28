@@ -1,4 +1,4 @@
-// Runs migrations 004, 005, 006, 007 (case reasons) and 010 in a disposable in-memory PostgreSQL instance;
+// Runs migrations 004, 005, 006, 007 (case reasons) and 012 in a disposable in-memory PostgreSQL instance;
 // never connects to Supabase. Cases are opened the way the analysis worker opens them (006 functions).
 // Install @electric-sql/pglite separately, or point PGLITE_MODULE at its dist/index.js. All data is fictional.
 import assert from 'node:assert/strict';
@@ -13,7 +13,7 @@ const outsider = '00000000-0000-4000-8000-0000000000a2';
 const reporter = '00000000-0000-4000-8000-0000000000b1';
 const digest = 'a'.repeat(64);
 const MIGRATIONS = ['004_reporting_tables.sql', '005_reporting_functions.sql', '006_incident_analysis.sql',
-  '007_case_reason_reviewer_disagreement.sql', '010_authority_console.sql'];
+  '007_case_reason_reviewer_disagreement.sql', '012_authority_console.sql'];
 let checks = 0;
 const check = (value, message) => { assert.ok(value, message); checks++; };
 async function rejects(query, params, expected) {

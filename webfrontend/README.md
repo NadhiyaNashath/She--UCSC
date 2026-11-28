@@ -13,7 +13,7 @@ React 19, Vite, TypeScript, Tailwind CSS 4, react-i18next (English, Sinhala, Tam
 | Officer login (`/login`) | Done: Supabase Auth, officer role only, confirmed with `GET /auth/me` |
 | Console: case queue and case detail (`/console/cases`) | Done. Sample data by default; `api` mode uses the [authority API](../project/docs/authority-api.md) |
 | Console: hotspot map (`/console/map`) | Done, as above. In `api` mode it shows the same published areas as the mobile Safety Map |
-| Console: actions with reasons, action log (`/console/actions`) | Done. Stored in `api` mode once migration 010 is applied; kept in memory in sample mode |
+| Console: actions with reasons, action log (`/console/actions`) | Done. Stored in `api` mode once migration 012 is applied; kept in memory in sample mode |
 
 ## Run it
 
@@ -59,7 +59,7 @@ for usability only; the backend enforces roles on every authority route.
      where email = 'officer@example.com';
    insert into public.profiles (id, country)
      select id, 'LK' from auth.users where email = 'officer@example.com';
-   -- Only for API mode, after migration 010 is applied: the regions this officer may see.
+   -- Only for API mode, after migration 012 is applied: the regions this officer may see.
    insert into public.officer_jurisdictions (officer_id, country, region)
      select id, 'lk', 'western' from auth.users where email = 'officer@example.com';
    ```
@@ -101,7 +101,7 @@ falls back to sample data. Any other value stops the app at start-up.
 | Mode | Behaviour |
 | --- | --- |
 | `mock` (default) | Fictional sample cases, areas and log entries. The sample officer's own area is the Western, Central, Southern and North Western provinces; the northern and eastern samples appear only under "All of Sri Lanka". There is no on-screen banner: sample IDs start with `SAMPLE-` or `sample-`, and recording an action says nothing was saved. Actions live in memory and are lost on logout, reload or leaving the console |
-| `api` | Calls `/authority/*` with the officer token. Lists load 100 at a time with the backend's cursor, up to 500 items, and say when there are more. Each recorded action carries an `Idempotency-Key`, reused if the officer presses Record again after a failure, so it cannot be logged twice. Needs migration 010 and an officer jurisdiction (see Run it); without one the console says the account has no area |
+| `api` | Calls `/authority/*` with the officer token. Lists load 100 at a time with the backend's cursor, up to 500 items, and say when there are more. Each recorded action carries an `Idempotency-Key`, reused if the officer presses Record again after a failure, so it cannot be logged twice. Needs migration 012 and an officer jurisdiction (see Run it); without one the console says the account has no area |
 
 Both modes read the map region and district names from `GET /config/country/{code}`, so the backend must be running.
 
