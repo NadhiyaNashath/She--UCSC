@@ -41,6 +41,8 @@ class Place(SharedModel):
     # Area line under the name, as in a familiar map app.
     context: str
     location: Coordinates
+    # Shown with the result when its provider requires it (the backup search).
+    attribution: str | None = None
 
 
 class SearchPlacesResponse(SharedModel):

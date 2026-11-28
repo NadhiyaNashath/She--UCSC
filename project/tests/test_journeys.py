@@ -559,3 +559,64 @@ def test_tracking_page_text_comes_from_the_locale_files(language: str) -> None:
         if language != "en":
             assert locale[f"tracking_{key}"] != english[f"tracking_{key}"], (language, key)
     assert locale["tracking_updated"] in tracking_page.render()[0]
+
+
+# --- backup place search ----------------------------------------------------------------------
+
+def _search(client: TestClient, query: str = "Colombo", lang: str = "si"):
+    return client.post("/journeys/search-places", json={"query": query, "lang": lang})
+
+
+def _providers(monkeypatch, *, photon_ok: bool, key: bool = True) -> list[httpx.URL]:
+    seen: list[httpx.URL] = []
+
+    def reply(request: httpx.Request) -> httpx.Response:
+        seen.append(request.url)
+        if "geoapify" in request.url.host:
+            return httpx.Response(200, json={"results": [
+                {"name": "කොළඹ", "lat": 6.93, "lon": 79.85, "city": "Colombo", "state": "Western Province"},
+                {"address_line1": "Outside", "lat": 13.0, "lon": 80.2}]})
+        if not photon_ok:
+            raise httpx.ConnectError("refused")
+        return httpx.Response(200, json={"features": [{"properties": {"name": "Colombo"},
+                                                       "geometry": {"coordinates": [79.85, 6.93]}}]})
+
+    monkeypatch.setattr(places, "transport", httpx.MockTransport(reply))
+    if key:
+        monkeypatch.setenv("GEOAPIFY_API_KEY", "fictional-key")
+    get_journey_settings.cache_clear()
+    return seen
+
+
+def test_photon_is_used_while_it_answers_and_repeats_are_not_asked_again(client, monkeypatch) -> None:
+    seen = _providers(monkeypatch, photon_ok=True)
+    first, again = _search(client), _search(client)
+    assert first.json() == again.json() and first.json()["places"][0]["attribution"] is None
+    assert [url.host for url in seen] == ["photon.komoot.io"]
+
+
+def test_backup_answers_when_photon_refuses_with_attribution(client, monkeypatch) -> None:
+    seen = _providers(monkeypatch, photon_ok=False)
+    found = _search(client).json()["places"]
+    assert [p["name"] for p in found] == ["කොළඹ"]                  # outside the country is dropped
+    assert found[0]["attribution"].startswith("Powered by Geoapify")
+    backup = seen[-1].params
+    assert backup["lang"] == "si" and backup["filter"] == "rect:79.5,5.8,82.0,9.9"
+    # Photon is left alone for a while after refusing.
+    _search(client, "Kandy")
+    assert [url.host for url in seen] == ["photon.komoot.io", "api.geoapify.com", "api.geoapify.com"]
+
+
+def test_without_a_backup_key_a_refusal_is_reported_and_nothing_leaks(client, monkeypatch, caplog) -> None:
+    seen = _providers(monkeypatch, photon_ok=False, key=False)
+    with caplog.at_level("DEBUG"):
+        assert _search(client, "secret-place").status_code == 503
+    assert [url.host for url in seen] == ["photon.komoot.io"]
+    assert "secret-place" not in caplog.text
+
+
+def test_the_backup_key_is_never_logged(client, monkeypatch, caplog) -> None:
+    _providers(monkeypatch, photon_ok=False)
+    with caplog.at_level("DEBUG"):
+        assert _search(client, "Colombo").status_code == 200
+    assert "fictional-key" not in caplog.text

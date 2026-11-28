@@ -1,11 +1,14 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Keyboard, StyleSheet, View } from 'react-native';
-import { ActivityIndicator, Divider, List, Surface, TextInput } from 'react-native-paper';
+import { ActivityIndicator, Divider, List, Surface, Text, TextInput } from 'react-native-paper';
 
 import { services } from '../../../services';
 import type { PlaceSuggestion } from '../../../services/contracts';
 import { tokens } from '../../../shared/theme/tokens';
+
+const MIN_QUERY_LENGTH = 3;
+const TYPING_PAUSE_MS = 400;
 
 interface PlaceSearchFieldProps {
   label: string;
@@ -51,7 +54,8 @@ export function PlaceSearchField({
   const { i18n } = useTranslation();
   const lang = (['en', 'si', 'ta'] as const).find((code) => i18n.language.startsWith(code)) ?? 'en';
 
-  const searchable = open && query.trim().length >= 2;
+  // Three letters before asking, to spare the free search services.
+  const searchable = open && query.trim().length >= MIN_QUERY_LENGTH;
   // Derived rather than cleared in the effect, so a short query simply shows
   // nothing instead of triggering another render pass.
   const visible = searchable ? suggestions : [];
@@ -70,7 +74,7 @@ export function PlaceSearchField({
       } finally {
         if (active) setSearching(false);
       }
-    }, 250);
+    }, TYPING_PAUSE_MS);
 
     return () => {
       active = false;
@@ -175,6 +179,9 @@ export function PlaceSearchField({
               />
             </View>
           ))}
+          {visible[0]?.attribution ? (
+            <Text variant="labelSmall" style={styles.attribution}>{visible[0].attribution}</Text>
+          ) : null}
         </Surface>
       ) : null}
     </View>
@@ -194,4 +201,5 @@ const styles = StyleSheet.create({
     backgroundColor: tokens.colors.surface,
   },
   spinner: { paddingVertical: tokens.spacing.md },
+  attribution: { color: tokens.colors.textSecondary, textAlign: 'right', padding: tokens.spacing.sm },
 });

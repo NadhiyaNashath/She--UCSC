@@ -12,6 +12,8 @@ export const placeSuggestionSchema = z
     // Area or district line shown under the name, as in a familiar map app.
     context: z.string(),
     location: wireCoordinateSchema,
+    // Credit the provider asks for, shown with its results.
+    attribution: z.string().nullish(),
   })
   .transform(({ location, ...place }) => ({ ...place, coordinate: location }));
 
