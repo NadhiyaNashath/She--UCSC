@@ -8,6 +8,7 @@ revises once on that message, and the fixed template is localised.
 
 import json
 import random
+from datetime import UTC, datetime, timedelta
 from string import Formatter
 from threading import Barrier
 from typing import ClassVar
@@ -371,7 +372,39 @@ def test_fallback_template_is_localised(lang: str) -> None:
 
 # --- API ------------------------------------------------------------------------------------------
 
+class _ChoosesFirstAllowed:
+    """Stands in for the model: picks the first allowed route and names it."""
+
+    def __init__(self, advice: str) -> None:
+        self.advice = advice
+
+    def complete(self, prompt: str) -> str:
+        payload = json.loads(prompt.split("\n")[0])
+        route = payload["allowed_route_ids"][0]
+        text = self.advice.replace(t("route_label", "si").format(n=1),
+                                   t("route_label", "si").format(n=route.removeprefix("route-")))
+        return json.dumps({"advice": text, "recommended_route_id": route}, ensure_ascii=False)
+
+
+def test_no_advice_is_shown_when_the_models_draft_never_passes(monkeypatch) -> None:
+    from app.modules.journeys.jobs import run_route_advice
+    from app.modules.journeys.store import AdviceRecord, memory_store
+
+    monkeypatch.setenv("APP_ENV", "dev")
+    unsafe = FakeLLM(json.dumps({"advice": "Route 2 is safe.", "recommended_route_id": "route-2"}))
+    monkeypatch.setattr(RouteRiskAgent, "from_settings", classmethod(lambda cls: cls(unsafe)))
+    now = datetime.now(UTC)
+    memory_store.put_advice(AdviceRecord(
+        case_id="x", country="lk", region="lk", status="pending", created_at=now, expires_at=now + timedelta(days=1),
+        route_tools=[r.model_dump() for r in tools(*ROW_SETS[2], suggested="route-2", lowest="route-2")]))
+    run_route_advice("x")
+    record = memory_store.get_advice("x")
+    assert (record.status, record.advice, record.source) == ("unavailable", None, None)
+    assert record.trace and len(unsafe.prompts) == 2
+
+
 def test_routes_endpoint_advice_in_sinhala_with_trace(monkeypatch) -> None:
+    from app.agents.route_risk.agent import RouteRiskAgent as Agent_
     from fastapi.testclient import TestClient
 
     from app.modules.journeys.store import memory_store
@@ -380,6 +413,9 @@ def test_routes_endpoint_advice_in_sinhala_with_trace(monkeypatch) -> None:
     from main import create_app
 
     monkeypatch.setenv("APP_ENV", "dev")
+    # A model that follows the rules, in Sinhala.
+    advice_si = f"{t('route_label', 'si').format(n=1)} සඳහා {t('lowest_reported_exposure', 'si')} ඇත."
+    monkeypatch.setattr(Agent_, "from_settings", classmethod(lambda cls: cls(_ChoosesFirstAllowed(advice_si))))
     app = create_app()
 
     async def areas(query):
@@ -394,7 +430,7 @@ def test_routes_endpoint_advice_in_sinhala_with_trace(monkeypatch) -> None:
         advice = client.get(f"/journeys/routes/{body['advice']['case_id']}/advice").json()
     assert advice["status"] == "ready" and advice["language"] == "si"
     allowed = [r["route_id"] for r in memory_store.get_advice(body["advice"]["case_id"]).route_tools if r["allowed"]]
-    assert advice["recommended_route_id"] in allowed and advice["picked_by"] == "rules"  # no model here
+    assert advice["recommended_route_id"] in allowed and advice["picked_by"] == "ai"
     assert advice["evidence_quality"] == "limited"
     assert valid_route_wording(advice["advice"], "si")
     record = memory_store.get_advice(body["advice"]["case_id"])

@@ -277,8 +277,9 @@ def test_routes_endpoint_with_street_network_and_background_advice(client, monke
     assert body["advice"]["status"] == "pending"
     # TestClient runs background tasks after the response; the agent ran there.
     advice = client.get(f"/journeys/routes/{body['advice']['case_id']}/advice").json()
-    assert advice["status"] == "ready" and advice["estimate"] is True
-    assert advice["source"] == "route_risk_agent" and valid_route_wording(advice["advice"])
+    # RULE-BASED ADVICE (removed for now): with no model there is no advice to show.
+    assert advice["status"] == "unavailable" and advice["estimate"] is True
+    assert advice["advice"] is None and advice["source"] is None and advice["recommended_route_id"] is None
 
 
 def test_agents_never_run_before_the_response(client, monkeypatch) -> None:

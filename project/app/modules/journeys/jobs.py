@@ -41,18 +41,23 @@ def run_route_advice(case_id: str) -> None:
         result = build_route_graph(RouteRiskAgent.from_settings(), IntegrityAgent.from_settings()).invoke(
             {"case": case})["case"]
         approved = bool(result.integrity and result.integrity.passed and result.route_risk
-                        and result.final_route_advice == result.route_risk.advice)
-        language = context.language if context else "en"
-        # Fallback: the graph's template from tool output, in the viewer's
-        # language. In English the journey summary is the richer template.
-        fallback = record.summary if language == "en" and record.summary else result.final_route_advice
-        advice, source = (result.final_route_advice, "route_risk_agent") if approved else (fallback, "template")
+                        and result.final_route_advice == result.route_risk.advice
+                        # Only advice the model wrote is shown (see below).
+                        and result.route_risk.by_model)
+        # RULE-BASED ADVICE (removed for now): proposal 6.2 asks for a fixed
+        # template from tool output when the AI draft fails. Instead the advice
+        # is reported unavailable; to restore, use these lines.
+        # language = context.language if context else "en"
+        # fallback = record.summary if language == "en" and record.summary else result.final_route_advice
+        # advice, source = (result.final_route_advice, "route_risk_agent") if approved else (fallback, "template")
+        advice, source = (result.final_route_advice, "route_risk_agent") if approved else (None, None)
         quality = result.evidence_quality if result.evidence_quality in ("insufficient", "limited", "sufficient") \
             else None
-        store.put_advice(replace(record, status="ready", advice=advice, source=source, evidence_quality=quality,
+        status = "ready" if approved else "unavailable"
+        store.put_advice(replace(record, status=status, advice=advice, source=source, evidence_quality=quality,
                                  trace=[entry.model_dump(mode="json") for entry in result.trace],
                                  case_record=result.model_dump(mode="json")))
-        logger.info("route advice job finished", extra={"job_name": "route_advice", "outcome": source})
+        logger.info("route advice job finished", extra={"job_name": "route_advice", "outcome": source or "no_ai_advice"})
     except Exception:
         try:
             store.put_advice(replace(record, status="unavailable"))
