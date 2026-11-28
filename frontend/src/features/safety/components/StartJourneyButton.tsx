@@ -6,8 +6,8 @@ import { tokens } from '../../../shared/theme/tokens';
 import { palette } from '../constants/palette';
 import type { LiveJourney } from '../hooks/useLiveJourney';
 
-// A small button in the map's corner that starts the chosen route. Anything
-// that stopped a start is said above it.
+// A small button in the map's top corner that starts the chosen route. Anything
+// that stopped a start is said under it.
 export function StartJourneyButton({ journey, canStart }: { journey: LiveJourney; canStart: boolean }) {
   const { t } = useTranslation('safety');
   const starting = journey.status === 'starting';
@@ -17,12 +17,6 @@ export function StartJourneyButton({ journey, canStart }: { journey: LiveJourney
 
   return (
     <View style={styles.dock} pointerEvents="box-none" testID="journey-start">
-      {problem ? (
-        <View style={styles.problem} accessibilityRole="alert">
-          <Icon source="alert-circle-outline" size={18} color={tokens.colors.status.error} />
-          <Text variant="bodySmall" style={styles.problemText}>{t(problem)}</Text>
-        </View>
-      ) : null}
       <View style={[styles.pill, disabled && styles.disabled]}>
         <TouchableRipple
           onPress={() => { void journey.start(); }}
@@ -43,14 +37,20 @@ export function StartJourneyButton({ journey, canStart }: { journey: LiveJourney
           </View>
         </TouchableRipple>
       </View>
+      {problem ? (
+        <View style={styles.problem} accessibilityRole="alert">
+          <Icon source="alert-circle-outline" size={18} color={tokens.colors.status.error} />
+          <Text variant="bodySmall" style={styles.problemText}>{t(problem)}</Text>
+        </View>
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  // Bottom right: the map's own attribution sits bottom left.
+  // Top right: always in view, and clear of the area card at the map's foot.
   dock: {
-    position: 'absolute', left: tokens.spacing.md, right: tokens.spacing.md, bottom: tokens.spacing.md,
+    position: 'absolute', left: tokens.spacing.md, right: tokens.spacing.md, top: tokens.spacing.sm,
     alignItems: 'flex-end', gap: tokens.spacing.xs,
   },
   pill: {

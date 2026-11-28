@@ -119,6 +119,8 @@ export function SafetyMapCanvas({
         style={styles.map}
         initialRegion={initialRegion}
         testID="safety-map"
+        // The compass appears when the map is turned: kept below the start button.
+        compassOffset={{ x: 0, y: 52 }}
         onRegionChangeComplete={(region) => { viewSpan.current = region.longitudeDelta; }}
       >
         {/* The key changes with the selection: iOS does not redraw a circle's colours. */}
@@ -238,11 +240,9 @@ export function SafetyMapCanvas({
 }
 
 const styles = StyleSheet.create({
-  // A mint frame ties the map to the planner above it.
+  // Rounded, with no frame: the map is its own shape.
   container: {
     borderRadius: tokens.radii.lg,
-    borderWidth: 4,
-    borderColor: tokens.colors.mint,
     overflow: 'hidden',
     backgroundColor: tokens.colors.mintSoft,
   },
