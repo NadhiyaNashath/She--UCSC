@@ -73,27 +73,18 @@ Browser variables are public: never put a secret or service-role key in them.
 
 | Screen | What it does |
 | --- | --- |
-| Area switch | "My area" (the default) or "All of Sri Lanka" on the queue and the map. The whole country is read-only outside the officer's own regions: those cases are badged "Outside your area", offer no decisions and never show the reporter's contact details. The action log always shows the officer's own area |
+| Area switch | "My area" (the default) or "All of Sri Lanka" on the queue and the map. Outside the officer's own regions everything is read-only outside the officer's own regions: those cases are badged "Outside your area", offer no decisions and never show the reporter's contact details. The action log always shows the officer's own area |
 | Case queue | Filters (needs review, waiting, closed, all). High priority first, then higher severity, then unknown, so unknown is never treated as low; then longest waiting. Cases are named by the reference code the reporter was given |
-| Case detail | Why it was sent to a person (the decision rule's reason) and any warning signs, the AI summary labelled as an estimate (or a clear note when the analysis failed), incident type, severity, confidence band, missing details, who it happened to, approximate area, time, language, reporter identity only under consent, earlier actions on the case |
+| Case detail | Why it was sent to a person (one line) and any warning signs, the AI summary labelled as an estimate (or a clear note when the analysis failed), incident type, severity, confidence band, missing details, who it happened to, approximate area in words ("Western Province, within about 1 km", with "Show on map"), time, reporter identity only under consent, earlier actions on the case |
 | Actions with reasons | Confirm, dismiss or request more information. A non-blank reason (max 1000 characters) is required, with a review step before recording. Never retried automatically; after an uncertain failure the officer is told to check the log |
-| Hotspot map | Drill-down: province circles (sum of their published areas), then the province’s hotspot areas drawn as on the mobile Safety Map (coral at their published radius, shaded by intensity, with the count in the colour of the main issue group), then what was reported in one area, laid out like the mobile area card. A province also lists its escalated cases. A matching list works at every level. Areas under 3 reports do not exist. District totals are never plotted; a total of 3 or more opens its escalated district-only cases |
+| Hotspot map | Starts with one navy bubble per province showing its number of cases sent to a person, with the same list beside the map. Selecting a province zooms in to its cases as pins at their ~1 km cells, over the shaded report areas travellers see on the mobile Safety Map. Selecting a pin lists its cases; selecting a case opens it beside the map with the decision form in the officer's own area, read-only elsewhere. A breadcrumb and the browser's Back button go back up a level |
 | Action log | When, who, case, action and why. No edit or delete. Rows stack on phones |
 
-**What an area shows.** The areas are the hotspots module's published areas, the same ones the mobile app's
-Safety Map shows travellers: neighbouring ~1 km cells with at least 3 reports in the last 30 days, never a report's
-position. An area shows its report count, its size, and the most common incident types and safety concerns, with
-the mobile app's labels. In API mode those types are empty until the hotspots job reads the analysis, and the screen
-says so.
-
-**Where cases are.** Each case sent to a person is a navy pin at the centre of its ~1 km grid cell (the coarse
-location every report in that cell shares; the map never shows where a report was made). Cases in the same cell share
-one pin, with their number on it; selecting a pin lists those cases, each with a link. An area also lists the cases
-whose cell lies inside it, a province lists all of its cases, and a province circle carries its case count on a navy
-badge beside its report count. District-only cases have no point: they are listed under their district total.
-Reports that were not escalated cannot be opened. The open level is in the address (`?region=&area=`,
-`?region=&cell=` for a pin, or `?district=`), so the browser’s Back button works and a case opened from the map links
-back to it.
+**What the numbers are.** The only numbers on the map are cases sent to a person: a province bubble counts all of the
+province's cases (district-only ones too), a pin counts the cases in its ~1 km cell. Report areas are shaded without a
+number; selecting one shows its report count over the last 30 days, its most common incident types and the cases inside
+it. The console never shows grid cell IDs: a case's area reads "Western Province, within about 1 km". The open level is
+in the address (`?region=&pin=&case=` or `?region=&area=`).
 
 Cases are named by their reference code (the code the reporter was given in the app); links use the case ID.
 
@@ -121,7 +112,7 @@ language, if placeholders differ, or if English appears on the console pages it 
 - **Adding a country:** add its name under `countries` in each `console.json` (otherwise the configured name shows).
 - **Dates:** Chrome has no Sinhala date data, so `dateFormats.ts` writes numeric dates when a browser lacks the
   language.
-- **Not translated:** the SafeStep name, reference codes, record and grid cell IDs, people’s names, text an officer typed, the
+- **Not translated:** the SafeStep name, reference codes, record IDs, people’s names, text an officer typed, the
   OpenStreetMap credit and the place names drawn on the map tiles.
 
 Code: screens in `src/features/authority/`, data in `src/services/authority/` (`index.ts` picks the source, `types.ts`

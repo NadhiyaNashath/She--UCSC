@@ -143,13 +143,16 @@ export function ActionForm({ target, closed, onRecorded }: ActionFormProps) {
                 checked={decision === option}
                 onChange={() => { setDecision(option); setErrors((current) => ({ ...current, decision: false })) }}
                 aria-labelledby={`${reasonId}-${option}-label`}
-                aria-describedby={`${reasonId}-${option}-hint`}
+                aria-describedby={option === 'request_info' ? `${reasonId}-${option}-hint` : undefined}
                 className="mt-1.5 size-4 shrink-0 accent-navy"
               />
               <Icon className="mt-1 size-5 shrink-0 text-navy" aria-hidden />
               <span>
                 <span id={`${reasonId}-${option}-label`} className="block font-semibold">{t(`decisions.${option}.label`)}</span>
-                <span id={`${reasonId}-${option}-hint`} className="block text-sm text-ink-muted">{t(`decisions.${option}.hint`)}</span>
+                {/* Only "request more information" needs a word of explanation: it does not message the reporter. */}
+                {option === 'request_info'
+                  ? <span id={`${reasonId}-${option}-hint`} className="block text-sm text-ink-muted">{t('decisions.request_info.hint')}</span>
+                  : null}
               </span>
             </label>
           )

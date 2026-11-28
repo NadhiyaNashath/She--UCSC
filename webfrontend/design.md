@@ -89,22 +89,20 @@ Same tokens and shapes as the rest of the site, laid out for review work rather 
 - **Queue and case** sit side by side from 1024px; below that an open case replaces the list.
 - **Badges** always pair an icon with words. Higher severity uses the warning colour and a heavier border, not red.
   Unknown severity is dashed and never looks like "low".
-- **Map** drills down from province circles (white with a double ring) to hotspot areas drawn exactly as on the
-  mobile Safety Map: coral circles at their published radius, shaded by intensity (the mobile formula), a thin
-  deep-coral outline, and the count in a white circle bordered in the colour of the area's main issue group. The area
-  panel follows the mobile area card: count in a coral circle, issue chips with the mobile icons' groups and colours,
-  then the facts on a mint wash. Wording shared with the app (time of day, "Reported area", the report count, "this
-  area is approximate", issue labels) is copied from the app's language files. A
-  breadcrumb shows the level. The legend is always visible, and the panel beside the map (below it on phones) does
-  everything the map does for keyboard and screen-reader users. Selection adds a coral ring.
+- **Map** starts with a navy bubble per province carrying its number of cases, and the same list beside it. A province
+  opens to its case pins over shaded report areas drawn exactly as on the mobile Safety Map (coral at their published
+  radius, shaded by intensity, no number on the map). A pin lists its cases; a case opens in the panel beside the map
+  with the decision form, or read-only outside the officer's area. A breadcrumb shows the level. Selection adds a coral
+  ring. A three-item legend sits under the map; no explanatory paragraphs.
 - **Decisions** are three equal choices with no pre-selection and a navy button, so the interface does not nudge
   the officer. A review step comes before anything is logged.
 - **Case pins:** navy map pins (white edge, coral ring when selected) at each case's ~1 km grid cell centre, drawn
   above the coral report areas so the two never read as the same thing. A pin never moves off its cell; when it would
-  hide an area's report count, the count steps just below the pin instead (rechecked at every zoom). Province circles
-  carry a navy case-count badge beside the report count.
-- **Area switch:** two pill buttons under the page title, "My area" first. The wider view says it is read-only, and
-  cases outside the officer's area carry a dashed "Outside your area" badge.
+  hide an area's report count, the count steps aside instead (rechecked at every zoom). Grid cell IDs are never shown.
+- **Area switch:** on the queue and the map, two pill buttons under the page title, "My area" first. Cases outside the officer's
+  area carry a dashed "Outside your area" badge, here and on the map.
+- **Wording:** labels and short facts only. Explanations that repeat what a badge already says, or describe how the
+  system works, are left out.
 - **Header:** just the title and section tabs. The site header hides its "Console" link inside the console.
 - **Case names:** the reference code the reporter was given; links use the case ID. High priority has its own
   badge (flag icon, navy), and warning signs sit in a warning-coloured box.

@@ -8,61 +8,17 @@ import type { CountryConfig } from '../../../services/api/countries'
 import type { Point } from '../hotspotAreas'
 import { areaFillOpacity } from '../issueTypes'
 
-// The whole country, from its configured bounds, so it fits a phone as well as a wide screen.
-function countryBounds({ bounding_box: box }: CountryConfig['map_region']): L.LatLngBoundsExpression {
-  return [[box.south, box.west], [box.north, box.east]]
-}
+// Province bubbles carry each province's number of cases. An open province shows its cases as pins at their ~1 km
+// cells, over the shaded report areas travellers also see on the mobile Safety Map.
+export interface MapRegion { id: string; centre: Point; count: number; label: string }
+export interface MapArea { id: string; centre: Point; radiusM: number; intensity: number; label: string }
+export interface MapPin { id: string; centre: Point; count: number; label: string }
 
-const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
-
-// Pin and area-count sizes in pixels, shared by the icons and the overlap check below.
-const PIN: [number, number] = [34, 42]
-const AREA_COUNT = 32
-
-// Where to try an area's count when a pin covers it: straight below the pin first, then to either side.
-const NUDGES: [number, number][] = [[0, 0]]
-for (const step of [24, 36, 48, 60, 72]) NUDGES.push([0, step], [step, 0], [-step, 0], [step, step], [-step, step])
-
-// True when a round count of this radius, centred at (x, y), touches the pin whose tip is at (tipX, tipY).
-function touchesPin(x: number, y: number, radius: number, tipX: number, tipY: number) {
-  const nearestX = Math.max(tipX - PIN[0] / 2, Math.min(x, tipX + PIN[0] / 2))
-  const nearestY = Math.max(tipY - PIN[1], Math.min(y, tipY))
-  return (x - nearestX) ** 2 + (y - nearestY) ** 2 < radius ** 2
-}
-
-// A case pin's tip must stay on its cell centre, so when it hides an area's report count (the two are often at almost
-// the same place), the count moves aside instead. Measured on screen, so it is redone at every zoom.
-function declutter(instance: L.Map, areaCounts: { marker: L.Marker; centre: Point }[], pins: Point[]) {
-  const tips = pins.map(({ lat, lng }) => instance.latLngToContainerPoint([lat, lng]))
-  const radius = AREA_COUNT / 2 + 4
-  for (const { marker, centre } of areaCounts) {
-    const element = marker.getElement()
-    if (!element) continue
-    const at = instance.latLngToContainerPoint([centre.lat, centre.lng])
-    const [dx, dy] = NUDGES.find(([x, y]) => !tips.some((tip) => touchesPin(at.x + x, at.y + y, radius, tip.x, tip.y))) ?? [0, 0]
-    // `translate` adds to the transform Leaflet uses to place the marker, so the two never fight.
-    element.style.translate = dx || dy ? `${dx}px ${dy}px` : ''
-  }
-}
-
-export interface MapMarker {
-  // A region group opens into its areas and cases; an area is one published hotspot area (centre and radius); a
-  // case pin marks the ~1 km grid cell of one or more cases sent to a person.
-  kind: 'region' | 'area' | 'case'
-  id: string
-  count: number
-  centre: Point
-  label: string
-  radiusM?: number
-  // Regions only: how many cases sent to a person are in the region, shown beside the report count.
-  badge?: number
-  // Areas only, as in the mobile app: shading from intensity, count colour from the main issue group.
-  intensity?: number
-  color?: string
-  selected?: boolean
-}
+export type MapSelection = { kind: 'region' | 'area' | 'pin'; id: string }
 
 export interface MapFocus {
+  // The map moves whenever the key changes, for example when a province is opened or closed.
+  key: string
   // No points means the whole country.
   points: Point[]
   maxZoom: number
@@ -70,30 +26,51 @@ export interface MapFocus {
 
 export interface HotspotMapCanvasProps {
   region: CountryConfig['map_region']
-  markers: MapMarker[]
+  regions: MapRegion[]
+  areas: MapArea[]
+  pins: MapPin[]
+  selected?: MapSelection
   focus: MapFocus
-  onSelect: (marker: Pick<MapMarker, 'kind' | 'id'>) => void
+  onSelect: (selection: MapSelection) => void
   label: string
   zoomInLabel: string
   zoomOutLabel: string
 }
 
+function countryBounds({ bounding_box: box }: CountryConfig['map_region']): L.LatLngBounds {
+  return L.latLngBounds([box.south, box.west], [box.north, box.east])
+}
+
+const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+
+const PIN: [number, number] = [34, 42]
+const BUBBLE = 52
+
 // The one map component: the rest of the console does not depend on Leaflet.
-export default function HotspotMapCanvas({ region, markers, focus, onSelect, label, zoomInLabel, zoomOutLabel }: HotspotMapCanvasProps) {
+export default function HotspotMapCanvas({
+  region, regions, areas, pins, selected, focus, onSelect, label, zoomInLabel, zoomOutLabel,
+}: HotspotMapCanvasProps) {
   const container = useRef<HTMLDivElement>(null)
   const map = useRef<L.Map | null>(null)
   const layer = useRef<L.LayerGroup | null>(null)
   const select = useRef(onSelect)
+  // The focus key last applied to the current map instance.
+  const applied = useRef<string | null>(null)
   useEffect(() => { select.current = onSelect })
 
   useEffect(() => {
     if (!container.current) return
-    const instance = L.map(container.current, { scrollWheelZoom: false, zoomControl: false }).fitBounds(countryBounds(region))
+    const bounds = countryBounds(region)
+    const instance = L.map(container.current, { zoomControl: false }).fitBounds(bounds)
+    // The officer can look around the country, not wander off across the region.
+    instance.setMinZoom(instance.getBoundsZoom(bounds))
+    instance.setMaxBounds(bounds.pad(0.5))
     // Drops Leaflet's optional self-credit (its tooltip is English only). The map data credit stays.
     instance.attributionControl?.setPrefix(false)
     L.tileLayer(baseMap.tileUrl, { attribution: baseMap.attribution, maxZoom: baseMap.maxZoom }).addTo(instance)
     layer.current = L.layerGroup().addTo(instance)
     map.current = instance
+    applied.current = null
     return () => { instance.remove(); map.current = null; layer.current = null }
   }, [region])
 
@@ -104,82 +81,75 @@ export default function HotspotMapCanvas({ region, markers, focus, onSelect, lab
     return () => { control.remove() }
   }, [region, zoomInLabel, zoomOutLabel])
 
+  // Moves the map when the level changes (the country, a province, a pin), and only then.
+  const focusKey = focus.key
+  const focusPoints = JSON.stringify(focus.points)
+  const focusZoom = focus.maxZoom
   useEffect(() => {
-    const group = layer.current
-    if (!group) return
-    group.clearLayers()
-    const areaCounts: { marker: L.Marker; centre: Point }[] = []
-    for (const item of markers) {
-      const { kind, id, count, centre, selected } = item
-      const open = () => { select.current({ kind, id }) }
-      if (kind === 'area') {
-        // Drawn like the mobile Safety Map: coral at the published radius (never smaller than half a grid cell),
-        // shaded by intensity, with a thin deep-coral outline. Selection thickens the outline.
-        L.circle([centre.lat, centre.lng], {
-          radius: item.radiusM ?? 500, color: 'var(--color-coral-deep)', weight: selected ? 3 : 1,
-          fillColor: 'var(--color-coral)', fillOpacity: areaFillOpacity(item.intensity ?? 0),
-        }).on('click', open).addTo(group)
-      }
+    const instance = map.current
+    if (!instance || applied.current === focusKey) return
+    const animate = applied.current !== null && !reducedMotion()
+    applied.current = focusKey
+    const points = JSON.parse(focusPoints) as Point[]
+    if (!points.length) instance.fitBounds(countryBounds(region), { animate })
+    else instance.fitBounds(L.latLngBounds(points.map(({ lat, lng }) => [lat, lng])), { animate, maxZoom: focusZoom, padding: [56, 56] })
+  }, [focusKey, focusPoints, focusZoom, region])
 
-      // A fixed-size count marker stays visible and keyboard reachable at any zoom. Region groups are a console
-      // level the mobile app does not have, so they keep their own plain double ring. Case pins are navy and point
-      // at their cell centre.
-      const size: [number, number] = kind === 'region' ? [48, 48] : kind === 'case' ? PIN : [AREA_COUNT, AREA_COUNT]
-      // A region with cases but no published report area shows its case count alone, in navy like the pins, rather
-      // than a "0" that reads as "nothing here".
-      const casesOnly = kind === 'region' && count === 0 && Boolean(item.badge)
-      const style = kind === 'region' ? `console-district-marker${casesOnly ? ' is-cases-only' : ''}`
-        : kind === 'case' ? 'console-case-marker' : 'console-area-marker'
-      const badge = kind === 'region' && item.badge && !casesOnly ? `<span class="console-case-badge">${Math.trunc(item.badge)}</span>` : ''
-      const shown = casesOnly ? item.badge ?? 0 : count
-      const marker = L.marker([centre.lat, centre.lng], {
-        title: item.label,
+  useEffect(() => {
+    const target = layer.current
+    if (!target) return
+    target.clearLayers()
+
+    const marker = (centre: Point, options: {
+      className: string; html: string; size: [number, number]; anchor: [number, number]; title: string; z: number; onOpen: () => void
+    }) => {
+      const added = L.marker([centre.lat, centre.lng], {
+        title: options.title,
         keyboard: true,
-        // Where markers overlap, the selected area and then the larger count stay on top.
-        zIndexOffset: selected ? 1_000_000 : (kind === 'case' ? 500_000 : 0) + count * 1000,
-        icon: L.divIcon({
-          className: `console-count-marker ${style}${selected ? ' is-selected' : ''}`,
-          html: kind === 'case'
-            ? `<span class="console-pin"><span class="console-marker-count">${Math.trunc(count)}</span></span>`
-            : `<span class="console-marker-count">${Math.trunc(shown)}</span>${badge}`,
-          iconSize: size,
-          // A pin's tip, at the bottom, sits on the cell centre; round markers are centred.
-          iconAnchor: kind === 'case' ? [size[0] / 2, size[1]] : [size[0] / 2, size[1] / 2],
-        }),
-      }).on('click', open).addTo(group)
-      if (kind === 'area') areaCounts.push({ marker, centre })
-      const element = marker.getElement()
-      element?.setAttribute('aria-label', item.label)
-      if (item.color) element?.style.setProperty('--marker-color', item.color)
+        zIndexOffset: options.z,
+        icon: L.divIcon({ className: options.className, html: options.html, iconSize: options.size, iconAnchor: options.anchor }),
+      }).on('click', options.onOpen).addTo(target)
+      const element = added.getElement()
+      element?.setAttribute('aria-label', options.title)
       // Leaflet does not turn Enter or Space into a click, so keyboard users need this to open a marker.
       element?.addEventListener('keydown', (event) => {
         if (event.key !== 'Enter' && event.key !== ' ') return
         event.preventDefault()
-        open()
+        options.onOpen()
       })
     }
+    const is = (kind: MapSelection['kind'], id: string) => selected?.kind === kind && selected.id === id
 
-    const instance = map.current
-    const pins = markers.filter((item) => item.kind === 'case').map((item) => item.centre)
-    if (!instance || !areaCounts.length || !pins.length) return
-    const tidy = () => { declutter(instance, areaCounts, pins) }
-    tidy()
-    instance.on('zoomend', tidy)
-    return () => { instance.off('zoomend', tidy) }
-  }, [markers, region])
-
-  // A string, so the view only moves when the focus really changes and not on every render.
-  const focusKey = JSON.stringify(focus)
-  useEffect(() => {
-    const { points, maxZoom } = JSON.parse(focusKey) as MapFocus
-    const animate = !reducedMotion()
-    if (!points.length) map.current?.fitBounds(countryBounds(region), { animate })
-    else map.current?.fitBounds(L.latLngBounds(points.map(({ lat, lng }) => [lat, lng])), { animate, maxZoom, padding: [48, 48] })
-  }, [focusKey, region])
+    // Report areas as on the mobile Safety Map: coral at the published radius, shaded by intensity. No number on the
+    // map, so the only numbers there are cases; an area's report count is in its card.
+    for (const area of areas) {
+      L.circle([area.centre.lat, area.centre.lng], {
+        radius: area.radiusM, color: 'var(--color-coral-deep)', weight: is('area', area.id) ? 3 : 1,
+        fillColor: 'var(--color-coral)', fillOpacity: areaFillOpacity(area.intensity),
+      }).bindTooltip(area.label).on('click', () => { select.current({ kind: 'area', id: area.id }) }).addTo(target)
+    }
+    for (const item of regions) {
+      marker(item.centre, {
+        className: `console-count-marker console-region-marker${is('region', item.id) ? ' is-selected' : ''}`,
+        html: `<span>${Math.trunc(item.count)}</span>`, size: [BUBBLE, BUBBLE], anchor: [BUBBLE / 2, BUBBLE / 2],
+        title: item.label, z: item.count * 1000, onOpen: () => { select.current({ kind: 'region', id: item.id }) },
+      })
+    }
+    for (const pin of pins) {
+      const chosen = is('pin', pin.id)
+      marker(pin.centre, {
+        className: `console-count-marker console-case-marker${chosen ? ' is-selected' : ''}`,
+        html: `<span class="console-pin"><span class="console-marker-count">${Math.trunc(pin.count)}</span></span>`,
+        // A pin's tip, at the bottom, sits on the cell centre.
+        size: PIN, anchor: [PIN[0] / 2, PIN[1]], title: pin.label, z: chosen ? 1_000_000 : 500_000 + pin.count * 1000,
+        onOpen: () => { select.current({ kind: 'pin', id: pin.id }) },
+      })
+    }
+  }, [regions, areas, pins, selected, region])
 
   return (
     <div className="safety-map relative isolate overflow-hidden rounded-lg border border-line shadow-card">
-      <div ref={container} role="region" aria-label={label} className="h-[22rem] w-full sm:h-[32rem]" />
+      <div ref={container} role="region" aria-label={label} className="h-[24rem] w-full sm:h-[36rem]" />
     </div>
   )
 }

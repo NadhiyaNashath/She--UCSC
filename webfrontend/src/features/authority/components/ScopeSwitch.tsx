@@ -34,7 +34,6 @@ export function ScopeSwitch() {
           </button>
         ))}
       </div>
-      {scope === 'all' ? <p className="m-0 text-sm text-ink-muted">{t('scope.allNote')}</p> : null}
     </div>
   )
 }

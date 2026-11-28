@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowLeft, EyeOff, Globe2, Languages, Lock, Mail, MapIcon, Sparkles, UserRound } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, EyeOff, Globe2, Languages, Mail, MapIcon, Sparkles, UserRound } from 'lucide-react'
 import { type PropsWithChildren, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation } from 'react-router-dom'
@@ -106,7 +106,8 @@ function Summary({ item }: { item: AuthorityCase }) {
   )
 }
 
-export function CaseDetail({ caseId, onRecorded }: { caseId: string; onRecorded: () => void }) {
+// `embedded`: opened inside the hotspot map's panel, which has its own way back, so the page's back links are hidden.
+export function CaseDetail({ caseId, onRecorded, embedded = false }: { caseId: string; onRecorded: () => void; embedded?: boolean }) {
   const { t } = useTranslation('console')
   const { source } = useConsole()
   const format = useFormat()
@@ -125,11 +126,13 @@ export function CaseDetail({ caseId, onRecorded }: { caseId: string; onRecorded:
 
   return (
     <article aria-label={t('case.name', { id: item ? caseLabel(item) : shortCaseId(caseId) })} className="flex min-w-0 flex-col gap-5">
-      <Link to="/console/cases" className="inline-flex min-h-12 items-center gap-2 self-start font-semibold text-navy underline lg:hidden">
-        <ArrowLeft className="size-5" aria-hidden />
-        {t('case.back')}
-      </Link>
-      {backToMap ? (
+      {embedded ? null : (
+        <Link to="/console/cases" className="inline-flex min-h-12 items-center gap-2 self-start font-semibold text-navy underline lg:hidden">
+          <ArrowLeft className="size-5" aria-hidden />
+          {t('case.back')}
+        </Link>
+      )}
+      {backToMap && !embedded ? (
         <Link to={backToMap} className="inline-flex min-h-12 items-center gap-2 self-start font-semibold text-navy underline">
           <MapIcon className="size-5" aria-hidden />
           {t('case.backToMap')}
@@ -148,8 +151,9 @@ export function CaseDetail({ caseId, onRecorded }: { caseId: string; onRecorded:
             </div>
           </div>
 
-          <Section title={t('case.reasonTitle')}>
-            <p className="m-0">{item.reason ? t(`reasons.${item.reason}.long`) : t('notProvided')}</p>
+          {item.reason || item.redFlags?.length ? (
+          <div className="flex flex-col gap-3">
+            {item.reason ? <p className="m-0 font-semibold">{t('queue.escalated', { reason: t(`reasons.${item.reason}.short`) })}</p> : null}
             {item.redFlags?.length ? (
               <div className="flex flex-col gap-2 rounded-md border-2 border-warning p-4">
                 <p className="m-0 flex items-center gap-2 font-semibold text-warning">
@@ -161,7 +165,8 @@ export function CaseDetail({ caseId, onRecorded }: { caseId: string; onRecorded:
                 </ul>
               </div>
             ) : null}
-          </Section>
+          </div>
+          ) : null}
 
           <Section title={t('case.summaryTitle')}>
             <Summary item={item} />
@@ -173,12 +178,19 @@ export function CaseDetail({ caseId, onRecorded }: { caseId: string; onRecorded:
               <Fact label={t('case.severity')}>{t(`severity.${item.severity ?? 'unknown'}`)}</Fact>
               <Fact label={t('case.confidence')}>{t(`confidence.${confidenceBand(item.confidence)}`)}</Fact>
               <Fact label={t('case.subject')}>{item.subject ? t(`subjects.${item.subject}`) : t('notProvided')}</Fact>
-              <Fact label={t('case.area')}>{format.area(item.area)}</Fact>
+              <Fact label={t('case.area')}>
+                {format.area(item.area, item.region)}
+                {item.area?.kind === 'coarse_point' && item.area.centre && !embedded ? (
+                  <Link to={`/console/map?pin=${encodeURIComponent(item.area.gridId)}&case=${encodeURIComponent(item.id)}`}
+                    className="ml-2 inline-flex items-center gap-1 font-semibold text-navy underline">
+                    <MapIcon className="size-4" aria-hidden />
+                    {t('case.showOnMap')}
+                  </Link>
+                ) : null}
+              </Fact>
               <Fact label={t('case.when')}>{format.when(item)}</Fact>
-              <Fact label={t('case.language')}>{item.language ? t(`languages.${item.language}`) : t('notProvided')}</Fact>
               <Fact label={t('case.received')}>{format.timestamp(item.receivedAt)}</Fact>
             </dl>
-            {(item.severity ?? 'unknown') === 'unknown' ? <p className="m-0 text-sm text-ink-muted">{t('case.unknownSeverity')}</p> : null}
             {item.missingDetails?.length ? (
               <div className="flex flex-col gap-1">
                 <p className="m-0 text-sm text-ink-muted">{t('case.missing')}</p>
@@ -192,11 +204,6 @@ export function CaseDetail({ caseId, onRecorded }: { caseId: string; onRecorded:
           <Section title={t('identity.title')}>
             <Identity identity={item.identity} outside={item.inJurisdiction === false} />
           </Section>
-
-          <p className="m-0 flex items-start gap-2 text-sm text-ink-muted">
-            <Lock className="mt-1 size-4 shrink-0" aria-hidden />
-            <span>{t('case.withheld')}</span>
-          </p>
 
           <Section title={t('action.title')}>
             {item.inJurisdiction === false ? (

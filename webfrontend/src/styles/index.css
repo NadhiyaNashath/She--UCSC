@@ -362,29 +362,20 @@
   outline-offset: 2px;
 }
 
-/* Authority console: the report count marker on each hotspot area, drawn like the mobile app's count label:
-   white, with the border and number in the colour of the area's main issue group. The list beside the map carries
-   the same information, so colour is never the only signal. */
+/* Authority console. Navy markers count cases sent to a person: a province bubble its total, a pin the cases at one
+   ~1 km cell. Report areas are shaded only, so no other number is on the map. */
 .safety-map .console-count-marker {
   display: grid;
   place-items: center;
-  border: 2px solid var(--color-navy);
   border-radius: 999px;
-  box-shadow: 0 0 0 2px var(--color-surface);
-  font-size: 0.875rem;
   font-weight: 700;
 }
-.safety-map .console-district-marker {
-  border-width: 4px;
-  border-style: double;
-  background: var(--color-surface);
-  color: var(--color-navy);
-  font-size: 1rem;
-}
-.safety-map .console-area-marker {
-  background: var(--color-surface);
-  border-color: var(--marker-color, var(--color-issue-unknown));
-  color: var(--marker-color, var(--color-issue-unknown));
+.safety-map .console-region-marker {
+  border: 3px solid var(--color-surface);
+  background: var(--color-navy);
+  color: #ffffff;
+  box-shadow: 0 0 0 2px var(--color-navy), 0 3px 10px rgb(19 49 72 / 0.35);
+  font-size: 1.125rem;
 }
 /* A case sent to a person: a navy pin whose tip sits on its ~1 km grid cell centre, never on a reported spot. */
 .safety-map .console-case-marker {
@@ -409,24 +400,6 @@
 .safety-map .console-case-marker.is-selected .console-pin {
   box-shadow: 0 0 0 3px var(--color-surface), 0 0 0 6px var(--color-coral);
 }
-/* Cases in a region, beside its report count. */
-.safety-map .console-case-badge {
-  position: absolute;
-  top: -10px;
-  right: -12px;
-  min-width: 24px;
-  height: 24px;
-  padding: 0 5px;
-  display: grid;
-  place-items: center;
-  border: 2px solid var(--color-surface);
-  border-radius: 999px;
-  background: var(--color-navy);
-  color: #ffffff;
-  font-size: 0.75rem;
-}
-.safety-map .console-district-marker { position: relative; }
-.safety-map .console-district-marker.is-cases-only { background: var(--color-navy); color: #ffffff; border-color: var(--color-surface); }
 .safety-map .console-count-marker.is-selected {
   box-shadow: 0 0 0 3px var(--color-surface), 0 0 0 7px var(--color-coral);
 }

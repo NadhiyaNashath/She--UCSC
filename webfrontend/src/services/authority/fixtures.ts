@@ -78,7 +78,7 @@ export const sampleCases: AuthorityCase[] = [
     reason: 'high_severity', analysis: 'completed', incidentType: 'assault', severity: 'high',
     confidence: 0.76, redFlags: ['injury'], missingDetails: [], subject: 'someone_else',
     summary: 'The report describes a person being pushed and hit near a market in the evening.',
-    area: { kind: 'district', districtId: 'jaffna' },
+    area: { kind: 'coarse_point', gridId: 'sample-cell-jaffna-01', centre: { lat: 9.6645, lng: 80.0165 }, districtId: 'jaffna' },
     period: 'evening', incidentDate: '2026-11-26', receivedAt: '2026-11-26T15:05:00Z', language: 'ta',
     identity: { state: 'shared', name: 'Sample Reporter', email: 'reporter@example.invalid' },
   },

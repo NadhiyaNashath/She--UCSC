@@ -1,6 +1,6 @@
 import {
-  AlertTriangle, Bus, CircleHelp, Eye, Footprints, Hand, History, Info, LightbulbOff, MapPin, MessageSquareWarning,
-  Route, ShieldAlert, type LucideIcon,
+  AlertTriangle, Backpack, Bus, CircleHelp, Eye, EyeOff, Footprints, Hand, History, Info, LightbulbOff, MapPin,
+  MessageSquareWarning, OctagonAlert, Route, ShieldAlert, type LucideIcon,
 } from 'lucide-react'
 
 import type { HotspotArea } from '../../services/authority/types'
@@ -23,6 +23,17 @@ const incidents: Record<string, Meta> = {
   UNCOMFORTABLE_STARING: { icon: Eye, color: behaviour },
   OTHER: { icon: MapPin, color: behaviour },
   UNCLEAR: { icon: CircleHelp, color: unknown },
+  // The types Incident Analysis stores (report_analyses.incident_type), which the hotspots module now reports.
+  verbal_harassment: { icon: MessageSquareWarning, color: conduct },
+  physical_harassment: { icon: Hand, color: conduct },
+  stalking: { icon: Footprints, color: conduct },
+  indecent_exposure: { icon: EyeOff, color: conduct },
+  sexual_assault: { icon: OctagonAlert, color: conduct },
+  assault: { icon: OctagonAlert, color: conduct },
+  threat: { icon: AlertTriangle, color: conduct },
+  theft: { icon: Backpack, color: behaviour },
+  unsafe_environment: { icon: LightbulbOff, color: concern },
+  other: { icon: MapPin, color: behaviour },
 }
 
 const concerns: Record<string, Meta> = {
@@ -47,10 +58,14 @@ function display(kind: 'incident' | 'concern', code: string, table: Record<strin
 }
 
 // Reported incidents before contextual concerns, so the more serious signal is read first (as in the mobile app).
-export const areaIssues = (area: HotspotArea): IssueDisplay[] => [
-  ...area.incidentCategories.map((code) => display('incident', code, incidents)),
-  ...area.safetyConcerns.map((code) => display('concern', code, concerns)),
-]
+// One chip per label: two codes that read the same (or two unrecognised ones) are never shown twice.
+export const areaIssues = (area: HotspotArea): IssueDisplay[] => {
+  const all = [
+    ...area.incidentCategories.map((code) => display('incident', code, incidents)),
+    ...area.safetyConcerns.map((code) => display('concern', code, concerns)),
+  ]
+  return all.filter((item, index) => all.findIndex((other) => other.labelKey === item.labelKey) === index)
+}
 
 export const areaMarkerColor = (area: HotspotArea) => areaIssues(area)[0]?.color ?? unknown
 

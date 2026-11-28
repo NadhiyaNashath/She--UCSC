@@ -1,6 +1,7 @@
 import { fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { areaIssues } from '../features/authority/issueTypes'
 import { sampleAreas, sampleCases } from '../services/authority/fixtures'
 import { MIN_HOTSPOT_REPORTS } from '../services/authority/types'
 import { createMockSource } from '../services/authority/mockSource'
@@ -8,19 +9,24 @@ import { OFFICER_ID, fakeAuth, fakeSession, resetFakeAuth } from './fakeSupabase
 import { renderApp } from './renderApp'
 
 vi.mock('../services/auth/supabaseClient', () => ({ getSupabaseClient: () => ({ auth: fakeAuth }) }))
-// Leaflet needs a real layout engine; the map is checked in a browser. This stub records what it was given.
+// Leaflet needs a real layout engine; the map is checked in a browser. This stub shows what it was given.
 vi.mock('../features/authority/components/HotspotMapCanvas', () => ({
-  default: ({ markers, onSelect, label }: {
-    markers: { kind: 'region' | 'area'; id: string; count: number; selected?: boolean }[]
-    onSelect: (marker: { kind: 'region' | 'area'; id: string }) => void
+  default: ({ regions, areas, pins, onSelect, label }: {
+    regions: { id: string; count: number; label: string }[]
+    areas: { id: string; label: string }[]
+    pins: { id: string; count: number; label: string }[]
+    onSelect: (selection: { kind: 'region' | 'area' | 'pin'; id: string }) => void
     label: string
   }) => (
     <div role="region" aria-label={label}>
-      {markers.map((marker) => (
-        <button key={marker.id} type="button" data-selected={Boolean(marker.selected)} onClick={() => { onSelect(marker) }}>
-          {`${marker.kind} ${marker.id} ${marker.count}`}
-        </button>
-      ))}
+      {[...regions.map((item) => ({ ...item, kind: 'region' as const, text: `region ${item.id} ${item.count}` })),
+        ...areas.map((item) => ({ ...item, kind: 'area' as const, text: `area ${item.id}` })),
+        ...pins.map((item) => ({ ...item, kind: 'pin' as const, text: `pin ${item.id} ${item.count}` }))]
+        .map((item) => (
+          <button key={`${item.kind}:${item.id}`} type="button" title={item.label} onClick={() => { onSelect({ kind: item.kind, id: item.id }) }}>
+            {item.text}
+          </button>
+        ))}
     </div>
   ),
 }))
@@ -65,8 +71,10 @@ describe('case queue', () => {
     expect(await detail.findByText(/AI estimate, not a verified fact/)).toBeInTheDocument()
     expect(detail.getByText(/Anonymous\. The reporter has not agreed/)).toBeInTheDocument()
     expect(detail.queryByText(/@/)).not.toBeInTheDocument()
-    expect(await detail.findByText(/Colombo · grid cell/)).toBeInTheDocument()
-    expect(detail.getByText(/The severity estimate is high/)).toBeInTheDocument()
+    // A coarse area is described in words, never by its grid cell id.
+    expect(await detail.findByText(/Western Province, within about 1 km/)).toBeInTheDocument()
+    expect(detail.queryByText(/sample-cell|grid cell/i)).not.toBeInTheDocument()
+    expect(detail.getByText('Sent to a person: higher severity')).toBeInTheDocument()
     expect(detail.getByText('A description of the person')).toBeInTheDocument()
   })
 
@@ -90,7 +98,7 @@ describe('case queue', () => {
     first.unmount()
     renderApp('/console/cases/SAMPLE-1051')
     const detail = await openCase('SAMPLE-1051')
-    expect(await detail.findByText(/Unknown does not mean low/)).toBeInTheDocument()
+    expect((await detail.findAllByText('Severity unknown')).length).toBeGreaterThan(0)
     expect(detail.queryByText('Lower severity')).not.toBeInTheDocument()
   })
 })
@@ -186,97 +194,95 @@ describe('actions with reasons', () => {
 
 describe('hotspot map', () => {
   const mapName = 'Map of reported-activity areas in Sri Lanka'
+  const markers = async (count: number) => {
+    const map = within(await screen.findByRole('region', { name: mapName }))
+    await vi.waitFor(() => { expect(map.getAllByRole('button')).toHaveLength(count) })
+    return map.getAllByRole('button').map((button) => button.textContent)
+  }
+  const panel = (name: string) => screen.findByRole('region', { name })
 
-  it('goes from province counts to areas to what was reported, and opens a case from the province', async () => {
+  it('starts with each province and its number of cases, and a province shows where its cases are', async () => {
     mockBackend()
     renderApp('/console/map')
-    const map = within(await screen.findByRole('region', { name: mapName }))
-    expect(screen.getByText(/not a measure of how dangerous a place is/)).toBeInTheDocument()
-    expect(map.getAllByRole('button').map((button) => button.textContent))
-      .toEqual(['region western 21', 'region central 6', 'region southern 4'])
+    expect(await markers(3)).toEqual(['region western 4', 'region southern 2', 'region central 1'])
+    expect(screen.getByRole('button', { name: 'My area' })).toHaveAttribute('aria-pressed', 'true')
+    const provinces = within(await panel('Provinces'))
+    expect(provinces.getByRole('button', { name: /Western Province/ })).toHaveTextContent('4 cases')
 
-    fireEvent.click(map.getByRole('button', { name: 'region western 21' }))
-    const region = within(await screen.findByRole('region', { name: 'Western Province' }))
-    expect(region.getByText(/21 reports · 2 areas · 4 cases/)).toBeInTheDocument()
-    // Two report areas, and a pin for each grid cell with cases (district-only cases have no point).
-    expect(map.getAllByRole('button').map((button) => button.textContent)).toEqual([
-      'area western/hotspot-1 14', 'area western/hotspot-2 7',
-      'case sample-cell-colombo-01 1', 'case sample-cell-colombo-02 1'])
-    expect(await region.findByText('Escalated cases (4)')).toBeInTheDocument()
-    expect(region.queryByText(/@/)).not.toBeInTheDocument()
-
-    fireEvent.click(map.getByRole('button', { name: 'area western/hotspot-1 14' }))
-    const title = 'Western Province · Area 1'
-    const area = within(await screen.findByRole('region', { name: title }))
-    expect(area.getByRole('heading', { name: title })).toHaveFocus()
-    expect(area.getByText('14 reports in the last 30 days')).toBeInTheDocument()
-    // The mobile app's labels for the hotspot vocabulary.
-    expect(area.getByText('Verbal sexual harassment')).toBeInTheDocument()
-    expect(area.getByText('Bus stop felt unsafe')).toBeInTheDocument()
-    expect(area.getByText(/same areas travellers see/)).toBeInTheDocument()
-    // The case whose grid cell lies inside the area, and only that one.
-    expect(await area.findByText('Cases inside this area (1)')).toBeInTheDocument()
-    expect(area.getByRole('link', { name: 'Open case SAMPLE-1042' })).toBeInTheDocument()
-
-    fireEvent.click(within(screen.getByRole('navigation', { name: 'Map level' })).getByRole('button', { name: 'Western Province' }))
-    const back = within(await screen.findByRole('region', { name: 'Western Province' }))
-    fireEvent.click(await back.findByRole('link', { name: 'Open case SAMPLE-1042' }))
-    const detail = await openCase('SAMPLE-1042')
-    fireEvent.click(detail.getByRole('link', { name: 'Back to the hotspot map' }))
-    expect(await screen.findByRole('region', { name: 'Western Province' })).toBeInTheDocument()
-
-    fireEvent.click(within(screen.getByRole('navigation', { name: 'Map level' })).getByRole('button', { name: 'Sri Lanka' }))
-    expect(await screen.findByRole('region', { name: 'Provinces' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'region western 4' }))
+    const western = within(await panel('Western Province'))
+    expect(western.getByRole('heading', { name: 'Western Province' })).toHaveFocus()
+    expect(western.getByText('4 cases')).toBeInTheDocument()
+    // The open province's report areas (shaded, no number) and its cases as pins; the other provinces stay as totals.
+    expect(await markers(6)).toEqual(['region southern 2', 'region central 1', 'area western/hotspot-1', 'area western/hotspot-2',
+      'pin sample-cell-colombo-01 1', 'pin sample-cell-colombo-02 1'])
+    // Every case of the province is listed, district-only ones too, described without grid cell ids.
+    expect(western.getAllByRole('button', { name: /^Case SAMPLE-/ })).toHaveLength(4)
+    expect(western.queryByText(/sample-cell|grid cell/i)).not.toBeInTheDocument()
   })
 
-  it('pins each case at its grid cell, and a pin opens the cases there', async () => {
+  it('opens a pin, then a case beside the map with its decision form in the officer area', async () => {
     mockBackend()
     renderApp('/console/map?region=western')
-    const pin = await screen.findByRole('button', { name: 'case sample-cell-colombo-02 1' })
-    fireEvent.click(pin)
-    const title = 'Grid cell sample-cell-colombo-02'
-    const cell = within(await screen.findByRole('region', { name: title }))
-    expect(cell.getByRole('heading', { name: title })).toHaveFocus()
-    expect(cell.getByText(/never shows where a report was made/)).toBeInTheDocument()
-    expect(await cell.findByText('Cases in this grid cell (1)')).toBeInTheDocument()
-    expect(cell.getByText(/bag being snatched/)).toBeInTheDocument()
-    fireEvent.click(cell.getByRole('link', { name: 'Open case SAMPLE-1031' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'pin sample-cell-colombo-02 1' }))
+    const pin = within(await panel('1 case'))
+    expect(pin.getByText('Western Province, within about 1 km')).toBeInTheDocument()
+    fireEvent.click(pin.getByRole('button', { name: /Case SAMPLE-1031/ }))
+
     const detail = await openCase('SAMPLE-1031')
-    fireEvent.click(detail.getByRole('link', { name: 'Back to the hotspot map' }))
-    expect(await screen.findByRole('region', { name: title })).toBeInTheDocument()
+    expect(await detail.findByRole('button', { name: 'Review action' })).toBeInTheDocument()
+    expect(detail.queryByRole('link', { name: /Back to the queue/ })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Back to the list' }))
+    expect(await panel('1 case')).toBeInTheDocument()
   })
 
-  it('shows the whole country read-only, and says when an area has no incident types recorded', async () => {
+  it('shows the rest of the country when asked, read-only outside the officer area', async () => {
     mockBackend()
     renderApp('/console/map')
-    await screen.findByRole('region', { name: mapName })
+    await markers(3)
     fireEvent.click(screen.getByRole('button', { name: 'All of Sri Lanka' }))
-    expect(await screen.findByText(/Showing every region, read-only/)).toBeInTheDocument()
-    // The map reloads for the wider view, so look it up again.
-    fireEvent.click(await screen.findByRole('button', { name: 'region northern 3' }))
-    fireEvent.click(await screen.findByRole('button', { name: 'area northern/hotspot-1 3' }))
-    const area = within(await screen.findByRole('region', { name: 'Northern Province · Area 1' }))
-    expect(area.getByText('Outside your area: view only.')).toBeInTheDocument()
-    expect(area.getByText(/not yet recorded for map areas/)).toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('button', { name: 'region northern 1' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'pin sample-cell-jaffna-01 1' }))
+    const pin = within(await panel('1 case'))
+    const row = pin.getByRole('button', { name: /Case SAMPLE-1060/ })
+    expect(within(row).getByText('Outside your area')).toBeInTheDocument()
+    fireEvent.click(row)
+    const detail = await openCase('SAMPLE-1060')
+    expect(await detail.findByText(/outside your area\. You can read it/)).toBeInTheDocument()
+    expect(detail.queryByRole('button', { name: 'Review action' })).not.toBeInTheDocument()
   })
 
-  it('opens district-only cases from their total and offers nothing below the minimum', async () => {
+  it('shows what was reported in an area and the cases inside it', async () => {
     mockBackend()
-    renderApp('/console/map')
-    const totals = within(await screen.findByRole('region', { name: 'District totals (not mapped)' }))
-    expect(totals.getByText('Kurunegala').nextSibling).toHaveTextContent('Not enough data')
-    expect(totals.queryByRole('button', { name: /Kurunegala/ })).not.toBeInTheDocument()
-
-    fireEvent.click(totals.getByRole('button', { name: /Gampaha/ }))
-    const district = within(await screen.findByRole('region', { name: 'Gampaha' }))
-    expect(district.getByText('9 reports gave only this district. They are not on the map.')).toBeInTheDocument()
-    expect(await district.findByRole('link', { name: 'Open case SAMPLE-1039' })).toBeInTheDocument()
+    renderApp('/console/map?region=western')
+    fireEvent.click(await screen.findByRole('button', { name: 'area western/hotspot-1' }))
+    const area = within(await panel('Reported area'))
+    expect(area.getByText('Western Province · 14 reports in the last 30 days')).toBeInTheDocument()
+    expect(area.getByText('Verbal sexual harassment')).toBeInTheDocument()
+    expect(area.getByText('Cases here (1)')).toBeInTheDocument()
+    expect(area.getByRole('button', { name: /Case SAMPLE-1042/ })).toBeInTheDocument()
   })
 
-  it('ignores an address naming an area that is not published', async () => {
+  it('opens a case on the map from the case itself', async () => {
     mockBackend()
-    renderApp('/console/map?district=kurunegala&area=made-up')
-    expect(await screen.findByRole('region', { name: 'Provinces' })).toBeInTheDocument()
+    renderApp('/console/cases/SAMPLE-1031')
+    fireEvent.click(await (await openCase('SAMPLE-1031')).findByRole('link', { name: 'Show on map' }))
+    expect(await screen.findByRole('button', { name: 'Back to the list' })).toBeInTheDocument()
+    const trail = within(screen.getByRole('navigation', { name: 'Map level' }))
+    expect(trail.getByRole('button', { name: 'Western Province' })).toBeInTheDocument()
+    expect(trail.getByText('Case SAMPLE-1031')).toBeInTheDocument()
+  })
+
+  it('labels the incident types the hotspots module reports, once each', () => {
+    const area = { ...sampleAreas[0], incidentCategories: ['verbal_harassment', 'stalking', 'made_up', 'also_made_up'], safetyConcerns: [] }
+    expect(areaIssues(area).map((issue) => issue.labelKey))
+      .toEqual(['issues.incident.verbal_harassment', 'issues.incident.stalking', 'issues.incident.UNKNOWN'])
+  })
+
+  it('ignores an address naming something that does not exist', async () => {
+    mockBackend()
+    renderApp('/console/map?region=made-up&pin=made-up&case=made-up')
+    expect(await panel('Provinces')).toBeInTheDocument()
   })
 
   it('has sample areas shaped like published ones', () => {

@@ -36,16 +36,12 @@ function QueueItem({ item, selected }: { item: AuthorityCase; selected: boolean 
           <SeverityBadge severity={item.severity} />
           <OutsideAreaBadge inJurisdiction={item.inJurisdiction} />
         </span>
-        <span>{item.incidentType ? t(`incidentTypes.${item.incidentType}`) : t('queue.noType')}</span>
-        {item.reason ? (
-          <span className="text-sm text-ink-muted">{t('queue.escalated', { reason: t(`reasons.${item.reason}.short`) })}</span>
-        ) : null}
-        {item.area || item.receivedAt ? (
-          <span className="text-sm text-ink-muted">
-            {[item.area ? format.area(item.area) : undefined,
-              item.receivedAt ? t('queue.received', { time: format.timestamp(item.receivedAt) }) : undefined]
-              .filter(Boolean).join(' · ')}
-          </span>
+        <span>
+          {[item.incidentType ? t(`incidentTypes.${item.incidentType}`) : t('queue.noType'),
+            item.area ? format.area(item.area, item.region) : undefined].filter(Boolean).join(' · ')}
+        </span>
+        {item.receivedAt ? (
+          <span className="text-sm text-ink-muted">{t('queue.received', { time: format.timestamp(item.receivedAt) })}</span>
         ) : null}
       </Link>
     </li>
@@ -90,7 +86,6 @@ export function CaseQueuePage() {
           <ResourceState resource={cases} />
           {cases.data ? (
             <>
-              <p className="m-0 text-sm text-ink-muted">{t('queue.order')}</p>
               {visible.length ? (
                 <ul className="m-0 flex list-none flex-col gap-3 p-0">
                   {visible.map((item) => <QueueItem key={item.id} item={item} selected={item.id === caseId} />)}
