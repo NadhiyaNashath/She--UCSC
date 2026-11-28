@@ -1,9 +1,10 @@
 import { ChevronRight } from 'lucide-react'
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 
 import { baseMap } from '../../../config/maps'
+import type { ViewScope } from '../../../services/authority/types'
 import type { MapArea, MapFocus, MapPin, MapRegion, MapSelection } from '../components/HotspotMapCanvas'
 import { AreaPanel, CasePanel, PinPanel, ProvinceList, ProvincePanel } from '../components/MapPanels'
 import { ResourceState } from '../components/Notices'
@@ -39,10 +40,12 @@ function Legend({ days }: { days?: number }) {
 
 export function HotspotMapPage() {
   const { t } = useTranslation('console')
-  const { source, country, scope } = useConsole()
+  const { source, country } = useConsole()
   const format = useFormat()
   const regionName = format.region
-  // The officer's own area, or the whole country: outside their own area cases can be read, not decided.
+  // Starts with every province of the country; "My area" narrows it. Outside the officer's own area cases can be read,
+  // not decided.
+  const [scope, setScope] = useState<ViewScope>('all')
   const hotspots = useResource(`hotspots:${scope}`, () => source.getHotspots(scope))
   const cases = useResource(`map-cases:${scope}`, () => source.listCases(scope))
   // The open level lives in the address, so the browser's Back button goes back up a level.
@@ -121,7 +124,7 @@ export function HotspotMapPage() {
   return (
     <div className="flex flex-col gap-4">
       <h2 className="text-2xl">{t('map.title')}</h2>
-      <ScopeSwitch />
+      <ScopeSwitch value={scope} onChange={(next) => { setScope(next); go({}) }} />
       <ResourceState resource={cases} />
       <ResourceState resource={country} />
 

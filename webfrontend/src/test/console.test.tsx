@@ -201,20 +201,27 @@ describe('hotspot map', () => {
   }
   const panel = (name: string) => screen.findByRole('region', { name })
 
-  it('starts with each province and its number of cases, and a province shows where its cases are', async () => {
+  it('starts with every province of the country and its number of cases, and a province shows where its cases are', async () => {
     mockBackend()
     renderApp('/console/map')
-    expect(await markers(3)).toEqual(['region western 4', 'region southern 2', 'region central 1'])
-    expect(screen.getByRole('button', { name: 'My area' })).toHaveAttribute('aria-pressed', 'true')
+    // Eastern has only a district-only case and this test country has no district centres, so it is listed, not drawn.
+    expect(await markers(4)).toEqual(['region western 4', 'region southern 2', 'region central 1', 'region northern 1'])
+    expect(screen.getByRole('button', { name: 'All of Sri Lanka' })).toHaveAttribute('aria-pressed', 'true')
     const provinces = within(await panel('Provinces'))
     expect(provinces.getByRole('button', { name: /Western Province/ })).toHaveTextContent('4 cases')
+    expect(within(provinces.getByRole('button', { name: /Eastern Province/ })).getByText('Outside your area')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'My area' }))
+    expect(await markers(3)).toEqual(['region western 4', 'region southern 2', 'region central 1'])
+    fireEvent.click(screen.getByRole('button', { name: 'All of Sri Lanka' }))
+    await markers(4)
 
     fireEvent.click(screen.getByRole('button', { name: 'region western 4' }))
     const western = within(await panel('Western Province'))
     expect(western.getByRole('heading', { name: 'Western Province' })).toHaveFocus()
     expect(western.getByText('4 cases')).toBeInTheDocument()
     // The open province's report areas (shaded, no number) and its cases as pins; the other provinces stay as totals.
-    expect(await markers(6)).toEqual(['region southern 2', 'region central 1', 'area western/hotspot-1', 'area western/hotspot-2',
+    expect(await markers(7)).toEqual(['region southern 2', 'region central 1', 'region northern 1', 'area western/hotspot-1', 'area western/hotspot-2',
       'pin sample-cell-colombo-01 1', 'pin sample-cell-colombo-02 1'])
     // Every case of the province is listed, district-only ones too, described without grid cell ids.
     expect(western.getAllByRole('button', { name: /^Case SAMPLE-/ })).toHaveLength(4)
@@ -236,11 +243,9 @@ describe('hotspot map', () => {
     expect(await panel('1 case')).toBeInTheDocument()
   })
 
-  it('shows the rest of the country when asked, read-only outside the officer area', async () => {
+  it('opens cases outside the officer area read-only', async () => {
     mockBackend()
     renderApp('/console/map')
-    await markers(3)
-    fireEvent.click(screen.getByRole('button', { name: 'All of Sri Lanka' }))
     fireEvent.click(await screen.findByRole('button', { name: 'region northern 1' }))
     fireEvent.click(await screen.findByRole('button', { name: 'pin sample-cell-jaffna-01 1' }))
     const pin = within(await panel('1 case'))

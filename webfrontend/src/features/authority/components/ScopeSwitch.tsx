@@ -9,10 +9,14 @@ const options: { value: ViewScope; icon: typeof Globe2 }[] = [
   { value: 'all', icon: Globe2 },
 ]
 
-// Own area first; the whole country is a deliberate, read-only step out of it.
-export function ScopeSwitch() {
+// Own area first; the whole country is a deliberate, read-only step out of it. The map passes its own value, because
+// it starts with the whole country.
+export function ScopeSwitch({ value, onChange }: { value?: ViewScope; onChange?: (scope: ViewScope) => void } = {}) {
   const { t } = useTranslation('console')
-  const { scope, setScope, country } = useConsole()
+  const shared = useConsole()
+  const { country } = shared
+  const scope = value ?? shared.scope
+  const setScope = onChange ?? shared.setScope
   const countryName = country.data
     ? t(`countries.${country.data.code.toLowerCase()}`, { defaultValue: country.data.name })
     : t('scope.country')
