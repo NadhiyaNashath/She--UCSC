@@ -23,7 +23,9 @@ LEAFLET_CSS_SRI = "sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
 # The page's own names for the shared-locale strings ("tracking_<name>").
 KEYS = {"title": "title", "loading": "loading", "unavailable": "unavailable", "noFix": "no_fix",
         "accuracy": "accuracy", "caveat": "caveat", "onTheWay": "on_the_way", "arrived": "arrived",
-        "updated": "updated", "expires": "expires"}
+        "updated": "updated", "expires": "expires", "confirmed": "confirmed", "call": "call", "stale": "stale"}
+# No new position for this long is said out loud to the contact.
+STALE_AFTER_SECONDS = 120
 
 
 def strings(languages: tuple[str, ...] = LANGUAGES) -> dict[str, dict[str, str]]:
@@ -62,6 +64,7 @@ _TEMPLATE = """<!doctype html>
   <p id="status" role="status" aria-live="polite"></p>
   <div class="row" id="pills" hidden><span class="pill" id="dest"></span><span class="pill live" id="state"></span></div>
   <div id="map" hidden></div>
+  <p id="warning" class="error" role="alert" hidden></p>
   <p id="fix"></p>
   <p id="times"></p>
   <p id="caveat"></p>
@@ -85,14 +88,18 @@ _TEMPLATE = """<!doctype html>
   function gone() {
     clearInterval(timer);
     $("status").textContent = S.unavailable; $("status").className = "error";
-    ["pills", "map"].forEach(function (id) { $(id).hidden = true; });
+    ["pills", "map", "warning"].forEach(function (id) { $(id).hidden = true; });
     $("fix").textContent = ""; $("times").textContent = "";
   }
 
   function draw(j) {
     $("status").textContent = ""; $("pills").hidden = false; $("map").hidden = false;
     $("dest").textContent = j.destination_label || "\\u2691";
-    $("state").textContent = j.status === "arrived" ? S.arrived : S.onTheWay;
+    $("state").textContent = { arrived: S.arrived, confirmed: S.confirmed }[j.status] || S.onTheWay;
+    var quiet = j.updated_at ? Math.floor((Date.now() - new Date(j.updated_at).getTime()) / 1000) : 0;
+    var warning = j.status === "confirmed" ? "" : j.call_suggested ? S.call
+      : quiet >= __STALE__ ? S.stale.replace("{m}", Math.floor(quiet / 60)) : "";
+    $("warning").textContent = warning; $("warning").hidden = !warning;
     if (!map) {
       map = L.map("map", { attributionControl: true });
       L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19,
@@ -102,7 +109,11 @@ _TEMPLATE = """<!doctype html>
       pin = L.circleMarker(ll(j.destination), { radius: 9, color: "#133148", weight: 3, fillColor: "#E9736B",
         fillOpacity: 1 }).addTo(map);
     }
-    if (j.position) {
+    if (j.status === "confirmed") {
+      if (dot) { map.removeLayer(dot); map.removeLayer(ring); dot = ring = null; }
+      $("fix").textContent = "";
+      if (!framed) { map.fitBounds(line.getBounds(), { padding: [24, 24] }); framed = true; }
+    } else if (j.position) {
       var p = ll(j.position);
       if (!dot) {
         ring = L.circle(p, { radius: j.accuracy_m || 0, color: "#133148", weight: 1, opacity: .4, fillOpacity: .12 }).addTo(map);
@@ -138,7 +149,8 @@ def render() -> tuple[str, str]:
     nonce = secrets.token_urlsafe(16)
     html = (_TEMPLATE.replace("__NONCE__", nonce).replace("__LEAFLET__", LEAFLET)
             .replace("__JS_SRI__", LEAFLET_JS_SRI).replace("__CSS_SRI__", LEAFLET_CSS_SRI)
-            .replace("__STRINGS__", json.dumps(strings(), ensure_ascii=False)))
+            .replace("__STRINGS__", json.dumps(strings(), ensure_ascii=False))
+            .replace("__STALE__", str(STALE_AFTER_SECONDS)))
     csp = ("default-src 'none'; "
            # Leaflet positions tiles with inline styles, so styles allow inline;
            # scripts stay nonce-only.

@@ -156,6 +156,13 @@ class LocationRequest(SharedModel):
     location: Coordinates
     # Reported GPS accuracy, shown to the contact so a wide fix is not read as precise.
     accuracy_m: float | None = Field(default=None, ge=0, le=10_000)
+    # False once the traveller chose to keep sharing after an arrival.
+    detect_arrival: bool = True
+
+
+class ArrivalRequest(SharedModel):
+    # True: "yes, I've arrived" ends the sharing. False: keep sharing.
+    confirmed: bool
 
 
 class JourneyResponse(JourneyScope):
@@ -170,7 +177,8 @@ class JourneyResponse(JourneyScope):
 
 class ShareSessionRequest(SharedModel):
     journey_id: str = Field(min_length=1, max_length=64)
-    # Default 30 minutes; bounded so a kept link cannot watch indefinitely.
+    # Default: the journey's expected time plus an hour. Always bounded, so a
+    # kept link cannot watch indefinitely.
     expires_minutes: int | None = Field(default=None, ge=5, le=720)
 
 
@@ -192,7 +200,11 @@ class ShareStopResponse(SharedModel):
 class TrackingResponse(SharedModel):
     """What an emergency contact holding the link may see. No account, no report."""
 
-    status: Literal["active", "arrived"]
+    # arrived: at the destination, not yet confirmed (position still shown).
+    # confirmed: the traveller said so; no position is shown.
+    status: Literal["active", "arrived", "confirmed"]
+    # Arrived a while ago and still unanswered: the contact may want to call.
+    call_suggested: bool = False
     mode: TravelMode
     destination: Coordinates
     destination_label: str

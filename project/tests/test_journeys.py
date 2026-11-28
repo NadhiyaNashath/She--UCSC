@@ -377,24 +377,95 @@ def test_share_track_and_stop_lifecycle(client) -> None:
     seen = client.get(f"/track/{token}").json()
     assert seen["position"] == {"lat": 6.905, "lng": 79.85} and seen["accuracy_m"] == 12
     assert seen["destination_label"] == "Fictional Library" and seen["status"] == "active"
-    assert set(seen) == {"status", "mode", "destination", "destination_label", "geometry", "eta_minutes",
-                         "position", "accuracy_m", "updated_at", "expires_at"}
+    assert set(seen) == {"status", "call_suggested", "mode", "destination", "destination_label", "geometry",
+                         "eta_minutes", "position", "accuracy_m", "updated_at", "expires_at"}
 
-    assert move(client, journey["id"], DESTINATION)["status"] == "arrived"
-    assert client.get(f"/track/{token}").json()["status"] == "arrived"
+    reached = move(client, journey["id"], DESTINATION)
+    assert reached["status"] == "arrived" and reached["sharing"] is True  # asked, not ended
+    arrived = client.get(f"/track/{token}").json()
+    assert arrived["status"] == "arrived" and arrived["position"] is not None and not arrived["call_suggested"]
 
     assert client.post(f"/journeys/{journey['id']}/stop", headers=TRAVELLER).json()["status"] == "stopped"
     gone = client.get(f"/track/{token}")
     assert gone.status_code == 404 and gone.json() == {"detail": "This journey is not being shared"}
-    assert all(s.position is None and s.revoked_at for s in memory_store.shares.values())
+    assert not memory_store.shares and not memory_store.journeys  # nothing is kept
 
 
-def test_sharing_can_stop_without_ending_the_journey(client) -> None:
+@pytest.mark.parametrize("metres_north,accuracy,arrived", [
+    (20, 10, True), (50, 5, False), (20, 80, False), (20, None, True),
+])
+def test_arrival_needs_to_be_close_and_precise(client, metres_north: float, accuracy, arrived: bool) -> None:
+    journey = start_journey(client)
+    client.post("/share-sessions", headers=TRAVELLER, json={"journey_id": journey["id"]})
+    point = {"lat": DESTINATION[0] + metres_north / 111_320, "lng": DESTINATION[1]}
+    response = client.post(f"/journeys/{journey['id']}/location", headers=TRAVELLER,
+                           json={"location": point, "accuracy_m": accuracy}).json()
+    assert (response["status"] == "arrived") is arrived
+    assert response["sharing"] is True
+
+
+def _shared_arrival(client) -> tuple[dict, str]:
+    journey = start_journey(client)
+    share = client.post("/share-sessions", headers=TRAVELLER, json={"journey_id": journey["id"]}).json()
+    assert move(client, journey["id"], DESTINATION)["status"] == "arrived"
+    return journey, share["token"]
+
+
+def _answer(client, journey: dict, confirmed: bool):
+    return client.post(f"/journeys/{journey['id']}/arrival", headers=TRAVELLER, json={"confirmed": confirmed})
+
+
+def _minutes_left(client, token: str) -> float:
+    expires = datetime.fromisoformat(client.get(f"/track/{token}").json()["expires_at"])
+    return (expires - datetime.now(UTC)).total_seconds() / 60
+
+
+def test_an_unanswered_arrival_keeps_the_position_for_an_hour_then_stops(client) -> None:
+    from dataclasses import replace
+
+    _, token = _shared_arrival(client)
+    assert 59 <= _minutes_left(client, token) <= 60
+    # Four minutes unanswered: the contact is told to call, and still sees the dot.
+    key, share = next(iter(memory_store.shares.items()))
+    memory_store.shares[key] = replace(share, expires_at=share.expires_at - timedelta(minutes=4))
+    seen = client.get(f"/track/{token}").json()
+    assert seen["call_suggested"] and seen["position"] is not None
+    memory_store.shares[key] = replace(share, expires_at=datetime.now(UTC) - timedelta(seconds=1))
+    assert client.get(f"/track/{token}").status_code == 404
+
+
+def test_confirming_arrival_deletes_the_position_and_leaves_a_short_notice(client) -> None:
+    journey, token = _shared_arrival(client)
+    answered = _answer(client, journey, True).json()
+    assert answered["status"] == "stopped" and answered["sharing"] is False and answered["share_expires_at"]
+    seen = client.get(f"/track/{token}").json()
+    assert seen["status"] == "confirmed" and seen["position"] is None and not seen["call_suggested"]
+    assert 29 <= _minutes_left(client, token) <= 30
+    assert next(iter(memory_store.shares.values())).position is None
+    assert client.post(f"/journeys/{journey['id']}/location", headers=TRAVELLER,
+                       json={"location": {"lat": ORIGIN[0], "lng": ORIGIN[1]}}).status_code == 409
+    memory_store.purge_expired(datetime.now(UTC) + timedelta(minutes=31))
+    assert not memory_store.shares and not memory_store.journeys
+
+
+def test_keeping_sharing_restores_the_link_and_does_not_ask_again(client) -> None:
+    journey, token = _shared_arrival(client)
+    kept = _answer(client, journey, False).json()
+    assert kept["status"] == "active" and kept["sharing"] is True
+    assert _minutes_left(client, token) > 60  # the journey's own lifetime again
+    again = client.post(f"/journeys/{journey['id']}/location", headers=TRAVELLER, json={
+        "location": {"lat": DESTINATION[0], "lng": DESTINATION[1]}, "accuracy_m": 8, "detect_arrival": False})
+    assert again.json()["status"] == "active" and client.get(f"/track/{token}").json()["status"] == "active"
+
+
+def test_stopping_sharing_deletes_the_saved_journey(client) -> None:
     journey = start_journey(client)
     share = client.post("/share-sessions", headers=TRAVELLER, json={"journey_id": journey["id"]}).json()
     assert client.post(f"/share-sessions/{share['id']}/stop", headers=TRAVELLER).status_code == 200
     assert client.get(f"/track/{share['token']}").status_code == 404
-    assert move(client, journey["id"], ORIGIN)["sharing"] is False
+    assert not memory_store.journeys and not memory_store.shares
+    assert client.post(f"/journeys/{journey['id']}/location", headers=TRAVELLER,
+                       json={"location": {"lat": ORIGIN[0], "lng": ORIGIN[1]}}).status_code == 404
 
 
 def test_a_new_link_replaces_the_old_one(client) -> None:
@@ -417,12 +488,18 @@ def test_expired_share_is_indistinguishable_from_unknown(client) -> None:
     assert expired.status_code == unknown.status_code == 404 and expired.json() == unknown.json()
 
 
-def test_share_default_expiry_is_thirty_minutes(client) -> None:
-    from datetime import datetime
-    journey = start_journey(client)
-    share = client.post("/share-sessions", headers=TRAVELLER, json={"journey_id": journey["id"]}).json()
+@pytest.mark.parametrize("eta,requested,minutes", [
+    (25, None, 85), (0, None, 60), (144, None, 204), (600, None, 240), (25, 45, 45),
+])
+def test_a_link_lasts_the_journey_and_an_hour_within_the_maximum(client, eta, requested, minutes) -> None:
+    journey = client.post("/journeys/start", headers=TRAVELLER, json={
+        "route_id": "route-1", "mode": "walk", "destination": {"lat": DESTINATION[0], "lng": DESTINATION[1]},
+        "destination_label": "x", "eta_minutes": eta,
+        "geometry": [{"lat": ORIGIN[0], "lng": ORIGIN[1]}, {"lat": DESTINATION[0], "lng": DESTINATION[1]}]}).json()
+    share = client.post("/share-sessions", headers=TRAVELLER, json={
+        "journey_id": journey["id"], **({"expires_minutes": requested} if requested else {})}).json()
     created = next(iter(memory_store.shares.values())).created_at
-    assert round((datetime.fromisoformat(share["expires_at"]) - created).total_seconds()) == 30 * 60
+    assert round((datetime.fromisoformat(share["expires_at"]) - created).total_seconds() / 60) == minutes
 
 
 def test_another_traveller_cannot_touch_the_journey(client) -> None:
@@ -513,9 +590,15 @@ def test_purge_removes_expired_positions_journeys_and_old_advice() -> None:
     for case_id, expires in (("old", past), ("kept", now + timedelta(days=1))):
         store.put_advice(AdviceRecord(case_id=case_id, country="lk", region="lk", status="ready",
                                       created_at=now, expires_at=expires))
+    for ident, age in (("fresh", timedelta()), ("unshared", timedelta(minutes=3))):
+        store.create_journey(JourneyRecord(
+            id=ident, user_id="u", country="lk", region="lk", mode="walk", status="active", destination=(6.9, 79.8),
+            destination_label="", geometry=[(6.9, 79.8), (6.91, 79.81)], eta_minutes=5,
+            started_at=now - age, expires_at=now + timedelta(hours=1)))
     store.purge_expired(now)
-    assert store.get_share("s").position is None
-    assert store.get_journey("j").status == "stopped"
+    assert store.get_share("s") is None and store.get_journey("j") is None
+    # A journey about to be shared stays; one left without a link does not.
+    assert store.get_journey("fresh") is not None and store.get_journey("unshared") is None
     assert store.get_advice("old") is None and store.get_advice("kept") is not None
 
 

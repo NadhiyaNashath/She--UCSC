@@ -27,7 +27,10 @@
   "tracking_accuracy": "Position accurate to about {m} m.",
   "tracking_caveat": "You are seeing where someone chose to share their journey. It is not a safety guarantee, and it stops when they end the journey.",
   "tracking_on_the_way": "On the way",
-  "tracking_arrived": "Arrived",
+  "tracking_arrived": "At the destination, not yet confirmed",
   "tracking_updated": "Last update {t}",
-  "tracking_expires": "Link stops working at {t}"
+  "tracking_expires": "Link stops working at {t}",
+  "tracking_confirmed": "Confirmed arrived",
+  "tracking_call": "Arrival has not been confirmed. If you are unsure, call them.",
+  "tracking_stale": "No new position for {m} min. Their phone may be locked or the app closed. If you are unsure, call them."
 }

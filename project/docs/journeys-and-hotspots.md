@@ -13,7 +13,7 @@ How the journey planner, live journey, location sharing, hotspot clustering and 
 | Raw report points, eps 150 m, radius ≥150 m | ~1 km coarsened cell centres, eps 1,100 m, radius ≥500 m | Rule 8.2: only coarse locations reach clustering |
 | Category/severity/confidence from `incident_ai_analyses` | Optional; null until `report_analysis` exists | New reporting tables have no analysis yet |
 | In-process journey store, owner key header | Supabase tables (migration 012) + signed-in owner; memory store only in dev/test | Stateless API, Supabase auth |
-| Share link shows the journey for up to 2 h | Default 30 min, max 240 | Section 12: expires (default 30 minutes) |
+| Share link shows the journey for up to 2 h | Journey time + 60 min, max 240 | Section 12 gives a 30-minute default, which can end before the journey does |
 | Web tracking page | Backend-served page at `/t/{token}` | Contacts need no app or account |
 | Deterministic reasoning only | + Route Risk agent draft, audited by Integrity, in the background | Section 6.5 route graph |
 
@@ -85,12 +85,19 @@ routing tool output (route_id, time, distance, exposure_count)  ||  Integrity: c
 
 ## 5. Live journey and sharing
 
+**What is saved, and for how long.** Following a route happens on the phone. The app saves a journey on the server only when sharing starts, and Stop sharing or End journey deletes the journey, its link and the position at once. A link lasts the journey's expected time plus `SHARE_BUFFER_MINUTES` (60), up to `SHARE_MAX_MINUTES` (240). The cleanup (every `JOURNEY_PURGE_MINUTES`) deletes expired links and journeys left without one. Route advice records, which hold no coordinates or account id, are kept for the proposal's traces.
+
+**Arrival.** Within 30 m, from a fix accurate to 30 m, the journey is marked arrived and the traveller is asked to confirm (`POST /journeys/{id}/arrival`). Until then the link shows "at the destination, not confirmed" with the position, suggests a call after 3 minutes, and stops after an hour. Confirming deletes the position and shows "confirmed arrived" for 30 minutes. "Keep sharing" restores the link's lifetime; the app then sends `detect_arrival: false`. The tracking page also warns when no new position has come for 2 minutes.
+
+**On the phone.** The app asks "You've arrived. Stop sharing?", vibrates again after 3 minutes, and stops sharing after an hour without claiming an arrival. If End journey or Stop sharing cannot reach the server, the app says the link is still on. The journey in progress is kept in encrypted device storage, so after the app is closed it offers Resume, Stop sharing or End. While sharing, the screen is kept awake and a fresh position is sent at least every minute. Nothing is sent while the app is closed or in the background.
+
 | Endpoint | Who | What |
 |---|---|---|
 | `POST /journeys/start` | signed-in traveller | Records the planned route, destination and ETA. Auto-ends after `JOURNEY_MAX_HOURS` (6) |
-| `POST /journeys/{id}/location` | owner | Stores the position **only while a share is live**; marks arrival within 75 m |
+| `POST /journeys/{id}/location` | owner | Stores the position **only while a share is live**; detects arrival (30 m, accurate to 30 m) |
+| `POST /journeys/{id}/arrival` | owner | Confirms arrival, or keeps sharing |
 | `POST /journeys/{id}/stop` | owner | Ends the journey, revokes shares, **deletes** the shared position |
-| `POST /share-sessions` | owner | New tokenised link (replaces any previous one). Default 30 min, max 240, never beyond the journey |
+| `POST /share-sessions` | owner | New tokenised link (replaces any previous one). Journey time + 60 min, max 240, never beyond the journey |
 | `POST /share-sessions/{id}/stop` | owner | Stops sharing without ending the journey |
 | `GET /track/{token}` | link holder | Status, route, destination label, latest position and accuracy, expiry. No account or report data |
 | `GET /t/{token}` | link holder | Static tracking page that polls `/track/{token}` every 5 s |
@@ -125,15 +132,15 @@ Replay works while the advice row is kept (until it expires).
 | `components/JourneyPlanner.tsx`, `PlaceSearchField.tsx` | From/To search (debounced; "search unavailable" distinct from "no results"), walk/drive |
 | `components/RouteComparisonCard.tsx` | Routes, Suggested badge, three-way "no recommendation" notice, localised reasons, AI advice panel |
 | `components/SafetyMapCanvas.tsx` | Areas, labels, routes, **moving position dot** with accuracy ring, camera follow, opens framed on areas |
-| `components/JourneyPanel.tsx`, `hooks/useLiveJourney.ts` | Start/end, time and distance left, "you are in a reported area", share to the primary emergency contact (SMS draft) or the share sheet, stop sharing |
-| `components/SafetyAreaList.tsx` | Text alternative to the map |
+| `components/JourneyPanel.tsx`, `hooks/useLiveJourney.ts` | Start/end, time and distance left, "you are in a reported area", share to the primary emergency contact (SMS draft) or the share sheet, stop sharing, arrival question, resume after the app was closed |
+| `storage/journeyMemory.ts` | The journey in progress, encrypted on the device |
 | `hooks/useRouteAdvice.ts` | Polls advice (capped at ~1 minute) |
 
 Interface decisions kept from before: the time filter defaults to the current period; map taps never change the planned journey; colour never carries meaning alone; unknown category codes degrade to a neutral label. New: the position is sent only while sharing, at most every 10 s; the route and destination freeze at start; mock mode runs the moving dot offline but says sharing needs the backend rather than faking a link.
 
 ## 7. Configuration
 
-Names are in `.env.example`: `OSRM_BASE_URL`, `OSRM_FOOT_PROFILE_AVAILABLE`, `OSRM_TIMEOUT_SECONDS`, `PHOTON_BASE_URL`, `PHOTON_TIMEOUT_SECONDS`, `TRACKING_PAGE_BASE_URL` (public origin for links; empty uses the request origin, fine on a LAN), `JOURNEY_PURGE_MINUTES`, `ROUTE_TRACE_RETENTION_DAYS`, `OSRM_REGIONS`, `JOURNEY_STORE` (`memory` keeps journeys in-process in dev even with Supabase configured, until migration 012 is applied), `SHARE_DEFAULT_MINUTES`, `SHARE_MAX_MINUTES`, `JOURNEY_MAX_HOURS`, `ROUTE_ADVICE_LLM_ENABLED`, `ROUTE_ADVICE_MODEL`, `ROUTE_AUDIT_LLM_ENABLED`, `HOTSPOT_AREA_NAMES_ENABLED`.
+Names are in `.env.example`: `OSRM_BASE_URL`, `OSRM_FOOT_PROFILE_AVAILABLE`, `OSRM_TIMEOUT_SECONDS`, `PHOTON_BASE_URL`, `PHOTON_TIMEOUT_SECONDS`, `TRACKING_PAGE_BASE_URL` (public origin for links; empty uses the request origin, fine on a LAN), `JOURNEY_PURGE_MINUTES`, `ROUTE_TRACE_RETENTION_DAYS`, `OSRM_REGIONS`, `JOURNEY_STORE` (`memory` keeps journeys in-process in dev even with Supabase configured, until migration 012 is applied), `SHARE_BUFFER_MINUTES`, `SHARE_MAX_MINUTES`, `JOURNEY_MAX_HOURS`, `ROUTE_ADVICE_LLM_ENABLED`, `ROUTE_ADVICE_MODEL`, `ROUTE_AUDIT_LLM_ENABLED`, `HOTSPOT_AREA_NAMES_ENABLED`.
 
 ## 8. Known limits
 

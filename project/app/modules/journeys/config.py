@@ -36,7 +36,8 @@ class JourneySettings(BaseSettings):
     # Supabase is configured, so the rest of the app (signup, contacts) can use
     # Supabase before the journeys tables exist. Honoured only in APP_ENV=dev|test.
     journey_store: Literal["auto", "memory"] = "auto"
-    share_default_minutes: int = Field(default=30, ge=5, le=240)
+    # A link lasts the journey's expected time plus this, within the maximum.
+    share_buffer_minutes: int = Field(default=60, ge=5, le=240)
     share_max_minutes: int = Field(default=240, ge=5, le=720)
     # A journey nobody stopped is ended automatically after this long.
     journey_max_hours: int = Field(default=6, ge=1, le=24)
