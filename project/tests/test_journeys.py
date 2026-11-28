@@ -194,8 +194,10 @@ def test_model_draft_used_only_when_it_passes() -> None:
     picked = {"advice": good, "recommended_route_id": "route-2"}
     output = RouteRiskAgent(FakeLLM(json.dumps(picked))).run(case).content
     assert (output.advice, output.recommended_route_id, output.by_model) == (good, "route-2", True)
-    unsafe = RouteRiskAgent(FakeLLM(json.dumps({**picked, "advice": "Route 2 is safe."}))).run(case).content.advice
-    assert unsafe == draft_advice(case.route_tools)[0]
+    # An unsafe draft goes to Integrity, which rejects it; it is never published.
+    unsafe = build_route_graph(RouteRiskAgent(FakeLLM(json.dumps({**picked, "advice": "Route 2 is safe."}))),
+                               IntegrityAgent()).invoke({"case": case})["case"]
+    assert not unsafe.integrity.passed and unsafe.final_route_advice != "Route 2 is safe."
     assert RouteRiskAgent(FakeLLM("not json")).run(case).content.advice == draft_advice(case.route_tools)[0]
 
 

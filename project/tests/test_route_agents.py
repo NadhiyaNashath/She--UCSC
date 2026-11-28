@@ -144,11 +144,12 @@ def test_audit_rejects_a_suggestion_the_scorer_did_not_make(lang: str, advice: s
     assert audit_route_advice(advice, agreeing, lang)[0]
 
 
-def test_model_draft_declaring_another_route_is_discarded() -> None:
+def test_model_draft_declaring_another_route_is_rejected_by_integrity() -> None:
     reply = json.dumps({"advice": "Route 2 has the lowest reported exposure.", "recommended_route_id": "route-2"})
-    case = journey_case()  # the scorer suggested nothing
-    assert RouteRiskAgent(FakeLLM(reply)).run(case).content.advice == RouteRiskAgent().run(
-        case.model_copy(update={"evidence_quality": case.evidence_quality})).content.advice
+    # Only route-1 is allowed.
+    case = journey_case().model_copy(update={"route_tools": tools(*ROW_SETS[2], suggested="route-1")})
+    result = build_route_graph(RouteRiskAgent(FakeLLM(reply)), IntegrityAgent()).invoke({"case": case})["case"]
+    assert not result.integrity.passed
 
 
 def test_scorer_and_agent_agree_across_random_layouts() -> None:
@@ -292,8 +293,10 @@ def test_model_may_pick_another_of_the_allowed_routes() -> None:
 
 
 def test_a_pick_with_more_reported_areas_is_never_used() -> None:
-    result = RouteRiskAgent(FakeLLM(_reply(1))).run(_tied_case()).content
-    assert (result.recommended_route_id, result.by_model) == ("route-2", False)  # the rules stand in
+    llm = FakeLLM(_reply(1))
+    result = build_route_graph(RouteRiskAgent(llm), IntegrityAgent()).invoke({"case": _tied_case()})["case"]
+    assert not result.integrity.passed and result.integrity.reasons == ["pick_not_allowed"]
+    assert len(llm.prompts) == 2 and "pick_not_allowed" in llm.prompts[1]  # one retry, with the reason
 
 
 def test_integrity_rejects_a_pick_outside_the_allowed_routes() -> None:

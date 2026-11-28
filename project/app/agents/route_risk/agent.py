@@ -28,7 +28,6 @@ from app.agents.route_risk.prompts import LANGUAGE_NAMES, REVISION_NOTE, SYSTEM_
 from app.core.i18n import t
 from app.modules.journeys.reasoning import (
     AUDIT_FIELDS,
-    audit_route_pick,
     rules_pick,
     label_route,
     template_advice,
@@ -149,7 +148,11 @@ class RouteRiskAgent(Agent):
 
     # EXTRA TIME LIMIT (removed for now): also took limit: float | None
     def _model_draft(self, case_record: CaseRecord, language: str, revising: bool) -> tuple[str, str] | None:
-        """The model's advice and route pick, or None when either breaks the rules."""
+        """The model's advice and route pick, or None when it gave no usable reply.
+
+        Integrity audits it: a rejected draft comes back once with the reasons
+        (proposal 6.2), so nothing is filtered out here first.
+        """
         tool_rows = [r.model_dump(include=AUDIT_FIELDS) for r in case_record.route_tools]
         rules = rules_pick(tool_rows)
         allowed = [r.route_id for r in case_record.route_tools if r.allowed] or [rules]
@@ -164,6 +167,11 @@ class RouteRiskAgent(Agent):
         quality = _quality(case_record.evidence_quality)
         if quality:
             payload["evidence_quality"] = quality
+        # What every draft has to say, spelled out so none is left to chance.
+        required = [t("lowest_reported_exposure", language)]
+        if tool_rows and all(row.get("exposure_count") == 0 for row in tool_rows):
+            required.append(t("not_enough_data", language))
+        payload["must_include_exactly"] = required
         payload["language"] = {
             "write_in": LANGUAGE_NAMES.get(language, "English"),
             "approved_phrase": t("lowest_reported_exposure", language),
@@ -181,9 +189,7 @@ class RouteRiskAgent(Agent):
             declared = reply.get("recommended_route_id")
         except Exception:
             return None
-        # The model chooses, but only among the allowed routes.
-        if declared not in allowed:
+        # A pick outside the allowed routes is passed on for Integrity to reject.
+        if not advice or not isinstance(declared, str):
             return None
-        # EXTRA TIME LIMIT (removed for now): limit was the fourth argument
-        passed, _ = audit_route_pick(advice, tool_rows, declared, language)
-        return (advice, declared) if passed else None
+        return advice, declared[:64]

@@ -299,7 +299,8 @@ class IntegrityAgent(Agent):
         # EXTRA TIME LIMIT (removed for now): limit was the fourth argument
         pick = case_record.route_risk.recommended_route_id  # type: ignore[union-attr]
         passed, reason = audit_route_pick(advice, rows, pick, language)
-        if passed and self._route_llm is not None and not self._faithful(advice, rows):
+        context_facts = {"recommended_route_id": pick, "evidence_quality": case_record.evidence_quality}
+        if passed and self._route_llm is not None and not self._faithful(advice, rows, context_facts):
             passed, reason = False, "unfaithful_claim"
         return self._message(case_record, IntegrityOutput(
             passed=passed, request_reanalysis=False, reason=reason,
@@ -307,11 +308,11 @@ class IntegrityAgent(Agent):
             required=None if passed else REQUIRED_FIX.get(reason),
         ))
 
-    def _faithful(self, advice: str, rows: list[dict]) -> bool:
+    def _faithful(self, advice: str, rows: list[dict], facts: dict | None = None) -> bool:
         """Model judgement; any failure to answer counts as unfaithful (fail closed)."""
         try:
             reply = json.loads(self._route_llm.complete(  # type: ignore[union-attr]
-                json.dumps({"routes": rows, "draft": advice}, ensure_ascii=False)))
+                json.dumps({"routes": rows, **(facts or {}), "draft": advice}, ensure_ascii=False)))
             return reply.get("faithful") is True
         except Exception:
             return False
