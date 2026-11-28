@@ -3,12 +3,13 @@ import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Button, Icon, Text } from 'react-native-paper';
 
-import type { Route, RouteComparisonResult } from '../../../services/contracts';
+import type { Route, RouteAdvice, RouteComparisonResult } from '../../../services/contracts';
 import { tokens } from '../../../shared/theme/tokens';
 import { palette } from '../constants/palette';
 import { usePickedRoute } from '../hooks/usePickedRoute';
 import type { useRouteAdvice } from '../hooks/useRouteAdvice';
 import { routeDifference } from '../utils/routeDifference';
+import { AdviceText } from './AdviceText';
 import { AreaPill } from './AreaPill';
 import { EvidenceMeter, InfoRow, Pill } from './SafetyUi';
 
@@ -20,6 +21,7 @@ interface RouteComparisonCardProps {
   selectedRouteId: string | null;
   // Asks for the comparison and its advice again.
   onRetry: () => void;
+  onSelectRoute: (routeId: string) => void;
 }
 
 export function RouteComparisonCard({
@@ -28,6 +30,7 @@ export function RouteComparisonCard({
   isUpdating = false,
   selectedRouteId,
   onRetry,
+  onSelectRoute,
 }: RouteComparisonCardProps) {
   const { t } = useTranslation('safety');
   const { adviceState, picked, recommendedId, quickest, nothingToAvoid } = usePickedRoute(comparison);
@@ -37,11 +40,12 @@ export function RouteComparisonCard({
     if (picked) onRecommendation?.(picked);
   }, [onRecommendation, picked]);
 
-  // No recommendation arrives for three different reasons, and they need
-  // different answers: nothing was reported on these routes; every route
-  // passes one and no way round was found; or a detour was not worth the time.
-  const notice = nothingToAvoid ? 'nothingToAvoid'
-    : comparison.clearRouteId === null ? 'noClearRoute' : 'noAlternative';
+  // A route avoiding the areas is shown, but needs more time than was chosen.
+  const longerClear = comparison.recommendedRouteId === null && comparison.clearRouteId !== null;
+  // No recommendation arrives for different reasons, and they need different
+  // answers: nothing was reported on these routes; every route passes one and no
+  // way round was found; or the way round takes longer than was chosen.
+  const notice = longerClear ? 'clearLonger' : nothingToAvoid ? 'nothingToAvoid' : 'noClearRoute';
   // A longer way left out is offered under the map (TripOptions).
   const hidden = comparison.hiddenRoute;
 
@@ -64,7 +68,7 @@ export function RouteComparisonCard({
 
         {/* Not shown when nothing was reported, or when a hidden route is
             offered under the map, which says more. */}
-        {recommendedId === null && comparison.hotspotDataAvailable && !nothingToAvoid && !hidden ? (
+        {longerClear || (recommendedId === null && comparison.hotspotDataAvailable && !nothingToAvoid && !hidden) ? (
           <View style={styles.notice}>
             <Icon source="information-outline" size={22} color={palette.navy} />
             <View style={styles.noticeText}>
@@ -87,6 +91,10 @@ export function RouteComparisonCard({
         {comparison.usesStreetNetwork ? null : (
           <InfoRow icon="vector-polyline" text={t('routes.approximateGeometry')} />
         )}
+        {/* The routing service knows the roads, not today's traffic. */}
+        {comparison.travelMode === 'drive' && comparison.usesStreetNetwork ? (
+          <InfoRow icon="car-clock" text={t('routes.driveNoTraffic')} />
+        ) : null}
 
         {/* What the traveller's own choice gains or costs against the suggestion. */}
         {chosen && suggested && chosen.id !== suggested.id
@@ -97,6 +105,8 @@ export function RouteComparisonCard({
           state={adviceState}
           routes={comparison.routes}
           quickest={quickest}
+          viewing={chosen}
+          onSelectRoute={onSelectRoute}
           onRetry={onRetry}
         />
 
@@ -107,15 +117,17 @@ export function RouteComparisonCard({
 // AI output is kept apart from the tool reasoning and stamped as an estimate.
 // It arrives in the language on screen: Route Risk drafts in it and Integrity
 // audits it there, falling back to a localised template.
-function RouteAdvicePanel({ state, initialStatus, routes, quickest, onRetry }: {
+function RouteAdvicePanel({ state, initialStatus, routes, quickest, viewing, onSelectRoute, onRetry }: {
   state: ReturnType<typeof useRouteAdvice>; initialStatus: 'pending' | 'unavailable';
-  routes: Route[]; quickest: Route; onRetry: () => void;
+  routes: Route[]; quickest: Route; viewing?: Route; onSelectRoute: (routeId: string) => void;
+  onRetry: () => void;
 }) {
   const { t } = useTranslation('safety');
   const { query, timedOut } = state;
   const advice = query.data;
   const unavailable = initialStatus === 'unavailable' || query.isError || timedOut || advice?.status === 'unavailable';
   const picked = routes.find((route) => route.id === advice?.recommendedRouteId);
+  const note = advice ? adviceNote(advice) : null;
 
   return (
     <View style={styles.advice} testID="route-advice">
@@ -134,24 +146,29 @@ function RouteAdvicePanel({ state, initialStatus, routes, quickest, onRetry }: {
         </>
       ) : advice?.status === 'ready' && advice.advice ? (
         <>
+          {/* The advice stays the same whichever route is looked at, so it says
+              which one it is about. */}
+          {picked ? <AdviceSubject suggested={picked} viewing={viewing} onShow={onSelectRoute} /> : null}
           {/* The suggested route's figures, straight from the route data. */}
           {picked ? <RouteFacts route={picked} quickest={quickest} /> : null}
-          <Text variant="bodyMedium" style={styles.adviceText}>{advice.advice}</Text>
+          <AdviceText advice={advice.advice} leading={advice.source === 'route_risk_agent'}
+            routeNames={routes.map((route) => t('routes.number', { n: route.id.replace('route-', '') }))} />
           {/* How much the reports can say. That advice is checked is in "About the map". */}
           {advice.evidenceQuality && advice.evidenceQuality !== 'insufficient' ? (
             <EvidenceMeter level={advice.evidenceQuality}
               label={t(`routes.advice.evidence.${advice.evidenceQuality}`)} />
           ) : null}
-          {/* Said plainly when no AI model chose or worded it, with another try. */}
-          {advice.source !== 'route_risk_agent' || advice.pickedBy === 'rules' ? (
+          {/* Said plainly when no AI model chose or worded it, and why. */}
+          {note ? (
             <>
               <View style={styles.reasonRow}>
                 <Icon source="file-document-outline" size={14} color={palette.mintDeep} />
                 <Text variant="bodySmall" style={[styles.muted, styles.flex]}>
-                  {t(advice.source !== 'route_risk_agent' ? 'routes.advice.template' : 'routes.advice.rules')}
+                  {t(`routes.advice.${note}`)}
                 </Text>
               </View>
-              <RetryButton onPress={onRetry} />
+              {/* With one route, or nothing reported, trying again would say the same. */}
+              {note === 'oneRoute' || note === 'nothingReported' ? null : <RetryButton onPress={onRetry} />}
             </>
           ) : null}
         </>
@@ -163,6 +180,43 @@ function RouteAdvicePanel({ state, initialStatus, routes, quickest, onRetry }: {
       )}
     </View>
   );
+}
+
+function AdviceSubject({ suggested, viewing, onShow }: {
+  suggested: Route; viewing?: Route; onShow: (routeId: string) => void;
+}) {
+  const { t } = useTranslation('safety');
+  const number = (route: Route) => route.id.replace('route-', '');
+  const other = viewing && viewing.id !== suggested.id ? viewing : null;
+  return (
+    <View style={other ? styles.elsewhere : null} testID="advice-subject" accessibilityLiveRegion="polite">
+      <Text variant="labelLarge" style={styles.navyText}>
+        {t('routes.advice.about', { n: number(suggested) })}
+      </Text>
+      {other ? (
+        <>
+          <Text variant="bodySmall" style={styles.differenceText}>
+            {t('routes.advice.viewingOther', { n: number(other) })}
+          </Text>
+          <Button mode="contained-tonal" compact icon="map-marker-path" buttonColor={palette.mintLight}
+            textColor={palette.navy} style={styles.retry} onPress={() => onShow(suggested.id)}>
+            {t('routes.advice.show', { n: number(suggested) })}
+          </Button>
+        </>
+      ) : null}
+    </View>
+  );
+}
+
+const FALLBACK_NOTES = {
+  single_route: 'oneRoute', nothing_reported: 'nothingReported', ai_unavailable: 'aiUnavailable',
+  check_failed: 'template',
+} as const;
+
+// The line under advice the AI did not write or choose; null when it did both.
+function adviceNote(advice: RouteAdvice) {
+  if (advice.fallbackReason) return FALLBACK_NOTES[advice.fallbackReason];
+  return advice.source !== 'route_risk_agent' || advice.pickedBy === 'rules' ? 'rules' : null;
 }
 
 function RetryButton({ onPress }: { onPress: () => void }) {
@@ -218,6 +272,11 @@ const styles = StyleSheet.create({
   // A quiet white card with a mint edge, so the AI's words are set apart.
   facts: { flexDirection: 'row', flexWrap: 'wrap', gap: tokens.spacing.xs },
   retry: { alignSelf: 'flex-start' },
+  // Marked out while another route is the one selected.
+  elsewhere: {
+    gap: tokens.spacing.xs, padding: tokens.spacing.sm, borderRadius: tokens.radii.md,
+    backgroundColor: palette.navySoft,
+  },
   difference: {
     gap: 2, paddingHorizontal: tokens.spacing.md, paddingVertical: tokens.spacing.sm,
     borderRadius: tokens.radii.md, backgroundColor: palette.navySoft,
@@ -232,5 +291,4 @@ const styles = StyleSheet.create({
     width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center',
     backgroundColor: palette.mintLight,
   },
-  adviceText: { color: palette.text, lineHeight: 22 },
 });

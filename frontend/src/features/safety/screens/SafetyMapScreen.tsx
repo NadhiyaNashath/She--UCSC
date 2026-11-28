@@ -58,8 +58,6 @@ export function SafetyMapScreen() {
   // The most extra time the traveller will give, used by every comparison.
   const [extraTime, setExtraTime] = useState<ExtraTime>('default');
   const [showAbout, setShowAbout] = useState(false);
-  // Compared routes fold the inputs away until the traveller asks to change them.
-  const [editingTrip, setEditingTrip] = useState(false);
 
   // The whole country, always: areas are clustered from every report in the
   // requested box, so a small or zoomed box would make areas shrink or vanish.
@@ -68,7 +66,6 @@ export function SafetyMapScreen() {
   const comparison = useRouteComparison();
   const location = useCurrentLocation();
   const compared = comparison.data;
-  const summarised = compared !== undefined && !editingTrip && origin !== null && destination !== null;
   const config = useJourneyConfig().data;
   const travelModes = useMemo<TravelMode[]>(
     () => (config && config.travelModes.length > 0 ? config.travelModes : ['walk', 'drive']), [config]);
@@ -158,15 +155,16 @@ export function SafetyMapScreen() {
     Keyboard.dismiss();
     cancelTimeRecompare();
     resetComparison();
-    setEditingTrip(false);
     runComparison(extraTime, timePeriod, false);
   }, [cancelTimeRecompare, extraTime, resetComparison, runComparison, timePeriod]);
 
   // "Show it" and "Back to shorter routes": the routes stay until the new ones arrive.
   const handleChangeExtraTime = useCallback((extra: ExtraTime) => {
+    // This comparison includes any new time of day still waiting to be asked.
+    cancelTimeRecompare();
     setExtraTime(extra);
     runComparison(extra, timePeriod, true);
-  }, [runComparison, timePeriod]);
+  }, [cancelTimeRecompare, runComparison, timePeriod]);
 
   // "Try again" on unavailable advice: a fresh comparison, routes kept on screen.
   const shownExtraTime = comparison.data?.extraTime ?? 'default';
@@ -210,6 +208,14 @@ export function SafetyMapScreen() {
     timeRecompare.current = setTimeout(() => runComparison(extraTime, period, true), TIME_RECOMPARE_MS);
   };
 
+  // The extra time buttons under the places. With routes on screen they are
+  // compared again to match; otherwise choosing alone asks for nothing.
+  const handleSelectExtraTime = (extra: ExtraTime) => {
+    if (extra === extraTime) return;
+    if (journey.active || !(comparison.data || comparison.isPending)) setExtraTime(extra);
+    else handleChangeExtraTime(extra);
+  };
+
   return (
     <ScreenContainer
       belowHeader
@@ -237,7 +243,10 @@ export function SafetyMapScreen() {
         travelModes={travelModes}
         onSelectTravelMode={setTravelMode}
         extraTime={extraTime}
-        onSelectExtraTime={setExtraTime}
+        onSelectExtraTime={handleSelectExtraTime}
+        timePeriod={timePeriod}
+        currentPeriod={currentPeriod}
+        onSelectTimePeriod={handleTimePeriod}
         isLocating={location.status === 'loading'}
         locationProblem={location.status === 'denied' ? 'planner.locationDenied'
           : location.status === 'unavailable' ? 'planner.locationUnavailable' : null}
@@ -254,8 +263,6 @@ export function SafetyMapScreen() {
         onUseCurrentLocation={handleUseCurrentLocation}
         onSwap={handleSwap}
         onCompare={handleCompare}
-        summarised={summarised}
-        onEdit={() => setEditingTrip(true)}
       />
       </View>
 
@@ -324,8 +331,7 @@ export function SafetyMapScreen() {
         ) : null}
 
         {/* What shapes the map and the routes, right under them. */}
-        <TripOptions timePeriod={timePeriod} currentPeriod={currentPeriod} onChangeTime={handleTimePeriod}
-          comparison={compared} onChangeExtraTime={handleChangeExtraTime} busy={comparison.isPending} />
+        <TripOptions comparison={compared} onChangeExtraTime={handleChangeExtraTime} busy={comparison.isPending} />
 
         {hotspotsQuery.data && hotspots.length === 0 ? (
           <EmptyAreasNotice
@@ -348,6 +354,7 @@ export function SafetyMapScreen() {
           onRecommendation={followRecommendation}
           selectedRouteId={selectedRouteId}
           onRetry={handleRetry}
+          onSelectRoute={chooseRoute}
         />
       ) : null}
 

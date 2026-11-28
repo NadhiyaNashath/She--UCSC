@@ -142,7 +142,9 @@ export function PlaceSearchField({
           placeholder={focused ? placeholder : label}
           onFocus={() => { setOpen(true); setFocused(true); onFocus?.(); }}
           onBlur={() => setFocused(false)}
-          onChangeText={setQuery}
+          // Typing always starts a search: after the cross or a chosen place
+          // the cursor stays here, so no new focus arrives to open the field.
+          onChangeText={(text) => { setOpen(true); setQuery(text); }}
           left={icon ? <TextInput.Icon icon={icon} /> : undefined}
           right={clearIcon ?? locationIcon}
           textColor={chosen ? 'transparent' : undefined}
