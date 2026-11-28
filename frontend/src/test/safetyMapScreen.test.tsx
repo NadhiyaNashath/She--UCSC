@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import { SafetyMapScreen } from '../features/safety';
 import i18n from '../i18n';
+import { testServices } from './fakes/services';
 import { renderWithProviders } from './renderWithProviders';
 
 
@@ -110,6 +111,63 @@ describe('current location as the start', () => {
     await fireEvent(screen.getByTestId('planner-origin'), 'focus');
     await fireEvent.press(await screen.findByText('Use my location'));
     expect(await screen.findByText(/Location permission was declined/)).toBeTruthy();
+    queryClient.clear();
+  });
+});
+
+describe('privacy and sharing terms', () => {
+  beforeEach(async () => { await i18n.changeLanguage('en'); });
+
+  it('are kept under "About this information"', async () => {
+    const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
+    await fireEvent.press(await screen.findByLabelText('About this information'));
+    expect(await screen.findByText('Privacy and sharing')).toBeTruthy();
+    expect(screen.getByText(/Your location stays on this device unless you share it/)).toBeTruthy();
+    expect(screen.getByText(/The link stops working when you end the journey/)).toBeTruthy();
+    queryClient.clear();
+  });
+});
+
+describe('nothing reported for the chosen time', () => {
+  beforeEach(async () => { await i18n.changeLanguage('en'); });
+  afterEach(() => { jest.restoreAllMocks(); });
+
+  it('says it once, in one line, and offers to show any time', async () => {
+    const hotspots = testServices.safetyMap.getHotspots.bind(testServices.safetyMap);
+    jest.spyOn(testServices.safetyMap, 'getHotspots').mockImplementation(async (request) => {
+      const result = await hotspots(request);
+      return request.timePeriod === 'all' ? result : { ...result, hotspots: [] };
+    });
+    const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
+    expect(await screen.findByText(/No reports for this time/)).toBeTruthy();
+    await fireEvent.press(screen.getByText('Show any time'));
+    await waitFor(() => { expect(screen.queryByTestId('empty-areas')).toBeNull(); });
+    queryClient.clear();
+  });
+});
+
+describe('place inputs', () => {
+  beforeEach(async () => { await i18n.changeLanguage('en'); });
+
+  it('show a visible cursor although they have no underline', async () => {
+    const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
+    await screen.findByText('About this information');
+    for (const id of ['planner-origin', 'planner-destination']) {
+      expect(screen.getByTestId(id).props.selectionColor).toBe('#133148');
+      expect(screen.getByTestId(id).props.cursorColor).toBe('#133148');
+    }
+    queryClient.clear();
+  });
+});
+
+describe('map caveat', () => {
+  beforeEach(async () => { await i18n.changeLanguage('en'); });
+
+  it('says in the open that a blank space on the map is not a sign of safety', async () => {
+    const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
+    await screen.findByText('About this information');
+    await fireEvent.press(screen.getByText('Any time'));
+    expect(await screen.findByText(/A blank space doesn.t mean it.s safe/)).toBeTruthy();
     queryClient.clear();
   });
 });

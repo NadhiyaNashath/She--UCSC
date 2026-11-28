@@ -24,12 +24,8 @@ export function TimePeriodSelector({ value, currentPeriod, onChange }: TimePerio
   const { t } = useTranslation('safety');
   return (
     <View style={styles.container}>
-      <View>
-        <Text variant="labelLarge" style={styles.label}>{t('timePeriod.label')}</Text>
-        <Text variant="bodySmall" style={styles.hint}>
-          {t('timePeriod.defaultedToNow', { period: t(`timePeriod.${currentPeriod}`) })}
-        </Text>
-      </View>
+      {/* The chip marked "(now)" already says which period is the current one. */}
+      <Text variant="labelLarge" style={styles.label}>{t('timePeriod.label')}</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
         {periods.map((period) => (
           <Chip
@@ -56,7 +52,6 @@ export function TimePeriodSelector({ value, currentPeriod, onChange }: TimePerio
 const styles = StyleSheet.create({
   container: { gap: tokens.spacing.sm },
   label: { color: palette.navy, fontWeight: '700' },
-  hint: { color: palette.muted },
   row: { gap: tokens.spacing.xs, paddingRight: tokens.spacing.md },
   chip: { backgroundColor: palette.navySoft, borderRadius: tokens.radii.pill },
   now: { backgroundColor: palette.coralSoft },

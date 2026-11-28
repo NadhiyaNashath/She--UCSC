@@ -7,7 +7,7 @@ import type { PlaceSuggestion, TravelMode } from '../../../services/contracts';
 import { tokens } from '../../../shared/theme/tokens';
 import { displayFont, palette } from '../constants/palette';
 // EXTRA TIME LIMIT (removed for now): import { ChoiceRow } from './ChoiceRow';
-import { RoadArt, Scribble, type JourneyProgress } from './RoadArt';
+import { RoadArt, type JourneyProgress } from './RoadArt';
 // EXTRA TIME LIMIT (removed for now): import { Disclosure } from './SafetyUi';
 import { ModeToggle } from './ModeToggle';
 import { TripFields } from './TripFields';
@@ -72,12 +72,13 @@ export function JourneyPlanner({
   // const [showOptions, setShowOptions] = useState(maxExtraMinutes !== null);
 
   return (
-    // The tab opens on the planner, straight on the screen: a serif headline
-    // with the coral scribble, and the winding road beneath.
+    // The tab opens on the planner, straight on the screen: a serif headline,
+    // then the winding road with the journey's steps.
     <View style={styles.hero} testID="planner-card">
-      <View style={styles.heading}>
+      {/* The title and the road with its four steps read as one block. */}
+      <View>
         <Text variant="headlineMedium" style={styles.title} accessibilityRole="header">{t('planner.title')}</Text>
-        <Scribble />
+        <RoadArt done={progress} style={styles.road} />
       </View>
       {/* Walk or drive sits at the top right of the places it applies to. */}
       <View style={styles.places}>
@@ -138,19 +139,17 @@ export function JourneyPlanner({
       >
         {t('planner.compare')}
       </Button>
-      <RoadArt done={progress} style={styles.road} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   hero: { gap: tokens.spacing.md },
-  heading: { gap: 2 },
   title: { color: palette.navy, fontFamily: displayFont, fontWeight: '600', letterSpacing: -0.3 },
   places: { gap: tokens.spacing.sm },
   askRow: { flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.sm },
   subtitle: { flex: 1, color: palette.muted },
-  road: { marginHorizontal: -tokens.spacing.lg, width: 'auto' },
+  road: { marginHorizontal: -tokens.spacing.lg, width: 'auto', marginTop: -tokens.spacing.xs },
   problem: { color: palette.muted },
   compareContent: { height: 52 },
   compareLabel: { fontSize: 16, fontWeight: '700' },

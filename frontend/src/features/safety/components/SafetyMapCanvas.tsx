@@ -118,7 +118,8 @@ export function SafetyMapCanvas({
           <Marker
             key={`marker-${hotspot.id}`}
             coordinate={hotspot.center}
-            title={hotspotLabel(hotspot)}
+            // No native bubble: tapping shows the area's own card on the map.
+            accessibilityLabel={hotspotLabel(hotspot)}
             anchor={{ x: 0.5, y: 0.5 }}
             tracksViewChanges={tracksLabels}
             onPress={() => onHotspotPress(hotspot)}
@@ -204,7 +205,7 @@ export function SafetyMapCanvas({
 const styles = StyleSheet.create({
   // A mint frame ties the map to the planner above it.
   container: {
-    height: 420,
+    height: 500,
     borderRadius: tokens.radii.lg,
     borderWidth: 4,
     borderColor: tokens.colors.mint,

@@ -14,8 +14,6 @@
     "peakTime": "Most reports: {{bucket}}",
     "suppressed_one": "{{count}} area is not shown because too few reports were available.",
     "suppressed_other": "{{count}} areas are not shown because too few reports were available.",
-    "emptyTitle": "Few reports in this area",
-    "emptyDescription": "This does not mean the area is safe. It means there is not enough reported information to show a pattern.",
     "disclaimer": "These areas show where incidents were reported, not where harassment actually occurs. Reporting is uneven, so busy areas may show more reports.",
     "loading": "Loading reported areas",
     "loadFailed": "Reported areas could not be loaded. Please try again.",
@@ -32,14 +30,12 @@
     "areaCount_one": "{{count}} reported area",
     "areaCount_other": "{{count}} reported areas",
     "demoBadge": "Demo data",
-    "legend": {
-      "area": "Reported area",
-      "selectedRoute": "Your route",
-      "otherRoute": "Other routes",
-      "you": "You"
-    },
     "aboutTitle": "About this information",
-    "closeArea": "Close area details"
+    "closeArea": "Close area details",
+    "blankNote": "Shaded areas show reported incidents. A blank space doesn't mean it's safe.",
+    "privacyTitle": "Privacy and sharing",
+    "emptyShort": "No reports for this time. That doesn't mean it's safe.",
+    "showAnyTime": "Show any time"
   },
   "planner": {
     "title": "Plan a journey",
@@ -110,7 +106,7 @@
     "hotspotsPassed_other": "Passes {{count}} reported areas",
     "noReportedIssues": "No reported issues along this route",
     "noAlternativeTitle": "No clearly better route",
-    "noAlternativeDescription": "No alternative avoided enough reported areas to be worth the extra time. The option with the fewest is marked below.",
+    "noAlternativeDescription": "A detour isn't worth the extra time. The fewest is marked below.",
     "loadFailed": "Routes could not be compared. Please try again.",
     "disclaimer": "Route comparisons are estimates based on reported incidents. No route is guaranteed to be safe. Use your own judgement.",
     "approximateGeometry": "These paths are approximate. The routing service could not be reached, so they do not follow real streets.",
@@ -121,9 +117,9 @@
     "originInArea": "Your starting point is inside a reported area, so no route can avoid it.",
     "destinationInArea": "Your destination is inside a reported area, so no route can avoid it.",
     "nothingToAvoidTitle": "No reported areas on these routes",
-    "nothingToAvoidDescription": "None of these routes pass an area with reported incidents, so there is nothing to detour around. This is not a promise that any of them is safe.",
+    "nothingToAvoidDescription": "Nothing to detour around. This doesn't mean they're safe.",
     "noClearRouteTitle": "No route avoids every reported area",
-    "noClearRouteDescription": "Every option here passes at least one. A way around them was looked for and none was found, so the least-exposed option is marked below.",
+    "noClearRouteDescription": "The route with the fewest is marked below.",
     "noHotspotData": "Reported areas could not be loaded, so these routes are compared on time only.",
     "reasonsTitle": "Why these routes",
     "reasons": {
@@ -159,15 +155,11 @@
     "night": "Night",
     "late_night": "Late night",
     "nowLabel": "{{period}} (now)",
-    "defaultedToNow": "Showing {{period}}, the current time. Choose another period to compare.",
-    "unknown": "Time not given"
+    "unknown": "Not sure"
   },
   "journey": {
-    "subtitle": "Follow your position as you go, and let someone watch if you want.",
     "start": "Start journey",
     "stop": "End journey",
-    "walkingLabel": "On the way",
-    "arrivedLabel": "Journey",
     "arrived": "Arrived",
     "locating": "Finding you…",
     "remaining": "{{distance}} m to go",
@@ -181,8 +173,6 @@
     "privacyNote": "Your location stays on this device unless you share it, and sharing stops the moment the journey ends.",
     "locationDenied": "Location permission was declined, so the journey cannot follow you.",
     "locationUnavailable": "Your location could not be determined, so the journey cannot follow you.",
-    "title": "Travel this route",
-    "chooseRouteFirst": "Compare routes and choose one first.",
     "remainingTime": "{{minutes}} min to go",
     "share": "Share with an emergency contact",
     "sendTo": "Send link to {{name}}",
@@ -194,7 +184,8 @@
     "shareNeedsBackend": "Sharing needs a connection to the SafeStep server. Your journey still works on this phone.",
     "startFailed": "The journey could not be started. Check your connection and try again.",
     "shareExpiry": "The link stops working when you end the journey or stop sharing, or after 30 minutes.",
-    "liveBadge": "Live"
+    "liveBadge": "Live",
+    "remainingKm": "{{distance}} km to go"
   },
   "steps": {
     "plan": "Plan",

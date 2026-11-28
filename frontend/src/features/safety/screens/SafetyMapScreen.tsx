@@ -24,10 +24,10 @@ import {
   type PlannerTarget,
 } from '../components/JourneyPlanner';
 import { EmptyAreasNotice, MapEvidenceNotice } from '../components/MapEvidenceNotice';
-import { MapLegend } from '../components/MapLegend';
 import { RouteComparisonCard } from '../components/RouteComparisonCard';
 import { SafetyAreaList } from '../components/SafetyAreaList';
 import { SafetyMapCanvas } from '../components/SafetyMapCanvas';
+import { StartJourneyButton } from '../components/StartJourneyButton';
 import { Disclosure } from '../components/SafetyUi';
 import { TimePeriodSelector } from '../components/TimePeriodSelector';
 import { useHotspots } from '../hooks/useHotspots';
@@ -68,6 +68,7 @@ export function SafetyMapScreen() {
   // scrolled away, the two places float over the screen instead.
   const scrollRef = useRef<ScrollViewInstance>(null);
   const [plannerHeight, setPlannerHeight] = useState(0);
+  const mapTop = useRef(0);
   const [pastPlanner, setPastPlanner] = useState(false);
   const handleScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
     setPastPlanner(plannerHeight > 0 && event.nativeEvent.contentOffset.y > plannerHeight * 0.55);
@@ -150,20 +151,20 @@ export function SafetyMapScreen() {
   const primaryContact = contacts.data?.[0] ?? null;
 
   const windowDays = hotspotsQuery.data?.windowDays ?? 30;
-  const journeyPanel = comparison.data || journey.active ? (
-    <JourneyPanel
-      journey={journey}
-      canStart={selectedRoute !== null && destination !== null}
-      destinationLabel={journey.destinationLabel || destination?.label || ''}
-      contact={primaryContact}
-    />
-  ) : null;
 
   return (
     <ScreenContainer
       scrollRef={scrollRef}
       onScroll={handleScroll}
       belowHeader
+      // While travelling, the live card stays fixed at the foot of the screen.
+      docked={journey.active ? (
+        <JourneyPanel
+          journey={journey}
+          destinationLabel={journey.destinationLabel || destination?.label || ''}
+          contact={primaryContact}
+        />
+      ) : null}
       floating={pastPlanner ? (
         <FloatingTrip origin={origin?.label ?? null} destination={destination?.label ?? null}
           onPress={() => scrollRef.current?.scrollTo({ y: 0, animated: true })} />
@@ -198,12 +199,8 @@ export function SafetyMapScreen() {
       />
       </View>
 
-      {/* While travelling, the live card comes first after the planner. */}
-      {journey.active ? journeyPanel : null}
-
-      <View style={styles.mapSection} testID="map-panel">
-        <TimePeriodSelector value={timePeriod} currentPeriod={currentPeriod} onChange={setTimePeriod} />
-
+      <View style={styles.mapSection} testID="map-panel"
+        onLayout={(event) => { mapTop.current = event.nativeEvent.layout.y; }}>
         {hotspotsQuery.isError ? (
           <View style={styles.errorBox}>
             <Icon source="cloud-alert" size={20} color={tokens.colors.status.error} />
@@ -248,6 +245,21 @@ export function SafetyMapScreen() {
               ) : null}
             </View>
           ) : null}
+          {/* Once routes are compared, the chosen one is started from the map's corner. */}
+          {comparison.data && !journey.active ? (
+            <StartJourneyButton
+              journey={journey}
+              canStart={selectedRoute !== null && destination !== null}
+            />
+          ) : null}
+          {/* The tapped area's details sit on the map, above the start button when there is one. */}
+          {selectedHotspot ? (
+            <View style={[styles.areaCard, comparison.data && !journey.active ? styles.areaCardAboveStart : null]}
+              pointerEvents="box-none">
+              <HotspotDetailCard hotspot={selectedHotspot} windowDays={windowDays}
+                onClose={() => setSelectedHotspot(null)} />
+            </View>
+          ) : null}
           {hotspotsQuery.isPending ? (
             <View style={styles.mapLoading}>
               <ActivityIndicator color={palette.navy} accessibilityLabel={t('map.loading')} />
@@ -256,13 +268,21 @@ export function SafetyMapScreen() {
         </View>
 
         {/* Beside the map it is about, and only when there is an area to tap. */}
+        {/* Under the map it filters. */}
+        <TimePeriodSelector value={timePeriod} currentPeriod={currentPeriod} onChange={setTimePeriod} />
+
+        {/* Said in the open, not only under "About": a gap on the map is not a clean bill. */}
         {hotspots.length > 0 ? (
-          <Text variant="bodySmall" style={styles.mapHint}>{t('planner.hint')}</Text>
+          <View style={styles.mapNotes}>
+            <Text variant="bodySmall" style={styles.mapCaveat}>{t('map.blankNote')}</Text>
+            <Text variant="bodySmall" style={styles.mapHint}>{t('planner.hint')}</Text>
+          </View>
         ) : null}
 
-        <MapLegend showRoutes={routes.length > 0} showLive={journey.position !== null} />
-
-        {hotspotsQuery.data && hotspots.length === 0 ? <EmptyAreasNotice /> : null}
+        {hotspotsQuery.data && hotspots.length === 0 ? (
+          <EmptyAreasNotice
+            onShowAnyTime={timePeriod === 'all' ? undefined : () => setTimePeriod('all')} />
+        ) : null}
 
         {hotspots.length > 0 ? (
           <Disclosure label={t('map.listTitle')} icon="map-marker-alert" count={hotspots.length} tone="coral"
@@ -271,23 +291,16 @@ export function SafetyMapScreen() {
               hotspots={hotspots}
               windowDays={windowDays}
               selectedId={selectedHotspot?.id ?? null}
-              onSelect={setSelectedHotspot}
+              // Chosen from the list below: bring the map, and its card, into view.
+              onSelect={(hotspot) => {
+                setSelectedHotspot(hotspot);
+                scrollRef.current?.scrollTo({ y: mapTop.current, animated: true });
+              }}
             />
-          </Disclosure>
-        ) : null}
-
-        {hotspotsQuery.data ? (
-          <Disclosure label={t('map.aboutTitle')} icon="information-outline" tone="mint"
-            open={mapDetail === 'about'} onToggle={() => toggleDetail('about')}>
-            <MapEvidenceNotice result={hotspotsQuery.data} />
           </Disclosure>
         ) : null}
       </View>
 
-      {selectedHotspot ? (
-        <HotspotDetailCard hotspot={selectedHotspot} windowDays={windowDays}
-          onClose={() => setSelectedHotspot(null)} />
-      ) : null}
 
 
       {comparison.isError ? (
@@ -300,13 +313,20 @@ export function SafetyMapScreen() {
       {comparison.data ? (
         <RouteComparisonCard
           comparison={comparison.data}
+          // The map already says there is nothing reported; do not say it twice.
+          mapHasNoAreas={hotspotsQuery.data !== undefined && hotspots.length === 0}
           selectedRouteId={selectedRouteId}
           onSelectRoute={setSelectedRouteId}
         />
       ) : null}
 
-      {journey.active ? null : journeyPanel}
-
+      {/* What the map's areas mean and their limits, last of all. */}
+      {hotspotsQuery.data ? (
+        <Disclosure label={t('map.aboutTitle')} icon="information-outline" tone="mint"
+          open={mapDetail === 'about'} onToggle={() => toggleDetail('about')}>
+          <MapEvidenceNotice result={hotspotsQuery.data} />
+        </Disclosure>
+      ) : null}
     </ScreenContainer>
   );
 }
@@ -329,7 +349,11 @@ const styles = StyleSheet.create({
   mapBadgeText: { color: palette.navy, fontWeight: '700' },
   areaDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: palette.coral },
   mapSection: { gap: tokens.spacing.md },
+  mapNotes: { gap: tokens.spacing.xs },
+  mapCaveat: { color: tokens.colors.textPrimary, textAlign: 'center', fontWeight: '700' },
   mapHint: { color: tokens.colors.textSecondary, textAlign: 'center' },
+  areaCard: { position: 'absolute', left: tokens.spacing.sm, right: tokens.spacing.sm, bottom: tokens.spacing.sm },
+  areaCardAboveStart: { bottom: 64 },
   mapLoading: {
     position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center',
     backgroundColor: 'rgba(254,252,247,0.6)', borderRadius: tokens.radii.md,

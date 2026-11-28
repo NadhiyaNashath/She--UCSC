@@ -21,6 +21,7 @@ interface RouteComparisonCardProps {
   comparison: RouteComparisonResult;
   selectedRouteId: string | null;
   onSelectRoute: (routeId: string) => void;
+  mapHasNoAreas?: boolean;
 }
 
 function minutes(seconds: number) {
@@ -31,6 +32,7 @@ export function RouteComparisonCard({
   comparison,
   selectedRouteId,
   onSelectRoute,
+  mapHasNoAreas = false,
 }: RouteComparisonCardProps) {
   const { t } = useTranslation('safety');
   const [showWhy, setShowWhy] = useState(false);
@@ -65,12 +67,13 @@ export function RouteComparisonCard({
           <InfoRow icon="map-marker-alert-outline" text={t('routes.destinationInArea')} color={palette.coralDeep} />
         ) : null}
 
-        {comparison.recommendedRouteId === null && comparison.hotspotDataAvailable ? (
+        {comparison.recommendedRouteId === null && comparison.hotspotDataAvailable
+        && !(nothingToAvoid && mapHasNoAreas) ? (
           <View style={styles.notice}>
             <Icon source="information-outline" size={22} color={palette.navy} />
             <View style={styles.noticeText}>
               <Text variant="labelLarge" style={styles.navyText}>{t(`routes.${notice}Title`)}</Text>
-              <Text variant="bodyMedium" style={styles.muted}>
+              <Text variant="bodySmall" style={styles.muted}>
                 {t(`routes.${notice}Description`)}
               </Text>
             </View>
@@ -89,7 +92,9 @@ export function RouteComparisonCard({
               comparison.recommendedRouteId === null &&
               comparison.clearRouteId === null &&
               route.id === comparison.lowestExposureRouteId &&
-              comparison.routes.length > 1
+              comparison.routes.length > 1 &&
+              // "Fewest of these" says nothing when none of them passes any.
+              !nothingToAvoid
             }
             // A route through nothing at all, however long it takes.
             clear={route.id === comparison.clearRouteId}
@@ -158,7 +163,7 @@ function RouteAdvicePanel({ caseId, initialStatus, route, suggested }: {
           {t(suggested ? 'routes.advice.basedOnSuggested' : 'routes.advice.basedOn')}
         </Text>
         <View style={styles.stats}>
-          <Text variant="headlineSmall" style={styles.time}>
+          <Text variant="titleMedium" style={styles.time}>
             {t('routes.duration', { minutes: minutes(route.durationSeconds) })}
           </Text>
           <Text variant="bodyMedium" style={styles.muted}>
@@ -253,20 +258,11 @@ function RouteRow({
             {selected ? <Icon source="check-circle" size={20} color={palette.navy} /> : null}
           </View>
 
-          {/* The recommendation is stated in words, never by colour alone. */}
-          {recommended || lowestExposure || clear ? (
-            <View style={styles.badges}>
-              {recommended ? <Pill tone="accent" icon="shield-check" label={t('routes.recommended')} /> : null}
-              {lowestExposure ? <Pill icon="chart-line-variant" label={t('routes.lowestExposure')} /> : null}
-              {clear && !recommended ? <Pill tone="mint" icon="map-check-outline" label={t('routes.clearRoute')} /> : null}
-            </View>
-          ) : null}
-
           <View style={styles.stats}>
-            <Text variant="headlineSmall" style={styles.time}>
+            <Text variant="titleMedium" style={styles.time}>
               {t('routes.duration', { minutes: minutes(route.durationSeconds) })}
             </Text>
-            <Text variant="bodyMedium" style={styles.muted}>
+            <Text variant="bodySmall" style={styles.muted}>
               {t('routes.distance', { km: (route.distanceMeters / 1000).toFixed(1) })}
               {route.extraDurationSeconds > 0
                 ? ` · ${t('routes.extraTime', { minutes: minutes(route.extraDurationSeconds) })}`
@@ -274,8 +270,14 @@ function RouteRow({
             </Text>
           </View>
 
-          <Pill tone={passes > 0 ? 'coral' : 'mint'} icon={passes > 0 ? 'map-marker-alert' : 'map-marker-check'}
-            label={t('routes.hotspotsPassed', { count: passes })} />
+          {/* The recommendation is stated in words, never by colour alone. */}
+          <View style={styles.badges}>
+            {recommended ? <Pill tone="accent" icon="shield-check" label={t('routes.recommended')} /> : null}
+            {lowestExposure ? <Pill icon="chart-line-variant" label={t('routes.lowestExposure')} /> : null}
+            {clear && !recommended ? <Pill tone="mint" icon="map-check-outline" label={t('routes.clearRoute')} /> : null}
+            <Pill tone={passes > 0 ? 'coral' : 'mint'} icon={passes > 0 ? 'map-marker-alert' : 'map-marker-check'}
+              label={t('routes.hotspotsPassed', { count: passes })} />
+          </View>
 
           {clear ? <Text variant="bodySmall" style={styles.muted}>{t('routes.clearRouteNote')}</Text> : null}
 
@@ -305,7 +307,7 @@ const styles = StyleSheet.create({
   },
   routeSelected: { borderColor: palette.navy, borderWidth: 2, backgroundColor: palette.navySoft },
   routeInner: { flexDirection: 'row' },
-  routeContent: { flex: 1, gap: tokens.spacing.sm, padding: tokens.spacing.md },
+  routeContent: { flex: 1, gap: tokens.spacing.xs, paddingVertical: tokens.spacing.sm, paddingHorizontal: tokens.spacing.md },
   routeHeader: { flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.sm },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: tokens.spacing.xs },
   stats: { flexDirection: 'row', alignItems: 'baseline', gap: tokens.spacing.sm, flexWrap: 'wrap' },

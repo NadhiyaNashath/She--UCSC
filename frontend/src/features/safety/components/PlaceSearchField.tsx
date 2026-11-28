@@ -123,6 +123,9 @@ export function PlaceSearchField({
           accessibilityLabel={label}
           underlineColor="transparent"
           activeUnderlineColor="transparent"
+          // Without these the cursor takes the underline's colour: invisible.
+          cursorColor={tokens.colors.navy}
+          selectionColor={tokens.colors.navy}
           style={styles.input}
           testID={testID}
           // Keeps long place names clear of the control inside the box.

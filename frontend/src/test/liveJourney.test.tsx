@@ -76,8 +76,14 @@ describe('live journey', () => {
     await at(6.915, 79.849);
     expect(screen.getByTestId('live-position').props.coordinate).toEqual({ latitude: 6.915, longitude: 79.849 });
     expect(screen.getByText(/min to go$/)).toBeTruthy();
+    // Over a kilometre left reads in kilometres.
+    expect(screen.getByText(/^\d+\.\d km to go$/)).toBeTruthy();
     await at(6.92, 79.8495);
     expect(screen.getByTestId('live-position').props.coordinate).toEqual({ latitude: 6.92, longitude: 79.8495 });
+
+    // Close to the destination it reads in metres.
+    await at(6.928, 79.85);
+    expect(screen.getByText(/^\d{1,3} m to go$/)).toBeTruthy();
 
     await fireEvent.press(screen.getByText('End journey'));
     await waitFor(() => expect(screen.queryByTestId('live-position')).toBeNull());
