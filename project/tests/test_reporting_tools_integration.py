@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
@@ -113,38 +114,48 @@ def _legal_row(language="en", **updates):
 class _FakeSupportRepo:
     countrywide_districts = staticmethod(SupportResourceRepository.countrywide_districts)
 
-    def __init__(self, rows=None, *, error=None):
+    def __init__(self, rows=None, *, error=None, delay=0.0):
         self.rows = rows if rows is not None else []
         self.error = error
+        self.delay = delay
         self.calls = []
 
     def find_verified(self, *, categories):
         self.calls.append(("find_verified", list(categories)))
+        if self.delay:
+            time.sleep(self.delay)
         if self.error:
             raise self.error
         return [r for r in self.rows if r["category"] in categories]
 
     def find_verified_by_ids(self, *, resource_ids):
         self.calls.append(("find_verified_by_ids", list(resource_ids)))
+        if self.delay:
+            time.sleep(self.delay)
         if self.error:
             raise self.error
         return [r for r in self.rows if str(r["resource_id"]) in resource_ids]
 
 
 class _FakeLegalRepo:
-    def __init__(self, rows=None, *, error=None):
+    def __init__(self, rows=None, *, error=None, delay=0.0):
         self.rows = rows if rows is not None else []
         self.error = error
+        self.delay = delay
         self.calls = []
 
     def find_candidates(self, *, categories, language):
         self.calls.append(("find_candidates", list(categories), language))
+        if self.delay:
+            time.sleep(self.delay)
         if self.error:
             raise self.error
         return [r for r in self.rows if r["language"] == language]
 
     def find_verified_by_source_ids(self, *, source_ids, language):
         self.calls.append(("find_verified_by_source_ids", list(source_ids), language))
+        if self.delay:
+            time.sleep(self.delay)
         if self.error:
             raise self.error
         return [r for r in self.rows if r["source_id"] in source_ids and r["language"] == language]
@@ -503,3 +514,315 @@ async def test_multilingual_and_edge_cases_tools_on_vs_off(lang, text, red_flags
         assert len(res.resources) == 3
     else:
         assert res.emergency_state == "not_requested"
+
+
+class _FinalAnalyst:
+    def __init__(self, analysis):
+        self.analysis = analysis
+
+    async def respond(self, **kwargs):
+        return {
+            "kind": "analysis",
+            "analysis": self.analysis.model_dump(),
+            "resource_ids": [],
+        }
+
+
+def _deterministic_job(
+    analysis,
+    support_rows,
+    legal_rows,
+    *,
+    support_error=None,
+    legal_error=None,
+    analyst=None,
+    support_delay=0.0,
+    legal_delay=0.0,
+    deterministic_lookup_timeout_seconds=None,
+):
+    support_repo = _FakeSupportRepo(support_rows, error=support_error, delay=support_delay)
+    legal_repo = _FakeLegalRepo(legal_rows, error=legal_error, delay=legal_delay)
+    support_lookup = SupportResourceLookup(support_repo, clock=lambda: NOW)
+    legal_lookup = LegalInfoLookup(
+        legal_repo,
+        support_resource_lookup=support_lookup,
+        clock=lambda: NOW,
+    )
+    loop = _make_tool_loop(
+        support_lookup,
+        legal_lookup,
+        analyst or _FinalAnalyst(analysis),
+        _FakeAudit(),
+    )
+    repo = _FakeAnalysisRepo(SimpleNamespace(
+        english_text="Fictional incident text.",
+        redacted_source_text="Fictional incident text.",
+        subject="me",
+        time_period="morning",
+        language="en",
+    ))
+    job = IncidentAnalysisJob(
+        repo,
+        classifier=SimpleNamespace(classify=lambda **kw: asyncio.sleep(0, result=analysis)),
+        reviewer=MockIncidentAnalysisReviewer([
+            {"verdict": "approve", "reasons": [], "suggested_severity": None},
+        ]),
+        reviser=MockIncidentAnalysisReviser(),
+        model_id="fixture-model",
+        tool_runner=loop,
+        support_resource_lookup=support_lookup,
+        legal_info_lookup=legal_lookup,
+        **(
+            {}
+            if deterministic_lookup_timeout_seconds is None
+            else {
+                "deterministic_lookup_timeout_seconds": (
+                    deterministic_lookup_timeout_seconds
+                )
+            }
+        ),
+    )
+    return job, repo, support_repo, legal_repo
+
+
+@pytest.mark.asyncio
+async def test_deterministic_lookups_save_referral_ids_without_model_tool_calls():
+    job, repo, support_repo, legal_repo = _deterministic_job(
+        _baseline(),
+        [_support_row(category="helpline")],
+        [_legal_row(language="en")],
+    )
+
+    result = await job(REPORT_ID, "lk", "western")
+
+    assert result is not None
+    assert len(repo.completed) == 1
+    assert repo.failed == []
+    assert len(repo.saved_refs) == 1
+    _, saved = repo.saved_refs[0]
+    assert RESOURCE_ID in saved["referral_resource_ids"]
+    assert SOURCE_ID in saved["legal_source_ids"]
+    assert "helpline" in saved["referral_categories"]
+    assert "police" in saved["referral_categories"]
+    assert support_repo.calls
+    assert legal_repo.calls
+
+
+@pytest.mark.asyncio
+async def test_deterministic_lookups_are_skipped_when_the_model_called_the_same_tools():
+    class _ToolCallingAnalyst:
+        def __init__(self):
+            self.step = 0
+
+        async def respond(self, **kwargs):
+            self.step += 1
+            if self.step == 1:
+                return {
+                    "kind": "tool_call",
+                    "tool_name": "lookup_support_resources",
+                    "arguments": {"category": "helpline"},
+                }
+            if self.step == 2:
+                return {
+                    "kind": "tool_call",
+                    "tool_name": "lookup_legal_info",
+                    "arguments": {
+                        "incident_type": "assault",
+                        "red_flags": [],
+                        "subject": "me",
+                    },
+                }
+            return {
+                "kind": "analysis",
+                "analysis": _baseline().model_dump(),
+                "resource_ids": [RESOURCE_ID],
+            }
+
+    job, repo, support_repo, legal_repo = _deterministic_job(
+        _baseline(),
+        [_support_row(category="helpline")],
+        [_legal_row(language="en")],
+        analyst=_ToolCallingAnalyst(),
+    )
+
+    result = await job(REPORT_ID, "lk", "western")
+
+    assert result is not None
+    assert len(repo.completed) == 1
+    queried_categories = {
+        category
+        for name, categories in support_repo.calls
+        if name == "find_verified"
+        for category in categories
+    }
+    # counseling is only queried by the deterministic pass, never by the legal tool.
+    assert "counseling" not in queried_categories
+    assert len([
+        call for call in legal_repo.calls if call[0] == "find_candidates"
+    ]) == 1
+
+
+@pytest.mark.asyncio
+async def test_deterministic_lookups_are_skipped_for_garbage():
+    job, repo, support_repo, legal_repo = _deterministic_job(
+        _baseline(incident_type="garbage", confidence=0.9),
+        [_support_row(category="helpline")],
+        [_legal_row(language="en")],
+    )
+
+    result = await job(REPORT_ID, "lk", "western")
+
+    assert result is not None
+    assert len(repo.completed) == 1
+    assert repo.saved_refs == []
+    assert support_repo.calls == []
+    assert legal_repo.calls == []
+    _, completed = repo.completed[0]
+    assert completed["escalate"] is False
+
+
+@pytest.mark.asyncio
+async def test_deterministic_lookup_failure_does_not_fail_analysis():
+    job, repo, _, _ = _deterministic_job(
+        _baseline(),
+        [],
+        [],
+        support_error=RuntimeError("support database unavailable"),
+        legal_error=LegalRepositoryError(),
+    )
+
+    result = await job(REPORT_ID, "lk", "western")
+
+    assert result is not None
+    assert len(repo.completed) == 1
+    assert repo.failed == []
+
+
+@pytest.mark.asyncio
+async def test_deterministic_lookups_do_not_change_escalation():
+    analysis = _baseline(severity="low", red_flags=[])
+    expected = escalation_decision(analysis)
+    job, repo, _, _ = _deterministic_job(
+        analysis,
+        [_support_row(category="helpline")],
+        [_legal_row(language="en")],
+    )
+
+    await job(REPORT_ID, "lk", "western")
+
+    args, completed = repo.completed[0]
+    assert completed["escalate"] == expected[0]
+    assert completed["priority"] == expected[1]
+    assert completed["reason"] == expected[2]
+    assert args[4].severity == expected[3]
+
+
+def test_deterministic_lookup_timeout_defaults_and_reads_environment(monkeypatch):
+    monkeypatch.delenv(
+        "REPORT_ANALYSIS_DETERMINISTIC_LOOKUP_TIMEOUT_SECONDS",
+        raising=False,
+    )
+    settings = Settings(_env_file=None, app_env="test")
+    assert settings.report_analysis_deterministic_lookup_timeout_seconds == 10
+
+    monkeypatch.setenv(
+        "REPORT_ANALYSIS_DETERMINISTIC_LOOKUP_TIMEOUT_SECONDS",
+        "7.5",
+    )
+    overridden = Settings(_env_file=None, app_env="test")
+    assert overridden.report_analysis_deterministic_lookup_timeout_seconds == 7.5
+
+
+@pytest.mark.asyncio
+async def test_deterministic_lookup_timeout_is_configurable():
+    job, repo, _, _ = _deterministic_job(
+        _baseline(),
+        [_support_row(category="helpline")],
+        [_legal_row(language="en")],
+        support_delay=1.0,
+        legal_delay=1.0,
+        deterministic_lookup_timeout_seconds=0.05,
+    )
+
+    started = time.perf_counter()
+    result = await job(REPORT_ID, "lk", "western")
+    elapsed = time.perf_counter() - started
+
+    assert result is not None
+    # The default 10 s deadline would wait for the 1 s fakes.
+    assert elapsed < 0.9
+    assert len(repo.completed) == 1
+    assert repo.failed == []
+
+
+@pytest.mark.asyncio
+async def test_deterministic_lookup_timeout_falls_back_safely_and_keeps_escalation():
+    analysis = _baseline(severity="low", red_flags=[])
+    expected = escalation_decision(analysis)
+    job, repo, _, _ = _deterministic_job(
+        analysis,
+        [_support_row(category="helpline")],
+        [_legal_row(language="en")],
+        support_delay=0.5,
+        legal_delay=0.5,
+        deterministic_lookup_timeout_seconds=0.05,
+    )
+
+    result = await job(REPORT_ID, "lk", "western")
+
+    assert result is not None
+    assert result.resources == []
+    assert result.legal_info == []
+    assert len(repo.completed) == 1
+    assert repo.failed == []
+    args, completed = repo.completed[0]
+    assert completed["escalate"] == expected[0]
+    assert completed["priority"] == expected[1]
+    assert completed["reason"] == expected[2]
+    assert args[4].severity == expected[3]
+    assert args[4].referral_resource_ids == []
+    assert args[4].legal_source_ids == []
+
+
+@pytest.mark.asyncio
+async def test_deterministic_lookups_run_concurrently():
+    job, repo, _, _ = _deterministic_job(
+        _baseline(),
+        [_support_row(category="helpline")],
+        [_legal_row(language="en")],
+        support_delay=0.4,
+        legal_delay=0.4,
+        deterministic_lookup_timeout_seconds=5.0,
+    )
+
+    started = time.perf_counter()
+    await job(REPORT_ID, "lk", "western")
+    elapsed = time.perf_counter() - started
+
+    assert len(repo.completed) == 1
+    # Sequential execution needs at least 0.4 s * 4; gather overlaps them.
+    assert elapsed < 1.4
+
+
+def test_guidance_status_matches_backend_contract_for_pending_completed_empty_and_failed():
+    service = ReportGuidanceService(
+        _FakeSupportRepo([]),
+        _FakeLegalRepo([]),
+        clock=lambda: NOW,
+    )
+    base = {
+        "language": "en",
+        "referral_categories": [],
+        "referral_resource_ids": [],
+        "legal_source_ids": [],
+    }
+
+    assert service.build_guidance(
+        ReportGuidanceInputs(analysis_state="pending", **base),
+    ).status == "pending"
+    assert service.build_guidance(
+        ReportGuidanceInputs(analysis_state="completed", **base),
+    ).status == "unavailable"
+    assert service.build_guidance(
+        ReportGuidanceInputs(analysis_state="failed", **base),
+    ).status == "unavailable"

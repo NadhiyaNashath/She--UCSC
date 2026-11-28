@@ -41,18 +41,24 @@ from app.modules.reports.repository import (
     ReportRepositoryError,
 )
 from app.modules.legal_info.repository import LegalInfoRepository
-from app.modules.legal_info.schemas import LegalInfoToolResult
+from app.modules.legal_info.schemas import LegalInfoArgs, LegalInfoToolResult
 from app.modules.legal_info.service import LegalInfoLookup
 from app.modules.support_resources.repository import SupportResourceRepository
 from app.modules.support_resources.service import (
     EMERGENCY_RESOURCE_CATEGORIES,
     SupportResourceLookup,
 )
-from app.modules.support_resources.schemas import SupportResourceCard
+from app.modules.support_resources.schemas import SupportResourceCard, SupportResourceCategory
 
 ANALYSIS_TIMEOUT_SECONDS = 20
 TOOL_LOOP_BUDGET_SECONDS = 40
 TOOL_ENABLED_MODEL_TIMEOUT_SECONDS = 8
+DETERMINISTIC_LOOKUP_TIMEOUT_SECONDS = 10.0
+_DETERMINISTIC_SUPPORT_CATEGORIES: tuple[SupportResourceCategory, ...] = (
+    "counseling",
+    "legal_aid",
+    "helpline",
+)
 REVIEWER_DISAGREEMENT_CASE_REASON: ReportCaseReason = "reviewer_disagreement"
 _SEVERITY_RANK = {"unknown": 0, "low": 1, "medium": 2, "high": 3}
 _QUIET_ERRORS = frozenset({"report_withdrawn", "analysis_superseded"})
@@ -69,6 +75,13 @@ class IncidentAnalysisJobResult(BaseModel):
     legal_info: list[LegalInfoToolResult] = Field(max_length=3)
 
 
+def apply_garbage_confidence_safeguard(analysis: IncidentAnalysisOutput) -> IncidentAnalysisOutput:
+    """Honor garbage only at high confidence; otherwise escalate as unknown."""
+    if analysis.incident_type == "garbage" and analysis.confidence < 0.8:
+        return analysis.model_copy(update={"incident_type": "unknown"})
+    return analysis
+
+
 class IncidentAnalysisJob:
     def __init__(
         self,
@@ -82,6 +95,7 @@ class IncidentAnalysisJob:
         support_resource_lookup: SupportResourceLookup | None = None,
         legal_info_lookup: LegalInfoLookup | None = None,
         tool_deadline_seconds: float = 90,
+        deterministic_lookup_timeout_seconds: float = DETERMINISTIC_LOOKUP_TIMEOUT_SECONDS,
         logger=None,
     ):
         self._repository = repository
@@ -93,6 +107,7 @@ class IncidentAnalysisJob:
         self._support_resource_lookup = support_resource_lookup
         self._legal_info_lookup = legal_info_lookup
         self._tool_deadline_seconds = tool_deadline_seconds
+        self._deterministic_lookup_timeout_seconds = deterministic_lookup_timeout_seconds
         self._logger = logger if logger is not None else _LOG
 
     async def __call__(self, report_id: UUID, country: str, region: str) -> IncidentAnalysisJobResult | None:
@@ -155,7 +170,8 @@ class IncidentAnalysisJob:
             ] = "not_requested"
             selected_resource_ids: list[str] = []
             legal_info_results = []
-            if tools_active:
+            model_tool_names: set[str] = set()
+            if tools_active and analysis.incident_type != "garbage":
                 tool_started = perf_counter()
                 try:
                     mandatory_tool_calls = []
@@ -194,6 +210,10 @@ class IncidentAnalysisJob:
                             if emergency_requested
                             else tool_analysis.resource_ids
                         )
+                        model_tool_names = {
+                            observation.tool_name
+                            for observation in tool_analysis.observations
+                        }
                         tool_analysis = tool_analysis.analysis
                     tool_analysis = IncidentAnalysisOutput.model_validate(tool_analysis)
                     tool_signal_floor = _merge_monotonic_signals(analysis, tool_analysis)
@@ -265,7 +285,23 @@ class IncidentAnalysisJob:
 
             if tool_signal_floor is not None:
                 final_analysis = _merge_monotonic_signals(final_analysis, tool_signal_floor)
+            final_analysis = apply_garbage_confidence_safeguard(final_analysis)
             escalate, priority, reason, final_severity = escalation_decision(final_analysis)
+            if tools_active and final_analysis.incident_type != "garbage":
+                legal_info_results, deterministic_resource_ids = (
+                    await self._run_deterministic_lookups(
+                        final_analysis=final_analysis,
+                        report=report,
+                        country=country,
+                        model_tool_names=model_tool_names,
+                        legal_info_results=legal_info_results,
+                        bounded=bounded,
+                    )
+                )
+                selected_resource_ids = list(dict.fromkeys([
+                    *selected_resource_ids,
+                    *deterministic_resource_ids,
+                ]))
             resources = []
             if self._support_resource_lookup is not None:
                 resources = self._support_resource_lookup.take_materialized_cards(
@@ -393,6 +429,117 @@ class IncidentAnalysisJob:
             (perf_counter() - started) * 1000,
         )
 
+    async def _run_deterministic_lookups(
+        self,
+        *,
+        final_analysis: IncidentAnalysisOutput,
+        report,
+        country: str,
+        model_tool_names: set[str],
+        legal_info_results: list[LegalInfoToolResult],
+        bounded,
+    ) -> tuple[list[LegalInfoToolResult], list[str]]:
+        """Run enabled lookups in code without report text; failures never fail the analysis."""
+        supports_tool = getattr(self._tool_runner, "supports_tool", lambda _name: False)
+        context = AnalysisToolContext(
+            country=country,
+            region_bucket="countrywide" if country == "lk" else None,
+            language=_resolve_support_language(getattr(report, "language", "unknown")),
+        )
+        deterministic_resource_ids: list[str] = []
+        timeout = self._deterministic_lookup_timeout_seconds
+
+        async def run_legal_lookup() -> list[LegalInfoToolResult]:
+            started = perf_counter()
+            drain = getattr(self._legal_info_lookup, "take_materialized_results", None)
+            try:
+                result = await bounded(
+                    asyncio.to_thread(
+                        self._legal_info_lookup.lookup,
+                        LegalInfoArgs(
+                            incident_type=final_analysis.incident_type,
+                            red_flags=final_analysis.red_flags,
+                            subject=report.subject,
+                        ),
+                        context,
+                    ),
+                    timeout,
+                )
+                self._logger.info(
+                    "incident_analysis_deterministic_lookup tool_name=lookup_legal_info status=%s latency_ms=%.3f",
+                    result.status,
+                    (perf_counter() - started) * 1000,
+                )
+                return drain() if drain is not None else []
+            except Exception:
+                if drain is not None:
+                    try:
+                        drain()
+                    except Exception:
+                        pass
+                self._logger.warning(
+                    "incident_analysis_deterministic_lookup_fallback tool_name=lookup_legal_info latency_ms=%.3f",
+                    (perf_counter() - started) * 1000,
+                )
+                return []
+
+        async def run_support_lookup(category: SupportResourceCategory) -> list[str]:
+            started = perf_counter()
+            try:
+                result, cards = await bounded(
+                    asyncio.to_thread(
+                        self._support_resource_lookup.lookup,
+                        category,
+                        context,
+                    ),
+                    timeout,
+                )
+                self._logger.info(
+                    "incident_analysis_deterministic_lookup tool_name=lookup_support_resources category=%s status=%s latency_ms=%.3f",
+                    category,
+                    result.status,
+                    (perf_counter() - started) * 1000,
+                )
+                return [str(card.resource_id) for card in cards]
+            except Exception:
+                self._logger.warning(
+                    "incident_analysis_deterministic_lookup_fallback tool_name=lookup_support_resources category=%s latency_ms=%.3f",
+                    category,
+                    (perf_counter() - started) * 1000,
+                )
+                return []
+
+        pending: list[tuple[str, object]] = []
+        if (
+            self._legal_info_lookup is not None
+            and "lookup_legal_info" not in model_tool_names
+            and supports_tool("lookup_legal_info")
+        ):
+            pending.append(("legal", run_legal_lookup()))
+        if (
+            self._support_resource_lookup is not None
+            and "lookup_support_resources" not in model_tool_names
+            and supports_tool("lookup_support_resources")
+        ):
+            pending.extend(
+                (category, run_support_lookup(category))
+                for category in _DETERMINISTIC_SUPPORT_CATEGORIES
+            )
+        if not pending:
+            return legal_info_results, deterministic_resource_ids
+
+        # The lookups are independent and each is already timeout-bounded, so run
+        # them together instead of letting one slow database round trip serialize
+        # the rest. A failed or timed-out lookup still yields an empty outcome.
+        outcomes = await asyncio.gather(*(coroutine for _, coroutine in pending))
+        for (kind, _), outcome in zip(pending, outcomes):
+            if kind == "legal":
+                legal_info_results = [*legal_info_results, *outcome]
+            else:
+                deterministic_resource_ids.extend(outcome)
+
+        return legal_info_results, deterministic_resource_ids
+
 
 async def run_incident_analysis_job(report_id: UUID, country: str, region: str) -> None:
     """Construct privileged adapters inside the worker, never in the request path."""
@@ -436,6 +583,9 @@ async def run_incident_analysis_job(report_id: UUID, country: str, region: str) 
         support_resource_lookup=lookup,
         legal_info_lookup=legal_lookup,
         tool_deadline_seconds=settings.report_analysis_deadline_seconds,
+        deterministic_lookup_timeout_seconds=(
+            settings.report_analysis_deterministic_lookup_timeout_seconds
+        ),
     )
     await job(report_id, country, region)
 

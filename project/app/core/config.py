@@ -53,6 +53,7 @@ class Settings(BaseSettings):
     report_tool_support_resources_enabled: bool = False
     report_analysis_tool_max_steps: int = Field(default=3, ge=1, le=3)
     report_analysis_deadline_seconds: float = Field(default=90, gt=0, le=90, allow_inf_nan=False)
+    report_analysis_deterministic_lookup_timeout_seconds: float = Field(default=10, gt=0, le=90, allow_inf_nan=False)
     transcription_rate_limit_per_window: int = Field(default=10, ge=1, le=100)
     transcription_rate_limit_window_seconds: int = Field(default=600, ge=60, le=3600)
     countries_dir: Path = SHARED_DIR / "countries"

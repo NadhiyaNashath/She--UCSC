@@ -301,7 +301,7 @@
     "loading": "Analysing...",
     "tryAgain": "Try again",
     "retry": "Retry",
-    "empty": "Nothing to show yet.",
+    "unavailable": "No additional support or legal information is available for this report. If you are in danger, contact local emergency services.",
     "noEmergencyListed": "Emergency help is not listed for this report."
   }
 }

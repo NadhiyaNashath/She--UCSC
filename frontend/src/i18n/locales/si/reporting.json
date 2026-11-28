@@ -307,7 +307,7 @@
     "loading": "Analysing...",
     "tryAgain": "Try again",
     "retry": "Retry",
-    "empty": "Nothing to show yet.",
+    "unavailable": "මෙම වාර්තාව සඳහා අමතර සහාය හෝ නීතිමය තොරතුරු නොමැත. ඔබ අනතුරක සිටී නම්, ප්‍රදේශීය හදිසි සේවා අමතන්න.",
     "noEmergencyListed": "Emergency help is not listed for this report."
   }
 }

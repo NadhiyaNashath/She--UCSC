@@ -27,6 +27,15 @@ Before entering a row:
 - [ ] Record verification notes in the approved curator system, not in report data,
   model prompts, application logs, or the import CSV.
 
+## Unreviewed prototype placeholders (2026-11-28)
+
+The following rows in `data/support_resources.csv` and `scripts/generated_sql/03_support_resources_add.sql` contain deliberate, **unreviewed** placeholders:
+
+- `Police Emergency Service` and `Legal Aid Commission of Sri Lanka`: `name_si` and `name_ta` are the English `name_en` copied verbatim, and `hours` is the literal text `Not listed` with `hours_language = en`. The localized names and hours have not been confirmed by the organizations or a fluent reviewer.
+- `Women's Helpline 1938`: `name_si` and `name_ta` are the English `name_en` copied verbatim; the earlier Latin-script transliterations were removed. The localized names remain unreviewed.
+
+Replace these placeholders with verified localized names and confirmed hours, and complete the checklist above, before enabling the feature in production.
+
 ## Verification cadence and owner
 
 The proposed default cadence is **re-verify every 90 days**, pending approval by the

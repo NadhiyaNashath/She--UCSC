@@ -785,3 +785,6 @@ set has no expected source IDs and reports `not_measured`. Qualified legal revie
 support curator ownership, and qualified legal-review ownership remain open; `GET /reports/{report_id}/guidance` computes reporter guidance on request from persisted verified IDs.
 The legal tool uses structured enum tags only, returns exact verified excerpts with
 citations and fixed notices, and never uses report text as a retrieval query.
+
+## Garbage incident type
+garbage is an analysis-only incident type. It is saved in eport_analyses but does not create a eport_cases row unless a red flag is present; detection is best-effort and confidence-gated.

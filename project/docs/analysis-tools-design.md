@@ -600,3 +600,6 @@ enabling this in production.
   remain verbatim references and cannot become model-authored incident summary.
 - No source text was seeded; the legal eval set has no approved expected IDs and no
   retrieval hit rate is claimed.
+
+## Garbage incident type
+`garbage` is best-effort (model judgment plus confidence >= 0.8). Garbage reports skip legal/support tools and referral saving; hotspot and officer-side exclusion is teammate-owned and pending.

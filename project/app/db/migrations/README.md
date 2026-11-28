@@ -121,3 +121,5 @@ stored, and precise SOS positions are never joined to reports or hotspots.
 Future report-guidance migrations must use migration number 012 or later, preserve
 the reporting deletion/privacy rules, and be applied only after review. Similar-case
 lookup is a separate teammate change and is not included here.
+
+- 012_garbage_incident_type.sql: adds garbage to the eport_analyses.incident_type CHECK constraint. Apply manually; detection is best-effort (model judgment plus confidence threshold).

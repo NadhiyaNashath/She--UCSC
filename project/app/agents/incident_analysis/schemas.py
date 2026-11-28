@@ -26,6 +26,7 @@ IncidentType = Literal[
     "unsafe_environment",
     "other",
     "unknown",
+    "garbage",
 ]
 Severity = Literal["low", "medium", "high", "unknown"]
 RedFlag = Literal[

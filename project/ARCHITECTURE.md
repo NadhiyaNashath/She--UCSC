@@ -476,3 +476,7 @@ registrations must use reviewed read-only data access and satisfy the design's
 privacy gates. See [analysis-tools-design.md](docs/analysis-tools-design.md) for the
 registration contract, controls, remaining work, and open questions. No routing,
 follow-up, or alert behavior is implemented here.
+
+## Garbage incident type
+
+garbage marks meaningless report text and is not escalated unless a red flag is present. Detection is best-effort (model judgment plus confidence >= 0.8; lower confidence downgrades to unknown). Hotspot and officer-side exclusion is teammate-owned and pending.

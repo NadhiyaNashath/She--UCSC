@@ -39,3 +39,18 @@ This document defines the stable interface between `IncidentAnalysisJob` (report
 2. **Additive persistence:** `referral_categories`, `referral_resource_ids`, and `legal_source_ids` default to `'{}'` and are written by `save_report_analysis_references` after `complete_report_analysis`; routing consumers must tolerate empty arrays (e.g. when tools are disabled or corpus is empty).
 3. **Monotonic severity:** Tool outputs can only raise `severity` or add `red_flags`; they never lower severity or clear escalation.
 4. **Default-off tools:** `REPORT_ANALYSIS_TOOLS_ENABLED`, `REPORT_TOOL_SUPPORT_RESOURCES_ENABLED`, and `REPORT_TOOL_LEGAL_INFO_ENABLED` all default to `false`.
+
+## Garbage incident type (best-effort)
+
+The new garbage incident type marks reports with no discernible incident content. Detection is best-effort and relies on model judgment plus a confidence threshold (>= 0.8); below that threshold the analysis is downgraded to unknown and escalates as before. Garbage analyses are saved for audit but do not create a eport_cases row unless a red flag is present. Exclusion of garbage from hotspots and officer-side views is owned by teammates and is pending.
+
+## Deterministic lookups (application-initiated)
+
+After the final analysis settles, `IncidentAnalysisJob` runs the enabled legal and support lookups in code instead of waiting for model tool calls:
+
+- **Gating:** lookups run only when analysis tools are active and each tool is enabled (`supports_tool`), and only for non-`garbage` reports. A lookup is skipped when the model already called the same tool in that run.
+- **Inputs:** only structured fields (`incident_type`, `red_flags`, `subject`, report language) plus the country/region context. Report text is never passed.
+- **Support categories:** `counseling`, `legal_aid`, and `helpline` are queried in order.
+- **Failure isolation:** each lookup has a short deadline (2 seconds) and its own try/except. A timeout or error is logged and leaves the analysis completed with whatever referrals were already found; it never fails or drops the analysis.
+- **Escalation:** lookups run after `escalation_decision` and cannot change `severity`, `red_flags`, `escalate`, `priority`, or `reason`.
+- **Persistence:** discovered verified resource/source IDs feed the same `save_report_analysis_references` path, so referral IDs are stored even when the model made no tool calls.

@@ -307,7 +307,7 @@
     "loading": "Analysing...",
     "tryAgain": "Try again",
     "retry": "Retry",
-    "empty": "Nothing to show yet.",
+    "unavailable": "இந்த அறிக்கைக்கு கூடுதல் ஆதரவு அல்லது சட்டத் தகவல்கள் இல்லை. நீங்கள் ஆபத்தில் இருந்தால், உள்ளூர் அவசர சேவைகளைத் தொடர்பு கொள்ளுங்கள்.",
     "noEmergencyListed": "Emergency help is not listed for this report."
   }
 }

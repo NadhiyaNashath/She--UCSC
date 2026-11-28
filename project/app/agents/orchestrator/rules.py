@@ -35,6 +35,8 @@ def escalation_decision(
         return True, "high", "red_flag", "high"
     if final_severity == "high":
         return True, "high", "high_severity", final_severity
+    if analysis.incident_type == "garbage":
+        return False, None, None, final_severity
     if final_severity == "unknown":
         return True, "standard", "unknown_severity", final_severity
     if analysis.confidence < 0.5:
