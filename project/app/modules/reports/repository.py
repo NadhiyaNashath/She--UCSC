@@ -486,6 +486,32 @@ class ReportRepository:
         scope = self.get_owned_report_scope(report_id)
         return self.get_report_receipt(scope, report_id)
 
+    def get_report_guidance_inputs(self, scope: ReportScope, report_id: UUID) -> "ReportGuidanceInputs":
+        """Read only non-text guidance metadata (language and stored reference IDs) for an owned report."""
+        scope = _validated(scope, ReportScope)
+        try:
+            report_rows = self._db().table("reports").select("status,language").eq("id", _uuid(report_id)).eq("country", scope.country).eq("region", scope.region).limit(1).execute().data
+            if not report_rows:
+                raise ReportRepositoryError("report_not_found")
+            report_row = report_rows[0]
+            if report_row.get("status") != "received":
+                raise ReportRepositoryError("report_withdrawn")
+            analysis_rows = self._db().table("report_analyses").select(
+                "state,referral_categories,referral_resource_ids,legal_source_ids"
+            ).eq("report_id", _uuid(report_id)).eq("country", scope.country).eq("region", scope.region).limit(1).execute().data
+        except ReportRepositoryError:
+            raise
+        except Exception:
+            raise ReportRepositoryError("repository_unavailable") from None
+        analysis_row = analysis_rows[0] if analysis_rows else {}
+        return ReportGuidanceInputs.model_validate({
+            "analysis_state": analysis_row.get("state") or "pending",
+            "language": report_row.get("language") or "unknown",
+            "referral_categories": analysis_row.get("referral_categories") or [],
+            "referral_resource_ids": analysis_row.get("referral_resource_ids") or [],
+            "legal_source_ids": analysis_row.get("legal_source_ids") or [],
+        })
+
 
 def _nest_location(row: dict) -> None:
     kind = row["location_kind"]
@@ -533,6 +559,14 @@ class StaleAnalysisReference(ReportingModel):
     report_id: Id
     country: str
     region: str = Field(min_length=1, max_length=64)
+
+
+class ReportGuidanceInputs(ReportingModel):
+    analysis_state: Literal["pending", "completed", "failed"]
+    language: str
+    referral_categories: list[str] = Field(default_factory=list, max_length=7)
+    referral_resource_ids: list[str] = Field(default_factory=list, max_length=60)
+    legal_source_ids: list[str] = Field(default_factory=list, max_length=10)
 
 
 class ReportAnalysisRepository:
@@ -633,6 +667,25 @@ class ReportAnalysisRepository:
             "p_reason": reason,
         }
         return self._rpc("complete_report_analysis", args)
+
+    def save_report_analysis_references(
+        self,
+        report_id: UUID,
+        country: str,
+        region: str,
+        generation_token: UUID,
+        *,
+        referral_categories: list[str],
+        referral_resource_ids: list[str],
+        legal_source_ids: list[str],
+    ):
+        return self._rpc("save_report_analysis_references", {
+            **self._scope(report_id, country, region),
+            "p_generation_token": str(generation_token),
+            "p_referral_categories": list(dict.fromkeys(referral_categories)),
+            "p_referral_resource_ids": list(dict.fromkeys(referral_resource_ids)),
+            "p_legal_source_ids": list(dict.fromkeys(legal_source_ids)),
+        })
 
     def fail_report_analysis(
         self, report_id: UUID, country: str, region: str, generation_token: UUID,

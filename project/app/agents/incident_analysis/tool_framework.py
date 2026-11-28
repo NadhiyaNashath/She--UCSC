@@ -27,6 +27,17 @@ MAX_TOOL_ARGUMENT_BYTES = 4096
 MAX_TOOL_RESULT_BYTES = 8192
 TOOL_MODEL_CALL_TIMEOUT_SECONDS = 8.0
 _TOOL_NAME = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
+_UNGROUNDED_LEGAL_TEXT = re.compile(
+    r"(?:https?://|\b(?:"
+    r"penal\s+code|criminal\s+procedure|prevention\s+of\s+domestic\s+violence\s+act|"
+    r"act\s+no\.?\s*\d+|section\s+\d+(?:\([a-z0-9]+\))?|article\s+\d+|"
+    r"ordinance|statute|legislation|gazette|chapter\s+\d+|"
+    r"under\s+(?:sri\s+lankan\s+|the\s+)?law|legally\s+entitled|"
+    r"constitutes\s+an?\s+offen[cs]e|punishable\s+(?:by|under|with)|"
+    r"imprisonment\s+of|liable\s+to\s+a\s+fine|seek\s+legal\s+advice"
+    r")\b)",
+    re.IGNORECASE,
+)
 _FORBIDDEN_FIELDS = frozenset({
     "reportid", "userid", "ownerid", "ownerhash", "caseid", "draftid",
     "operationid", "identity", "consent", "consentchoice", "subject",
@@ -762,6 +773,8 @@ class AnalysisToolLoop:
 
             if isinstance(response, AnalysisFinalResponse):
                 if failed_optional_call:
+                    raise AnalysisToolError() from None
+                if _UNGROUNDED_LEGAL_TEXT.search(response.analysis.summary_en):
                     raise AnalysisToolError() from None
                 known_resource_ids = set(_observed_resource_ids(observations))
                 if not set(response.resource_ids).issubset(known_resource_ids):

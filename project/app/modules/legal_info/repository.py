@@ -66,3 +66,35 @@ class LegalInfoRepository:
             return response.data
         except Exception:
             raise LegalRepositoryError() from None
+
+    def find_verified_by_source_ids(
+        self,
+        *,
+        source_ids: list[str],
+        language: LegalLanguage,
+    ) -> list[dict[str, Any]]:
+        """Read-only lookup of active, verified legal chunks by source ID and language."""
+        if not source_ids:
+            return []
+        now = self._clock()
+        if now.tzinfo is None:
+            raise LegalRepositoryError()
+        try:
+            response = (
+                self._db()
+                .table("legal_source_chunks")
+                .select(_CHUNK_COLUMNS)
+                .in_("source_id", list(dict.fromkeys(source_ids)))
+                .eq("legal_sources.jurisdiction", "LK")
+                .eq("legal_sources.language", language)
+                .eq("legal_sources.active", True)
+                .lte("legal_sources.verified_at", now.isoformat())
+                .gt("legal_sources.reverify_by", now.isoformat())
+                .limit(30)
+                .execute()
+            )
+            if not isinstance(response.data, list):
+                raise ValueError
+            return response.data
+        except Exception:
+            raise LegalRepositoryError() from None

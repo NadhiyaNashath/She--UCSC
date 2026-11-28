@@ -78,6 +78,32 @@ class SupportResourceRepository:
         """Used by the health check; returns rows only inside the backend."""
         return self.find_verified(categories=["helpline", "police", "medical"])
 
+    def find_verified_by_ids(self, *, resource_ids: list[str]) -> list[dict[str, Any]]:
+        """Read-only lookup of currently active, verified support resources by ID."""
+        if not resource_ids:
+            return []
+        now = self._clock()
+        if now.tzinfo is None:
+            raise SupportResourceRepositoryError()
+        try:
+            response = (
+                self._db()
+                .table("support_resources")
+                .select(_RESOURCE_COLUMNS)
+                .eq("country", "lk")
+                .in_("resource_id", list(dict.fromkeys(resource_ids)))
+                .eq("active", True)
+                .lte("verified_at", now.isoformat())
+                .gt("reverify_by", now.isoformat())
+                .limit(60)
+                .execute()
+            )
+            if not isinstance(response.data, list):
+                raise ValueError
+            return response.data
+        except Exception:
+            raise SupportResourceRepositoryError() from None
+
 
 def is_currently_servable(record: SupportResourceRecord, *, now: datetime) -> bool:
     return bool(

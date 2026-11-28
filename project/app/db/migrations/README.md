@@ -16,6 +16,7 @@ The reporting schema/functions are in:
 - `008_incident_analysis_tool_audit.sql`
 - `009_support_resources.sql`
 - `010_legal_info_corpus.sql`
+- `011_analysis_referrals.sql`
 
 The user has reported that the incident-analysis migration 006 and reviewer-reason
 migration 007 were applied. This is not an independent live-database verification.
@@ -49,6 +50,12 @@ role to SELECT only. `scripts/import_legal_corpus.py` emits SQL from supplied so
 files and never connects to a database. No law text is seeded; qualified legal
 review and migration application remain unverified. See `docs/legal-corpus.md`.
 
+Migration 011 (`011_analysis_referrals.sql`) adds `referral_categories`,
+`referral_resource_ids`, and `legal_source_ids` columns to `public.report_analyses`
+plus the `save_report_analysis_references` RPC. It stores verified IDs and category
+enums only (no identity or report text) and preserves `report_analyses` cascade
+deletion on report removal. Deployment application is unverified.
+
 ## Other migrations and numbering collision
 
 The repository also contains `006_emergency_contacts.sql` and
@@ -76,6 +83,6 @@ This query needs a privileged database maintenance role; no public cleanup or
 table-write permission is granted. No location history or SMS delivery status is
 stored, and precise SOS positions are never joined to reports or hotspots.
 
-Future report-guidance migrations must use migration number 011 or later, preserve
+Future report-guidance migrations must use migration number 012 or later, preserve
 the reporting deletion/privacy rules, and be applied only after review. Similar-case
 lookup is a separate teammate change and is not included here.

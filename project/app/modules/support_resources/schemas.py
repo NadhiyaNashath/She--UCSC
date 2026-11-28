@@ -6,8 +6,6 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from app.modules.legal_info.schemas import LegalInfoToolResult
-
 SupportResourceCategory = Literal[
     "counseling",
     "legal_aid",
@@ -147,4 +145,3 @@ class SupportResourceJobResult(BaseModel):
 
     emergency_state: Literal["not_requested", "ready", "not_configured", "unavailable"]
     resources: list[SupportResourceCard] = Field(max_length=60)
-    legal_info: list[LegalInfoToolResult] = Field(max_length=3)

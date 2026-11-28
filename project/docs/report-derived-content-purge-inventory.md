@@ -1,6 +1,6 @@
 # Report-derived content purge inventory
 
-Step C review of checked-in application code and migrations 004–010. Migrations 008–010 are checked in but deployment application is unverified. This is a deletion-plan inventory, not a claim that a production environment has no other storage. Database owners must inventory live schema, functions, views, workers, observability systems, backups and external services before enabling deletion.
+Step C review of checked-in application code and migrations 004–011. Migrations 008–011 are checked in but deployment application is unverified. This is a deletion-plan inventory, not a claim that a production environment has no other storage. Database owners must inventory live schema, functions, views, workers, observability systems, backups and external services before enabling deletion.
 
 ## Confirmed reporting database records outside `public.reports`
 
@@ -30,13 +30,13 @@ Migration 006 adds `report_analyses` and `report_cases`, both scoped to and fore
 No checked-in durable queue or separate agent-trace writer exists. Migration 006 defines `report_analyses` and `report_cases`; migration 007 adds the reviewer-disagreement case reason. Their database rows cascade on report deletion. Migration 008 defines tool-audit events that are deliberately unlinkable, so they are retained/purged by their own approved time-based policy and are not deleted with an individual report. This is not proof that production infrastructure has no external copies.
 
 The generic tool framework and audit table are implemented, and the support-resource
-tool is registered behind default-off flags. Its curated records contain no
-report-derived data and are intentionally excluded from report deletion. No
-report-scoped guidance copy or reporter API field exists. Any future report-scoped
-guidance/citation data must cascade on report deletion and must not be linked to an
-audit record. Legal-source tables are present in migration 010 and contain no
-report-derived material. Any future report-scoped guidance requires migration 011
-or later, an `ON DELETE CASCADE` relationship, and a separate purge-inventory update.
+and legal-info tools are registered behind default-off flags. Their curated records
+contain no report-derived data and are intentionally excluded from report deletion.
+Migration 011 adds `referral_categories`, `referral_resource_ids`, and `legal_source_ids`
+on `report_analyses` (cascading on report deletion); `GET /reports/{report_id}/guidance`
+computes guidance on request without persisting report-scoped guidance text. Any future
+persisted report-scoped guidance text requires migration 012 or later, an `ON DELETE CASCADE`
+relationship, and a separate purge-inventory update.
 
 ## Required purge sequence
 

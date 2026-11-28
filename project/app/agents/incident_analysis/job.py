@@ -6,6 +6,8 @@ from time import perf_counter
 from typing import Literal
 from uuid import UUID
 
+from pydantic import BaseModel, ConfigDict, Field
+
 from app.agents.incident_analysis.schemas import IncidentAnalysisOutput
 from app.agents.incident_analysis.tool_audit import AnalysisToolAuditRepository
 from app.agents.incident_analysis.tool_framework import (
@@ -39,13 +41,14 @@ from app.modules.reports.repository import (
     ReportRepositoryError,
 )
 from app.modules.legal_info.repository import LegalInfoRepository
+from app.modules.legal_info.schemas import LegalInfoToolResult
 from app.modules.legal_info.service import LegalInfoLookup
 from app.modules.support_resources.repository import SupportResourceRepository
 from app.modules.support_resources.service import (
     EMERGENCY_RESOURCE_CATEGORIES,
     SupportResourceLookup,
 )
-from app.modules.support_resources.schemas import SupportResourceJobResult
+from app.modules.support_resources.schemas import SupportResourceCard
 
 ANALYSIS_TIMEOUT_SECONDS = 20
 TOOL_LOOP_BUDGET_SECONDS = 40
@@ -54,6 +57,16 @@ REVIEWER_DISAGREEMENT_CASE_REASON: ReportCaseReason = "reviewer_disagreement"
 _SEVERITY_RANK = {"unknown": 0, "low": 1, "medium": 2, "high": 3}
 _QUIET_ERRORS = frozenset({"report_withdrawn", "analysis_superseded"})
 _LOG = logging.getLogger("safestep.report_analysis")
+
+
+class IncidentAnalysisJobResult(BaseModel):
+    """Ephemeral backend guidance result; deliberately not part of any report API."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    emergency_state: Literal["not_requested", "ready", "not_configured", "unavailable"]
+    resources: list[SupportResourceCard] = Field(max_length=60)
+    legal_info: list[LegalInfoToolResult] = Field(max_length=3)
 
 
 class IncidentAnalysisJob:
@@ -82,7 +95,7 @@ class IncidentAnalysisJob:
         self._tool_deadline_seconds = tool_deadline_seconds
         self._logger = logger if logger is not None else _LOG
 
-    async def __call__(self, report_id: UUID, country: str, region: str) -> SupportResourceJobResult | None:
+    async def __call__(self, report_id: UUID, country: str, region: str) -> IncidentAnalysisJobResult | None:
         started = perf_counter()
         generation_token = None
         failure_code: Literal["analysis_failed", "analysis_timeout"] = "analysis_failed"
@@ -253,7 +266,40 @@ class IncidentAnalysisJob:
             if tool_signal_floor is not None:
                 final_analysis = _merge_monotonic_signals(final_analysis, tool_signal_floor)
             escalate, priority, reason, final_severity = escalation_decision(final_analysis)
-            completed_analysis = final_analysis.model_copy(update={"severity": final_severity})
+            resources = []
+            if self._support_resource_lookup is not None:
+                resources = self._support_resource_lookup.take_materialized_cards(
+                    None if emergency_requested else selected_resource_ids,
+                )
+            referral_categories = list(dict.fromkeys([
+                *(card.category for card in resources),
+                *(
+                    pointer.authority_type
+                    for legal in legal_info_results
+                    for pointer in legal.authorities
+                ),
+            ]))
+            referral_resource_ids = list(dict.fromkeys([
+                *(str(card.resource_id) for card in resources),
+                *selected_resource_ids,
+                *(
+                    rid
+                    for legal in legal_info_results
+                    for pointer in legal.authorities
+                    for rid in pointer.support_resource_ids
+                ),
+            ]))
+            legal_source_ids = list(dict.fromkeys([
+                passage.source_id
+                for legal in legal_info_results
+                for passage in legal.passages
+            ]))
+            completed_analysis = final_analysis.model_copy(update={
+                "severity": final_severity,
+                "referral_categories": referral_categories,
+                "referral_resource_ids": referral_resource_ids,
+                "legal_source_ids": legal_source_ids,
+            })
             if reviewer_disagreement:
                 escalate = True
                 highest_review_severity = max(
@@ -283,17 +329,36 @@ class IncidentAnalysisJob:
                 await bounded(completion_call, self._tool_deadline_seconds)
             else:
                 await completion_call
+            if (
+                (referral_categories or referral_resource_ids or legal_source_ids)
+                and hasattr(self._repository, "save_report_analysis_references")
+            ):
+                try:
+                    ref_call = asyncio.to_thread(
+                        self._repository.save_report_analysis_references,
+                        report_id,
+                        country,
+                        region,
+                        generation_token,
+                        referral_categories=referral_categories,
+                        referral_resource_ids=referral_resource_ids,
+                        legal_source_ids=legal_source_ids,
+                    )
+                    if tools_active:
+                        await bounded(ref_call, self._tool_deadline_seconds)
+                    else:
+                        await ref_call
+                except Exception:
+                    self._logger.warning(
+                        "incident_analysis_referral_save_failed report_id=%s",
+                        str(report_id),
+                    )
             self._logger.info(
                 "incident_analysis_job_completed report_id=%s code=completed latency_ms=%.3f",
                 str(report_id),
                 (perf_counter() - started) * 1000,
             )
-            resources = []
-            if self._support_resource_lookup is not None:
-                resources = self._support_resource_lookup.take_materialized_cards(
-                    None if emergency_requested else selected_resource_ids,
-                )
-            return SupportResourceJobResult(
+            return IncidentAnalysisJobResult(
                 emergency_state=emergency_state,
                 resources=resources,
                 legal_info=legal_info_results,

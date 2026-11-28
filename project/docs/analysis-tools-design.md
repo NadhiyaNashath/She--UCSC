@@ -5,9 +5,10 @@ implemented.** The strict application-controlled framework, opt-in job wiring,
 fail-safe baseline fallback, unlinkable audit table, and both lookup tools are
 covered by mocked tests. Both tools and the master flag default off. Similar-case
 lookup is being built separately by a teammate and is not part of this change.
-Migrations 008–010 are checked in; deployment application, audit retention, support
+Migrations 008–011 are checked in; deployment application, audit retention, support
 curator ownership, and qualified legal-review ownership are unverified/open. No
-support records or legal sources are seeded.
+support records or legal sources are seeded. See [routing-analysis-interface.md](routing-analysis-interface.md)
+for the downstream routing interface.
 
 ## 1. Current implementation boundary
 
@@ -170,7 +171,7 @@ The model may select values, never compose a query. Proposed argument shapes:
 | Tool | Model-supplied arguments | Values and constraints |
 |---|---|---|
 | `find_similar_cases` | `incident_type`, `time_period` | `incident_type` is the existing strict incident enum; `time_period` is morning, afternoon, evening, night, late_night, or unknown. Region is injected as trusted context, never model-selected. |
-| `lookup_legal_info` | `incident_type`, `red_flags` | Incident and red-flag enums from the strict analysis schema. Language is injected by code. Deduplicate and cap flags; do not allow free-text search. |
+| `lookup_legal_info` | `incident_type`, `red_flags`, `subject` | Incident, red-flag, and subject enums from the strict analysis schema. Language is injected by code. Deduplicate and cap flags; do not allow free-text search. |
 | `lookup_support_resources` | `category` | One of counseling, legal_aid, shelter, helpline, police, women_bureau, or medical. Countrywide region and stored reporter language are injected by code. No name, address, phone, URL, district, or search string. |
 
 Country is injected from trusted job/config context (`lk` in this initial scope),

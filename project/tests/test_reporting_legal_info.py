@@ -198,8 +198,11 @@ def test_expired_or_unverified_rows_are_never_returned():
     future_verified = source_row(metadata_updates={
         "verified_at": (NOW + timedelta(seconds=1)).isoformat(),
     })
+    inactive = source_row(metadata_updates={
+        "active": False,
+    })
     lookup = LegalInfoLookup(
-        FakeLegalRepository([expired, future_verified]),
+        FakeLegalRepository([expired, future_verified, inactive]),
         clock=lambda: NOW,
     )
 
@@ -209,6 +212,59 @@ def test_expired_or_unverified_rows_are_never_returned():
     )
 
     assert result.status == "no_relevant_source_found"
+
+
+def test_migration_010_aligns_verified_by_and_citation_with_importer():
+    sql = (ROOT / "app/db/migrations/010_legal_info_corpus.sql").read_text(encoding="utf-8")
+    assert "verified_by text not null" in sql
+    assert "between 1 and 500" in sql
+    assert "legal_reviewers" not in sql
+
+
+@pytest.mark.asyncio
+async def test_model_output_with_legal_text_is_rejected_and_falls_back_to_baseline():
+    class FakeToolAnalyst:
+        async def respond(self, **kwargs):
+            return {
+                "kind": "analysis",
+                "analysis": {
+                    "incident_type": "assault",
+                    "severity": "medium",
+                    "confidence": 0.9,
+                    "red_flags": [],
+                    "missing_details": [],
+                    "summary_en": "Under Penal Code Section 314, this constitutes an offence.",
+                },
+                "resource_ids": [],
+            }
+
+    legal_lookup = LegalInfoLookup(FakeLegalRepository([source_row()]), clock=lambda: NOW)
+    registry = tool_framework.AnalysisToolRegistry()
+    registry.register(legal_info_tool(legal_lookup))
+    settings = Settings(
+        _env_file=None,
+        app_env="test",
+        report_analysis_tools_enabled=True,
+        report_tool_legal_info_enabled=True,
+    )
+    loop = tool_framework.AnalysisToolLoop(
+        analyst=FakeToolAnalyst(),
+        registry=registry,
+        executor=tool_framework.AnalysisToolExecutor(registry, FakeAuditWriter()),
+        settings=settings,
+        context=AnalysisToolContext(country="lk", region_bucket="countrywide", language="en"),
+        max_steps=3,
+        deadline_seconds=30,
+    )
+
+    with pytest.raises(tool_framework.AnalysisToolError):
+        await loop.analyze(
+            english_text="Fictional report text.",
+            redacted_source_text="Fictional source text.",
+            subject="me",
+            time_period="morning",
+            reporter_language="en",
+        )
 
 
 def test_query_is_built_only_from_enums_and_never_receives_report_text():

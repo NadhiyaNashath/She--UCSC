@@ -7,6 +7,10 @@ from uuid import UUID
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, Request
 from starlette.responses import JSONResponse, Response
 
+from app.agents.incident_analysis.guidance import (
+    ReportGuidanceResponse,
+    build_guidance_service,
+)
 from app.core.auth import CurrentUser, require_role
 from app.core.db import JobPayload, enqueue_job
 from app.modules.reports import service
@@ -192,6 +196,25 @@ async def get_report(report_id: str, user: CurrentUser = Depends(require_role("t
     try:
         repository = build_report_repository(user)
         return await asyncio.to_thread(repository.get_owned_report_receipt, _report_id(report_id))
+    except PrepareError as error:
+        return _prepare_error(error)
+    except ReportRepositoryError as error:
+        return _prepare_error(_repository_error_for_owner(error))
+
+
+@router.get("/{report_id}/guidance", response_model=ReportGuidanceResponse)
+async def get_report_guidance(
+    report_id: str,
+    response: Response,
+    user: CurrentUser = Depends(require_role("traveller")),
+) -> ReportGuidanceResponse | JSONResponse:
+    try:
+        repository, rid = build_report_repository(user), _report_id(report_id)
+        scope = await asyncio.to_thread(repository.get_owned_report_scope, rid)
+        inputs = await asyncio.to_thread(repository.get_report_guidance_inputs, scope, rid)
+        result = await asyncio.to_thread(build_guidance_service().build_guidance, inputs)
+        response.headers["Cache-Control"] = "no-store"
+        return result
     except PrepareError as error:
         return _prepare_error(error)
     except ReportRepositoryError as error:

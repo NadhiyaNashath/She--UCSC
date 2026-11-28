@@ -72,7 +72,7 @@ pointers for each entry.
    and wording. Run the importer from `project/`:
 
    ```powershell
-   .\.venv\Scripts\python.exe scripts\import_legal_corpus.py `
+   .\.venv\Scripts\python.exe -m scripts.import_legal_corpus `
      --metadata data\legal\sources\<source>.json `
      --document data\legal\sources\<source>.md
    ```
@@ -101,7 +101,7 @@ evaluator reports `not_measured` and a null hit rate; it must not be presented a
 retrieval score. Once a qualified reviewer labels expected IDs, run:
 
 ```powershell
-.\.venv\Scripts\python.exe scripts\evaluate_legal_retrieval.py `
+.\.venv\Scripts\python.exe -m scripts.evaluate_legal_retrieval `
   --cases data\legal\eval\cases.template.json
 ```
 
@@ -113,7 +113,10 @@ Open gaps: no source list or corpus content has been supplied; there are no expe
 source IDs or measured retrieval results; legal category and authority mappings need
 qualified review; the fixed Sinhala/Tamil notices need localization review; ownership
 and re-verification cadence are unassigned; migration 010 deployment is unverified;
-and no reporter-facing API exists. This feature is general information, not legal
+and `GET /reports/{report_id}/guidance` computes reporter guidance on request from
+persisted `legal_source_ids` and `referral_resource_ids` (using active, verified
+rows in the reporter's language plus the fixed legal notice). This feature is
+general information, not legal
 advice.
 
 ## Change note

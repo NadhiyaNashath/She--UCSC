@@ -1,31 +1,11 @@
 begin;
 
 -- Curated public-source data only; no report-derived or user-derived values.
-create table public.legal_reviewers (
-  reviewer_id uuid primary key,
-  reviewer_name text not null check (char_length(btrim(reviewer_name)) between 1 and 200),
-  qualification_basis text not null check (
-    char_length(btrim(qualification_basis)) between 1 and 500
-  ),
-  qualification_scopes text[] not null check (
-    cardinality(qualification_scopes) between 1 and 3
-    and qualification_scopes <@ array[
-      'source_text', 'source_provenance', 'retrieval_taxonomy'
-    ]::text[]
-    and array_position(qualification_scopes, null) is null
-  ),
-  approved_by text not null check (char_length(btrim(approved_by)) between 1 and 128),
-  approved_at timestamptz not null,
-  reverify_by timestamptz not null,
-  active boolean not null default false,
-  check (reverify_by > approved_at)
-);
-
 create table public.legal_sources (
   source_id uuid primary key,
   title text not null check (char_length(btrim(title)) between 1 and 200),
   jurisdiction text not null check (jurisdiction = 'LK'),
-  citation text not null check (char_length(btrim(citation)) between 1 and 400),
+  citation text not null check (char_length(btrim(citation)) between 1 and 500),
   source_url text not null check (
     char_length(source_url) between 9 and 2048
     and source_url ~ '^https://'
@@ -34,7 +14,7 @@ create table public.legal_sources (
   version text not null check (char_length(btrim(version)) between 1 and 100),
   version_date date not null,
   retrieved_at timestamptz not null,
-  verified_by uuid not null references public.legal_reviewers(reviewer_id),
+  verified_by text not null check (char_length(btrim(verified_by)) between 1 and 128),
   verified_at timestamptz not null,
   reverify_by timestamptz not null,
   active boolean not null default false,
@@ -84,7 +64,7 @@ create table public.legal_source_chunks (
   chunk_index integer not null check (chunk_index >= 0),
   source_title text not null check (char_length(btrim(source_title)) between 1 and 200),
   source_citation text not null check (
-    char_length(btrim(source_citation)) between 1 and 400
+    char_length(btrim(source_citation)) between 1 and 500
   ),
   source_url text not null check (
     char_length(source_url) between 9 and 2048
@@ -136,8 +116,6 @@ create table public.legal_source_chunks (
 
 create index legal_sources_servable_idx
   on public.legal_sources (jurisdiction, language, active, reverify_by);
-create index legal_reviewers_servable_idx
-  on public.legal_reviewers (active, reverify_by);
 create index legal_source_chunks_categories_idx
   on public.legal_source_chunks using gin (legal_categories);
 create index legal_source_chunks_incidents_idx
@@ -149,22 +127,16 @@ create index legal_source_chunks_subjects_idx
 create index legal_source_chunks_source_idx
   on public.legal_source_chunks (source_id, chunk_index);
 
-alter table public.legal_reviewers enable row level security;
 alter table public.legal_sources enable row level security;
 alter table public.legal_source_chunks enable row level security;
-revoke all on table public.legal_reviewers from public, anon, authenticated;
 revoke all on table public.legal_sources from public, anon, authenticated;
 revoke all on table public.legal_source_chunks from public, anon, authenticated;
-revoke all on table public.legal_reviewers from service_role;
 revoke all on table public.legal_sources from service_role;
 revoke all on table public.legal_source_chunks from service_role;
-create policy legal_reviewers_service_role_read
-  on public.legal_reviewers for select to service_role using (true);
 create policy legal_sources_service_role_read
   on public.legal_sources for select to service_role using (true);
 create policy legal_source_chunks_service_role_read
   on public.legal_source_chunks for select to service_role using (true);
-grant select on table public.legal_reviewers to service_role;
 grant select on table public.legal_sources to service_role;
 grant select on table public.legal_source_chunks to service_role;
 

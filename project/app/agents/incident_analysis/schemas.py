@@ -2,6 +2,7 @@
 
 from decimal import Decimal, InvalidOperation
 from typing import Annotated, Literal
+from uuid import UUID
 
 from pydantic import (
     BaseModel,
@@ -37,6 +38,15 @@ RedFlag = Literal[
     "in_danger_now",
 ]
 MissingDetail = Literal["time", "location", "offender_description", "what_happened", "witnesses"]
+ReferralCategory = Literal[
+    "counseling",
+    "legal_aid",
+    "shelter",
+    "helpline",
+    "police",
+    "women_bureau",
+    "medical",
+]
 
 
 def _confidence_decimal(value: object) -> Decimal:
@@ -79,8 +89,22 @@ class IncidentAnalysisOutput(BaseModel):
     red_flags: list[RedFlag]
     missing_details: list[MissingDetail]
     summary_en: str = Field(min_length=1, max_length=600)
+    referral_categories: list[ReferralCategory] = Field(default_factory=list, max_length=7)
+    referral_resource_ids: list[str] = Field(default_factory=list, max_length=60)
+    legal_source_ids: list[str] = Field(default_factory=list, max_length=10)
 
     @field_validator("summary_en")
     @classmethod
     def sanitize_summary(cls, value: str) -> str:
         return sanitize_summary_en(value)
+
+    @field_validator("referral_resource_ids", "legal_source_ids")
+    @classmethod
+    def validate_uuid_references(cls, values: list[str]) -> list[str]:
+        normalized: list[str] = []
+        for value in values:
+            try:
+                normalized.append(str(UUID(value)))
+            except (TypeError, ValueError):
+                raise ValueError("analysis_reference_id_invalid") from None
+        return list(dict.fromkeys(normalized))
