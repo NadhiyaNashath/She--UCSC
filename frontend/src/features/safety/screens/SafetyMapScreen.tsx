@@ -239,6 +239,7 @@ export function SafetyMapScreen() {
               `${t(`routes.role.${route.role}`)} · ${t('routes.hotspotsPassed', { count: route.hotspotsPassed })}`
             }
             onHotspotPress={setSelectedHotspot}
+            selectedHotspotId={openArea?.id ?? null}
             onRoutePress={chooseRoute}
             livePosition={journey.position}
             liveAccuracyMeters={journey.accuracyMeters}
