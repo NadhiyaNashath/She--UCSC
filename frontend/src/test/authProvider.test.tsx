@@ -61,10 +61,12 @@ describe('authentication provider lifecycle', () => {
     auth.getSession.mockResolvedValue(user); await mount();
     await waitFor(() => expect(screen.getByTestId('status').props.children[2]).toBe(user.id));
     queryClient.setQueryData(['contacts', user.id], [{ name: 'Private' }]);
+    queryClient.setQueryData(['report-history', user.id], { pages: [{ text: 'Private report' }] });
     await fireEvent.press(screen.getByText('Reauthenticate'));
     await waitFor(() => expect(screen.getByTestId('status').props.children[2]).toBe('none'));
     expect(auth.logOut).toHaveBeenCalledTimes(1);
     expect(queryClient.getQueryData(['contacts', user.id])).toBeUndefined();
+    expect(queryClient.getQueryData(['report-history', user.id])).toBeUndefined();
   });
 
   it('clears private contact queries on SDK sign-out while retaining public data', async () => {

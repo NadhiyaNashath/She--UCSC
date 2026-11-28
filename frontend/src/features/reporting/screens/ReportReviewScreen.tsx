@@ -3,13 +3,14 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
-import { ActivityIndicator, Card, Text } from 'react-native-paper';
+import { ActivityIndicator, Card, Dialog, Portal, Text } from 'react-native-paper';
 
 import type { ReportStackParamList } from '../../../app/navigation/navigation.types';
 import { ApiError, type ApiValidationIssue } from '../../../services/api/ApiError';
 import { services } from '../../../services';
 import type { CreateReportRequest, PreparationResponse, PrepareReportRequest, ReportReceipt } from '../../../services/contracts/reporting';
 import { AppButton } from '../../../shared/components/AppButton';
+import { ChoiceGroup } from '../../../shared/components/ChoiceGroup';
 import { InfoNote } from '../../../shared/components/InfoNote';
 import { StepLayout } from '../../../shared/layouts/StepLayout';
 import { tokens } from '../../../shared/theme/tokens';
@@ -22,6 +23,8 @@ import {
   type ReportingReceiptSummary,
 } from '../reportDraftState';
 import { useReportingDraft } from '../reportDraft';
+import { hasReportRepetition } from '../reportRepetition';
+import { reportContext } from '../reportContext';
 
 type Props = NativeStackScreenProps<ReportStackParamList, 'ReportReview'>;
 const REPORT_COUNTRY = 'lk';
@@ -92,6 +95,7 @@ function buildCreateRequest(draft: ReportingDraft, preparationId: string): Creat
   if (!draft.subject || !draft.consentNoticeVersion || !draft.consentNoticeLocale || !draft.consentNotice) {
     throw new ApiError('validation', 'The report choices are incomplete.');
   }
+  const context = reportContext(draft);
   return {
     country: REPORT_COUNTRY,
     region: REPORT_REGION,
@@ -99,10 +103,11 @@ function buildCreateRequest(draft: ReportingDraft, preparationId: string): Creat
     source_revision: draft.sourceRevision,
     subject: draft.subject,
     time: {
-      period: draft.timePeriod,
+      period: context.period ?? 'unknown',
       ...(draft.date ? { date: draft.date } : {}),
-      ...(draft.clockTime ? { clock_time: draft.clockTime, timezone: REPORT_TIME_ZONE } : {}),
+      ...(context.clock ? { clock_time: context.clock, timezone: REPORT_TIME_ZONE } : {}),
     },
+    ...(context.lighting ? { street_lighting: context.lighting } : {}),
     consent_notice_version: draft.consentNoticeVersion,
     notice_locale: draft.consentNoticeLocale,
     identity_sharing: draft.consentChoice,
@@ -301,13 +306,22 @@ export function ReportReviewScreen({ navigation }: Props) {
   ]));
 
   const prepared = getUsablePreparedResult(draft);
+  const contextAnswers = reportContext(draft);
+  const hasHiddenPersonalDetails = Boolean(prepared
+    && /\[(?:PHONE|EMAIL|ID|PERSON|ADDRESS|PLATE|HANDLE)_[1-9][0-9]*\]/u.test(prepared.redactedText));
   const ready = preparation.phase === 'ready' && Boolean(prepared);
+  const repetitionDetected = hasReportRepetition(draft.confirmedText)
+    || Boolean(prepared && hasReportRepetition(prepared.redactedText));
   const showPreparing = preparation.phase === 'preparing' || (!prepared && preparation.phase !== 'error');
-  const cannotSubmit = !ready || isSubmitting || !draft.subject
+  const cannotSubmit = !ready || isSubmitting || !contextAnswers.complete || !draft.subject
     || !draft.consentNoticeVersion || !draft.consentNoticeLocale;
   const editDisabled = isSubmitting || draft.createAttemptStatus === 'uncertain' || draft.createAttemptStatus === 'pending';
   const submitAfterPrepare = useRef(false);
   const expiredRedactedText = useRef<string | undefined>(undefined);
+  const [repetitionWarning, setRepetitionWarning] = useState<string | undefined>(undefined);
+  const confirmedRepetition = useRef<string | undefined>(undefined);
+
+  const repetitionContextKey = [user?.id, draft.draftId, draft.sourceRevision, prepared?.preparationId].join(':');
 
   const handleSubmit = async () => {
     if (submitLatch.current || isSubmitting) return;
@@ -327,6 +341,10 @@ export function ReportReviewScreen({ navigation }: Props) {
       setSubmitErrorKey('review.submitValidation');
       return;
     }
+    if (!reportContext(snapshot).complete) {
+      setSubmitErrorKey('review.followUpRequired');
+      return;
+    }
 
     const ownerId = user?.id;
     if (!ownerId) {
@@ -340,6 +358,13 @@ export function ReportReviewScreen({ navigation }: Props) {
     } catch (error) {
       if (!(error instanceof ApiError)) throw error;
       setSubmitErrorKey('review.submitValidation');
+      return;
+    }
+
+    const repetitionKey = [ownerId, snapshot.draftId, snapshot.sourceRevision, usablePrepared.preparationId].join(':');
+    if ((hasReportRepetition(snapshot.confirmedText) || hasReportRepetition(usablePrepared.redactedText))
+      && confirmedRepetition.current !== repetitionKey) {
+      setRepetitionWarning(repetitionKey);
       return;
     }
 
@@ -405,9 +430,9 @@ export function ReportReviewScreen({ navigation }: Props) {
   const who = draft.subject === 'me' ? t('who.me')
     : draft.subject === 'someone_else' ? t('who.someoneElse') : notProvided;
   const time = [
-    t(`when.options.${draft.timePeriod}`),
+    contextAnswers.period ? t(`when.options.${contextAnswers.period}`) : notProvided,
     draft.date ? t('review.dateLine', { date: draft.date }) : undefined,
-    draft.clockTime ? t('review.clockLine', { time: draft.clockTime }) : undefined,
+    contextAnswers.clock ? t('review.clockLine', { time: contextAnswers.clock }) : undefined,
   ].filter((line): line is string => Boolean(line));
   const where = draft.location?.kind === 'district'
     ? t('when.selectedDistrict', { district: t(`districts.${draft.location.districtId}`) })
@@ -489,12 +514,14 @@ export function ReportReviewScreen({ navigation }: Props) {
           <Card mode="outlined" style={styles.card}>
             <Card.Content style={styles.cardContent}>
               <Text variant="titleMedium" style={styles.cardTitle} accessibilityRole="header">
-                {t('review.redactedTitle')}
+                {t(hasHiddenPersonalDetails ? 'review.redactedTitle' : 'review.textTitle')}
               </Text>
               <Text selectable variant="bodyLarge" style={styles.line}>{prepared.redactedText}</Text>
             </Card.Content>
           </Card>
-          <InfoNote text={t('review.checkPrompt')} />
+          {repetitionDetected ? (
+            <InfoNote tone="error" icon="alert-circle-outline" text={t('review.repetitionMessage')} />
+          ) : null}
           <AppButton
             mode="outlined"
             disabled={editDisabled}
@@ -502,6 +529,30 @@ export function ReportReviewScreen({ navigation }: Props) {
           >
             {t('review.editText')}
           </AppButton>
+
+          {(contextAnswers.askTime || contextAnswers.askLighting) ? (
+            <View style={styles.content}>
+              <Text variant="titleMedium" accessibilityRole="header">{t('context.title')}</Text>
+              {contextAnswers.askTime ? (
+                <ChoiceGroup
+                  label={t('context.timeQuestion')}
+                  options={(['morning', 'afternoon', 'evening', 'night', 'late_night'] as const)
+                    .map((value) => ({ value, label: t(`context.periods.${value}`) }))}
+                  value={draft.followUpPeriod}
+                  onChange={(followUpPeriod) => { updateDraft({ followUpPeriod }); }}
+                />
+              ) : null}
+              {contextAnswers.askLighting ? (
+                <ChoiceGroup
+                  label={t('context.lightingQuestion')}
+                  options={(['working', 'dim', 'off_or_broken', 'no_streetlights'] as const)
+                    .map((value) => ({ value, label: t(`context.lighting.${value}`) }))}
+                  value={draft.streetLighting}
+                  onChange={(streetLighting) => { updateDraft({ streetLighting }); }}
+                />
+              ) : null}
+            </View>
+          ) : null}
 
           {prepared.translationStatus === 'translated' ? (
             <Card mode="outlined" style={styles.card}>
@@ -550,11 +601,38 @@ export function ReportReviewScreen({ navigation }: Props) {
       {submitErrorKey ? (
         <InfoNote tone="error" icon="alert-circle-outline" text={t(submitErrorKey)} />
       ) : null}
+      <Portal>
+        <Dialog visible={Boolean(repetitionWarning && repetitionWarning === repetitionContextKey)}
+          style={styles.repetitionDialog}
+          onDismiss={() => { setRepetitionWarning(undefined); }}>
+          <Dialog.Title style={styles.repetitionDialogTitle}>{t('review.repetitionTitle')}</Dialog.Title>
+          <Dialog.Content>
+            <Text style={styles.repetitionDialogText}>{t('review.repetitionMessage')}</Text>
+          </Dialog.Content>
+          <Dialog.Actions style={styles.repetitionDialogActions}>
+            <AppButton mode="text" style={styles.repetitionDialogButton} onPress={() => {
+              setRepetitionWarning(undefined);
+              confirmedRepetition.current = undefined;
+              navigation.navigate('ReportDescribe');
+            }}>{t('review.repetitionEdit')}</AppButton>
+            <AppButton mode="contained" style={styles.repetitionDialogButton} disabled={isSubmitting} onPress={() => {
+              confirmedRepetition.current = repetitionWarning;
+              setRepetitionWarning(undefined);
+              void handleSubmit();
+            }}>{t('review.repetitionSubmit')}</AppButton>
+          </Dialog.Actions>
+        </Dialog>
+      </Portal>
     </StepLayout>
   );
 }
 
 const styles = StyleSheet.create({
+  repetitionDialog: { borderRadius: tokens.radii.md },
+  repetitionDialogTitle: { fontSize: 22, lineHeight: 28, flexShrink: 1 },
+  repetitionDialogText: { color: tokens.colors.textPrimary, fontSize: 16, lineHeight: 24, flexShrink: 1 },
+  repetitionDialogActions: { flexDirection: 'column', alignItems: 'stretch', gap: tokens.spacing.sm },
+  repetitionDialogButton: { width: '100%', marginRight: 0 },
   flex: { flex: 1 },
   content: { gap: tokens.spacing.md },
   preparing: { flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.md, paddingVertical: tokens.spacing.lg },

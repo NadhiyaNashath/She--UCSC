@@ -1,10 +1,70 @@
 # Database migrations
 
+## Required time and street-light follow-ups
+
+Apply `010_required_report_context.sql` after the reporting migrations, before
+running the updated backend/mobile report flow. It adds a nullable assessment
+column to ready preparations, a private `report_context_details` table for
+submitted answers, and two backend-only RPC wrappers. Existing report descriptions
+are not rewritten. No new AI-generated question text is stored.
+
+Preparation now runs Integrity's Groq context tool on the already processed
+source/English text, then atomically stores that assessment with the ready
+preparation. The creation wrapper enforces required incident time and conditional
+street-light answers in SQL, reusing existing ownership, consent, reference-code
+generation and create idempotency. The report and its context details are stored
+in the same transaction. Deleting the report cascades to its context row.
+
+The existing period boundaries stay 00:00–04:59 late night, 05:00–11:59 morning,
+12:00–16:59 afternoon, 17:00–20:59 evening, and 21:00–23:59 night. Exact incident
+time takes priority: street-light details are required from 18:00 inclusive to
+06:00 exclusive. Without an exact clock, evening/night/late-night qualify.
+Only `working`, `dim`, `off_or_broken`, and `no_streetlights` are valid answers.
+If the description already provides the qualifying detail, no question is asked.
+
+After applying 010 and restarting the backend, submit new reports in API mode.
+Inspect `reports.time_period`/`incident_clock_time` and
+`report_context_details.street_lighting`, `time_source`, `lighting_source`.
+`assessment` contains only enum/time metadata, never evidence quotes or narratives.
+Groq failures become manual required questions, not guessed values. No Skip or
+Don't know choice is offered for these required questions.
+
+`project/tests/report_context_smoke.sql` is a rollback-only SQL test for a
+development database after 010. It checks missing-answer rejection, exact-time
+priority, atomic answer storage, idempotent replay and deletion cleanup. It is
+not executed against Supabase by pytest.
+
 Owner B: Supabase/Postgres migrations. Apply SQL explicitly; the API does not
 apply migrations at startup.
 
 Every future domain table must carry `country` and `region` columns.
 Reporter identity belongs only in a separate identity vault, which is not built here.
+
+`011_report_history.sql` enables **Account → My reports** in the mobile app.
+Apply the complete file in Supabase SQL Editor after the reporting, incident
+analysis (`006_incident_analysis.sql`) and integrity (`008`) migrations, then
+restart the backend. It adds one read-only service-role RPC; it does not change
+or delete existing reports. The authenticated traveller's private ownership hash
+is derived on the backend. No caller can select another owner or read the vault.
+
+History includes existing owned reports, newest first, with prepared text,
+reference, submission date and a status badge. A `report_cases` row supplies
+Escalated for review (`open`), Under review, More information requested,
+Confirmed or Dismissed; withdrawal takes precedence. Reports without a case
+show Received. This does not confirm delivery to a higher authority. Severity
+is read only from completed `report_analyses` rows with low/medium/high values;
+unknown or unavailable severity is hidden. No new severity analysis is added.
+Analysis/integrity processing states are not displayed. Deleted reports disappear.
+Re-run the updated 011 file if already applied: `create or replace` updates the
+read-only function without deleting data. Refresh updates the saved states. Raw
+input, identity, integrity findings and other reporters' text are not returned.
+History is paginated through authenticated `POST /reports/history` (cursor in
+the body), marked `no-store`, and its in-memory cache is cleared on sign-out or
+account change. Mock mode displays explicitly labelled sample data.
+
+`project/tests/report_history_smoke.sql` is a rollback-only development SQL
+test for owner isolation, tied timestamps, pagination, withdrawal, deletion and
+function privileges. Run it after 011; pytest does not run SQL smoke scripts.
 Never store NIC numbers; verification retains only a verified flag and timestamp.
 
 Apply the numbered migrations in order: 001–003 configure authentication,
@@ -22,6 +82,35 @@ Only the owner can write or revoke a share; the public read requires the
 unguessable token and returns no account identity. The database enforces one
 active link per user, a fixed 30-minute expiry, and a 1000-share capacity.
 The API does not use process-local share storage and can run multiple workers.
+
+`008_report_integrity_checks.sql` connects new report submissions to the
+duplicate/spam worker. Run the complete file in the Supabase SQL Editor after
+004/005 (and the other applicable migrations). It creates a backend-only
+`report_integrity_checks` table, queue/withdrawal triggers, and claim/finish
+functions. It does not delete, rewrite or backfill existing reports. A new
+report and its pending check are committed in one transaction.
+
+Restart the backend after applying it. With `REPORT_INTEGRITY_ENABLED=true`
+(the default), the backend polls for pending work every five seconds. Submit a
+NEW report through the app, then find its `report_id` in
+`public.report_integrity_checks` using the Supabase Table Editor. `state`,
+`flags`, and `result` show the background findings. A fifth matching submission
+within five minutes in the same known grid/district can have
+`possible_duplicate`, `possible_spam`, and `similar_report_burst`. These are
+metadata flags, not report rejection or deletion. Missing location/history
+can produce a partial check; failures are retried up to three total attempts.
+
+Job leases allow multiple API workers and recovery after restart. Withdrawal
+cancels work and clears that report's findings; deleting a report cascades to
+its check row. The table/functions are service-role-only and are not exposed
+to the mobile app or public/authority APIs. No account identity, report text,
+precise coordinates, model output or exception diagnostics are stored here.
+Existing reports remain unchanged and do not get checks retroactively.
+
+`project/tests/report_integrity_queue_smoke.sql` is a rollback-only SQL smoke
+test for a development database after applying 008. It creates fictional reports
+and verifies queue creation, lease recovery, stale-token protection, retry
+exhaustion, withdrawal cancellation and deletion cleanup. It is not run by pytest.
 
 Expired links are immediately unreadable through the public RPC. Starting a
 share deletes expired rows. For physical retention when there are no new starts,

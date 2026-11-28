@@ -5,11 +5,14 @@ input errors. The router converts fixed PrepareError codes into safe envelopes.
 """
 
 import asyncio
+from time import perf_counter
 from dataclasses import dataclass
 from typing import Callable
 from uuid import UUID
 
 from app.agents.incident_analysis.language_classifier import LanguageModel, classify_redacted_language
+from app.agents.integrity.redaction import RedactionRecheckResult, redact_and_recheck
+from app.agents.integrity.context import ContextAnalyzer, GroqContextAnalyzer, CONTEXT_TIMEOUT_SECONDS
 from app.core.auth import CurrentUser
 from app.core.config import Settings, get_settings
 from app.core.countries import CountryRecord, get_country
@@ -22,6 +25,7 @@ from app.modules.reports.service import coarsen, redact
 from app.shared.schemas.reporting import (
     CoarseLocation, DistrictLocation, PrepareReportRequest, PreparationResponse,
     PreparedText, ReportScope, TransientCoordinates,
+    ReportContextAssessment,
 )
 
 PREPARE_DEADLINE_SECONDS = 30.0
@@ -106,6 +110,24 @@ def _provider_error(error: ProviderAdapterError) -> PrepareError:
     return PrepareError("PROCESSING_UNAVAILABLE")
 
 
+def _integrity_checked_text(text: str) -> str:
+    """Only a rechecked copy may cross the preparation persistence boundary.
+
+    This is the local supported-pattern check, not full privacy clearance. The
+    existing name/address step remains required. No diagnostics/text are logged.
+    """
+    try:
+        result = redact_and_recheck(text)
+        result = RedactionRecheckResult.model_validate(result.model_dump(warnings=False))
+        if result.status == "partial" and result.cleaned_text is not None and result.cleaned_text.strip():
+            return result.cleaned_text
+    except Exception:
+        pass
+    # Reuse the existing safe/retryable error contract without exposing input,
+    # tool output, remaining identifier values or exception messages.
+    raise PrepareError("PROCESSING_UNAVAILABLE") from None
+
+
 @dataclass(slots=True)
 class PrepareCoordinator:
     """Injected collaborators make the privacy sequence fully mockable."""
@@ -115,6 +137,7 @@ class PrepareCoordinator:
     translator: Translator
     language_model: LanguageModel | None
     country_loader: Callable[[ReportScope], CountryRecord] = _country_for_prepare
+    context_analyzer: ContextAnalyzer | None = None
 
     async def prepare(self, payload: PrepareReportRequest) -> PreparationResponse:
         try:
@@ -123,6 +146,7 @@ class PrepareCoordinator:
             raise PrepareError("PREPARE_TIMEOUT") from None
 
     async def _prepare(self, payload: PrepareReportRequest) -> PreparationResponse:
+        started = perf_counter()
         scope = ReportScope(country=payload.country, region=payload.region)
         draft_id, operation_id = payload.draft_id, payload.operation_id
         source_revision, input_method = payload.source_revision, payload.input_method
@@ -161,6 +185,9 @@ class PrepareCoordinator:
         del regex_text, name_result
         if not redacted_text.strip():
             raise PrepareError("REDACTED_TEXT_EMPTY")
+        # Recheck after the initial redactors, before language processing and
+        # before any preparation/report text can be persisted.
+        redacted_text = _integrity_checked_text(redacted_text)
         classification = await classify_redacted_language(redacted_text, self.language_model)
         try:
             if classification.language == "en":
@@ -170,9 +197,22 @@ class PrepareCoordinator:
                 translation_status = "translated"
         except ProviderAdapterError as error:
             raise _provider_error(error) from None
+        if translation_status == "translated":
+            # Translation output is a separate persistence input. Recheck it
+            # too, so newly introduced supported patterns cannot reach storage.
+            english_text = _integrity_checked_text(english_text)
         prepared = PreparedText(redacted_source_text=redacted_text, english_text=english_text,
                                 language=classification.language, language_source=classification.language_source,
                                 translation_status=translation_status)
+        context = ReportContextAssessment()
+        remaining = PREPARE_DEADLINE_SECONDS - (perf_counter() - started) - 3
+        if self.context_analyzer is not None and remaining > 0:
+            try:
+                extracted = await asyncio.wait_for(self.context_analyzer.assess(redacted_text, english_text),
+                    timeout=min(CONTEXT_TIMEOUT_SECONDS, remaining))
+                context = ReportContextAssessment.model_validate(extracted.model_dump(warnings=False))
+            except Exception:
+                context = ReportContextAssessment()
         # No model/database call receives payload.location. It ends at this
         # immediate coarsening boundary and only safe location reaches publish.
         location = _safe_location(transient_location, region=scope.region, country=country)
@@ -185,7 +225,7 @@ class PrepareCoordinator:
                 self.repository.publish_report_preparation, scope, draft_id=draft_id,
                 operation_id=operation_id, generation=claim["generation"],
                 lease_token=UUID(claim["lease_token"]), source_revision=source_revision,
-                input_method=input_method, text=prepared, location=location,
+                input_method=input_method, text=prepared, location=location, context=context,
             )
             return await asyncio.to_thread(self.repository.get_preparation, scope, UUID(published["preparation_id"]))
         except ReportRepositoryError as error:
@@ -209,7 +249,8 @@ def build_prepare_coordinator(user: CurrentUser, settings: Settings | None = Non
     config = settings if settings is not None else get_settings()
     repository = build_report_repository(user, config)
     return PrepareCoordinator(repository=repository, name_redactor=GroqNameAddressRedactor(config),
-                              translator=GroqTranslator(config), language_model=GroqLanguageModel(config))
+                              translator=GroqTranslator(config), language_model=GroqLanguageModel(config),
+                              context_analyzer=GroqContextAnalyzer(config))
 
 
 def build_report_repository(user: CurrentUser, settings: Settings | None = None) -> ReportRepository:

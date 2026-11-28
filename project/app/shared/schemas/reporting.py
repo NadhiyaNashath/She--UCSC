@@ -293,6 +293,29 @@ class PreparedText(ReportingModel):
         return self
 
 
+StreetLighting = Literal["working", "dim", "off_or_broken", "no_streetlights"]
+KnownTimePeriod = Literal["morning", "afternoon", "evening", "night", "late_night"]
+
+
+class ReportContextAssessment(ReportingModel):
+    status: Literal["assessed", "unavailable"] = "unavailable"
+    clock_time: Annotated[str, StringConstraints(pattern=r"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$")] | None = None
+    period: KnownTimePeriod | None = None
+    street_lighting: StreetLighting | None = None
+
+    @model_validator(mode="after")
+    def valid_assessment(self):
+        if self.status == "unavailable" and any((self.clock_time, self.period, self.street_lighting)):
+            raise ValueError("unavailable_context_has_findings")
+        if self.clock_time:
+            hour = int(self.clock_time[:2])
+            period = ("late_night" if hour < 5 else "morning" if hour < 12 else
+                      "afternoon" if hour < 17 else "evening" if hour < 21 else "night")
+            if self.period != period:
+                raise ValueError("clock_period_mismatch")
+        return self
+
+
 class PreparationResponse(PreparedText, ReportScope):
     preparation_id: Id
     draft_id: Id
@@ -302,6 +325,7 @@ class PreparationResponse(PreparedText, ReportScope):
     expires_at: UtcTimestamp
     location_kind: LocationKind | None = None
     location: StoredLocation | None = None
+    integrity_context: ReportContextAssessment | None = None
 
     @model_validator(mode="after")
     def expiry_order(self):
@@ -334,6 +358,7 @@ class CreateReportRequest(ReportScope):
     consent_notice_version: ShortText
     notice_locale: VoiceLanguage
     identity_sharing: ConsentChoice = "anonymous"
+    street_lighting: StreetLighting | None = None
 
 
 class ReportReceipt(PreparedText, ReportScope):
@@ -352,6 +377,27 @@ class ReportReceipt(PreparedText, ReportScope):
     @model_validator(mode="after")
     def consistent_location_kind(self):
         return _check_location_kind(self)
+
+
+class ReportHistoryRequest(ReportingModel):
+    cursor: Cursor | None = None
+    limit: Annotated[int, Field(ge=1, le=50, strict=True)] = 20
+
+
+class ReportHistoryItem(ReportScope):
+    report_id: Id
+    reference_code: ReferenceCode
+    received_at: UtcTimestamp
+    status: Literal["received", "escalated", "in_review", "info_requested", "confirmed", "dismissed", "withdrawn"]
+    severity: Literal["low", "medium", "high"] | None = None
+    redacted_source_text: ReportText = Field(repr=False)
+    analysis_state: Literal["pending", "completed", "failed"] | None = None
+    integrity_state: Literal["pending", "processing", "completed", "partial", "blocked", "failed", "cancelled"] | None = None
+
+
+class ReportHistoryResponse(ReportingModel):
+    items: Annotated[list[ReportHistoryItem], Field(max_length=50)]
+    next_cursor: Cursor | None = None
 
 
 class TapDetailsRequest(ReportingModel):
