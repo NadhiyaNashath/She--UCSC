@@ -188,26 +188,12 @@ def traded(**second) -> list[RouteToolOutput]:
                                      "reports_passed": 6, **second})]
 
 
-@pytest.mark.parametrize("advice,expected", [
-    ("Route 2 has the lowest reported exposure.", (False, "missing_tradeoff")),
-    ("Route 2 takes 14 more minutes and has the lowest reported exposure: 2 km in reported areas, not 4.4 km. "
-     "This route still passes reported areas: 1.", (True, "route_advice_consistent")),
-    ("Route 2 takes 14 more minutes for 2.4 km less in reported areas, with the lowest reported exposure. "
-     "This route still passes reported areas: 1.", (True, "route_advice_consistent")),
-    ("Route 2 takes 14 more minutes and has the lowest reported exposure.", (False, "missing_areas_passed")),
-    ("Route 2 takes 99 more minutes and has the lowest reported exposure.", (False, "unsupported_number")),
+@pytest.mark.parametrize("advice", [
+    "This route has the lowest reported exposure.",
+    "This route runs less near reports and has the lowest reported exposure.",
 ])
-def test_a_slower_pick_must_say_what_it_costs(advice: str, expected: tuple[bool, str]) -> None:
-    rows = [r.model_dump() for r in traded()]
-    assert audit_route_pick(advice, rows, "route-2") == expected
-
-
-def test_the_route_number_does_not_count_as_stating_the_extra_time() -> None:
-    rows = [r.model_dump() for r in traded(extra_minutes=2.0)]
-    advice = "Route 2 has the lowest reported exposure."
-    assert audit_route_pick(advice, rows, "route-2") == (False, "missing_tradeoff")
-    assert audit_route_pick("Route 1 has the lowest reported exposure. This route still passes reported areas: 1.",
-                            rows, "route-1")[0]
+def test_the_advice_gives_a_reason_and_leaves_the_figures_to_the_app(advice: str) -> None:
+    assert audit_route_pick(advice, [r.model_dump() for r in traded()], "route-2") == (True, "route_advice_consistent")
 
 
 def test_the_agent_is_told_how_far_each_route_runs_inside_reported_areas() -> None:
@@ -217,24 +203,6 @@ def test_the_agent_is_told_how_far_each_route_runs_inside_reported_areas() -> No
     other = json.loads(llm.prompts[0])["routes"][1]
     assert (other["extra_minutes"], other["area_distance_km"], other["reports_passed"]) == (14.0, 2.0, 6)
     assert other["newest_report_days_ago"] == 2 and other["report_peak_times"] == ["night"]
-
-
-@pytest.mark.parametrize("language", LANGUAGES)
-def test_the_model_gets_ready_made_names_sentences_and_savings(language: str) -> None:
-    llm = FakeLLM("{}")
-    RouteRiskAgent(llm).run(journey_case(language=language).model_copy(update={
-        "route_tools": traded(area_km_less_than_fastest=2.4)}))
-    payload = json.loads(llm.prompts[0])
-    other = payload["routes"][1]
-    sentence = t("route_still_passes", language).format(count=1)
-    assert other["name"] == t("route_label", language).format(n=2)
-    assert other["area_km_less_than_fastest"] == 2.4 and other["still_passes_sentence"] == sentence
-    # Both allowed routes pass one area, so the sentence is required outright.
-    assert sentence in payload["must_include_exactly"]
-    assert "route_label" not in payload["language"]
-
-
-STILL = " This route still passes reported areas: 1."
 
 
 @pytest.mark.parametrize("claim,holds", [
@@ -253,22 +221,22 @@ STILL = " This route still passes reported areas: 1."
 ])
 def test_english_advice_cannot_misstate_the_picked_route(claim: str, holds: bool) -> None:
     rows = [r.model_dump() for r in traded(area_km_less_than_fastest=2.4)]
-    advice = f"Route 2 has the lowest reported exposure. {claim}{STILL}"
+    advice = f"Route 2 has the lowest reported exposure. {claim}"
     passed, reason = audit_route_pick(advice, rows, "route-2")
     assert passed is holds, reason
     if not holds:
         assert reason == "wrong_claim"
 
 
-def test_the_model_auditor_is_not_asked_about_the_sentence_the_rules_verified() -> None:
-    advice = f"Route 1 is recommended and has the lowest reported exposure.{STILL}"
-    case = journey_case().model_copy(update={
-        "route_tools": [traded()[0]],
-        "route_risk": RouteRiskOutput(advice=advice, recommended_route_id="route-1", by_model=True)})
-    auditor = FakeLLM('{"faithful": true}')
-    assert IntegrityAgent(auditor).run(case).content.passed
-    sent = json.loads(auditor.prompts[0])
-    assert sent["draft"] == "Route 1 is recommended and has the lowest reported exposure."
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_the_model_is_given_one_name_for_its_pick_and_the_saving(language: str) -> None:
+    llm = FakeLLM("{}")
+    RouteRiskAgent(llm).run(journey_case(language=language).model_copy(update={
+        "route_tools": traded(area_km_less_than_fastest=2.4)}))
+    payload = json.loads(llm.prompts[0])
+    assert payload["language"]["this_route"] == t("route_this", language)
+    assert payload["routes"][1]["area_km_less_than_fastest"] == 2.4
+    assert payload["must_include_exactly"] == [t("lowest_reported_exposure", language)]
 
 
 def test_a_long_detour_is_stated_as_a_trade_off() -> None:
@@ -362,10 +330,7 @@ def _tied_case() -> CaseRecord:
 
 
 def _reply(route: int, advice: str | None = None) -> str:
-    # Route 1 passes three areas, the others one; the extra minutes are the case's own.
-    passed = 3 if route == 1 else 1
-    text = advice or (f"We recommend Route {route}, with the lowest reported exposure for a few more minutes. "
-                      f"This route still passes reported areas: {passed}.")
+    text = advice or f"We recommend Route {route}, with the lowest reported exposure for a few more minutes."
     return json.dumps({"advice": text, "recommended_route_id": f"route-{route}"})
 
 
@@ -468,9 +433,6 @@ class _ChoosesFirstAllowed:
         route = payload["allowed_route_ids"][0]
         text = self.advice.replace(t("route_label", "si").format(n=1),
                                    t("route_label", "si").format(n=route.removeprefix("route-")))
-        extra = next(r for r in payload["routes"] if r["route_id"] == route)["extra_minutes"]
-        if extra >= 1:
-            text += f" අමතර මිනිත්තු {round(extra)}කි."
         return json.dumps({"advice": text, "recommended_route_id": route}, ensure_ascii=False)
 
 
@@ -548,6 +510,40 @@ def test_a_short_rate_limit_is_waited_out_once(retry_after, calls: int, answered
         with pytest.raises(RouteLLMError):
             client.complete("x")
     assert len(seen) == calls
+
+
+def test_the_same_trip_reuses_approved_advice_without_asking_again(monkeypatch) -> None:
+    from datetime import UTC, datetime, timedelta
+
+    from app.agents.route_risk.agent import RouteRiskAgent as Agent_
+    from app.modules.journeys.jobs import run_route_advice
+    from app.modules.journeys.store import AdviceRecord, memory_store
+
+    monkeypatch.setenv("APP_ENV", "dev")
+    llm = FakeLLM(json.dumps({"advice": "This route has the lowest reported exposure.",
+                              "recommended_route_id": "route-1"}))
+    monkeypatch.setattr(Agent_, "from_settings", classmethod(lambda cls: cls(llm)))
+    now = datetime.now(UTC)
+
+    def ask(case_id: str, minutes: float, language: str = "en"):
+        row = tools(("route-1", minutes, 1))[0].model_copy(update={"allowed": True})
+        memory_store.put_advice(AdviceRecord(
+            case_id=case_id, country="lk", region="lk", status="pending", created_at=now,
+            expires_at=now + timedelta(hours=1), route_tools=[row.model_dump()], summary="",
+            context={"mode": "walk", "language": language, "country": "lk", "region": "lk"}, corridor=[]))
+        run_route_advice(case_id)
+        return memory_store.get_advice(case_id)
+
+    first = ask("a", 201.2)
+    # A few seconds of GPS drift: the same trip.
+    again = ask("b", 201.4)
+    assert first.status == again.status == "ready" and again.advice == first.advice and len(llm.prompts) == 1
+    assert again.case_record["id"] == "b" and again.case_record["route_risk"]["recommended_route_id"] == "route-1"
+    # A different trip, or another language, is asked afresh.
+    ask("c", 230.0)
+    assert len(llm.prompts) == 2
+    ask("d", 201.2, "si")
+    assert len(llm.prompts) > 2
 
 
 # --- replay ---------------------------------------------------------------------------------------

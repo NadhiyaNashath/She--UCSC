@@ -16,7 +16,7 @@
   "route_evidence_limited": "The evidence comes from a small number of reports.",
   "route_evidence_sufficient": "The evidence comes from repeated reports in this corridor.",
   "route_advice_caveat": "Reports show where incidents were reported, not what is happening now.",
-  "route_still_passes": "This route still passes reported areas: {count}.",
+  "route_this": "this route",
   "route_advice_suggest_within": "{lowest} is the suggested option: it passes fewer or more distant reported areas (reported areas passed: {count}, against {fastest_count} on {fastest}) for about {extra} more min, a modest detour. {other} has the lowest reported exposure overall but needs more time.",
   "route_advice_not_worth": "No route is suggested. {lowest} has the lowest reported exposure (reported areas passed: {count}, against {fastest_count} on {fastest}) for about {extra} more min, but the difference is too small to be worth it.",
   "route_no_suggestion": "No route is suggested",
@@ -33,5 +33,10 @@
   "tracking_expires": "Link stops working at {t}",
   "tracking_confirmed": "Confirmed arrived",
   "tracking_call": "Arrival has not been confirmed. If you are unsure, call them.",
-  "tracking_stale": "No new position for {m} min. Their phone may be locked or the app closed. If you are unsure, call them."
+  "tracking_stale": "No new position for {m} min. Their phone may be locked or the app closed. If you are unsure, call them.",
+  "tracking_live": "Live",
+  "tracking_to": "To {d}",
+  "tracking_left": "About {m} min left (estimate)",
+  "tracking_recenter": "Show where they are",
+  "tracking_progress": "Journey progress"
 }

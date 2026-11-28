@@ -178,8 +178,6 @@ REQUIRED_FIX: dict[str, str] = {
     "wrong_language": "write every sentence in the requested language, with no English sentences",
     "pick_not_allowed": "recommend only a route marked allowed: those passing the fewest reported areas",
     "unfaithful_claim": "state only what the tool output supports; do not add conditions, places or causes",
-    "missing_tradeoff": "the route you picked is not the fastest: state its extra_minutes and what that gains",
-    "missing_areas_passed": "copy the still_passes_sentence of the route you picked exactly",
     "wrong_claim": "take extra minutes from extra_minutes and any distance saved from area_km_less_than_fastest, "
                    "and never say your route avoids reported areas it passes",
 }
@@ -248,29 +246,6 @@ def supported_numbers(route_tools: list[dict]) -> set[str]:
     return _number_forms(values)
 
 
-def still_passes_sentence(count: int, language: str = "en") -> str:
-    """The fixed sentence saying a route still passes reported areas."""
-    return t("route_still_passes", language).format(count=count)
-
-
-def states_areas_passed(advice: str, route_tools: list[dict], pick: str, language: str) -> bool:
-    """False when the picked route passes reported areas and the advice leaves that out."""
-    row = next((r for r in route_tools if str(r.get("route_id")) == pick), None)
-    count = int((row or {}).get("exposure_count") or 0)
-    return count == 0 or still_passes_sentence(count, language) in advice
-
-
-def without_checked_sentences(advice: str, route_tools: list[dict], pick: str | None, language: str) -> str:
-    """The draft without the fixed sentence the rules have already verified.
-
-    The model auditor is not asked about it: it once read the area count there
-    as a report count and rejected correct advice.
-    """
-    row = next((r for r in route_tools if str(r.get("route_id")) == pick), None)
-    count = int((row or {}).get("exposure_count") or 0)
-    return advice.replace(still_passes_sentence(count, language), "").strip() if count else advice
-
-
 _NUM = r"(\d+(?:\.\d+)?)"
 _KM = r"\s*(?:km|kilomet(?:re|er)s?)"
 _MINUTE_CLAIMS = [re.compile(p, re.IGNORECASE) for p in (
@@ -325,19 +300,6 @@ def english_claims_hold(advice: str, route_tools: list[dict], pick: str) -> bool
     return True
 
 
-def states_tradeoff(advice: str, route_tools: list[dict], pick: str) -> bool:
-    """False when the picked route is slower and the advice never says by how much."""
-    row = next((r for r in route_tools if str(r.get("route_id")) == pick), None)
-    extra = float((row or {}).get("extra_minutes") or 0)
-    if extra < 1:
-        return True
-    # The route's own number ("Route 2") is not a statement of minutes.
-    text = _ROUTE_REF.sub(" ", advice)
-    for prefix in {t("route_label", lang).split("{n}")[0].strip() for lang in ("si", "ta")}:
-        text = re.sub(re.escape(prefix) + r"\s*\d+", " ", text)
-    return bool(_number_forms([extra]) & {f"{float(n):g}" for n in _NUMBER.findall(text)})
-
-
 def follows_decision(advice: str, route_tools: list[dict], language: str = "en") -> bool:
     """True when the advice suggests nothing the route scorer did not.
 
@@ -385,10 +347,6 @@ def audit_route_pick(advice: str, route_tools: list[dict], pick: str | None,
             return False, "pick_not_allowed"
         route_tools = [{**row, "suggested": str(row.get("route_id")) == pick} for row in route_tools]
     passed, reason = audit_route_advice(advice, route_tools, language)
-    if passed and pick is not None and not states_tradeoff(advice, route_tools, pick):
-        return False, "missing_tradeoff"
-    if passed and pick is not None and not states_areas_passed(advice, route_tools, pick, language):
-        return False, "missing_areas_passed"
     if passed and pick is not None and language == "en" and not english_claims_hold(advice, route_tools, pick):
         return False, "wrong_claim"
     return passed, reason

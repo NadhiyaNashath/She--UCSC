@@ -75,6 +75,8 @@ class RouteOption(SharedModel):
     exposure_count: int = Field(ge=0)
     # Relative proximity to reported areas, 0-100. Not a safety score.
     exposure_score: float = Field(ge=0, le=100)
+    # How far the route runs inside reported areas.
+    area_distance_km: float = Field(default=0, ge=0)
     recommended: bool
     reasoning: str
     geometry: list[Coordinates] = Field(min_length=2)

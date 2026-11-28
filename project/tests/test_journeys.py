@@ -251,7 +251,7 @@ def test_model_prompt_carries_only_aggregate_tool_output() -> None:
     assert set(json.loads(llm.prompts[0])["routes"][0]) == {
         "route_id", "time_minutes", "distance_km", "exposure_count", "suggested", "lowest_exposure", "allowed",
         "extra_minutes", "area_distance_km", "area_km_less_than_fastest", "reports_passed", "newest_report_days_ago",
-        "report_peak_times", "incident_categories", "safety_concerns", "name", "still_passes_sentence"}
+        "report_peak_times", "incident_categories", "safety_concerns"}
 
 
 def test_route_graph_finishes_with_audited_agent_advice() -> None:

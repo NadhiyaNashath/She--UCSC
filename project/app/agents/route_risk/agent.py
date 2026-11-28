@@ -30,7 +30,6 @@ from app.modules.journeys.reasoning import (
     AUDIT_FIELDS,
     rules_pick,
     label_route,
-    still_passes_sentence,
     template_advice,
 )
 from app.shared.schemas.agent_message import AgentMessage, RouteRiskOutput
@@ -132,9 +131,6 @@ class RouteRiskAgent(Agent):
                                      evidence_quality=case_record.evidence_quality,
                                      unavoidable_areas=context.unavoidable_areas if context else 0)
         pick, by_model = rules_pick([r.model_dump() for r in tools]), False
-        passed = next((r.exposure_count for r in tools if r.route_id == pick), 0)
-        if passed:
-            advice = f"{advice} {still_passes_sentence(passed, language)}"
         if self._llm is not None and tools:
             drafted = self._model_draft(case_record, language, revising)
             if drafted is not None:
@@ -151,12 +147,6 @@ class RouteRiskAgent(Agent):
         tool_rows = [r.model_dump(include=AUDIT_FIELDS) for r in case_record.route_tools]
         rules = rules_pick(tool_rows)
         allowed = [r.route_id for r in case_record.route_tools if r.allowed] or [rules]
-        # Ready-made wording the model copies rather than builds: each route's
-        # name, and the sentence saying it still passes reported areas.
-        for row in tool_rows:
-            row["name"] = label_route(str(row["route_id"]), language)
-            if row["exposure_count"]:
-                row["still_passes_sentence"] = still_passes_sentence(int(row["exposure_count"]), language)
         context = case_record.route_context
         payload: dict[str, object] = {"routes": tool_rows, "allowed_route_ids": allowed, "rules_choice": rules}
         if context is not None:
@@ -172,14 +162,12 @@ class RouteRiskAgent(Agent):
         required = [t("lowest_reported_exposure", language)]
         if tool_rows and all(row.get("exposure_count") == 0 for row in tool_rows):
             required.append(t("not_enough_data", language))
-        # Whichever allowed route is picked, the same sentence is due.
-        passes = {row.get("still_passes_sentence") for row in tool_rows if row["route_id"] in allowed}
-        if len(passes) == 1 and None not in passes:
-            required.append(passes.pop())
         payload["must_include_exactly"] = required
         payload["language"] = {
             "write_in": LANGUAGE_NAMES.get(language, "English"),
             "approved_phrase": t("lowest_reported_exposure", language),
+            # The traveller sees route cards, not numbers: one name for the pick.
+            "this_route": t("route_this", language),
             "not_enough_data_phrase": t("not_enough_data", language),
         }
         prompt = json.dumps(payload, ensure_ascii=False)
