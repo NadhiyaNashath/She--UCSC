@@ -60,7 +60,7 @@ def country_config(code: str) -> CountryResponse:
 async def lifespan(application: FastAPI):
     settings = get_settings()
     settings.validate_startup()
-     stop = asyncio.Event()
+    stop = asyncio.Event()
 
     tasks = (
         [

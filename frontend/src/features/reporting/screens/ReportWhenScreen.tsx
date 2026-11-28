@@ -6,7 +6,6 @@ import { HelperText, Icon, Text, TextInput } from 'react-native-paper';
 
 import type { ReportStackParamList } from '../../../app/navigation/navigation.types';
 import { AppButton } from '../../../shared/components/AppButton';
-import { ChoiceGroup } from '../../../shared/components/ChoiceGroup';
 import { InfoNote } from '../../../shared/components/InfoNote';
 import { StepLayout } from '../../../shared/layouts/StepLayout';
 import { tokens } from '../../../shared/theme/tokens';
@@ -15,20 +14,11 @@ import type { DistrictId } from '../districts';
 import { DistrictPicker } from '../components/DistrictPicker';
 import { useApproximateLocation } from '../hooks/useApproximateLocation';
 import { useReportingDraft } from '../reportDraft';
-import type { DraftTimePeriod } from '../reportDraftState';
 
 type Props = NativeStackScreenProps<ReportStackParamList, 'ReportWhen'>;
 const REPORT_TIME_ZONE = 'Asia/Colombo';
 const CLOCK_TIME_PATTERN = /^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/;
 
-const timePeriods: Array<{ value: DraftTimePeriod; labelKey: string }> = [
-  { value: 'morning', labelKey: 'morning' },
-  { value: 'afternoon', labelKey: 'afternoon' },
-  { value: 'evening', labelKey: 'evening' },
-  { value: 'night', labelKey: 'night' },
-  { value: 'late_night', labelKey: 'late_night' },
-  { value: 'unknown', labelKey: 'unknown' },
-];
 
 function isCalendarDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value.slice(0, 4) === '0000') return false;
@@ -109,13 +99,6 @@ export function ReportWhenScreen({ navigation }: Props) {
         </>
       )}
     >
-      <ChoiceGroup<DraftTimePeriod>
-        label={t('when.whenLabel')}
-        options={timePeriods.map(({ value, labelKey }) => ({ value, label: t(`when.options.${labelKey}`) }))}
-        value={draft.timePeriod}
-        onChange={(timePeriod) => { updateDraft({ timePeriod: timePeriod ?? 'unknown' }); }}
-      />
-
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ expanded: exactTimeOpen }}

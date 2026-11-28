@@ -63,6 +63,7 @@ function preparation(request: PrepareReportRequest, overrides: Partial<Preparati
     language: 'si',
     language_source: 'detected',
     translation_status: 'translated',
+    integrity_context: { status: 'assessed', period: 'morning', clock_time: '10:00', street_lighting: null },
     ...overrides,
   };
 }
@@ -184,7 +185,7 @@ describe('Review and submit report screen', () => {
     const { view } = await enterReview();
 
     expect(await screen.findByText(REDACTED_TEXT)).toBeTruthy();
-    expect(screen.getByText('Check for names or numbers we may have missed. You can edit your text if anything is still visible.')).toBeTruthy();
+    expect(screen.queryByText('Check for names or numbers we may have missed. You can edit your text if anything is still visible.')).toBeNull();
     expect(screen.getByText('Machine translated')).toBeTruthy();
     expect(screen.getByText(ENGLISH_TEXT)).toBeTruthy();
     expect(screen.queryByText(RAW_TEXT)).toBeNull();

@@ -27,10 +27,12 @@ from app.shared.schemas.reporting import (
     CoarseLocation, ConsentUpdateRequest, CreateReportRequest, DistrictLocation,
     FollowupAnswersPayload, FollowupQuestion, FollowupSkippedPayload, PreparedText, ReportingModel,
     Id, UtcTimestamp, ReferenceCode, PreparationResponse, ReportReceipt, ReportScope, TapDetailsRequest,
+    ReportContextAssessment,
 )
 
 
 FIXED_DATABASE_ERRORS = frozenset({
+    "follow_up_required",
     "operation_conflict", "draft_already_submitted", "revision_regressed",
     "operation_superseded", "lease_expired", "invalid_ttl", "preparation_not_found",
     "preparation_used", "preparation_expired", "preparation_stale", "report_not_found",
@@ -80,6 +82,8 @@ class DeleteResult(ReportingModel):
 
 
 _RESULT_MODELS = {
+    "publish_report_preparation_with_context": PublishResult,
+    "create_report_with_context": CreateResult,
     "accept_prepare_operation": PrepareClaimResult, "publish_report_preparation": PublishResult,
     "create_report_from_preparation": CreateResult, "update_report_consent": ConsentResult,
     "add_report_addition": AdditionResult, "withdraw_report": WithdrawResult,
@@ -213,6 +217,8 @@ class ReportRepository:
             # Never log/return exception text, SQL DETAIL (may contain text or
             # coordinates), headers, traceback, owner hash or provider bodies.
             code = exc.message if exc.code == "P0001" and exc.message in FIXED_DATABASE_ERRORS else "repository_unavailable"
+            if code == "follow_up_required":
+                code = "repository_invalid_input"
             if reference_retry and exc.code == "23505" and re.fullmatch(
                 r'duplicate key value violates unique constraint "reports_reference_code_key"', exc.message or ""
             ):
@@ -234,7 +240,8 @@ class ReportRepository:
     def publish_report_preparation(self, scope: ReportScope, *, draft_id: UUID, operation_id: UUID,
                                    generation: int, lease_token: UUID, source_revision: int,
                                    input_method: str, text: PreparedText,
-                                   location: DistrictLocation | CoarseLocation | None = None):
+                                   location: DistrictLocation | CoarseLocation | None = None,
+                                   context: ReportContextAssessment | None = None):
         args = self._scope(scope)
         text = _validated(text, PreparedText)
         if input_method not in {"text", "voice"}:
@@ -252,7 +259,9 @@ class ReportRepository:
         if location is not None:
             stored = location.model_dump(mode="json")
             flat.update({"location_kind": stored.pop("kind"), **stored})
-        return self._rpc("publish_report_preparation", {
+        context = ReportContextAssessment() if context is None else _validated(context, ReportContextAssessment)
+        return self._rpc("publish_report_preparation_with_context", {
+            "p_context": context.model_dump(mode="json"),
             **args, "p_draft_id": _uuid(draft_id), "p_operation_id": _uuid(operation_id),
             "p_generation": _integer(generation, 1, 9223372036854775807), "p_lease_token": _uuid(lease_token),
             "p_source_revision": _integer(source_revision, 1, 2147483647), "p_input_method": input_method,
@@ -275,6 +284,7 @@ class ReportRepository:
                 (request.country, time.timezone) not in self._policy.timezones):
             raise ReportRepositoryError("policy_unavailable")
         args.update({
+            "p_street_lighting": request.street_lighting,
             "p_preparation_id": str(request.preparation_id), "p_idempotency_key": _uuid(idempotency_key),
             "p_payload_digest": safe_payload_digest(request), "p_source_revision": request.source_revision,
             "p_subject": request.subject, "p_time_period": time.period if time else "unknown",
@@ -288,7 +298,7 @@ class ReportRepository:
         for attempt in range(2):
             args["p_reference_code"] = "SS-" + secrets.token_hex(8).upper()
             try:
-                return self._rpc("create_report_from_preparation", dict(args), reference_retry=True)
+                return self._rpc("create_report_with_context", dict(args), reference_retry=True)
             except ReportRepositoryError as exc:
                 if exc.code != "reference_code_conflict" or attempt == 1:
                     raise
@@ -405,7 +415,7 @@ class ReportRepository:
             rows = self._db().table("report_preparations").select(
                 "id,draft_id,source_revision,country,region,created_at,expires_at,"
                 "redacted_source_text,english_text,language,language_source,translation_status,"
-                "location_kind,district_id,grid_id,centroid_latitude,centroid_longitude,resolution_m"
+                "location_kind,district_id,grid_id,centroid_latitude,centroid_longitude,resolution_m,integrity_context"
             ).eq("id", _uuid(preparation_id)).eq("owner_hash", self._owner).eq(
                 "country", scope.country
             ).eq("region", scope.region).limit(1).execute().data

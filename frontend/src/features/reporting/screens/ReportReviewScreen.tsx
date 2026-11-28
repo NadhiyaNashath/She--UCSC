@@ -10,6 +10,7 @@ import { ApiError, type ApiValidationIssue } from '../../../services/api/ApiErro
 import { services } from '../../../services';
 import type { CreateReportRequest, PreparationResponse, PrepareReportRequest, ReportReceipt } from '../../../services/contracts/reporting';
 import { AppButton } from '../../../shared/components/AppButton';
+import { ChoiceGroup } from '../../../shared/components/ChoiceGroup';
 import { InfoNote } from '../../../shared/components/InfoNote';
 import { StepLayout } from '../../../shared/layouts/StepLayout';
 import { tokens } from '../../../shared/theme/tokens';
@@ -23,6 +24,7 @@ import {
 } from '../reportDraftState';
 import { useReportingDraft } from '../reportDraft';
 import { hasReportRepetition } from '../reportRepetition';
+import { reportContext } from '../reportContext';
 
 type Props = NativeStackScreenProps<ReportStackParamList, 'ReportReview'>;
 const REPORT_COUNTRY = 'lk';
@@ -93,6 +95,7 @@ function buildCreateRequest(draft: ReportingDraft, preparationId: string): Creat
   if (!draft.subject || !draft.consentNoticeVersion || !draft.consentNoticeLocale || !draft.consentNotice) {
     throw new ApiError('validation', 'The report choices are incomplete.');
   }
+  const context = reportContext(draft);
   return {
     country: REPORT_COUNTRY,
     region: REPORT_REGION,
@@ -100,10 +103,11 @@ function buildCreateRequest(draft: ReportingDraft, preparationId: string): Creat
     source_revision: draft.sourceRevision,
     subject: draft.subject,
     time: {
-      period: draft.timePeriod,
+      period: context.period ?? 'unknown',
       ...(draft.date ? { date: draft.date } : {}),
-      ...(draft.clockTime ? { clock_time: draft.clockTime, timezone: REPORT_TIME_ZONE } : {}),
+      ...(context.clock ? { clock_time: context.clock, timezone: REPORT_TIME_ZONE } : {}),
     },
+    ...(context.lighting ? { street_lighting: context.lighting } : {}),
     consent_notice_version: draft.consentNoticeVersion,
     notice_locale: draft.consentNoticeLocale,
     identity_sharing: draft.consentChoice,
@@ -302,13 +306,14 @@ export function ReportReviewScreen({ navigation }: Props) {
   ]));
 
   const prepared = getUsablePreparedResult(draft);
+  const contextAnswers = reportContext(draft);
   const hasHiddenPersonalDetails = Boolean(prepared
     && /\[(?:PHONE|EMAIL|ID|PERSON|ADDRESS|PLATE|HANDLE)_[1-9][0-9]*\]/u.test(prepared.redactedText));
   const ready = preparation.phase === 'ready' && Boolean(prepared);
   const repetitionDetected = hasReportRepetition(draft.confirmedText)
     || Boolean(prepared && hasReportRepetition(prepared.redactedText));
   const showPreparing = preparation.phase === 'preparing' || (!prepared && preparation.phase !== 'error');
-  const cannotSubmit = !ready || isSubmitting || !draft.subject
+  const cannotSubmit = !ready || isSubmitting || !contextAnswers.complete || !draft.subject
     || !draft.consentNoticeVersion || !draft.consentNoticeLocale;
   const editDisabled = isSubmitting || draft.createAttemptStatus === 'uncertain' || draft.createAttemptStatus === 'pending';
   const submitAfterPrepare = useRef(false);
@@ -334,6 +339,10 @@ export function ReportReviewScreen({ navigation }: Props) {
     }
     if (!snapshot.subject || !snapshot.consentNoticeVersion || !snapshot.consentNoticeLocale) {
       setSubmitErrorKey('review.submitValidation');
+      return;
+    }
+    if (!reportContext(snapshot).complete) {
+      setSubmitErrorKey('review.followUpRequired');
       return;
     }
 
@@ -421,9 +430,9 @@ export function ReportReviewScreen({ navigation }: Props) {
   const who = draft.subject === 'me' ? t('who.me')
     : draft.subject === 'someone_else' ? t('who.someoneElse') : notProvided;
   const time = [
-    t(`when.options.${draft.timePeriod}`),
+    contextAnswers.period ? t(`when.options.${contextAnswers.period}`) : notProvided,
     draft.date ? t('review.dateLine', { date: draft.date }) : undefined,
-    draft.clockTime ? t('review.clockLine', { time: draft.clockTime }) : undefined,
+    contextAnswers.clock ? t('review.clockLine', { time: contextAnswers.clock }) : undefined,
   ].filter((line): line is string => Boolean(line));
   const where = draft.location?.kind === 'district'
     ? t('when.selectedDistrict', { district: t(`districts.${draft.location.districtId}`) })
@@ -520,6 +529,30 @@ export function ReportReviewScreen({ navigation }: Props) {
           >
             {t('review.editText')}
           </AppButton>
+
+          {(contextAnswers.askTime || contextAnswers.askLighting) ? (
+            <View style={styles.content}>
+              <Text variant="titleMedium" accessibilityRole="header">{t('context.title')}</Text>
+              {contextAnswers.askTime ? (
+                <ChoiceGroup
+                  label={t('context.timeQuestion')}
+                  options={(['morning', 'afternoon', 'evening', 'night', 'late_night'] as const)
+                    .map((value) => ({ value, label: t(`context.periods.${value}`) }))}
+                  value={draft.followUpPeriod}
+                  onChange={(followUpPeriod) => { updateDraft({ followUpPeriod }); }}
+                />
+              ) : null}
+              {contextAnswers.askLighting ? (
+                <ChoiceGroup
+                  label={t('context.lightingQuestion')}
+                  options={(['working', 'dim', 'off_or_broken', 'no_streetlights'] as const)
+                    .map((value) => ({ value, label: t(`context.lighting.${value}`) }))}
+                  value={draft.streetLighting}
+                  onChange={(streetLighting) => { updateDraft({ streetLighting }); }}
+                />
+              ) : null}
+            </View>
+          ) : null}
 
           {prepared.translationStatus === 'translated' ? (
             <Card mode="outlined" style={styles.card}>

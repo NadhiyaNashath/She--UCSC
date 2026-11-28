@@ -73,6 +73,7 @@ function preparation(request: PrepareReportRequest): PreparationResponse {
     language: 'si',
     language_source: 'detected',
     translation_status: 'translated',
+    integrity_context: { status: 'assessed', period: 'morning', clock_time: '10:00', street_lighting: null },
   };
 }
 
@@ -234,6 +235,52 @@ describe('report confirmation screen', () => {
 
   afterEach(() => {
     jest.restoreAllMocks();
+  });
+
+  it('requires missing time and then streetlights after an evening answer, without skip choices', async () => {
+    const mocked = mockServices();
+    mocked.prepare.mockImplementation(async (request) => ({ mode: 'api', data: {
+      ...preparation(request), integrity_context: { status: 'unavailable', period: null, clock_time: null, street_lighting: null },
+    } }));
+    await enterReview(createNavigationContainerRef<RootStackParamList>());
+    expect(screen.getByRole('button', { name: 'Submit report' })).toBeDisabled();
+    expect(screen.queryByText('What was the street-light condition? (required)')).toBeNull();
+    expect(screen.queryByRole('radio', { name: 'Not sure' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Skip' })).toBeNull();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Evening (5 pm–8:59 pm)' }));
+    await screen.findByText('What was the street-light condition? (required)');
+    expect(screen.getByRole('button', { name: 'Submit report' })).toBeDisabled();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Working' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Submit report' }));
+    await screen.findByText('Your report was received');
+    expect(mocked.create.mock.calls[0][0]).toMatchObject({ time: { period: 'evening' }, street_lighting: 'working' });
+  });
+
+  it('does not ask for streetlights for 5:30 pm even when the extracted period is evening', async () => {
+    const mocked = mockServices();
+    mocked.prepare.mockImplementation(async (request) => ({ mode: 'api', data: {
+      ...preparation(request), integrity_context: { status: 'assessed', period: 'evening', clock_time: '17:30', street_lighting: null },
+    } }));
+    await enterReview(createNavigationContainerRef<RootStackParamList>());
+    expect(screen.queryByText('Required details')).toBeNull();
+    expect(screen.queryByText('Roughly when did this happen? (required)')).toBeNull();
+    expect(screen.queryByText('What was the street-light condition? (required)')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Submit report' }));
+    await screen.findByText('Your report was received');
+    expect(mocked.create.mock.calls[0][0]).toMatchObject({ time: { period: 'evening', clock_time: '17:30' } });
+    expect(mocked.create.mock.calls[0][0]).not.toHaveProperty('street_lighting');
+  });
+
+  it('asks neither question when the description provides nighttime and streetlight condition', async () => {
+    const mocked = mockServices();
+    mocked.prepare.mockImplementation(async (request) => ({ mode: 'api', data: {
+      ...preparation(request), integrity_context: { status: 'assessed', period: 'night', clock_time: '21:00', street_lighting: 'dim' },
+    } }));
+    await enterReview(createNavigationContainerRef<RootStackParamList>());
+    expect(screen.queryByText('Required details')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Submit report' }));
+    await screen.findByText('Your report was received');
+    expect(mocked.create.mock.calls[0][0]).toMatchObject({ street_lighting: 'dim', time: { clock_time: '21:00', period: 'night' } });
   });
 
   it('shows a red warning under the text even if preparation changes repetitive input', async () => {
@@ -474,15 +521,13 @@ describe('report confirmation screen', () => {
 
     await fireEvent.press(screen.getByRole('button', { name: 'Add more details' }));
     await fireEvent.press(screen.getAllByRole('button', { name: 'Choose an answer' })[0]);
-    await fireEvent.press(await screen.findByText('Dark'));
-    await fireEvent.press(screen.getAllByRole('button', { name: 'Choose an answer' })[0]);
     await fireEvent.press(await screen.findByText('Not sure'));
     await fireEvent.press(screen.getByRole('button', { name: 'Send these details' }));
 
     await screen.findByText('Thank you. Your additional details were received.');
     expect(mocked.tap).toHaveBeenCalledTimes(1);
     expect(mocked.tap.mock.calls[0][0]).toBe(REPORT_ID);
-    expect(mocked.tap.mock.calls[0][1]).toEqual({ lighting: 'dark', crowd: 'unknown' });
+    expect(mocked.tap.mock.calls[0][1]).toEqual({ crowd: 'unknown' });
     expect(mocked.tap.mock.calls[0][2]).toMatch(/^[0-9a-f-]{36}$/);
     expect(screen.queryByRole('button', { name: 'Add more details' })).toBeNull();
   });

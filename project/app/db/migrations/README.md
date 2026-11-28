@@ -1,5 +1,39 @@
 # Database migrations
 
+## Required time and street-light follow-ups
+
+Apply `010_required_report_context.sql` after the reporting migrations, before
+running the updated backend/mobile report flow. It adds a nullable assessment
+column to ready preparations, a private `report_context_details` table for
+submitted answers, and two backend-only RPC wrappers. Existing report descriptions
+are not rewritten. No new AI-generated question text is stored.
+
+Preparation now runs Integrity's Groq context tool on the already processed
+source/English text, then atomically stores that assessment with the ready
+preparation. The creation wrapper enforces required incident time and conditional
+street-light answers in SQL, reusing existing ownership, consent, reference-code
+generation and create idempotency. The report and its context details are stored
+in the same transaction. Deleting the report cascades to its context row.
+
+The existing period boundaries stay 00:00–04:59 late night, 05:00–11:59 morning,
+12:00–16:59 afternoon, 17:00–20:59 evening, and 21:00–23:59 night. Exact incident
+time takes priority: street-light details are required from 18:00 inclusive to
+06:00 exclusive. Without an exact clock, evening/night/late-night qualify.
+Only `working`, `dim`, `off_or_broken`, and `no_streetlights` are valid answers.
+If the description already provides the qualifying detail, no question is asked.
+
+After applying 010 and restarting the backend, submit new reports in API mode.
+Inspect `reports.time_period`/`incident_clock_time` and
+`report_context_details.street_lighting`, `time_source`, `lighting_source`.
+`assessment` contains only enum/time metadata, never evidence quotes or narratives.
+Groq failures become manual required questions, not guessed values. No Skip or
+Don't know choice is offered for these required questions.
+
+`project/tests/report_context_smoke.sql` is a rollback-only SQL test for a
+development database after 010. It checks missing-answer rejection, exact-time
+priority, atomic answer storage, idempotent replay and deletion cleanup. It is
+not executed against Supabase by pytest.
+
 Owner B: Supabase/Postgres migrations. Apply SQL explicitly; the API does not
 apply migrations at startup.
 
