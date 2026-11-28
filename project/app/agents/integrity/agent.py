@@ -7,9 +7,10 @@ from datetime import timedelta
 from typing import ClassVar, Literal
 
 from app.agents.base import Agent, LLMClient
+from app.agents.groq_client import RouteLLMError
 from app.agents.integrity.prompts import ROUTE_AUDIT_PROMPT
 from app.modules.journeys.reasoning import (
-    REQUIRED_FIX, assess_corridor, audit_route_pick, prompt_row,
+    REQUIRED_FIX, assess_corridor, audit_route_pick, comparisons, prompt_row,
 )
 from app.agents.integrity.decisions import (
     DecisionPolicy, IntegrityDecision, IntegrityFindings, decide_integrity,
@@ -297,19 +298,29 @@ class IntegrityAgent(Agent):
         pick = case_record.route_risk.recommended_route_id  # type: ignore[union-attr]
         passed, reason = audit_route_pick(advice, rows, pick, language)
         context_facts = {"recommended_route_id": pick, "evidence_quality": case_record.evidence_quality}
-        if passed and self._route_llm is not None and not self._faithful(advice, rows, context_facts):
-            passed, reason = False, "unfaithful_claim"
+        # Only a model's wording needs a second reading: the rules' own draft is
+        # built from the tool output.
+        if passed and self._route_llm is not None and case_record.route_risk.by_model:  # type: ignore[union-attr]
+            # The same worked-out differences the draft was written from.
+            if any(row["route_id"] == pick for row in rows):
+                context_facts["comparisons"] = comparisons(rows, pick, language)
+            faithful = self._faithful(advice, rows, context_facts)
+            if not faithful:
+                passed, reason = False, "audit_unavailable" if faithful is None else "unfaithful_claim"
         return self._message(case_record, IntegrityOutput(
             passed=passed, request_reanalysis=False, reason=reason,
             verdict="pass" if passed else "reject", reasons=[] if passed else [reason],
             required=None if passed else REQUIRED_FIX.get(reason),
         ))
 
-    def _faithful(self, advice: str, rows: list[dict], facts: dict | None = None) -> bool:
-        """Model judgement; any failure to answer counts as unfaithful (fail closed)."""
+    def _faithful(self, advice: str, rows: list[dict], facts: dict | None = None) -> bool | None:
+        """Model judgement, or None when it could not be asked. Anything but a clear
+        yes fails the draft (fail closed)."""
         try:
             reply = json.loads(self._route_llm.complete(  # type: ignore[union-attr]
                 json.dumps({"routes": rows, **(facts or {}), "draft": advice}, ensure_ascii=False)))
             return reply.get("faithful") is True
+        except RouteLLMError:
+            return None
         except Exception:
             return False

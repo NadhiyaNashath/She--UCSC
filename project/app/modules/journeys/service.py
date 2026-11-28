@@ -7,6 +7,7 @@ job and the app polls for the result.
 """
 
 import hashlib
+import logging
 import math
 import secrets
 import uuid
@@ -19,7 +20,7 @@ from app.core.auth import CurrentUser
 from app.core.countries import get_country
 from app.modules.journeys import places, routing
 from app.modules.journeys.config import get_journey_settings
-from app.modules.journeys.reasoning import explain, rules_pick
+from app.modules.journeys.reasoning import explain, name_route, rules_pick
 from app.modules.journeys.schemas import (
     AdviceTicket, ArrivalRequest, ExposureScore, ExtraTimeLimits, HiddenRouteNotice, JourneyConfigResponse, JourneyMapRegion, JourneyResponse, LocationRequest,
     MapBounds, Place, RouteAdviceResponse, RouteOption,
@@ -32,6 +33,8 @@ from app.modules.journeys.store import (
 from app.shared.schemas.case_record import CorridorArea, RouteAreaFact, RouteContext, RouteToolOutput
 from app.shared.schemas.common import Coordinates
 from app.shared.schemas.hotspots import EvidenceLevel, HotspotArea, HotspotQuery, HotspotSource
+
+logger = logging.getLogger("safestep.journeys")
 
 # A journey ending this close to its destination is marked arrived.
 ARRIVAL_RADIUS_M = 30.0
@@ -152,10 +155,16 @@ async def plan_routes(payload: RoutesRequest, source: HotspotSource | None,
     unavoidable = {a.id for a in at_origin + at_destination}
     avoidable = [a for a in areas if a.id not in unavoidable]
 
-    # The OSRM instance for this country's routing region.
+    # The OSRM instance for this country's routing region, or the shared one when
+    # that cannot answer (a self-hosted router that is not running).
     region = country.routing_region
-    router = routing.router_for(region, payload.mode)
     candidates = await routing.fetch_candidates(start, end, payload.mode, region)
+    if not candidates and routing.router_for(region, payload.mode) != routing.router_for(
+            routing.SHARED_REGION, payload.mode):
+        logger.warning("regional router unavailable, using the shared one", extra={"job_name": "routing"})
+        region = routing.SHARED_REGION
+        candidates = await routing.fetch_candidates(start, end, payload.mode, region)
+    router = routing.router_for(region, payload.mode)
     street_network = bool(candidates)
     if not candidates:
         candidates = routing.fallback_candidates(start, end)
@@ -167,11 +176,17 @@ async def plan_routes(payload: RoutesRequest, source: HotspotSource | None,
     if street_network and avoidable and all(routing.score_route(g, avoidable)[1] for g, _ in near):
         detours = await routing.find_detours(start, end, candidates, avoidable, payload.mode, region)
         candidates = routing.add_detours(candidates, detours, avoidable, payload.mode)
+    def compare() -> routing.Comparison:
+        return routing.compare_routes(
+            candidates, areas, payload.mode, avoidable=avoidable, street_network=street_network,
+            extra_time=payload.extra_time, foot_profile=foot_profile,
+        )
 
-    comparison = routing.compare_routes(
-        candidates, areas, payload.mode, avoidable=avoidable, street_network=street_network,
-        extra_time=payload.extra_time, foot_profile=foot_profile,
-    )
+    comparison = compare()
+    # Too few to choose from: look for other streets close to the direct line.
+    if street_network and len(comparison.routes) < routing.SHOWN_CHOICES:
+        candidates = await routing.add_nearby(start, end, candidates, payload.mode, region)
+        comparison = compare()
     pedestrian = routing.router_for(region, "walk").own_profile
     evidence = _evidence(areas)
     codes, summary, per_route = explain(
@@ -187,6 +202,7 @@ async def plan_routes(payload: RoutesRequest, source: HotspotSource | None,
         distance_km=round(r.distance_m / 1000, 2), exposure_count=r.hotspots_passed,
         suggested=r.id == comparison.recommended_id, lowest_exposure=r.id == comparison.lowest_exposure_id,
         allowed=r.id in comparison.allowed_ids, extra_minutes=round(r.extra_duration_s / 60, 1),
+        beyond_extra_time=r.beyond_extra_time,
         area_distance_km=round(r.inside_m / 1000, 1), reports_passed=r.reports_passed,
         area_km_less_than_fastest=round(fastest_inside - round(r.inside_m / 1000, 1), 1),
         newest_report_days_ago=r.newest_report_days, report_peak_times=r.peak_periods,
@@ -264,6 +280,21 @@ def _recommendation(record: AdviceRecord) -> tuple[str | None, str | None]:
     return rules_pick(record.route_tools), "rules"
 
 
+def _fallback_reason(record: AdviceRecord) -> str | None:
+    """Why the rules' text is shown instead of the model's; None when no model is switched on."""
+    if record.status != "ready" or record.source != "template":
+        return None
+    if len(record.route_tools) == 1:
+        return "single_route"
+    if not any(row.get("exposure_count") for row in record.route_tools):
+        return "nothing_reported"
+    drafted = record.case_record.get("route_risk") or {}
+    audit = record.case_record.get("integrity") or {}
+    if drafted.get("model_failure") == "unavailable" or "audit_unavailable" in (audit.get("reasons") or []):
+        return "ai_unavailable"
+    return "check_failed" if drafted.get("by_model") or drafted.get("model_failure") else None
+
+
 def route_advice(case_id: str) -> RouteAdviceResponse:
     try:
         record = get_store().get_advice(case_id)
@@ -274,9 +305,14 @@ def route_advice(case_id: str) -> RouteAdviceResponse:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Route advice not found")
     language = record.context.get("language", "en")
     pick, picked_by = _recommendation(record)
-    return RouteAdviceResponse(case_id=case_id, status=record.status, advice=record.advice, source=record.source,
+    language = language if language in ("en", "si", "ta") else "en"
+    advice = record.advice
+    if advice and pick and record.source == "route_risk_agent":
+        advice = name_route(advice, pick, language)
+    return RouteAdviceResponse(case_id=case_id, status=record.status, advice=advice, source=record.source,
                                recommended_route_id=pick, picked_by=picked_by,
-                               language=language if language in ("en", "si", "ta") else "en",
+                               fallback_reason=_fallback_reason(record),
+                               language=language,
                                evidence_quality=record.evidence_quality)
 
 

@@ -49,6 +49,7 @@ def line(*points: tuple[float, float], steps: int = 20) -> list[tuple[float, flo
 DIRECT = line(ORIGIN, DESTINATION)
 DETOUR = line(ORIGIN, (6.9100, 79.8600), DESTINATION)          # ~1.1 km east; ~4 min longer
 LONG_DETOUR = line(ORIGIN, (6.9100, 79.8800), DESTINATION)     # ~3.3 km east; ~33 min longer
+VERY_LONG_DETOUR = line(ORIGIN, (6.9100, 79.9100), DESTINATION)  # over twice as long
 MIDDLE_AREA = area(6.9100, 79.8500)
 
 
@@ -82,16 +83,41 @@ def test_a_route_passing_fewer_reported_areas_is_recommended() -> None:
 
 
 def test_a_route_beyond_the_extra_time_is_hidden_and_offered_as_a_choice() -> None:
-    result = routing.compare_routes([(DIRECT, 0), (LONG_DETOUR, 0)], [MIDDLE_AREA], "walk")
+    result = routing.compare_routes([(DIRECT, 0), (VERY_LONG_DETOUR, 0)], [MIDDLE_AREA], "walk")
     assert [r.id for r in result.routes] == ["route-1"] and result.allowed_ids == ("route-1",)
     assert result.recommended_id is None and result.clear_id is None
-    # About 34 minutes longer: beyond "more" (30), so only "any" shows it.
-    assert 33 * 60 <= result.hidden.extra_duration_s <= 35 * 60 and result.hidden.extra_time == "any"
+    # More than half as long again, so only the choice of extra time shows it.
+    assert result.hidden.extra_duration_s > 80 * 60 and result.hidden.extra_time == "any"
     codes, summary, _ = explain(result, evidence="limited", any_areas=True, origin_in_area=False,
                                 destination_in_area=False, street_network=True, walking_on_roads=True)
     assert "long_detour_left_out" in codes and "beyond the extra time chosen" in summary
-    chosen = routing.compare_routes([(DIRECT, 0), (LONG_DETOUR, 0)], [MIDDLE_AREA], "walk", extra_time="any")
+    chosen = routing.compare_routes([(DIRECT, 0), (VERY_LONG_DETOUR, 0)], [MIDDLE_AREA], "walk", extra_time="any")
     assert chosen.recommended_id == "route-2" and chosen.hidden is None
+
+
+def test_a_longer_route_avoiding_every_area_is_shown_but_not_recommended() -> None:
+    # About 34 minutes longer: past the extra time, within half as long again.
+    result = routing.compare_routes([(DIRECT, 0), (LONG_DETOUR, 0)], [MIDDLE_AREA], "walk")
+    assert [r.id for r in result.routes] == ["route-1", "route-2"] and result.hidden is None
+    assert result.allowed_ids == ("route-1",) and result.recommended_id is None
+    assert result.clear_id == result.lowest_exposure_id == "route-2"
+    assert result.routes[1].role == "avoids-all" and result.routes[1].hotspots_passed == 0
+    assert [r.beyond_extra_time for r in result.routes] == [False, True]
+    codes, summary, _ = explain(result, evidence="limited", any_areas=True, origin_in_area=False,
+                                destination_in_area=False, street_network=True, walking_on_roads=True)
+    assert "clear_route_available" in codes and "beyond the extra time chosen" in summary
+    assert "No other route passes fewer" not in summary and check_wording(summary)
+    chosen = routing.compare_routes([(DIRECT, 0), (LONG_DETOUR, 0)], [MIDDLE_AREA], "walk", extra_time="any")
+    assert chosen.recommended_id == "route-2" and chosen.clear_id == "route-2"
+
+
+def test_the_longer_clear_route_takes_a_place_among_the_choices() -> None:
+    # Others pass the same area as the quickest: one makes way for the clear one.
+    near = [(line(ORIGIN, (6.9100, 79.8500 + 0.001 * i), DESTINATION), 0) for i in range(1, 5)]
+    result = routing.compare_routes([(DIRECT, 0), *near, (LONG_DETOUR, 0)], [MIDDLE_AREA], "walk")
+    assert len(result.routes) <= routing.MAX_ROUTES and result.clear_id is not None
+    clear = next(r for r in result.routes if r.id == result.clear_id)
+    assert clear.hotspots_passed == 0 and clear.id not in result.allowed_ids
 
 
 @pytest.mark.parametrize("mode,fastest_min,default_min,more_min", [
@@ -104,11 +130,12 @@ def test_extra_time_is_a_share_of_the_trip_within_limits(mode, fastest_min, defa
     assert routing.extra_limit_s("any", mode, fastest_min * 60) is None
 
 
-def test_a_longer_route_that_avoids_nothing_more_is_not_shown() -> None:
-    # Both cross the area; the second is much longer. Close ones stay.
+def test_a_longer_route_that_avoids_nothing_more_is_only_a_choice() -> None:
+    # Both cross the area; the second is much longer. Close ones may be chosen.
     wide = area(6.9100, 79.8500, radius=4000)
     far = routing.compare_routes([(DIRECT, 0), (LONG_DETOUR, 0)], [wide], "walk", extra_time="any")
-    assert [r.id for r in far.routes] == ["route-1"] and far.hidden is None
+    assert [r.id for r in far.routes] == ["route-1", "route-2"] and far.hidden is None
+    assert far.allowed_ids == ("route-1",) and far.recommended_id is None
     close = routing.compare_routes([(DIRECT, 0), (DETOUR, 0)], [wide], "walk")
     assert len(close.routes) == 2 and close.recommended_id is None  # the quickest is the rules' choice
     assert close.allowed_ids == ("route-1", "route-2")  # the agent may weigh them
@@ -138,6 +165,33 @@ def test_a_longer_route_running_far_less_near_reports_is_offered_to_the_agent() 
     assert quick.avoidable_passed == longer.avoidable_passed == 1 and longer.inside_m < quick.inside_m * 2 / 3
     assert result.allowed_ids == ("route-1", "route-2") and result.recommended_id is None
     assert [a.label for a in longer.areas] == ["area-1"] and longer.areas[0].inside_m == longer.inside_m
+
+
+def test_slower_routes_are_shown_for_choice_but_never_chosen() -> None:
+    # An hour's drive: 8 minutes more is past the close alternatives, but there to choose.
+    result = routing.compare_routes([(DIRECT, 3600), (DETOUR, 4080), (DETOUR, 4170), (DETOUR, 4200)], [], "drive")
+    assert [r.duration_s for r in result.routes] == [3600, 4080, 4170]
+    assert result.allowed_ids == ("route-1",)  # nothing to weigh: the quickest
+
+
+def test_a_route_more_than_half_as_long_again_is_not_added_for_choice() -> None:
+    result = routing.compare_routes([(DIRECT, 3600), (DETOUR, 5400), (DETOUR, 5460)], [], "drive")
+    assert [r.duration_s for r in result.routes] == [3600, 5400]
+
+
+def test_choices_stop_at_three_with_the_fewest_reported_areas_first() -> None:
+    both = area(6.9100, 79.8550, radius=1500)
+    assert all(routing.score_route(g, [both])[1] for g in (DIRECT, DETOUR))
+    times = [(DIRECT, 3600), (DETOUR, 4400), (DETOUR, 4100), (DETOUR, 4600)]
+    result = routing.compare_routes(times, [both], "drive")
+    assert [r.duration_s for r in result.routes] == [3600, 4400, 4100]
+    assert len(result.routes) == routing.SHOWN_CHOICES and result.allowed_ids == ("route-1",)
+
+
+def test_a_drive_far_longer_in_distance_is_not_added_for_choice() -> None:
+    bypass = line(ORIGIN, (6.9100, 79.9000), DESTINATION)
+    result = routing.compare_routes([(DIRECT, 600), (bypass, 1000)], [], "drive")
+    assert [r.duration_s for r in result.routes] == [600]
 
 
 def test_routes_sharing_their_path_are_one_route() -> None:
@@ -277,7 +331,7 @@ def test_model_draft_used_only_when_it_passes() -> None:
     good = "Route 2 keeps away from the reports, for 3 more minutes."
     picked = {"advice": good, "recommended_route_id": "route-2"}
     output = RouteRiskAgent(FakeLLM(json.dumps(picked))).run(case).content
-    stated = f"{good} This route has the lowest reported exposure."
+    stated = f"{good}\nThis route has the lowest reported exposure."
     assert (output.advice, output.recommended_route_id, output.by_model) == (stated, "route-2", True)
     # An unsafe draft goes to Integrity, which rejects it; it is never published.
     unsafe = build_route_graph(RouteRiskAgent(FakeLLM(json.dumps({**picked, "advice": "Route 2 is safe."}))),
@@ -288,9 +342,11 @@ def test_model_draft_used_only_when_it_passes() -> None:
 
 def test_model_prompt_carries_only_aggregate_tool_output() -> None:
     llm = FakeLLM("{}")
-    RouteRiskAgent(llm).run(CaseRecord(id="c1", country="lk", region="lk", route_tools=tools(("route-1", 10, 1))))
+    rows = tools(("route-1", 10, 1), ("route-2", 12, 2))  # one choice: the facts go at once
+    RouteRiskAgent(llm).run(CaseRecord(id="c1", country="lk", region="lk", route_tools=rows))
     assert set(json.loads(llm.prompts[0])["routes"][0]) == {
         "route_id", "time_minutes", "distance_km", "exposure_count", "suggested", "lowest_exposure", "allowed",
+        "beyond_extra_time",
         "extra_minutes", "area_distance_km", "area_km_less_than_fastest", "reports_passed", "newest_report_days_ago",
         "report_peak_times", "incident_categories", "safety_concerns", "areas"}
 
@@ -379,7 +435,7 @@ def test_agents_never_run_before_the_response(client, monkeypatch) -> None:
 
 
 def test_the_chosen_extra_time_shapes_the_comparison(client, monkeypatch) -> None:
-    monkeypatch.setattr(routing, "transport", osrm_transport([DIRECT, LONG_DETOUR]))
+    monkeypatch.setattr(routing, "transport", osrm_transport([DIRECT, VERY_LONG_DETOUR]))
     default = plan(client)
     assert default["extra_time"] == "default" and default["extra_time_limits"] == {"default": 15, "more": 30}
     assert default["hidden_route"]["extra_time"] == "any" and default["hidden_route"]["extra_minutes"] >= 33
@@ -394,6 +450,21 @@ def test_routing_service_down_returns_approximate_lines(client) -> None:
     body = plan(client)
     assert body["uses_street_network"] is False
     assert "approximate_geometry" in body["reason_codes"]
+
+
+def test_the_shared_router_answers_when_the_own_one_is_not_running(client, monkeypatch) -> None:
+    monkeypatch.setenv("OSRM_REGIONS", '{"lk": {"walk": "http://foot.local"}}')
+    get_journey_settings.cache_clear()
+    shared = osrm_transport([DIRECT, DETOUR]).handler
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(503) if request.url.host == "foot.local" else shared(request)
+
+    monkeypatch.setattr(routing, "transport", httpx.MockTransport(answer))
+    body = plan(client)
+    assert body["uses_street_network"] and not body["pedestrian_profile_available"]
+    monkeypatch.setattr(routing, "transport", osrm_transport([DIRECT, DETOUR]))
+    assert plan(client)["pedestrian_profile_available"]
 
 
 def test_hotspot_data_unavailable_is_stated(client) -> None:

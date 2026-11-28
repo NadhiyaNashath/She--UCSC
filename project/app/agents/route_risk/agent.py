@@ -22,9 +22,10 @@ wording.
 
 import json
 import re
-from typing import ClassVar, Protocol
+from typing import ClassVar, Literal, Protocol
 
 from app.agents.base import Agent
+from app.agents.groq_client import RouteLLMError
 from app.agents.route_risk.prompts import LANGUAGE_NAMES, REVISION_NOTE, SYSTEM_PROMPT
 from app.core.i18n import t
 from app.modules.journeys.agent_tools import (
@@ -35,6 +36,7 @@ from app.modules.journeys.agent_tools import (
     run_tool,
 )
 from app.modules.journeys.reasoning import (
+    comparisons,
     label_route,
     prompt_row,
     rules_pick,
@@ -44,10 +46,6 @@ from app.shared.schemas.agent_message import AgentMessage, RouteRiskOutput
 from app.shared.schemas.case_record import CaseRecord, RouteToolOutput
 from app.shared.schemas.common import AgentName
 
-# In the rule-written draft: a lower-exposure route within this much extra time
-# is "too small a difference", beyond it a trade-off to choose.
-MIN_ALLOWANCE_MINUTES = 5.0
-ALLOWANCE_FRACTION = 0.3
 # Each tool call is another model call, so the agent investigates within limits.
 MAX_TOOL_CALLS = 3
 # What the model sees of each route before it chooses to look closer.
@@ -62,12 +60,16 @@ _LOWEST_CLAIM = re.compile(r"\blowest\b[^.!?]*\bexposure\b", re.IGNORECASE)
 
 
 def _reasons_only(advice: str, language: str) -> str:
-    """The model's advice without any sentence saying what has the lowest exposure."""
+    """The model's advice, line by line, without any sentence saying what has the
+    lowest exposure."""
     phrase = t("lowest_reported_exposure", language).lower()
-    kept = [s for s in _SENTENCE.split(advice.strip())
-            if s and phrase not in s.lower() and not _LOWEST_CLAIM.search(s)]
-    text = " ".join(kept)
-    return text if not text or text[-1] in ".!?" else f"{text}."
+
+    def reasons(line: str) -> str:
+        text = " ".join(s for s in _SENTENCE.split(line.strip())
+                        if s and phrase not in s.lower() and not _LOWEST_CLAIM.search(s))
+        return text if not text or text[-1] in ".!?" else f"{text}."
+
+    return "\n".join(filter(None, map(reasons, advice.splitlines())))
 
 
 def _exposure_statement(routes: list[RouteToolOutput], pick: str, language: str) -> str:
@@ -107,9 +109,16 @@ def draft_advice(tools: list[RouteToolOutput], *, language: str = "en",
                   min(tools, key=lambda r: (r.exposure_count, r.time_minutes, r.route_id)))
     suggested = next((r for r in tools if r.suggested), None)
     fast, low = label_route(fastest.route_id, language), label_route(lowest.route_id, language)
-    nothing = suggested is None and lowest.exposure_count == 0 and fastest.exposure_count == 0
+    nothing = suggested is None and all(r.exposure_count == 0 for r in tools)
     parts: list[str] = []
-    if suggested is not None:
+    if len(tools) > 1 and nothing:
+        # Said on its own: there is no evidence or unavoidable area to add.
+        return t("route_advice_none", language).format(
+            fastest=fast, minutes=max(1, round(fastest.time_minutes))), None
+    if len(tools) == 1:
+        parts.append(t("route_advice_only", language).format(
+            fastest=fast, minutes=max(1, round(fastest.time_minutes)), count=fastest.exposure_count))
+    elif suggested is not None:
         extra = max(1, round(suggested.time_minutes - fastest.time_minutes))
         # When an even lower route exists but needs a long detour, say so
         # rather than calling the suggested one the lowest overall.
@@ -117,16 +126,18 @@ def draft_advice(tools: list[RouteToolOutput], *, language: str = "en",
         parts.append(t(key, language).format(
             lowest=label_route(suggested.route_id, language), count=suggested.exposure_count, fastest=fast,
             fastest_count=fastest.exposure_count, extra=extra, other=low))
-    elif nothing:
-        parts.append(t("route_advice_none", language).format(fastest=fast, minutes=max(1, round(fastest.time_minutes))))
     elif lowest.route_id == fastest.route_id:
         parts.append(t("route_advice_same", language).format(fastest=fast, count=fastest.exposure_count))
+    elif lowest.exposure_count >= fastest.exposure_count:
+        # It only keeps further from the same number of areas.
+        parts.append(t("route_advice_same_count", language).format(
+            lowest=low, count=lowest.exposure_count, fastest=fast, fastest_count=fastest.exposure_count,
+            extra=max(1, round(lowest.time_minutes - fastest.time_minutes))))
     else:
-        extra = lowest.time_minutes - fastest.time_minutes
-        allowance = max(MIN_ALLOWANCE_MINUTES, fastest.time_minutes * ALLOWANCE_FRACTION)
-        key = "route_advice_not_worth" if extra <= allowance else "route_advice_tradeoff"
-        parts.append(t(key, language).format(lowest=low, count=lowest.exposure_count, fastest=fast,
-                                             fastest_count=fastest.exposure_count, extra=max(1, round(extra))))
+        # Fewer areas, but more time than was chosen: the traveller decides.
+        parts.append(t("route_advice_tradeoff", language).format(
+            lowest=low, count=lowest.exposure_count, fastest=fast, fastest_count=fastest.exposure_count,
+            extra=max(1, round(lowest.time_minutes - fastest.time_minutes))))
     if unavoidable_areas:
         parts.append(t("route_advice_unavoidable", language))
     quality = _quality(evidence_quality)
@@ -176,28 +187,35 @@ class RouteRiskAgent(Agent):
                                      evidence_quality=case_record.evidence_quality,
                                      unavoidable_areas=context.unavoidable_areas if context else 0)
         pick, by_model, calls = rules_pick([r.model_dump() for r in tools]), False, []
-        if self._llm is not None and tools:
+        failure = None
+        # With one route there is nothing to choose or explain, and with nothing
+        # reported on any, a model only adds claims the reports cannot support.
+        if self._llm is not None and len(tools) > 1 and any(r.exposure_count for r in tools):
             drafted = self._model_draft(case_record, language, revising)
-            if drafted is not None:
+            if isinstance(drafted, str):
+                failure = drafted
+            else:
                 (advice, pick, calls), by_model = drafted, True
         return self._message(case_record, RouteRiskOutput(
-            advice=advice, recommended_route_id=pick, by_model=by_model, tool_calls=calls))
+            advice=advice, recommended_route_id=pick, by_model=by_model, model_failure=failure, tool_calls=calls))
 
     def _model_draft(self, case_record: CaseRecord, language: str,
-                     revising: bool) -> tuple[str, str, list[str]] | None:
-        """The model's advice, route pick and the tools it called, or None.
+                     revising: bool) -> tuple[str, str, list[str]] | Literal["unavailable", "unusable"]:
+        """The model's advice, route pick and the tools it called, or why there is none.
 
-        With several routes the model investigates first, calling its own tools
-        at least once and up to ``MAX_TOOL_CALLS`` times. With one route there is nothing to look
-        into, so it is given that route's facts at once. A revision gets what it
-        had learnt, for one further call. Integrity audits the result: a
-        rejected draft comes back once with the reasons (proposal 6.2).
+        With several allowed routes the model investigates first, calling its own
+        tools at least once and up to ``MAX_TOOL_CALLS`` times. With one there is
+        nothing to decide, so it is given the facts and only the answer. The same happens, once, when its
+        reply during an investigation is refused. A revision gets what it had
+        learnt, for one further call. Integrity audits the result: a rejected
+        draft comes back once with the reasons (proposal 6.2).
         """
         routes = case_record.route_tools
         every = [prompt_row(r) for r in routes]
         rules = rules_pick(every)
         allowed = [r.route_id for r in routes if r.allowed] or [rules]
-        investigate = len(routes) > 1
+        # One allowed route: nothing to look into.
+        investigate = len(allowed) > 1
         registry = route_tool_registry(routes)
         calls: list[str] = []
         results: list[dict] = []
@@ -216,7 +234,17 @@ class RouteRiskAgent(Agent):
             "routes": [{k: v for k, v in row.items() if k in SUMMARY_FIELDS} for row in every]
             if investigate else every,
             "allowed_route_ids": allowed, "rules_choice": rules,
+            # For each route it may recommend, what there is to say about it.
+            "comparisons": [comparisons(every, route_id, language) for route_id in allowed],
         }
+        if len(allowed) == 1:
+            # The choice is already made. Told why, the model need not look for
+            # advantages the route does not have.
+            fewer = any(r.suggested and r.route_id == allowed[0] for r in routes)
+            payload["why_only_this_route"] = (
+                "it passes fewer reported areas than any quicker route" if fewer
+                else "it is the quickest within the traveller's extra time, passing no more reported areas "
+                "than any other route within it")
         if context is not None:
             payload["situation"] = {
                 "mode": context.mode, "time_of_day": context.time_period,
@@ -232,7 +260,7 @@ class RouteRiskAgent(Agent):
             "this_route": t("route_this", language),
         }
         audit = case_record.integrity
-        for _ in range(MAX_TOOL_CALLS + 1):
+        for _ in range(MAX_TOOL_CALLS + 2):  # the lookups, the answer, one more if refused
             left = MAX_TOOL_CALLS - len(calls) if investigate and not revising else 0
             if investigate:
                 payload["tool_calls_left"], payload["tool_results"] = max(0, left), results
@@ -249,18 +277,27 @@ class RouteRiskAgent(Agent):
                     reply = reply["args"]
                 if "tool" in reply and "advice" not in reply:
                     if left <= 0:
-                        return None  # asked for more than it was allowed
+                        return "unusable"  # asked for more than it was allowed
                     label, result = run_tool(registry, reply["tool"], reply.get("args"))
                     calls.append(label)
                     results = [*results, result]
                     continue
                 advice = str(reply["advice"]).strip()
                 declared = reply.get("recommended_route_id")
+            except RouteLLMError as error:
+                if not error.rejected_reply:
+                    return "unavailable"
+                if not investigate:
+                    return "unusable"
+                # Mostly an answer given before it was offered: ask for just that.
+                investigate = False
+                payload["routes"], payload["tool_calls_left"] = every, 0
+                continue
             except Exception:
-                return None
+                return "unusable"
             advice = _reasons_only(advice, language)
             # A pick outside the allowed routes is passed on for Integrity to reject.
             if not advice or not isinstance(declared, str):
-                return None
-            return f"{advice} {_exposure_statement(routes, declared, language)}", declared[:64], calls
-        return None
+                return "unusable"
+            return f"{advice}\n{_exposure_statement(routes, declared, language)}", declared[:64], calls
+        return "unusable"

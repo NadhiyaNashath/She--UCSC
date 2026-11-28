@@ -101,7 +101,9 @@ def run_route_advice(case_id: str) -> None:
         # When the AI draft fails, the reasoning built straight from tool output
         # is shown instead, labelled as such (proposal 6.2).
         language = context.language if context else "en"
-        fallback = record.summary if language == "en" and record.summary else result.final_route_advice
+        # With nothing reported on any route, the draft itself says what that does not mean.
+        reported = any(row.get("exposure_count") for row in record.route_tools)
+        fallback = record.summary if language == "en" and record.summary and reported else result.final_route_advice
         advice, source = (result.final_route_advice, "route_risk_agent") if approved else (fallback, "template")
         quality = result.evidence_quality if result.evidence_quality in ("insufficient", "limited", "sufficient") \
             else None
