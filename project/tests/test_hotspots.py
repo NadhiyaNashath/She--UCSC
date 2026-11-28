@@ -13,6 +13,7 @@ from pydantic import ValidationError
 from app.core import db as app_db
 from app.core.countries import get_country
 from app.modules.hotspots import area_names, job, repository, service
+from app.modules.hotspots import store as store_module
 from app.modules.hotspots.clustering import (
     MAX_AREA_RADIUS_M,
     EligibleReport,
@@ -260,7 +261,8 @@ class FakeHotspotStore:
     def write(self, country, time_period, window_days, snapshot):
         self.snapshots[(country, time_period, window_days)] = snapshot
 
-    def pending_invalidations(self):
+    def pending_invalidations(self, since=None):
+        self.asked_since = since
         return list(self.pending)
 
     def mark_delivered(self, ids, at):
@@ -302,6 +304,7 @@ def test_map_reads_the_stored_snapshot_and_falls_back_when_it_cannot_be_trusted(
     assert count(_query()) == 3                                      # nothing stored yet
     store.write("lk", "all", 30, Snapshot(now, 0, stored))
     assert count(_query()) == 4                                      # served from the snapshot
+    assert store.asked_since == now                                  # withdrawals since it was saved
     assert count(_query(window_days=7)) == 3                         # a window the job does not keep
     store.pending = [1]
     assert count(_query()) == 3                                      # a report was just withdrawn
@@ -320,6 +323,61 @@ def test_snapshot_areas_are_limited_to_the_requested_box(monkeypatch) -> None:
     away = _query(south=9.0, north=9.5, west=80.0, east=80.5)
     assert service._read_clusters(away, False)[0] == []
     assert service._read_clusters(_query(), True)[1] == 2
+
+
+class Recorded:
+    """A database client that notes every call made on each table."""
+
+    def __init__(self, rows: dict[str, list[dict]] | None = None) -> None:
+        self.rows, self.calls = rows or {}, []
+
+    def table(self, name: str):
+        outer = self
+
+        class Query:
+            def __getattr__(self, step: str):
+                def call(*args, **kwargs):
+                    outer.calls.append((name, step, args))
+                    return self
+                return call
+
+            def execute(self):
+                return type("Result", (), {"data": outer.rows.get(name, [])})()
+
+        return Query()
+
+    def args(self, table: str, step: str) -> list:
+        return [args[0] for name, called, args in self.calls if (name, called) == (table, step)]
+
+
+def _database_store(client: Recorded) -> store_module.SupabaseHotspotStore:
+    built = store_module.SupabaseHotspotStore.__new__(store_module.SupabaseHotspotStore)
+    built._db = client
+    return built
+
+
+def test_saved_areas_have_a_slot_that_older_backends_never_write() -> None:
+    client = Recorded({"hotspot_runs": [{"computed_at": "2026-01-01T00:00:00+00:00", "suppressed_area_count": 0}]})
+    saved = _database_store(client)
+    saved.write("lk", "all", 30, Snapshot(datetime.now(UTC), 0, find_hotspots([report(cell())] * 3)[0]))
+    saved.read("lk", "all", 30)
+    # Older code uses the plain number of days; the table allows up to 365.
+    slot = 30 + store_module.AREA_RULES_SLOT
+    assert 30 < slot <= 365
+    assert [row["window_days"] for row in client.args("hotspot_areas", "insert")[0]] == [slot]
+    assert client.args("hotspot_runs", "upsert")[0]["window_days"] == slot
+    matched = client.args("hotspot_areas", "match") + client.args("hotspot_runs", "match")
+    assert matched and all(key["window_days"] == slot for key in matched)
+
+
+def test_a_withdrawal_handled_by_another_backend_still_counts() -> None:
+    client = Recorded()
+    saved = _database_store(client)
+    saved.pending_invalidations()
+    assert client.args("report_outbox", "is_") == ["delivered_at"] and not client.args("report_outbox", "or_")
+    saved.pending_invalidations(datetime(2026, 1, 1, tzinfo=UTC))
+    assert client.args("report_outbox", "or_") == [
+        'delivered_at.is.null,created_at.gt."2026-01-01T00:00:00+00:00"']
 
 
 def test_geohash_matches_the_published_reference_value() -> None:
