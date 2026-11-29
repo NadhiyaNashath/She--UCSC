@@ -137,3 +137,16 @@ Future PreparationResponse/ReportReceipt mirrors must include server-owned locat
 Configured centre fields/get_district_centre are legacy names for **administrative reference points**, not report/incident locations. Four decimals do not imply accuracy. Colombo's reference is well east of the city and Jaffna's may be near water; none was verified against district polygons. Someone must spot-check before the app shows any district on a map. Even after review, district reports remain non-point reports; a reviewed district label/boundary is not permission to plot their reference as an incident. No frontend code or coordinates are changed here.
 
 Reports retain the no-query rule; the earlier cursor/limit query plan is withdrawn, and future body-based report pagination remains unresolved. C's separate authority list routes may allow only limit/cursor and require their own registered-route/dependency query-allowlist test; this is not an exception for reports. Existing authority country/region filters conflict with that future policy.
+
+## 8. Reporter guidance screen contract (implemented)
+
+`GET /reports/{report_id}/guidance` returns `{ status, language, resources, legal_passages, notice, localized_notice }`, where `status` is exactly `ready`, `pending`, or `unavailable`. `ReportGuidanceScreen.tsx` maps those states as follows:
+
+| Backend status | Screen behavior |
+| --- | --- |
+| `pending` | Show the analysing state and re-request every 3 seconds, for at most 10 retries (about 30 seconds total), then show the retry state. |
+| `ready` | Show `resources` (using `display_name`, `contact_details.phones`, `contact_details.websites`, `hours`), `legal_passages` (verbatim `passage` + `citation`, with the DEMO badge when `demo` is true), and `localized_notice`. |
+| `unavailable` | Show a calm fallback using `guidance.unavailable` plus a Done action. This is not an error and is the normal result for a completed analysis with no referrals, or a failed analysis. |
+| Anything else, a malformed body, or a failed request | Show the retry state with `guidance.tryAgain` and a Retry action. |
+
+The legacy `not_ready` / `empty` statuses and the old `support_resources` / `legal_notice` fields are no longer read. `guidance.unavailable` exists in en/si/ta. The receipt's Support button navigates to this screen with only the report ID.

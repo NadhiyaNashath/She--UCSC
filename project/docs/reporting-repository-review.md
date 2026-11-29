@@ -1,6 +1,10 @@
-# R1: applied reporting SQL review
+# R1: applied reporting SQL review (historical snapshot)
 
 Read-only review of checked-in `004_reporting_tables.sql` and `005_reporting_functions.sql`. Neither migration was executed or modified. Deployment and rollback self-test results are owner-reported, not independently verified here.
+
+This review predates the live reporting routes and analysis-job work. Its SQL interface
+findings remain scoped to migrations 004/005; later implementation status is recorded
+in [reporting-contract.md](reporting-contract.md#26-current-implementation-status-and-analysis-tool-boundary).
 
 ## Exact public RPC interface
 
@@ -74,6 +78,25 @@ SQL JSON checks still do not recursively enforce answer schemas, tap enums, ques
 - Generate reference codes server-side and retry only the exact reference-code unique constraint once. Preserve UUID idempotency keys and replay flags. Never retry network/unknown transaction failures blindly.
 - Prepare services must enforce redaction/name-address fail-closed/classification/translation limits, lease and generation, immediate coarsening, request deadline and configured rate limits. R1 does not prove text was redacted merely because a PreparedText model is valid.
 - Read current data through private owner_hash checks; reconstruct nested time/location/consent API shapes from flat storage columns. Never expose private RPC acknowledgements or owner hashes directly as API responses.
-- B/C must cover persisted CaseRecord.report.redacted_text, incident_analysis/integrity sections and trace copies. app/agents/orchestrator/trace.py stores message.content.model_dump_json() in result trace content; graphs.py clones whole CaseRecords. These are currently scaffold/in-memory interfaces, not evidence of deployed storage cleanup. Inventory report_analysis/cases/agent_traces/audit/caches/queues and external FKs before enabling delete.
+- Migrations 006/007 now define `report_analyses` and `report_cases`, both cascading on report deletion. The live report-analysis job writes through those tables and does not use the CaseRecord/LangGraph report flow. The generic `app/agents/orchestrator/trace.py` remains a content-bearing in-memory scaffold and is not an approved report trace store. Continue to inventory any future CaseRecord, trace, cache, queue, audit, or external copies before enabling them; see the purge inventory.
 
-No migration, route, frontend, provider call, cleanup schedule or live database check is part of R1.
+R1 itself added no migration, route, frontend, provider call, cleanup schedule or
+live database check.
+
+## Current implementation follow-up
+
+Subsequent work added the report preparation/create/lifecycle/tap-detail routes,
+migrations 006/007, the post-submission analyst/reviewer/reviser job, and
+delete-cascading analysis/case rows. Migration 008 adds the unlinkable,
+append-only tool-audit table and generic opt-in tool framework. Migration 009 adds
+the curated support-resource table with service-role SELECT-only access, and
+migration 010 adds service-role SELECT-only legal source/chunk tables. Both lookups
+are registered behind default-off flags; neither corpus is seeded, and no reporter
+API field/storage exists. The live job remains reference-only; tool arguments
+contain only structured enums, and the audit table has no report/user linkage.
+Legal passages are exact stored text with citations; retrieval never uses report
+text. Similar-case lookup remains a separate teammate change. Migration deployment,
+resource curator/legal-review ownership, and audit retention remain open. See
+[analysis-tools-design.md](analysis-tools-design.md),
+[support-resources-verification.md](support-resources-verification.md), and
+[legal-corpus.md](legal-corpus.md).

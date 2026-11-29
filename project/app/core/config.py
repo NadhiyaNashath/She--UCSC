@@ -39,6 +39,11 @@ class Settings(BaseSettings):
     groq_api_key: SecretStr | None = Field(default=None, repr=False)
     # Existing documented project model (frontend README + reporting contract).
     groq_translation_model: str = "openai/gpt-oss-20b"
+    groq_fallback_model: str | None = Field(default=None, min_length=1, max_length=100)
+    groq_max_attempts: int = Field(default=3, ge=1, le=6)
+    groq_total_deadline_seconds: float = Field(default=45, gt=0, le=180, allow_inf_nan=False)
+    groq_requests_per_minute: int = Field(default=6, ge=1, le=600)
+    groq_burst_capacity: int = Field(default=1, ge=1, le=20)
     groq_transcription_timeout_seconds: float = Field(default=20, gt=0, le=120, allow_inf_nan=False)
     groq_translation_timeout_seconds: float = Field(default=15, gt=0, le=30, allow_inf_nan=False)
     # UNVERIFIED GUESSES: review heuristics, not calibrated correctness scores.
@@ -47,6 +52,18 @@ class Settings(BaseSettings):
     # Enabled by default in running deployments; tests disable it explicitly.
     report_purge_enabled: bool = True
     report_integrity_enabled: bool = True
+    report_analysis_tools_enabled: bool = False
+    report_tool_similar_cases_enabled: bool = False
+    report_tool_legal_info_enabled: bool = False
+    report_tool_support_resources_enabled: bool = False
+    report_analysis_tool_max_steps: int = Field(default=3, ge=1, le=3)
+    report_analysis_deadline_seconds: float = Field(default=90, gt=0, le=90, allow_inf_nan=False)
+    report_analysis_deterministic_lookup_timeout_seconds: float = Field(default=10, gt=0, le=90, allow_inf_nan=False)
+    report_guidance_resource_limit: int = Field(default=5, ge=1, le=60)
+    report_guidance_legal_passage_limit: int = Field(default=3, ge=1, le=10)
+    report_severity_self_consistency_threshold: float = Field(default=0.65, ge=0, le=1, allow_inf_nan=False)
+    report_severity_self_consistency_runs: int = Field(default=3, ge=1, le=5)
+    report_severity_assessor_timeout_seconds: float = Field(default=60, gt=0, le=90, allow_inf_nan=False)
     transcription_rate_limit_per_window: int = Field(default=10, ge=1, le=100)
     transcription_rate_limit_window_seconds: int = Field(default=600, ge=60, le=3600)
     countries_dir: Path = SHARED_DIR / "countries"

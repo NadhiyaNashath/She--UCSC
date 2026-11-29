@@ -75,7 +75,7 @@ async def get_public_rest_client(
         yield client
 
 
-def get_admin_client():
+def get_admin_client(*, postgrest_client_timeout: float = 120):
     """Backend-only privileged client. Never reuse a user's session here."""
     from supabase import create_client
     from supabase.lib.client_options import SyncClientOptions
@@ -86,7 +86,11 @@ def get_admin_client():
         raise SupabaseNotConfiguredError("Supabase admin configuration is missing")
     return create_client(
         settings.supabase_url, settings.supabase_secret_key.get_secret_value(),
-        options=SyncClientOptions(auto_refresh_token=False, persist_session=False),
+        options=SyncClientOptions(
+            auto_refresh_token=False,
+            persist_session=False,
+            postgrest_client_timeout=postgrest_client_timeout,
+        ),
     )
 
 

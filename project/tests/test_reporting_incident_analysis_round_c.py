@@ -19,6 +19,7 @@ from app.modules.reports.analysis_review import (
 from app.modules.reports.cleanup import run_stale_analysis_sweep
 from app.modules.reports.repository import ReportAnalysisRepository, ReportRepositoryError
 from app.shared.schemas.reporting import ReportScope
+from severity_support import default_severity_assessor
 
 REPORT_ID = UUID("00000000-0000-4000-8000-000000000032")
 TOKEN = UUID("00000000-0000-4000-8000-000000000033")
@@ -55,7 +56,7 @@ def analysis(**changes):
 
 def approved_reviewer():
     return MockIncidentAnalysisReviewer([{
-        "verdict": "approve", "reasons": [], "suggested_severity": None,
+        "reason_code": "agree", "factor_values": {"physical_contact": "no"},
     }])
 
 
@@ -65,6 +66,9 @@ def make_job(repository, classifier, logger):
         classifier,
         approved_reviewer(),
         MockIncidentAnalysisReviser(),
+        severity_assessor=default_severity_assessor(
+            getattr(getattr(classifier, "result", None), "severity", "low"),
+        ),
         model_id="configured-model",
         logger=logger,
     )
@@ -133,13 +137,14 @@ async def test_job_completes_escalated_analysis_with_exact_classifier_inputs():
     }]
     complete = next(call for call in repository.calls if call[0] == "complete")
     assert complete[1][:4] == (REPORT_ID, "lk", "western", TOKEN)
-    assert complete[1][4].severity == "high"
+    assert complete[1][4].severity == "low"
     assert complete[2] == {
         "escalate": True,
         "priority": "high",
         "reason": "red_flag",
         "prompt_version": INCIDENT_ANALYSIS_PIPELINE_PROMPT_VERSION,
         "model_id": "configured-model",
+        "severity_review_trace": [],
     }
     assert not any(call[0] == "fail" for call in repository.calls)
     assert PRIVATE not in logger.text
@@ -238,6 +243,7 @@ def test_repository_uses_migration_rpc_arguments_and_reads_only_analysis_fields(
             "redacted_source_text": "Fictional [PHONE_1].",
             "subject": "me",
             "time_period": "morning",
+            "language": "si",
         }],
         {"escalated": True},
         {"escalated": True},
@@ -254,20 +260,34 @@ def test_repository_uses_migration_rpc_arguments_and_reads_only_analysis_fields(
     repository.fail_report_analysis(REPORT_ID, "lk", "western", TOKEN)
 
     select_calls = [call for call in database.calls if call[0] == "select"]
-    assert select_calls == [("select", ("status,english_text,redacted_source_text,subject,time_period",), {})]
+    assert select_calls == [(
+        "select",
+        ("status,english_text,redacted_source_text,subject,time_period,language",),
+        {},
+    )]
     assert report.subject == "me" and report.time_period == "morning"
     sql = (Path(__file__).parents[1] / "app/db/migrations/006_incident_analysis.sql").read_text()
+    trace_sql = (
+        Path(__file__).parents[1]
+        / "app/db/migrations/015_incident_analysis_severity_trace.sql"
+    ).read_text()
     expected_names = {
         "start_report_analysis": {"p_report_id", "p_country", "p_region"},
-        "complete_report_analysis": {
+        "complete_report_analysis_with_trace": {
             "p_report_id", "p_country", "p_region", "p_generation_token", "p_incident_type",
             "p_severity", "p_confidence", "p_red_flags", "p_missing_details", "p_summary_en",
             "p_prompt_version", "p_model_id", "p_escalate", "p_priority", "p_reason",
+            "p_severity_review_trace",
         },
         "fail_report_analysis": {"p_report_id", "p_country", "p_region", "p_generation_token"},
     }
     for function, expected in expected_names.items():
-        match = re.search(r"function public\." + function + r"\((.*?)\)\s*returns", sql, re.S)
+        function_sql = trace_sql if function.endswith("_with_trace") else sql
+        match = re.search(
+            r"function public\." + function + r"\((.*?)\)\s*returns",
+            function_sql,
+            re.S,
+        )
         assert match
         declared = set(re.findall(r"\b(p_\w+)\s+", match.group(1)))
         args = next(call[2] for call in database.calls if call[:2] == ("rpc", function))

@@ -35,10 +35,15 @@ export const apiJourneys: JourneyService = {
       },
     });
   },
-  updateLocation(journeyId, position, accuracyMeters, { userId }) {
+  updateLocation(journeyId, position, accuracyMeters, { userId }, detectArrival = true) {
     return authenticatedRequest(`/journeys/${id(journeyId)}/location`, journeySessionSchema, {
       ...options, expectedUserId: userId, method: 'POST',
-      json: { location: toWireCoordinate(position), accuracy_m: accuracyMeters },
+      json: { location: toWireCoordinate(position), accuracy_m: accuracyMeters, detect_arrival: detectArrival },
+    });
+  },
+  confirmArrival(journeyId, confirmed, { userId }) {
+    return authenticatedRequest(`/journeys/${id(journeyId)}/arrival`, journeySessionSchema, {
+      ...options, expectedUserId: userId, method: 'POST', json: { confirmed },
     });
   },
   stop(journeyId, { userId }) {

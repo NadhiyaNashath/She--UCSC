@@ -41,14 +41,14 @@ describe('journey config from the country record', () => {
     jest.spyOn(testServices.safetyMap, 'getJourneyConfig').mockResolvedValue(
       journeyConfigSchema.parse({ ...WIRE, enabled_travel_modes: ['walk'] }));
     const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
-    await screen.findByText('About this information');
+    await screen.findByTestId('about-map');
     expect(screen.queryByLabelText('Drive')).toBeNull();
     queryClient.clear();
   });
 
   it('keeps the toggle when both modes are enabled', async () => {
     const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
-    await screen.findByText('About this information');
+    await screen.findByTestId('about-map');
     // The chosen mode is named on screen; the other shows only its icon.
     expect(await screen.findByLabelText('Drive')).toBeTruthy();
     expect(screen.getByText('Walk')).toBeTruthy();

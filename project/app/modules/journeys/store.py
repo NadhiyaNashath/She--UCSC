@@ -17,13 +17,18 @@ Privacy rules held here, not in callers:
 
 import threading
 from dataclasses import dataclass, field, replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Literal, Protocol
 
 from app.core.config import get_settings
 
 JourneyStatus = Literal["active", "arrived", "stopped"]
 AdviceStatus = Literal["pending", "ready", "unavailable"]
+
+
+# A journey is saved a moment before its share link; do not remove it between.
+UNSHARED_GRACE = timedelta(minutes=2)
+PURGE_BATCH = 200
 
 
 class StoreUnavailable(RuntimeError):
@@ -99,6 +104,9 @@ class JourneyStore(Protocol):
     def set_share_position(self, share_id: str, position: tuple[float, float], accuracy_m: float | None,
                            at: datetime) -> None: ...
     def revoke_shares(self, journey_id: str, at: datetime, share_id: str | None = None) -> None: ...
+    def end_share_on_arrival(self, share_id: str, until: datetime) -> None: ...
+    def set_share_expiry(self, share_id: str, expires_at: datetime) -> None: ...
+    def delete_journey(self, journey_id: str) -> None: ...
     def put_advice(self, record: AdviceRecord) -> None: ...
     def get_advice(self, case_id: str) -> AdviceRecord | None: ...
     def purge_expired(self, now: datetime) -> None: ...
@@ -160,6 +168,25 @@ class MemoryJourneyStore:
                     self.shares[key] = replace(share, revoked_at=share.revoked_at or at,
                                                position=None, accuracy_m=None, position_at=None)
 
+    def end_share_on_arrival(self, share_id: str, until: datetime) -> None:
+        with self._lock:
+            if share_id in self.shares:
+                share = self.shares[share_id]
+                self.shares[share_id] = replace(share, position=None, accuracy_m=None, position_at=None,
+                                                expires_at=min(share.expires_at, until))
+
+    def set_share_expiry(self, share_id: str, expires_at: datetime) -> None:
+        with self._lock:
+            if share_id in self.shares:
+                self.shares[share_id] = replace(self.shares[share_id], expires_at=expires_at)
+
+    def delete_journey(self, journey_id: str) -> None:
+        with self._lock:
+            self.journeys.pop(journey_id, None)
+            for key, share in list(self.shares.items()):
+                if share.journey_id == journey_id:
+                    del self.shares[key]
+
     def put_advice(self, record: AdviceRecord) -> None:
         with self._lock:
             self.advice[record.case_id] = record
@@ -171,10 +198,12 @@ class MemoryJourneyStore:
         with self._lock:
             for key, share in list(self.shares.items()):
                 if share.expires_at <= now or share.revoked_at is not None:
-                    self.shares[key] = replace(share, position=None, accuracy_m=None, position_at=None)
+                    del self.shares[key]
+            shared = {share.journey_id for share in self.shares.values()}
             for key, journey in list(self.journeys.items()):
-                if journey.status != "stopped" and journey.expires_at <= now:
-                    self.journeys[key] = replace(journey, status="stopped", ended_at=now)
+                # A journey is only kept while a live link points at it.
+                if journey.expires_at <= now or (key not in shared and journey.started_at <= now - UNSHARED_GRACE):
+                    del self.journeys[key]
             for key, advice in list(self.advice.items()):
                 if advice.expires_at <= now:
                     del self.advice[key]
@@ -300,9 +329,30 @@ class SupabaseJourneyStore:
             trace=row.get("trace") or [], case_record=row.get("case_record") or {},
         )
 
+    def end_share_on_arrival(self, share_id: str, until: datetime) -> None:
+        self._run(self._db.table("share_points").delete().eq("session_id", share_id))
+        self._run(self._db.table("share_sessions").update({"expires_at": until.isoformat()})
+                  .eq("id", share_id).gt("expires_at", until.isoformat()))
+
+    def set_share_expiry(self, share_id: str, expires_at: datetime) -> None:
+        self._run(self._db.table("share_sessions").update({"expires_at": expires_at.isoformat()}).eq("id", share_id))
+
+    def delete_journey(self, journey_id: str) -> None:
+        # Its share links and positions go with it (on delete cascade).
+        self._run(self._db.table("journeys").delete().eq("id", journey_id))
+
     def purge_expired(self, now: datetime) -> None:
-        # The function (migration 012) uses the database clock.
+        # The function (migration 012) clears expired positions and advice by the
+        # database clock; dead links and the journeys they pointed at go here.
         self._run(self._db.rpc("purge_expired_journey_data", {}))
+        self._run(self._db.table("share_sessions").delete().lte("expires_at", now.isoformat()))
+        self._run(self._db.table("share_sessions").delete().not_.is_("revoked_at", "null"))
+        shared = {row["journey_id"] for row in self._run(self._db.table("share_sessions").select("journey_id"))}
+        old = self._run(self._db.table("journeys").select("id")
+                        .lte("started_at", (now - UNSHARED_GRACE).isoformat()).limit(PURGE_BATCH))
+        unshared = [row["id"] for row in old if row["id"] not in shared]
+        if unshared:
+            self._run(self._db.table("journeys").delete().in_("id", unshared))
 
 
 memory_store = MemoryJourneyStore()

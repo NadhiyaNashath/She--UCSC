@@ -1,0 +1,31 @@
+{
+  "source_id": "8d7b8c8e-e1ce-41b1-bc7c-7b79a25289cf",
+  "title": "DEMO Synthetic Example - threat - Sinhala - NOT LAW",
+  "jurisdiction": "LK",
+  "citation": "DEMO - SYNTHETIC EXAMPLE, NOT LAW (threat, si)",
+  "source_url": "https://example.com/demo-not-real",
+  "language": "si",
+  "version": "demo-2",
+  "version_date": "2026-11-28",
+  "retrieved_at": "2026-11-28T00:00:00+00:00",
+  "verified_by": "DEMO synthetic data, not verified, not law",
+  "verified_at": "2026-11-28T00:00:00+00:00",
+  "reverify_by": "2035-12-31T23:59:59+00:00",
+  "active": true,
+  "legal_categories": [
+    "threats",
+    "personal_safety",
+    "reporting_procedure"
+  ],
+  "incident_types": [
+    "threat"
+  ],
+  "red_flags": [],
+  "subjects": [
+    "me",
+    "someone_else"
+  ],
+  "authority_types": [
+    "police"
+  ]
+}

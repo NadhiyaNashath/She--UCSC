@@ -277,11 +277,40 @@ async def test_no_file_writes_or_tempfiles_and_no_sensitive_log_fields(monkeypat
     for record in caplog.records:
         _check(TEXT not in str(record.__dict__) and record.exc_info is None)
         if record.name == "safestep.report_providers":
-            _check(record.msg in {
-                "groq_transcription_completed status=%s latency_ms=%.3f",
-                "groq_translation_completed status=%s latency_ms=%.3f",
-            })
-            _check(len(record.args) == 2 and type(record.args[0]) is int and type(record.args[1]) is float)
+            if record.msg == (
+                "groq_provider_call operation=%s model_id=%s attempt=%s "
+                "status_code=%s error_code=%s latency_ms=%.3f"
+            ):
+                _check(
+                    len(record.args) == 6
+                    and record.args[0] in {"TRANSCRIPTION", "TRANSLATION"}
+                    and record.args[1] in {
+                        "unspecified",
+                        "whisper-large-v3",
+                        "openai/gpt-oss-20b",
+                    }
+                    and record.args[2] == 1
+                    and record.args[3] in {200, 429}
+                )
+                _check(type(record.args[2]) is int and type(record.args[5]) is float)
+            elif record.msg == (
+                "groq_provider_failed operation=%s model_id=%s reason_code=%s "
+                "attempts=%s latency_ms=%.3f"
+            ):
+                _check(
+                    len(record.args) == 5
+                    and record.args[0] == "TRANSLATION"
+                    and record.args[1] == "openai/gpt-oss-20b"
+                    and record.args[2] == "RATE_LIMITED"
+                    and record.args[3] == 1
+                    and type(record.args[4]) is float
+                )
+            else:
+                _check(record.msg in {
+                    "groq_transcription_completed status=%s latency_ms=%.3f",
+                    "groq_translation_completed status=%s latency_ms=%.3f",
+                })
+                _check(len(record.args) == 2 and type(record.args[0]) is int and type(record.args[1]) is float)
 
 
 @pytest.mark.asyncio

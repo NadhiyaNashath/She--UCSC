@@ -1,0 +1,30 @@
+{
+  "source_id": "fd8205a0-ea45-4ebf-9543-f84ff9211a6e",
+  "title": "DEMO Synthetic Example - assault - Tamil - NOT LAW",
+  "jurisdiction": "LK",
+  "citation": "DEMO - SYNTHETIC EXAMPLE, NOT LAW (assault, ta)",
+  "source_url": "https://example.com/demo-not-real",
+  "language": "ta",
+  "version": "demo-2",
+  "version_date": "2026-11-28",
+  "retrieved_at": "2026-11-28T00:00:00+00:00",
+  "verified_by": "DEMO synthetic data, not verified, not law",
+  "verified_at": "2026-11-28T00:00:00+00:00",
+  "reverify_by": "2035-12-31T23:59:59+00:00",
+  "active": true,
+  "legal_categories": [
+    "physical_violence",
+    "reporting_procedure"
+  ],
+  "incident_types": [
+    "assault"
+  ],
+  "red_flags": [],
+  "subjects": [
+    "me",
+    "someone_else"
+  ],
+  "authority_types": [
+    "police"
+  ]
+}

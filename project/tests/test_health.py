@@ -32,13 +32,6 @@ ENDPOINTS: list[tuple[str, str, dict[str, object] | None]] = [
     ("POST", "/reports/stub-id/followup", {**SCOPE, "text": "STUB follow-up"}),
     ("POST", "/reports/stub-id/consent", {**SCOPE, "consent": True}),
 ]
-# Owner A: journeys, sharing and hotspots are live (no longer stubs). They are
-# exercised in test_journeys.py / test_hotspots.py; counted here for the schema.
-OWNER_A_LIVE_OPERATIONS = 11
-# Authority routes are real now (tests/test_authority_api.py): seven operations, none of them stubs.
-AUTHORITY_OPERATIONS = 7
-
-
 @pytest.mark.parametrize("method,path,payload", ENDPOINTS)
 def test_all_stub_endpoints(
     client: TestClient, method: str, path: str, payload: dict[str, object] | None,
@@ -59,13 +52,14 @@ def test_preserved_health_root_and_docs(client: TestClient) -> None:
     assert "/reports/prepare" in specification["paths"]
     assert set(specification["paths"]["/reports/history"]) == {"post"}
     assert "/reports/transcribe" in specification["paths"]
+    assert "/health/support-resources" in specification["paths"]
+    assert set(specification["paths"]["/reports/{report_id}/guidance"]) == {"get"}
     assert set(specification["paths"]["/emergency-contacts"]) == {"get", "post"}
     assert set(specification["paths"]["/sos/call-target/{contact_id}"]) == {"get"}
     assert set(specification["paths"]["/emergency-location-shares"]) == {"post"}
     assert set(specification["paths"]["/emergency-location-shares/{share_id}"]) == {"get", "patch", "delete"}
-    # Auth, reporting, contacts, SOS, authority and owner A's live operations are not stubs.
-    assert sum(len(operations) for operations in specification["paths"].values()) == (
-        len(ENDPOINTS) + 18 + OWNER_A_LIVE_OPERATIONS + AUTHORITY_OPERATIONS)
+    # Includes the intentional support-resource health and report-guidance GETs.
+    assert sum(len(operations) for operations in specification["paths"].values()) == 45
     route_input = specification["components"]["schemas"]["RoutesRequest"]["properties"]
     assert {"from", "to", "mode"} <= route_input.keys()
 

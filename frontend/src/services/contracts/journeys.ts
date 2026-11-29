@@ -2,8 +2,8 @@ import { z } from 'zod';
 
 import type { Coordinate, TravelMode } from './safetyMap';
 
-// Live journey and location sharing (owner A). A journey is recorded when the
-// traveller starts it; her position leaves the phone only while a share is on.
+// Live journey and location sharing (owner A). A journey is recorded on the
+// server only when it is shared; her position leaves the phone only then.
 // The share link carries a live position, so what the contact sees is limited
 // to the journey itself: no account, no reports.
 
@@ -64,8 +64,11 @@ export interface JourneyContext {
 
 export interface JourneyService {
   start(request: StartJourneyRequest, context: JourneyContext): Promise<JourneySession>;
+  // detectArrival is false once she chose to keep sharing after arriving.
   updateLocation(journeyId: string, position: Coordinate, accuracyMeters: number | null,
-    context: JourneyContext): Promise<JourneySession>;
+    context: JourneyContext, detectArrival?: boolean): Promise<JourneySession>;
+  // The answer to "you've arrived": confirm, or keep sharing.
+  confirmArrival(journeyId: string, confirmed: boolean, context: JourneyContext): Promise<JourneySession>;
   stop(journeyId: string, context: JourneyContext): Promise<JourneySession>;
   share(journeyId: string, context: JourneyContext): Promise<ShareSession>;
   stopSharing(shareId: string, context: JourneyContext): Promise<void>;

@@ -80,9 +80,6 @@ export function ReportDescribeScreen({ navigation }: Props) {
           {t('describe.emptyError')}
         </HelperText>
       </View>
-
-      <InfoNote text={t('describe.reviewNote')} />
-      <Text variant="bodyMedium" style={styles.leaveNote}>{t('describe.leaveNote')}</Text>
     </StepLayout>
   );
 }

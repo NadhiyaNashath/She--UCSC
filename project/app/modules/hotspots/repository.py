@@ -5,9 +5,11 @@ Two sources, one shape:
 * Supabase ``public.hotspot_eligible_reports`` (migration 004). The view owns
   eligibility (received, not withdrawn, coarse_point only), so this code cannot
   widen it by accident. District-only reports are never in it and are never
-  turned into points here. Of those, only reports Incident Analysis has
-  classified (``report_analyses``, completed) are used, and none whose case a
-  reviewer dismissed. This code narrows the view and never widens it.
+  turned into points here. Of those, only **accepted** reports are used: ones
+  Incident Analysis has classified (``report_analyses``, completed) that needed
+  no review (no ``report_cases`` row), or whose review confirmed them. Reports
+  awaiting review and dismissed ones are left out. This code narrows the view
+  and never widens it.
 * A committed **fictional** fixture, only when ``APP_ENV`` is ``dev`` or
   ``test`` and Supabase is not configured, so the map is demonstrable offline.
 
@@ -30,6 +32,10 @@ from app.shared.schemas.hotspots import HotspotQuery
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "synthetic_eligible_reports.json"
 TIME_PERIODS = {"morning", "afternoon", "evening", "night", "late_night", "unknown"}
 MAX_ROWS = 5_000
+PAGE_ROWS = 1_000
+# A report in review is not yet accepted. Only a "confirmed" case, or no case at
+# all (nothing needed review), counts. Listed states are left out.
+NOT_ACCEPTED_CASES = ("open", "in_review", "info_requested", "dismissed")
 # Ids per lookup, so a request URL stays short.
 LOOKUP_BATCH = 200
 
@@ -84,18 +90,47 @@ def _fixture_reports(query: HotspotQuery) -> list[EligibleReport]:
 
 
 def _classifications(client, ids: list[str]) -> dict[str, dict]:
-    """Completed analyses of these reports, without any dismissed by a reviewer."""
+    """Completed analyses of the accepted reports among these."""
     found: dict[str, dict] = {}
-    dismissed: set[str] = set()
+    not_accepted: set[str] = set()
     for start in range(0, len(ids), LOOKUP_BATCH):
         batch = ids[start:start + LOOKUP_BATCH]
         analyses = (client.table("report_analyses").select("report_id,incident_type,severity,confidence")
                     .eq("state", "completed").in_("report_id", batch).execute().data)
         cases = (client.table("report_cases").select("report_id")
-                 .eq("state", "dismissed").in_("report_id", batch).execute().data)
+                 .in_("state", list(NOT_ACCEPTED_CASES)).in_("report_id", batch).execute().data)
         found.update({str(row["report_id"]): row for row in analyses})
-        dismissed.update(str(row["report_id"]) for row in cases)
-    return {report_id: row for report_id, row in found.items() if report_id not in dismissed}
+        not_accepted.update(str(row["report_id"]) for row in cases)
+    return {report_id: row for report_id, row in found.items() if report_id not in not_accepted}
+
+
+def _eligible_rows(client, query: HotspotQuery, since: datetime) -> list[dict]:
+    """Every matching report up to ``MAX_ROWS``, read in pages.
+
+    The database API answers with at most 1,000 rows at a time, so one request
+    would silently leave out the rest.
+    """
+    rows: list[dict] = []
+    while len(rows) < MAX_ROWS:
+        request = (
+            client.table("hotspot_eligible_reports")
+            .select("report_id,region,centroid_latitude,centroid_longitude,time_period,received_at")
+            .eq("country", query.country)
+            .gte("centroid_latitude", query.south).lte("centroid_latitude", query.north)
+            .gte("centroid_longitude", query.west).lte("centroid_longitude", query.east)
+            .gte("received_at", since.isoformat())
+        )
+        if query.region:
+            request = request.eq("region", query.region)
+        # Newest first, so the cap drops the oldest; the id makes the order stable.
+        request = request.order("received_at", desc=True).order("report_id")
+        page = request.range(len(rows), min(len(rows) + PAGE_ROWS, MAX_ROWS) - 1).execute().data
+        if not isinstance(page, list):
+            raise MapDataError("eligible_reports_unavailable")
+        rows += page
+        if len(page) < PAGE_ROWS:
+            break
+    return rows
 
 
 def _supabase_reports(query: HotspotQuery) -> list[EligibleReport]:
@@ -104,20 +139,7 @@ def _supabase_reports(query: HotspotQuery) -> list[EligibleReport]:
     since = datetime.now(UTC) - timedelta(days=query.window_days)
     try:
         client = get_admin_client()
-        request = (
-            client.table("hotspot_eligible_reports")
-            .select("report_id,region,centroid_latitude,centroid_longitude,time_period,received_at")
-            .eq("country", query.country)
-            .gte("centroid_latitude", query.south).lte("centroid_latitude", query.north)
-            .gte("centroid_longitude", query.west).lte("centroid_longitude", query.east)
-            .gte("received_at", since.isoformat())
-            .limit(MAX_ROWS)
-        )
-        if query.region:
-            request = request.eq("region", query.region)
-        rows = request.execute().data
-        if not isinstance(rows, list):
-            raise MapDataError("eligible_reports_unavailable")
+        rows = _eligible_rows(client, query, since)
         analyses = _classifications(client, [str(row["report_id"]) for row in rows])
     except Exception:  # noqa: BLE001 - provider errors must not leak details
         # Without the classifications nothing can be shown to be classified.

@@ -9,7 +9,7 @@ from app.shared.schemas.agent_message import (
     IntegrityOutput,
     RouteRiskOutput,
 )
-from app.shared.schemas.common import CountryRegion, Decision, StubResponse
+from app.shared.schemas.common import CountryRegion, Decision, SharedModel, StubResponse
 from app.shared.schemas.trace_entry import TraceEntry
 
 
@@ -25,6 +25,18 @@ class ReportRecord(CountryRegion, StubResponse):
     consent: bool = False
 
 
+class RouteAreaFact(SharedModel):
+    """One reported area along a route, as aggregates. No id, place or report."""
+
+    area: str = Field(max_length=16)
+    report_count: int = Field(ge=0)
+    incident_categories: list[str] = Field(default_factory=list, max_length=3)
+    safety_concerns: list[str] = Field(default_factory=list, max_length=3)
+    usual_time: str | None = Field(default=None, max_length=16)
+    newest_report_days_ago: int | None = Field(default=None, ge=0)
+    km_inside: float = Field(default=0, ge=0)
+
+
 class RouteToolOutput(CountryRegion, StubResponse):
     """Orchestrator-owned tool data; agents read it without changing it."""
 
@@ -38,6 +50,20 @@ class RouteToolOutput(CountryRegion, StubResponse):
     lowest_exposure: bool = False
     # One of the routes Route Risk may recommend: the fewest reported areas.
     allowed: bool = False
+    # Shown for the traveller to weigh, though it takes more than the extra time chosen.
+    beyond_extra_time: bool = False
+    # What Route Risk weighs against the time: aggregates only.
+    extra_minutes: float = Field(default=0, ge=0)
+    area_distance_km: float = Field(default=0, ge=0)
+    # How much less of it than the fastest route; negative when more.
+    area_km_less_than_fastest: float = 0
+    reports_passed: int = Field(default=0, ge=0)
+    newest_report_days_ago: int | None = Field(default=None, ge=0)
+    report_peak_times: list[str] = Field(default_factory=list, max_length=8)
+    incident_categories: list[str] = Field(default_factory=list, max_length=3)
+    safety_concerns: list[str] = Field(default_factory=list, max_length=3)
+    # What the agent's inspect and compare tools read.
+    areas: list[RouteAreaFact] = Field(default_factory=list, max_length=60)
 
 
 class RouteContext(CountryRegion, StubResponse):
@@ -49,9 +75,8 @@ class RouteContext(CountryRegion, StubResponse):
 
     mode: Literal["walk", "drive"]
     time_period: str = Field(default="all", max_length=16)
-    # EXTRA TIME LIMIT (removed for now):
-    # # The traveller's own extra-time limit; None means the default allowance.
-    # max_extra_minutes: float | None = Field(default=None, ge=0, le=120)
+    # The extra time the traveller chose to accept; the rules enforce it.
+    extra_time: Literal["default", "more", "any"] = "default"
     # The viewer's language: advice is drafted and audited in it.
     language: str = Field(default="en", pattern=r"^[a-z]{2}$")
     # An area around the start or destination is crossed by every route.
@@ -60,7 +85,7 @@ class RouteContext(CountryRegion, StubResponse):
     @model_validator(mode="before")
     @classmethod
     def _ignore_stored_extra_time(cls, data: object) -> object:
-        """Advice rows saved before the limit was removed can still be read."""
+        """Advice rows saved with the earlier minute limit can still be read."""
         if isinstance(data, dict):
             return {key: value for key, value in data.items() if key != "max_extra_minutes"}
         return data

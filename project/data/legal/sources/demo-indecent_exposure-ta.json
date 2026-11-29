@@ -1,0 +1,31 @@
+{
+  "source_id": "3dcd18c7-83ff-4797-8043-d2fbdc2b13eb",
+  "title": "DEMO Synthetic Example - indecent_exposure - Tamil - NOT LAW",
+  "jurisdiction": "LK",
+  "citation": "DEMO - SYNTHETIC EXAMPLE, NOT LAW (indecent_exposure, ta)",
+  "source_url": "https://example.com/demo-not-real",
+  "language": "ta",
+  "version": "demo-2",
+  "version_date": "2026-11-28",
+  "retrieved_at": "2026-11-28T00:00:00+00:00",
+  "verified_by": "DEMO synthetic data, not verified, not law",
+  "verified_at": "2026-11-28T00:00:00+00:00",
+  "reverify_by": "2035-12-31T23:59:59+00:00",
+  "active": true,
+  "legal_categories": [
+    "harassment",
+    "sexual_violence",
+    "reporting_procedure"
+  ],
+  "incident_types": [
+    "indecent_exposure"
+  ],
+  "red_flags": [],
+  "subjects": [
+    "me",
+    "someone_else"
+  ],
+  "authority_types": [
+    "police"
+  ]
+}

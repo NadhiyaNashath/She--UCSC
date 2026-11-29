@@ -1,0 +1,31 @@
+{
+  "source_id": "7cdad5bd-a1ba-40a5-91db-107cd58627a5",
+  "title": "DEMO Synthetic Example - sexual_assault - English - NOT LAW",
+  "jurisdiction": "LK",
+  "citation": "DEMO - SYNTHETIC EXAMPLE, NOT LAW (sexual_assault, en)",
+  "source_url": "https://example.com/demo-not-real",
+  "language": "en",
+  "version": "demo-2",
+  "version_date": "2026-11-28",
+  "retrieved_at": "2026-11-28T00:00:00+00:00",
+  "verified_by": "DEMO synthetic data, not verified, not law",
+  "verified_at": "2026-11-28T00:00:00+00:00",
+  "reverify_by": "2035-12-31T23:59:59+00:00",
+  "active": true,
+  "legal_categories": [
+    "sexual_violence",
+    "physical_violence",
+    "reporting_procedure"
+  ],
+  "incident_types": [
+    "sexual_assault"
+  ],
+  "red_flags": [],
+  "subjects": [
+    "me",
+    "someone_else"
+  ],
+  "authority_types": [
+    "police"
+  ]
+}

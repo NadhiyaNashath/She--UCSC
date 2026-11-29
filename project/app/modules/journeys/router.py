@@ -14,7 +14,7 @@ from fastapi.responses import HTMLResponse, Response
 from app.core.auth import CurrentUser, get_current_user
 from app.modules.journeys import service, tracking_page
 from app.modules.journeys.schemas import (
-    JourneyConfigResponse, JourneyResponse, LocationRequest, RouteAdviceResponse, RoutesRequest, RoutesResponse,
+    ArrivalRequest, JourneyConfigResponse, JourneyResponse, LocationRequest, RouteAdviceResponse, RoutesRequest, RoutesResponse,
     SearchPlacesRequest, SearchPlacesResponse, ShareSessionRequest, ShareSessionResponse, ShareStopResponse,
     StartJourneyRequest, TrackingResponse,
 )
@@ -75,6 +75,11 @@ def start(payload: StartJourneyRequest, user: User) -> JourneyResponse:
 @router.post("/journeys/{id}/location", response_model=JourneyResponse)
 def location(id: Id, payload: LocationRequest, user: User) -> JourneyResponse:
     return _store_call(service.location, id, payload, user)
+
+
+@router.post("/journeys/{id}/arrival", response_model=JourneyResponse)
+def arrival(id: Id, payload: ArrivalRequest, user: User) -> JourneyResponse:
+    return _store_call(service.arrival, id, payload, user)
 
 
 @router.post("/journeys/{id}/stop", response_model=JourneyResponse)

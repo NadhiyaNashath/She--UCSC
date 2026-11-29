@@ -37,15 +37,13 @@
   "headerTitle": "Report an incident",
   "describe": {
     "title": "What happened?",
-    "subtitle": "You can write in any language. Share only what feels okay; leave out anything you do not want to share.",
+    "subtitle": "You can write in any language.",
     "a11yLabel": "What happened?",
     "placeholder": "Write only what you feel comfortable sharing.",
     "counter": "{{count}} / {{max}}",
     "emptyError": "Write at least one non-space character to continue.",
     "inDanger": "In danger right now?",
     "openSos": "Open SOS options",
-    "reviewNote": "Before anything is sent, you will see this text again with personal details hidden.",
-    "leaveNote": "You can leave at any time. Your draft stays while you navigate away and return.",
     "error": "Please write at least {{min}} characters so we can understand what happened.",
     "voice": "Speak instead",
     "startOver": "Start over",
@@ -56,14 +54,12 @@
   },
   "who": {
     "title": "Who was affected?",
-    "subtitle": "Choose the answer that feels right. You can change it before anything is sent.",
     "question": "Did this happen to you, or did you see it happen to someone else?",
     "me": "This happened to me",
     "someoneElse": "I saw it happen to someone else"
   },
   "consent": {
     "title": "Your identity is your choice",
-    "subtitle": "Choose what feels right for you. You can change this choice later.",
     "loading": "Loading the consent information…",
     "loadFailed": "We couldn't load the consent information. It must be visible before you continue.",
     "retry": "Try again",
@@ -82,7 +78,6 @@
   },
   "when": {
     "title": "When and where?",
-    "subtitle": "Approximate is fine, and both are optional.",
     "whenLabel": "When did it happen?",
     "options": {
       "morning": "Morning",
@@ -93,11 +88,11 @@
       "unknown": "Not sure"
     },
     "whereLabel": "Where did it happen?",
-    "approximationNote": "Your current place may be different from where it happened. You can choose a district instead.",
     "locationOptional": "Sharing a location is optional.",
     "useCurrent": "Use my current location (approximate)",
     "locating": "Finding your approximate area…",
     "pickDistrict": "Choose a district",
+    "pickLocation": "Pick incident location",
     "selectedApproximate": "Approximate current location selected",
     "selectedDistrict": "{{district}} district",
     "remove": "Remove",
@@ -152,7 +147,7 @@
     "extra": "Extra details",
     "notProvided": "Not provided",
     "privacy": "Your description stays private. The public map only shows an approximate area and report counts.",
-    "submit": "Submit report",
+    "submit": "Submit",
     "submitting": "Submitting your report.",
     "errorTitle": "We couldn't submit your report",
     "errorBody": "Your report is still on this device. Please try again.",
@@ -204,6 +199,7 @@
     "copyFailed": "We couldn't copy the reference code. You can select and copy it.",
     "receivedAt": "Time received: {{time}}",
     "demoOnly": "DEMO ONLY: this was a sample report. No real report was sent or saved.",
+    "seeWhatNext": "Support",
     "demoAction": "DEMO ONLY: this action did not change a real report.",
     "openSos": "Open SOS options",
     "identitySharing": "Identity sharing",
@@ -227,7 +223,7 @@
     "deleteFailed": "We couldn't delete your report. Please try again.",
     "retry": "Try again",
     "tapTitle": "Add more details (optional)",
-    "tapIntro": "You can skip any question. These questions do not ask who was involved or assign blame.",
+    "tapIntro": "You can skip any question.",
     "addTapDetails": "Add more details",
     "chooseAnswer": "Choose an answer",
     "sendTapDetails": "Send these details",
@@ -339,5 +335,15 @@
     "uncertain": "Submission could not be confirmed. It may already have been saved. Submitting again could create a duplicate.",
     "accountChanged": "The account changed. Please review the report in your current account.",
     "generic": "The report could not be submitted. Your draft is still available while you remain logged in."
+  },
+  "guidance": {
+    "title": "Guidance",
+    "loading": "Analysing...",
+    "tryAgain": "Try again",
+    "retry": "Retry",
+    "unavailable": "No support resources or legal passages were found for this report. If you are in danger, contact local emergency services.",
+    "empty": "No support resources or legal passages were found for this report.",
+    "lookupFailed": "Couldn't load resources or legal information. Try again.",
+    "noEmergencyListed": "Emergency help is not listed for this report."
   }
 }

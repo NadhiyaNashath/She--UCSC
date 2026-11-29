@@ -9,6 +9,7 @@ import {
   getReportResponseSchema,
   prepareReportRequestSchema,
   preparationResponseSchema,
+  reportGuidanceResponseSchema,
   reportReceiptSchema,
   reportHistoryRequestSchema,
   reportHistoryResponseSchema,
@@ -23,11 +24,12 @@ import {
   type ReportReceipt,
   type ReportHistoryRequest,
   type ReportHistoryResponse,
+  type ReportGuidanceResponse,
   type TapDetailsRequest,
   type TapDetailsResponse,
 } from '../contracts/reporting';
 import { ApiError, normalizeApiError } from './ApiError';
-import { createApiClient } from './client';
+import { createApiClient, type ApiRequestDiagnostic } from './client';
 import { authenticatedRequest, getSupabaseAccessToken } from '../auth/accessToken';
 
 const uuidSchema = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
@@ -37,6 +39,17 @@ const reportIdError = 'A valid report identifier is required.';
 const idempotencyKeyError = 'A valid idempotency key is required.';
 const PREPARE_TIMEOUT_MS = 35_000;
 const CREATE_TIMEOUT_MS = 30_000;
+
+function logGuidanceRequest(diagnostic: ApiRequestDiagnostic): void {
+  if (__DEV__) {
+    console.info('[ReportGuidance API]', {
+      url: diagnostic.url,
+      authorizationAttached: diagnostic.authorizationAttached,
+      status: diagnostic.status,
+      failure: diagnostic.failure,
+    });
+  }
+}
 
 export async function listReports(request: ReportHistoryRequest, signal?: AbortSignal,
   expectedUserId?: string): Promise<ReportHistoryResponse> {
@@ -113,6 +126,19 @@ export async function createReport(
 export async function getReport(reportId: string, signal?: AbortSignal, expectedUserId?: string): Promise<ReportReceipt> {
   const id = assertUuid(reportId, reportIdError);
   return authenticatedRequest(`/reports/${id}`, getReportResponseSchema, { signal, expectedUserId });
+}
+
+export async function getReportGuidance(
+  reportId: string,
+  signal?: AbortSignal,
+  expectedUserId?: string,
+): Promise<ReportGuidanceResponse> {
+  const id = assertUuid(reportId, reportIdError);
+  return authenticatedRequest(`/reports/${id}/guidance`, reportGuidanceResponseSchema, {
+    signal,
+    expectedUserId,
+    onDiagnostic: logGuidanceRequest,
+  });
 }
 
 export async function withdrawReport(

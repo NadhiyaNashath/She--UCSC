@@ -77,7 +77,7 @@ def _snapshot(query: HotspotQuery) -> Snapshot | None:
         if snapshot is None or datetime.now(UTC) - snapshot.computed_at > MAX_SNAPSHOT_AGE:
             return None
         # A withdrawn report must leave the map now, not at the next refresh.
-        return None if store.pending_invalidations() else snapshot
+        return None if store.pending_invalidations(snapshot.computed_at) else snapshot
     except Exception:  # noqa: BLE001 - any storage problem means: cluster live
         _retry_at = time.monotonic() + RETRY_AFTER_SECONDS
         logger.warning("hotspot snapshot unavailable", extra={"job_name": "hotspot_read", "outcome": "fallback"})
@@ -120,6 +120,8 @@ async def hotspot_areas(query: HotspotQuery) -> list[HotspotArea]:
             report_count=c.report_count, intensity=c.intensity,
             weight=c.mean_confidence if c.mean_confidence is not None else 1.0,
             incident_categories=c.incident_categories, safety_concerns=c.safety_concerns,
+            most_recent_report_days_ago=c.most_recent_report_days_ago,
+            peak_time_period=c.peak_time_period,  # type: ignore[arg-type]
         )
         for c in clusters
     ]

@@ -195,6 +195,56 @@ export const reportReceiptSchema = withLocationDiscriminator(
   }).strict(),
 );
 
+const guidanceLanguageSchema = z.enum(['si', 'ta', 'en']);
+const guidanceNoticeSchema = z.object({
+  si: z.string().min(1).max(100).nullish(),
+  ta: z.string().min(1).max(100).nullish(),
+  en: z.string().min(1).max(100).nullish(),
+}).passthrough();
+
+const guidanceResourceSchema = z.object({
+  resource_id: uuidSchema,
+  category: z.enum(['counseling', 'legal_aid', 'shelter', 'helpline', 'police', 'women_bureau', 'medical']).nullish(),
+  display_name: z.string().min(1).max(200).nullish(),
+  display_language: guidanceLanguageSchema.nullish(),
+  contact_details: z.object({
+    phones: z.array(z.string().min(1).max(200)).max(5).nullish().transform((value) => value ?? []),
+    emails: z.array(z.string().min(1).max(200)).max(5).nullish().transform((value) => value ?? []),
+    websites: z.array(z.string().min(1).max(200)).max(5).nullish().transform((value) => value ?? []),
+    addresses: z.partialRecord(guidanceLanguageSchema, z.string().min(1).max(500).nullable())
+      .nullish().transform((value) => value ?? {}),
+  }).passthrough().nullish(),
+  hours: z.string().max(300).nullish(),
+  hours_language: guidanceLanguageSchema.nullish(),
+  source_url: z.string().min(9).max(2048).regex(/^https:\/\//).nullish(),
+}).passthrough();
+
+const guidanceLegalPassageSchema = z.object({
+  source_id: uuidSchema,
+  chunk_id: uuidSchema,
+  title: z.string().min(1).max(200).nullish(),
+  citation: z.string().min(1).max(700).nullish(),
+  source_url: z.string().min(9).max(2048).regex(/^https:\/\//).nullish(),
+  language: guidanceLanguageSchema.nullish(),
+  version: z.string().min(1).max(100).nullish(),
+  verified_at: z.string().min(20).max(40).nullish(),
+  passage: z.string().max(1000).nullish(),
+  relevance_score: z.number().min(0).max(1).nullish(),
+  demo: z.boolean().nullish(),
+}).passthrough();
+
+export const reportGuidanceResponseSchema = z.object({
+  status: z.enum(['ready', 'pending', 'unavailable', 'lookup_failed']),
+  reason_codes: z.array(z.enum(['support_lookup_failed', 'legal_lookup_failed'])).max(2)
+    .nullish().transform((value) => value ?? []),
+  language: guidanceLanguageSchema,
+  resources: z.array(guidanceResourceSchema).max(60).nullish().transform((value) => value ?? []),
+  legal_passages: z.array(guidanceLegalPassageSchema).max(10).nullish().transform((value) => value ?? []),
+  notice: guidanceNoticeSchema.nullish(),
+  localized_notice: z.string().min(1).max(100).nullish(),
+}).passthrough();
+export type ReportGuidanceResponse = z.infer<typeof reportGuidanceResponseSchema>;
+
 // The live GET route currently returns ReportReceipt; the written contract's
 // ReportDetail response is not wired to that route yet.
 export const getReportResponseSchema = reportReceiptSchema;

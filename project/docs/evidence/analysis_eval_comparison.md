@@ -1,0 +1,38 @@
+# Incident Analysis Eval Variants
+
+Cases per variant: 36
+
+| Variant | Completed | Failed | Type accuracy | Severity accuracy | Escalation accuracy | Under-severity | Escalation precision | Escalation recall | Calls | Tokens |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| classifier_only | 36 | 0 | 94.4% | 86.1% | 97.2% | 4 | 88.9% | 100.0% | 36 | 25450 |
+| classifier_assessor | 33 | 3 | 93.9% | 90.9% | 93.9% | 1 | 77.8% | 100.0% | 78 | 102633 |
+| full_pipeline | 8 | 28 | 100.0% | 100.0% | 100.0% | 0 | N/A | N/A | 92 | 42777 |
+
+## classifier_only severity confusion matrix
+
+| Expected \\ Predicted | low | medium | high | unknown |
+|---|---:|---:|---:|---:|
+| low | 8 | 0 | 0 | 0 |
+| medium | 4 | 4 | 0 | 0 |
+| high | 0 | 0 | 8 | 0 |
+| unknown | 0 | 1 | 0 | 11 |
+
+## classifier_assessor severity confusion matrix
+
+| Expected \\ Predicted | low | medium | high | unknown |
+|---|---:|---:|---:|---:|
+| low | 8 | 0 | 0 | 0 |
+| medium | 0 | 4 | 1 | 1 |
+| high | 0 | 0 | 7 | 0 |
+| unknown | 0 | 0 | 1 | 11 |
+
+## full_pipeline severity confusion matrix
+
+| Expected \\ Predicted | low | medium | high | unknown |
+|---|---:|---:|---:|---:|
+| low | 8 | 0 | 0 | 0 |
+| medium | 0 | 0 | 0 | 0 |
+| high | 0 | 0 | 0 | 0 |
+| unknown | 0 | 0 | 0 | 0 |
+
+Failed case IDs and fixed reason codes are listed in each variant JSON.

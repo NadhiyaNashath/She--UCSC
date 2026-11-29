@@ -1,21 +1,17 @@
-// EXTRA TIME LIMIT (removed for now): import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import { Button, Text } from 'react-native-paper';
 
-import type { PlaceSuggestion, TravelMode } from '../../../services/contracts';
+import type { ExtraTime, PlaceSuggestion, TimePeriodFilter, TravelMode } from '../../../services/contracts';
 import { tokens } from '../../../shared/theme/tokens';
 import { displayFont, palette } from '../constants/palette';
-// EXTRA TIME LIMIT (removed for now): import { ChoiceRow } from './ChoiceRow';
 import { RoadArt, type JourneyProgress } from './RoadArt';
-// EXTRA TIME LIMIT (removed for now): import { Disclosure } from './SafetyUi';
+import { ExtraTimeSelect } from './ExtraTimeSelect';
 import { ModeToggle } from './ModeToggle';
+import { TimeSelect } from './TimeSelect';
 import { TripFields } from './TripFields';
 
 export type PlannerTarget = 'origin' | 'destination';
-
-// EXTRA TIME LIMIT (removed for now):
-// export const EXTRA_CHOICES = [5, 10, 20] as const;
 
 export interface PlannerPoint {
   label: string;
@@ -35,11 +31,13 @@ interface JourneyPlannerProps {
   // The country's enabled modes, in its order. One mode needs no toggle.
   travelModes?: TravelMode[];
   onSelectTravelMode: (mode: TravelMode) => void;
-  // EXTRA TIME LIMIT (removed for now):
-  // // The most extra minutes the traveller accepts for fewer reported areas;
-  // // null leaves it to the default allowance.
-  // maxExtraMinutes: number | null;
-  // onSelectMaxExtraMinutes: (minutes: number | null) => void;
+  // The most extra time the traveller will give, asked with the journey.
+  extraTime: ExtraTime;
+  onSelectExtraTime: (extra: ExtraTime) => void;
+  // The time of day the map and routes are for, and the one it is now.
+  timePeriod: TimePeriodFilter;
+  currentPeriod: TimePeriodFilter;
+  onSelectTimePeriod: (period: TimePeriodFilter) => void;
   onSelectPlace: (target: PlannerTarget, place: PlaceSuggestion) => void;
   onClearPoint: (target: PlannerTarget) => void;
   onUseCurrentLocation: () => void;
@@ -57,9 +55,11 @@ export function JourneyPlanner({
   travelMode,
   travelModes = ['walk', 'drive'],
   onSelectTravelMode,
-  // EXTRA TIME LIMIT (removed for now):
-  // maxExtraMinutes,
-  // onSelectMaxExtraMinutes,
+  extraTime,
+  onSelectExtraTime,
+  timePeriod,
+  currentPeriod,
+  onSelectTimePeriod,
   onSelectPlace,
   onClearPoint,
   onUseCurrentLocation,
@@ -67,9 +67,6 @@ export function JourneyPlanner({
   onCompare,
 }: JourneyPlannerProps) {
   const { t } = useTranslation('safety');
-  // EXTRA TIME LIMIT (removed for now):
-  // // The extra-time allowance is a fine-tune; most trips never need it.
-  // const [showOptions, setShowOptions] = useState(maxExtraMinutes !== null);
 
   return (
     // The tab opens on the planner, straight on the screen: a serif headline,
@@ -80,7 +77,8 @@ export function JourneyPlanner({
         <Text variant="headlineMedium" style={styles.title} accessibilityRole="header">{t('planner.title')}</Text>
         <RoadArt done={progress} style={styles.road} />
       </View>
-      {/* Walk or drive sits at the top right of the places it applies to. */}
+      {/* Stays as it is once routes are compared, so anything can be changed.
+          Walk or drive sits at the top right of the places it applies to. */}
       <View style={styles.places}>
         <View style={styles.askRow}>
           <Text variant="bodyMedium" style={styles.subtitle}>{t('planner.subtitle')}</Text>
@@ -97,34 +95,15 @@ export function JourneyPlanner({
           onUseCurrentLocation={onUseCurrentLocation}
           onSwap={onSwap}
         />
+        <View style={styles.choices}>
+          <TimeSelect value={timePeriod} current={currentPeriod} onChange={onSelectTimePeriod} />
+          <ExtraTimeSelect value={extraTime} mode={travelMode} onChange={onSelectExtraTime} />
+        </View>
       </View>
 
       {locationProblem ? (
         <Text variant="bodyMedium" style={styles.problem}>{t(locationProblem)}</Text>
       ) : null}
-
-      {/* EXTRA TIME LIMIT (removed for now):
-      <Disclosure
-        label={maxExtraMinutes === null ? t('planner.extraTitle')
-          : `${t('planner.extraTitle')} · ${t('planner.extraMinutes', { minutes: maxExtraMinutes })}`}
-        icon="timer-plus-outline"
-        open={showOptions}
-        onToggle={() => setShowOptions((open) => !open)}
-      >
-        <ChoiceRow
-          value={maxExtraMinutes === null ? 'auto' : String(maxExtraMinutes)}
-          onChange={(value) => onSelectMaxExtraMinutes(value === 'auto' ? null : Number(value))}
-          choices={[
-            { value: 'auto', label: t('planner.extraAuto'), accessibilityLabel: t('planner.extraAutoLabel') },
-            ...EXTRA_CHOICES.map((minutes) => ({
-              value: String(minutes),
-              label: t('planner.extraMinutes', { minutes }),
-              accessibilityLabel: t('planner.extraMinutesLabel', { minutes }),
-            })),
-          ]}
-        />
-      </Disclosure>
-      */}
 
       <Button
         mode="contained"
@@ -148,6 +127,7 @@ const styles = StyleSheet.create({
   title: { color: palette.navy, fontFamily: displayFont, fontWeight: '600', letterSpacing: -0.3 },
   places: { gap: tokens.spacing.sm },
   askRow: { flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.sm },
+  choices: { flexDirection: 'row', alignItems: 'flex-end', gap: tokens.spacing.sm },
   subtitle: { flex: 1, color: palette.muted },
   road: { marginHorizontal: -tokens.spacing.lg, width: 'auto', marginTop: -tokens.spacing.xs },
   problem: { color: palette.muted },

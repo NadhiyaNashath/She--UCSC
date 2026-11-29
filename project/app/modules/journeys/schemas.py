@@ -10,6 +10,7 @@ from typing import Annotated, Literal
 from pydantic import Field
 
 from app.modules.journeys.reasoning import ReasonCode
+from app.modules.journeys.routing import ExtraTime
 from app.shared.schemas.common import Coordinates, CountryRegion, SharedModel, TravelMode
 from app.shared.schemas.hotspots import EvidenceLevel, TimePeriodFilter
 
@@ -41,6 +42,8 @@ class Place(SharedModel):
     # Area line under the name, as in a familiar map app.
     context: str
     location: Coordinates
+    # Shown with the result when its provider requires it (the backup search).
+    attribution: str | None = None
 
 
 class SearchPlacesResponse(SharedModel):
@@ -53,10 +56,9 @@ class RoutesRequest(JourneyScope):
     mode: TravelMode
     # The app defaults this to the period the traveller is in now.
     time_period: TimePeriodFilter = "all"
-    # EXTRA TIME LIMIT (removed for now):
-    # # How much longer the traveller will accept for lower reported exposure.
-    # # Omitted: max(5 minutes, 30% of the fastest route).
-    # max_extra_minutes: int | None = Field(default=None, ge=0, le=120)
+    # How much longer the traveller will accept to pass fewer reported areas.
+    # What each choice means in minutes depends on the trip (routing.py).
+    extra_time: ExtraTime = "default"
     # The viewer's language: Route Risk drafts and Integrity audits in it.
     # Must be one of the country's enabled languages.
     language: Language = "en"
@@ -73,11 +75,28 @@ class RouteOption(SharedModel):
     exposure_count: int = Field(ge=0)
     # Relative proximity to reported areas, 0-100. Not a safety score.
     exposure_score: float = Field(ge=0, le=100)
+    # How far the route runs inside reported areas.
+    area_distance_km: float = Field(default=0, ge=0)
     recommended: bool
     reasoning: str
     geometry: list[Coordinates] = Field(min_length=2)
     incident_categories: list[str] = Field(max_length=3)
     safety_concerns: list[str] = Field(max_length=3)
+
+
+class ExtraTimeLimits(SharedModel):
+    """The extra minutes each limited choice allows on this trip."""
+
+    default: int = Field(ge=0)
+    more: int = Field(ge=0)
+
+
+class HiddenRouteNotice(SharedModel):
+    """A route passing fewer reported areas exists beyond the chosen extra time."""
+
+    extra_minutes: int = Field(ge=1)
+    # The smallest choice that shows it.
+    extra_time: ExtraTime
 
 
 class AdviceTicket(SharedModel):
@@ -95,7 +114,7 @@ class RoutesResponse(JourneyScope):
     recommended_route_id: str | None
     # Always set: the least-exposed option compared, even when not recommended.
     lowest_exposure_route_id: str | None
-    # A route entering no avoidable reported area, offered however long it is.
+    # An offered route entering no avoidable reported area.
     clear_route_id: str | None
     origin_in_reported_area: bool
     destination_in_reported_area: bool
@@ -110,6 +129,9 @@ class RoutesResponse(JourneyScope):
     # reason_codes in the viewer's language.
     reasoning: str
     advice: AdviceTicket
+    extra_time: ExtraTime = "default"
+    extra_time_limits: ExtraTimeLimits | None = None
+    hidden_route: HiddenRouteNotice | None = None
 
 
 class RouteAdviceResponse(SharedModel):
@@ -122,8 +144,11 @@ class RouteAdviceResponse(SharedModel):
     # Integrity's assessment of the reported areas near the journey.
     evidence_quality: Literal["insufficient", "limited", "sufficient"] | None = None
     # route_risk_agent: drafted by Route Risk and passed the Integrity audit.
-    # template: the audit did not pass, so the fixed tool-output template is used.
+    # template: no audited AI draft, so text built from tool output is used.
     source: Literal["route_risk_agent", "template"] | None = None
+    # Why it is a template: only one route, nothing reported on any, the model
+    # could not be reached, or its draft did not pass. None when no model is on.
+    fallback_reason: Literal["single_route", "nothing_reported", "ai_unavailable", "check_failed"] | None = None
     # The route recommended with this advice, and who chose it: the model, or
     # the rules (no model, or its draft did not pass).
     recommended_route_id: str | None = None
@@ -154,6 +179,13 @@ class LocationRequest(SharedModel):
     location: Coordinates
     # Reported GPS accuracy, shown to the contact so a wide fix is not read as precise.
     accuracy_m: float | None = Field(default=None, ge=0, le=10_000)
+    # False once the traveller chose to keep sharing after an arrival.
+    detect_arrival: bool = True
+
+
+class ArrivalRequest(SharedModel):
+    # True: "yes, I've arrived" ends the sharing. False: keep sharing.
+    confirmed: bool
 
 
 class JourneyResponse(JourneyScope):
@@ -168,7 +200,8 @@ class JourneyResponse(JourneyScope):
 
 class ShareSessionRequest(SharedModel):
     journey_id: str = Field(min_length=1, max_length=64)
-    # Default 30 minutes; bounded so a kept link cannot watch indefinitely.
+    # Default: the journey's expected time plus an hour. Always bounded, so a
+    # kept link cannot watch indefinitely.
     expires_minutes: int | None = Field(default=None, ge=5, le=720)
 
 
@@ -190,7 +223,11 @@ class ShareStopResponse(SharedModel):
 class TrackingResponse(SharedModel):
     """What an emergency contact holding the link may see. No account, no report."""
 
-    status: Literal["active", "arrived"]
+    # arrived: at the destination, not yet confirmed (position still shown).
+    # confirmed: the traveller said so; no position is shown.
+    status: Literal["active", "arrived", "confirmed"]
+    # Arrived a while ago and still unanswered: the contact may want to call.
+    call_suggested: bool = False
     mode: TravelMode
     destination: Coordinates
     destination_label: str

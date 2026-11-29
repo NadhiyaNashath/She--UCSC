@@ -1,10 +1,11 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
-import { Linking, Share } from 'react-native';
+import { Linking, Share, Vibration } from 'react-native';
 
 import { SafetyMapScreen } from '../features/safety';
+import { ARRIVAL_REMINDER_MS, ARRIVAL_TIMEOUT_MS } from '../features/safety/hooks/useLiveJourney';
 import i18n from '../i18n';
 import { ApiError } from '../services/api/ApiError';
-import type { ShareSession } from '../services/contracts';
+import type { RouteAdvice, ShareSession } from '../services/contracts';
 import { placeSuggestionSchema } from '../services/contracts/places';
 import { routeAdviceSchema, routeComparisonResultSchema } from '../services/contracts/safetyMap';
 import { demoHotspots } from '../services/mocks/fixtures/safetyMap';
@@ -32,6 +33,9 @@ async function at(latitude: number, longitude: number) {
   await act(async () => { emit?.({ coords: { latitude, longitude, accuracy: 15 } }); });
 }
 
+// The destination the journeys below are planned to.
+const FORT = [6.9335, 79.8507] as const;
+
 async function pick(testID: string, query: string, name: string) {
   await fireEvent(screen.getByTestId(testID), 'focus');
   await fireEvent.changeText(screen.getByTestId(testID), query);
@@ -39,13 +43,18 @@ async function pick(testID: string, query: string, name: string) {
 }
 
 // The map defaults to the current time of day; tests must not depend on the clock.
+async function chooseTime(period: string) {
+  await fireEvent.press(screen.getByTestId('time-select'));
+  await fireEvent.press(await screen.findByTestId(`time-option-${period}`));
+}
+
 async function anyTime() {
-  await fireEvent.press(screen.getByText('Any time'));
+  await chooseTime('all');
 }
 
 async function planAndStart() {
   const rendered = await renderWithProviders(<SafetyMapScreen />);
-  await screen.findByText('About this information');
+  await screen.findByTestId('about-map');
   await anyTime();
   await pick('planner-origin', 'Kollupitiya Railway', 'Kollupitiya Railway Station');
   await pick('planner-destination', 'Fort', 'Colombo Fort Railway Station');
@@ -72,18 +81,39 @@ describe('live journey', () => {
   it('follows the traveller with a moving dot and time left, then ends', async () => {
     const { queryClient } = await planAndStart();
     expect(screen.getByText('Finding you…')).toBeTruthy();
+    // Every few steps, so the dot visibly moves on foot.
+    expect(Location.watchPositionAsync).toHaveBeenLastCalledWith(
+      expect.objectContaining({ distanceInterval: 3 }), expect.any(Function));
+
+    // The routes make way for the live card, which says which one is followed.
+    expect(screen.queryByTestId('route-tray')).toBeNull();
+    expect(screen.getByTestId('followed-route').props.children).toMatch(/route/i);
+
+    // They are a drag (or a tap on the handle) away, with the followed one marked.
+    expect(screen.getByText('Show route options')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('route-handle'));
+    expect(screen.getByText('Hide route options')).toBeTruthy();
+    expect(screen.getByTestId('route-tray')).toBeTruthy();
+    expect(screen.getByText('Following')).toBeTruthy();
+    expect(screen.getByLabelText('Hide route options')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('route-handle'));
+    expect(screen.queryByTestId('route-tray')).toBeNull();
 
     await at(6.915, 79.849);
     expect(screen.getByTestId('live-position').props.coordinate).toEqual({ latitude: 6.915, longitude: 79.849 });
-    expect(screen.getByText(/min to go$/)).toBeTruthy();
-    // Over a kilometre left reads in kilometres.
-    expect(screen.getByText(/^\d+\.\d km to go$/)).toBeTruthy();
+    // Time and distance left read as one line.
+    expect(screen.getByText(/^\d+ min · \d+\.\d km to go$/)).toBeTruthy();
+    expect(screen.getByText(/^Arrive ~/)).toBeTruthy();
+    const along = () => screen.getByTestId('journey-track').props.accessibilityValue.now;
+    const earlier = along();
     await at(6.92, 79.8495);
     expect(screen.getByTestId('live-position').props.coordinate).toEqual({ latitude: 6.92, longitude: 79.8495 });
+    // The traveller moves along the little road.
+    expect(along()).toBeGreaterThan(earlier);
 
     // Close to the destination it reads in metres.
     await at(6.928, 79.85);
-    expect(screen.getByText(/^\d{1,3} m to go$/)).toBeTruthy();
+    expect(screen.getByText(/^\d+ min · \d{1,3} m to go$/)).toBeTruthy();
 
     await fireEvent.press(screen.getByText('End journey'));
     await waitFor(() => expect(screen.queryByTestId('live-position')).toBeNull());
@@ -108,20 +138,27 @@ describe('live journey', () => {
     }));
     jest.spyOn(testServices.journeys, 'share').mockResolvedValue(share);
     const sms = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    const save = jest.spyOn(testServices.journeys, 'start');
     const { queryClient } = await planAndStart();
 
     await at(6.915, 79.849);
+    // Following alone saves and sends nothing.
+    expect(save).not.toHaveBeenCalled();
     expect(update).not.toHaveBeenCalled();
 
     await fireEvent.press(screen.getByText('Send link to Amma'));
     await screen.findByTestId('sharing-on');
+    expect(save).toHaveBeenCalledTimes(1);
     // One tap: the SMS draft opens to her emergency contact with the tokenised link.
     expect(sms).toHaveBeenCalledWith(expect.stringMatching(/^sms:\+94771234567[?&]body=/));
     expect(decodeURIComponent(sms.mock.calls[0][0])).toContain(share.trackingUrl);
     // The contact sees a dot straight away.
     await waitFor(() => expect(update).toHaveBeenCalledWith(expect.any(String),
-      { latitude: 6.915, longitude: 79.849 }, 15, expect.objectContaining({ userId: expect.any(String) })));
+      { latitude: 6.915, longitude: 79.849 }, 15, expect.objectContaining({ userId: expect.any(String) }), true));
     expect(screen.getByText('Sharing is on')).toBeTruthy();
+    // Shown only once the server has actually taken a position.
+    expect(await screen.findByText(/^Position sent /)).toBeTruthy();
+    expect(screen.getByText(/^Until .* · keep SafeStep open$/)).toBeTruthy();
     queryClient.clear();
   });
 
@@ -134,13 +171,31 @@ describe('live journey', () => {
 
     await fireEvent.press(screen.getByText('Send link to Amma'));
     await screen.findByTestId('sharing-on');
-    await fireEvent.press(screen.getByText('Share another way'));
+    await fireEvent.press(screen.getByLabelText('Share another way'));
     expect(shareSheet.mock.calls[0][0].message).toContain(share.trackingUrl);
 
     await fireEvent.press(screen.getByText('Stop sharing'));
     await waitFor(() => expect(screen.queryByTestId('sharing-on')).toBeNull());
     expect(stopSharing).toHaveBeenCalledWith('share-1', expect.anything());
     expect(screen.getByTestId('journey-live-card')).toBeTruthy();
+    queryClient.clear();
+  });
+
+  it('can start sharing straight into another app', async () => {
+    const create = jest.spyOn(testServices.journeys, 'share').mockResolvedValue(share);
+    const sms = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    const shareSheet = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction', activityType: undefined });
+    const { queryClient } = await planAndStart();
+    // Forget anything opened by earlier journeys in this file.
+    sms.mockClear();
+
+    await fireEvent.press(screen.getByLabelText('Share another way'));
+    await screen.findByTestId('sharing-on');
+    await waitFor(() => { expect(shareSheet).toHaveBeenCalledTimes(1); });
+    expect(shareSheet.mock.calls[0][0].message).toContain(share.trackingUrl);
+    expect(create).toHaveBeenCalledTimes(1);
+    // Only the chosen way is opened.
+    expect(sms).not.toHaveBeenCalled();
     queryClient.clear();
   });
 
@@ -155,7 +210,7 @@ describe('live journey', () => {
     Location.requestForegroundPermissionsAsync.mockResolvedValue({ granted: false });
     const start = jest.spyOn(testServices.journeys, 'start');
     const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
-    await screen.findByText('About this information');
+    await screen.findByTestId('about-map');
     await pick('planner-origin', 'Kollupitiya Railway', 'Kollupitiya Railway Station');
     await pick('planner-destination', 'Fort', 'Colombo Fort Railway Station');
     await fireEvent.press(screen.getByText('Compare routes'));
@@ -166,66 +221,313 @@ describe('live journey', () => {
     queryClient.clear();
   });
 
-  it('reports a backend failure to start honestly', async () => {
-    jest.spyOn(testServices.journeys, 'start').mockRejectedValue(new ApiError('network', 'offline'));
-    const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
-    await screen.findByText('About this information');
-    await pick('planner-origin', 'Kollupitiya Railway', 'Kollupitiya Railway Station');
-    await pick('planner-destination', 'Fort', 'Colombo Fort Railway Station');
-    await fireEvent.press(screen.getByText('Compare routes'));
-    await screen.findByText('Fastest route');
-    await fireEvent.press(screen.getByText('Start journey'));
-    expect(await screen.findByText(/The journey could not be started/)).toBeTruthy();
+  it('starts without the server, says when sharing fails, and leaves nothing saved', async () => {
+    jest.spyOn(testServices.journeys, 'share').mockRejectedValue(new ApiError('network', 'offline'));
+    const remove_ = jest.spyOn(testServices.journeys, 'stop');
+    const { queryClient } = await planAndStart();
+    await fireEvent.press(screen.getByText('Send link to Amma'));
+    expect(await screen.findByText(/The journey could not be shared/)).toBeTruthy();
+    // The journey saved for the link is removed again.
+    await waitFor(() => expect(remove_).toHaveBeenCalledTimes(1));
+    expect(screen.getByTestId('journey-live-card')).toBeTruthy();
     queryClient.clear();
+  });
+
+  // A shared journey whose server says whatever the test sets.
+  async function shareJourney(status: 'active' | 'arrived' = 'arrived') {
+    jest.spyOn(testServices.journeys, 'share').mockResolvedValue(share);
+    jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    const update = jest.spyOn(testServices.journeys, 'updateLocation').mockImplementation(async (id) => ({
+      id, status, startedAt: '', expiresAt: '', sharing: true, shareExpiresAt: share.expiresAt,
+    }));
+    const rendered = await planAndStart();
+    await fireEvent.press(screen.getByText('Send link to Amma'));
+    await screen.findByTestId('sharing-on');
+    return { ...rendered, update };
+  }
+
+  it('asks on arrival instead of ending the share, then confirms to the contact', async () => {
+    const until = new Date(Date.now() + 30 * 60_000).toISOString();
+    const confirm = jest.spyOn(testServices.journeys, 'confirmArrival').mockImplementation(async (id) => ({
+      id, status: 'stopped', startedAt: '', expiresAt: '', sharing: false, shareExpiresAt: until,
+    }));
+    const buzz = jest.spyOn(Vibration, 'vibrate').mockImplementation(() => undefined);
+    buzz.mockClear();
+    const deleted = jest.spyOn(testServices.journeys, 'stop');
+    const { queryClient, update } = await shareJourney();
+
+    await at(...FORT);
+    expect(await screen.findByText("You've arrived. Stop sharing?")).toBeTruthy();
+    expect(buzz).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('sharing-on')).toBeTruthy(); // still shared until answered
+    expect(confirm).not.toHaveBeenCalled();
+
+    await fireEvent.press(screen.getByText("Yes, I've arrived"));
+    expect(await screen.findByText(/Your contact can see that you confirmed arrival until/)).toBeTruthy();
+    expect(confirm).toHaveBeenCalledWith(expect.any(String), true, expect.anything());
+    expect(screen.queryByTestId('sharing-on')).toBeNull();
+    const sent = update.mock.calls.length;
+    await at(6.9336, 79.8508);
+    expect(update).toHaveBeenCalledTimes(sent); // nothing more leaves the phone
+    // Ending now keeps the short "arrived" notice for the contact.
+    await fireEvent.press(screen.getByText('End journey'));
+    await waitFor(() => expect(screen.queryByTestId('journey-live-card')).toBeNull());
+    expect(deleted).not.toHaveBeenCalled();
+    queryClient.clear();
+  });
+
+  it('keeps sharing when asked to, and does not ask again', async () => {
+    const confirm = jest.spyOn(testServices.journeys, 'confirmArrival').mockImplementation(async (id) => ({
+      id, status: 'active', startedAt: '', expiresAt: '', sharing: true, shareExpiresAt: share.expiresAt,
+    }));
+    const { queryClient, update } = await shareJourney();
+    await at(...FORT);
+    await fireEvent.press(await screen.findByText('Keep sharing'));
+    await waitFor(() => expect(screen.queryByTestId('arrival-prompt')).toBeNull());
+    expect(confirm).toHaveBeenCalledWith(expect.any(String), false, expect.anything());
+    expect(screen.getByTestId('sharing-on')).toBeTruthy();
+
+    // Later positions tell the server not to look for an arrival.
+    const now = Date.now();
+    jest.spyOn(Date, 'now').mockReturnValue(now + 11_000);
+    await at(...FORT);
+    expect(update.mock.calls.at(-1)?.[4]).toBe(false);
+    expect(screen.queryByTestId('arrival-prompt')).toBeNull();
+    queryClient.clear();
+  });
+
+  it('reminds after three minutes and stops sharing after an hour, claiming nothing', async () => {
+    const buzz = jest.spyOn(Vibration, 'vibrate').mockImplementation(() => undefined);
+    buzz.mockClear();
+    const stopSharing = jest.spyOn(testServices.journeys, 'stopSharing');
+    const confirm = jest.spyOn(testServices.journeys, 'confirmArrival');
+    const { queryClient } = await shareJourney();
+    // Only while arriving: the testing library mistakes a spied timer for a fake one.
+    const timeout = jest.spyOn(global, 'setTimeout');
+    await at(...FORT);
+    const scheduled = [...timeout.mock.calls];
+    timeout.mockRestore();
+    await screen.findByTestId('arrival-prompt');
+    const fire = async (delay: number) => {
+      const callback = scheduled.find((call) => call[1] === delay)?.[0] as () => void;
+      await act(async () => { callback(); });
+    };
+
+    await fire(ARRIVAL_REMINDER_MS);
+    expect(buzz).toHaveBeenCalledTimes(2);
+    await fire(ARRIVAL_TIMEOUT_MS);
+    expect(screen.getByText('Sharing ended because arrival was not confirmed.')).toBeTruthy();
+    expect(screen.queryByTestId('sharing-on')).toBeNull();
+    expect(stopSharing).toHaveBeenCalledWith('share-1', expect.anything());
+    expect(confirm).not.toHaveBeenCalled();
+    queryClient.clear();
+  });
+
+  it('only offers to end the journey on arrival when nothing is shared', async () => {
+    const confirm = jest.spyOn(testServices.journeys, 'confirmArrival');
+    const { queryClient } = await planAndStart();
+    await at(...FORT);
+    expect(screen.getByTestId('arrival-prompt')).toBeTruthy();
+    expect(screen.queryByText('Keep sharing')).toBeNull();
+    await fireEvent.press(screen.getAllByText('End journey').at(-1)!);
+    await waitFor(() => expect(screen.queryByTestId('journey-live-card')).toBeNull());
+    expect(confirm).not.toHaveBeenCalled();
+    queryClient.clear();
+  });
+
+  it('does not pretend the link is off when stopping cannot reach the server', async () => {
+    const deleted = jest.spyOn(testServices.journeys, 'stop').mockRejectedValueOnce(new ApiError('network', 'offline'));
+    const { queryClient } = await shareJourney('active');
+    await fireEvent.press(screen.getByText('End journey'));
+    expect(await screen.findByText(/your contact's link is still on/)).toBeTruthy();
+    expect(screen.getByTestId('sharing-on')).toBeTruthy();
+    // The next try gets through.
+    await fireEvent.press(screen.getByText('End journey'));
+    await waitFor(() => expect(screen.queryByTestId('journey-live-card')).toBeNull());
+    expect(deleted).toHaveBeenCalledTimes(2);
+    queryClient.clear();
+  });
+
+  it('brings a shared journey back after the app was closed, to resume or stop', async () => {
+    const first = await shareJourney('active');
+    await first.unmount();
+    first.queryClient.clear();
+
+    const again = await renderWithProviders(<SafetyMapScreen />, { signedIn: false });
+    expect(await screen.findByTestId('journey-interrupted')).toBeTruthy();
+    expect(screen.getByText(/Colombo Fort Railway Station was interrupted/)).toBeTruthy();
+    expect(screen.getByText(/but no new positions are being sent/)).toBeTruthy();
+
+    await fireEvent.press(screen.getByText('Resume journey'));
+    await screen.findByTestId('sharing-on');
+    first.update.mockClear();
+    await at(6.915, 79.849);
+    await waitFor(() => expect(first.update).toHaveBeenCalled());
+
+    await fireEvent.press(screen.getByText('End journey'));
+    await waitFor(() => expect(screen.queryByTestId('journey-live-card')).toBeNull());
+    await again.unmount();
+    again.queryClient.clear();
+    // Ended journeys are forgotten.
+    const last = await renderWithProviders(<SafetyMapScreen />, { signedIn: false });
+    await screen.findByTestId('about-map');
+    expect(screen.queryByTestId('journey-interrupted')).toBeNull();
+    last.queryClient.clear();
+  });
+
+  it('can end an interrupted journey without resuming it', async () => {
+    const deleted = jest.spyOn(testServices.journeys, 'stop');
+    const first = await shareJourney('active');
+    await first.unmount();
+    first.queryClient.clear();
+
+    const again = await renderWithProviders(<SafetyMapScreen />, { signedIn: false });
+    await screen.findByTestId('journey-interrupted');
+    await fireEvent.press(screen.getByText('End journey'));
+    await waitFor(() => expect(screen.queryByTestId('journey-interrupted')).toBeNull());
+    expect(deleted).toHaveBeenCalledTimes(1);
+    again.queryClient.clear();
   });
 });
 
 describe('route reasoning and AI advice', () => {
   beforeEach(async () => { await i18n.changeLanguage('en'); });
 
-  it('shows why, and labels AI advice as an estimate apart from the reasoning', async () => {
+  it('labels AI advice as an estimate', async () => {
     jest.spyOn(testServices.safetyMap, 'getRouteAdvice').mockResolvedValue({
       caseId: 'c', status: 'ready', source: 'route_risk_agent', language: 'en', evidenceQuality: 'limited', recommendedRouteId: null, pickedBy: 'ai',
-      advice: 'Route 2 has the lowest reported exposure for 3 more minutes.',
+      fallbackReason: null, advice: 'Route 2 has the lowest reported exposure for 3 more minutes.',
     });
     const compare = testServices.safetyMap.compareRoutes.bind(testServices.safetyMap);
     jest.spyOn(testServices.safetyMap, 'compareRoutes').mockImplementation(async (request) => ({
       ...(await compare(request)), advice: { caseId: 'c', status: 'pending' as const },
     }));
     const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
-    await screen.findByText('About this information');
+    await screen.findByTestId('about-map');
     await pick('planner-origin', 'Kollupitiya Railway', 'Kollupitiya Railway Station');
     await pick('planner-destination', 'Fort', 'Colombo Fort Railway Station');
     await fireEvent.press(screen.getByText('Compare routes'));
 
-    await fireEvent.press(await screen.findByLabelText('Why these routes'));
-    expect(await screen.findByTestId('route-reasons')).toBeTruthy();
     expect(await screen.findByText('Route 2 has the lowest reported exposure for 3 more minutes.')).toBeTruthy();
-    expect(screen.getByText('Route advice (AI estimate)')).toBeTruthy();
-    expect(screen.getByText(/checked by the integrity agent/)).toBeTruthy();
+    // One sentence is a point, not a headline with nothing under it.
+    expect(screen.getAllByTestId('advice-point')).toHaveLength(1);
+    expect(screen.queryByTestId('advice-headline')).toBeNull();
+    expect(screen.getByText('AI estimate')).toBeTruthy();
+    // That advice is checked is said once, in "About the map", not on every card.
+    expect(screen.queryByText(/integrity agent|checked before/)).toBeNull();
+    await fireEvent.press(screen.getByTestId('about-map'));
+    expect(await screen.findByText(/AI route advice is checked before/)).toBeTruthy();
+    // Estimate is said once: no stamp repeating it.
+    expect(screen.queryByText(/not a verdict/)).toBeNull();
+    // The fixed "why" section is gone; drawn demo lines are still said plainly.
+    expect(screen.queryByText('Why these routes')).toBeNull();
+    expect(screen.getByText(/These paths are approximate/)).toBeTruthy();
     queryClient.clear();
     jest.restoreAllMocks();
   });
 
-  // EXTRA TIME LIMIT (removed for now):
-  // it('sends the extra time the traveller accepts with the comparison', async () => {
-    // const spy = jest.spyOn(testServices.safetyMap, 'compareRoutes');
-    // const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
-    // await screen.findByText('About this information');
-    // await pick('planner-origin', 'Kollupitiya Railway', 'Kollupitiya Railway Station');
-    // await pick('planner-destination', 'Fort', 'Colombo Fort Railway Station');
-    // await fireEvent.press(screen.getByText('Compare routes'));
-    // await waitFor(() => { expect(spy).toHaveBeenCalledTimes(1); });
-    // expect(spy.mock.calls[0][0]).not.toHaveProperty('maxExtraMinutes');
+});
 
-    // await fireEvent.press(screen.getByLabelText('Extra time I will accept for fewer reported areas'));
-    // await fireEvent.press(screen.getByLabelText('Up to 10 extra minutes'));
-    // await fireEvent.press(screen.getByText('Compare routes'));
-    // await waitFor(() => { expect(spy).toHaveBeenCalledTimes(2); });
-    // expect(spy.mock.calls[1][0]).toMatchObject({ maxExtraMinutes: 10, language: 'en' });
-    // queryClient.clear();
-    // jest.restoreAllMocks();
-  // });
+describe('the advice and the traveller\'s own choice', () => {
+  beforeEach(async () => { await i18n.changeLanguage('en'); });
+  afterEach(() => { jest.restoreAllMocks(); });
+
+  async function compareWith(advice: 'ready' | 'unavailable') {
+    const compare = testServices.safetyMap.compareRoutes.bind(testServices.safetyMap);
+    const spy = jest.spyOn(testServices.safetyMap, 'compareRoutes').mockImplementation(async (request) => {
+      const result = await compare(request);
+      const [first] = result.routes;
+      const quick = { ...first, id: 'route-1', durationSeconds: 1200, areaDistanceMeters: 4400, hotspotsPassed: 1 };
+      const other = { ...first, id: 'route-2', role: 'alternative' as const, durationSeconds: 1380,
+        areaDistanceMeters: 2000, hotspotsPassed: 1 };
+      return { ...result, routes: [quick, other], recommendedRouteId: null,
+        advice: { caseId: 'x', status: 'pending' as const } };
+    });
+    jest.spyOn(testServices.safetyMap, 'getRouteAdvice').mockResolvedValue({
+      caseId: 'x', status: advice, source: advice === 'ready' ? 'route_risk_agent' : null, language: 'en',
+      evidenceQuality: 'limited', recommendedRouteId: advice === 'ready' ? 'route-2' : null,
+      pickedBy: advice === 'ready' ? 'ai' : null, fallbackReason: null,
+      advice: advice === 'ready' ? 'This route has the lowest reported exposure.' : null,
+    });
+    const rendered = await renderWithProviders(<SafetyMapScreen />);
+    await screen.findByTestId('about-map');
+    await pick('planner-origin', 'Kollupitiya Railway', 'Kollupitiya Railway Station');
+    await pick('planner-destination', 'Fort', 'Colombo Fort Railway Station');
+    await fireEvent.press(screen.getByText('Compare routes'));
+    return { ...rendered, spy };
+  }
+
+  it('shows the suggestion\'s figures as tags, and what another choice would change', async () => {
+    const { queryClient } = await compareWith('ready');
+    expect(await screen.findByText('2.4 km less in reported areas than the quickest')).toBeTruthy();
+    expect(screen.getByText('3 min longer than the quickest')).toBeTruthy();
+    // The suggested route is selected: there is nothing to compare.
+    await waitFor(() => { expect(screen.queryByTestId('route-difference')).toBeNull(); });
+    expect(screen.getByText('About Route 2, the suggested route')).toBeTruthy();
+    expect(screen.queryByText(/You're viewing/)).toBeNull();
+    await fireEvent.press(screen.getByLabelText('Fastest route. 20 min'));
+    expect(screen.getByText('3 min quicker · 2.4 km more in reported areas · same number of reported areas')).toBeTruthy();
+    // The advice says it is not about the route now selected, and leads back.
+    expect(screen.getByText("You're viewing Route 1. This advice is not about it.")).toBeTruthy();
+    await fireEvent.press(screen.getByText('Show Route 2'));
+    await waitFor(() => { expect(screen.queryByText(/You're viewing/)).toBeNull(); });
+    await fireEvent.press(screen.getByLabelText('Fastest route. 20 min'));
+    // Both pass one area, so the cards say what tells them apart.
+    expect(screen.getByLabelText('Less in reported areas. 23 min')).toBeTruthy();
+    expect(screen.getByText('4.4 km in reported areas')).toBeTruthy();
+    expect(screen.getByText('2.0 km in reported areas')).toBeTruthy();
+    queryClient.clear();
+  });
+
+  it('offers to try again when there is no advice', async () => {
+    const { queryClient, spy } = await compareWith('unavailable');
+    await fireEvent.press(await screen.findByText('Try again'));
+    await waitFor(() => { expect(spy).toHaveBeenCalledTimes(2); });
+    queryClient.clear();
+  });
+});
+
+describe('extra time', () => {
+  beforeEach(async () => { await i18n.changeLanguage('en'); });
+  afterEach(() => { jest.restoreAllMocks(); });
+
+  it('says what a longer route would gain, shows it on request and goes back without asking again', async () => {
+    const compare = testServices.safetyMap.compareRoutes.bind(testServices.safetyMap);
+    const spy = jest.spyOn(testServices.safetyMap, 'compareRoutes').mockImplementation(async (request) => {
+      const result = await compare(request);
+      const extraTime = request.extraTime ?? 'default';
+      // Asked for, the longer route is among those shown.
+      const routes = extraTime === 'any'
+        ? result.routes.map((route, index) => (index === result.routes.length - 1
+          ? { ...route, extraDurationSeconds: 24 * 60 } : route))
+        : result.routes;
+      return { ...result, routes, extraTime, extraTimeLimits: { default: 9, more: 18 },
+        hiddenRoute: extraTime === 'any' ? null : { extraMinutes: 24, extraTime: 'any' as const } };
+    });
+    const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
+    await screen.findByTestId('about-map');
+    await pick('planner-origin', 'Kollupitiya Railway', 'Kollupitiya Railway Station');
+    await pick('planner-destination', 'Fort', 'Colombo Fort Railway Station');
+    await fireEvent.press(screen.getByText('Compare routes'));
+    await screen.findByText('Fastest route');
+    expect(spy.mock.calls[0][0]).toMatchObject({ extraTime: 'default', language: 'en' });
+    expect(screen.queryByTestId('longer-routes')).toBeNull();
+    expect(screen.getByLabelText('A route passing fewer reported areas takes 24 min longer.')).toBeTruthy();
+    expect(screen.getByText('+24 min')).toBeTruthy();
+
+    await fireEvent.press(screen.getByTestId('hidden-route'));
+    await waitFor(() => { expect(screen.queryByTestId('hidden-route')).toBeNull(); });
+    expect(spy.mock.calls[1][0]).toMatchObject({ extraTime: 'any' });
+
+    await fireEvent.press(screen.getByTestId('longer-routes'));
+    expect(await screen.findByTestId('hidden-route')).toBeTruthy();
+    expect(screen.queryByTestId('longer-routes')).toBeNull();
+    // Both answers are remembered: no further request, so no further AI call.
+    await fireEvent.press(screen.getByTestId('hidden-route'));
+    await screen.findByTestId('longer-routes');
+    expect(spy).toHaveBeenCalledTimes(2);
+    queryClient.clear();
+  });
 });
 
 describe('a reported area on the map', () => {
@@ -233,7 +535,7 @@ describe('a reported area on the map', () => {
 
   it('opens its card on the map, with what was reported and no technical detail', async () => {
     const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
-    await screen.findByText('About this information');
+    await screen.findByTestId('about-map');
     await anyTime();
     await fireEvent.press(await screen.findByLabelText(/^5 reports/));
     expect(await screen.findByTestId('area-card')).toBeTruthy();
@@ -246,7 +548,7 @@ describe('a reported area on the map', () => {
     expect(screen.getByText('Demo data')).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('Close area details'));
     expect(screen.queryByTestId('area-card')).toBeNull();
-    await fireEvent.press(screen.getByLabelText('About this information'));
+    await fireEvent.press(screen.getByTestId('about-map'));
     expect(await screen.findByText(/Demo data: these areas are invented/)).toBeTruthy();
     queryClient.clear();
   });
@@ -256,7 +558,7 @@ describe('the agent\'s recommendation', () => {
   beforeEach(async () => { await i18n.changeLanguage('en'); });
   afterEach(() => { jest.restoreAllMocks(); });
 
-  async function compareWithPick(pickedBy: 'ai' | 'rules') {
+  async function compareWithPick(pickedBy: 'ai' | 'rules', fallbackReason: RouteAdvice['fallbackReason'] = null) {
     let picked = '';
     const compare = testServices.safetyMap.compareRoutes.bind(testServices.safetyMap);
     jest.spyOn(testServices.safetyMap, 'compareRoutes').mockImplementation(async (request) => {
@@ -269,11 +571,12 @@ describe('the agent\'s recommendation', () => {
         clearRouteId: null, advice: { caseId: 'p', status: 'pending' as const } };
     });
     jest.spyOn(testServices.safetyMap, 'getRouteAdvice').mockImplementation(async () => ({
-      caseId: 'p', status: 'ready', source: 'route_risk_agent', language: 'en', evidenceQuality: 'limited',
+      caseId: 'p', status: 'ready', source: fallbackReason ? 'template' : 'route_risk_agent', language: 'en',
+      evidenceQuality: 'limited', fallbackReason,
       advice: 'We recommend the last route, with the lowest reported exposure.', recommendedRouteId: picked, pickedBy,
     }));
     const rendered = await renderWithProviders(<SafetyMapScreen />);
-    await screen.findByText('About this information');
+    await screen.findByTestId('about-map');
     await pick('planner-origin', 'Kollupitiya Railway', 'Kollupitiya Railway Station');
     await pick('planner-destination', 'Fort', 'Colombo Fort Railway Station');
     await fireEvent.press(screen.getByText('Compare routes'));
@@ -286,15 +589,46 @@ describe('the agent\'s recommendation', () => {
     const cards = screen.getAllByLabelText(/\. \d+ min$/);
     await waitFor(() => { expect(cards[cards.length - 1].props.accessibilityState.selected).toBe(true); });
     expect(screen.getAllByText('Suggested').length).toBeGreaterThan(0);
-    expect(screen.getByText('Route advice (AI estimate)')).toBeTruthy();
+    expect(screen.getByText('AI estimate')).toBeTruthy();
+    queryClient.clear();
+  });
+
+  it.each([
+    ['single_route', /Only one route to compare/, false],
+    ['nothing_reported', /Nothing is reported on these routes/, false],
+    ['ai_unavailable', /The AI is unavailable right now/, true],
+    ['check_failed', /did not pass its check/, true],
+  ] as const)('says why there is no AI advice: %s', async (reason, words, retry) => {
+    const { queryClient } = await compareWithPick('rules', reason);
+    expect(screen.getByText(words)).toBeTruthy();
+    expect(screen.queryByText(/No AI model was used/)).toBeNull();
+    expect(screen.queryByText('Try again') !== null).toBe(retry);
     queryClient.clear();
   });
 
   it('does not call the advice AI when the rules chose it', async () => {
     const { queryClient } = await compareWithPick('rules');
-    expect(screen.getByText('Route advice (estimate)')).toBeTruthy();
+    expect(screen.getByText('Estimate')).toBeTruthy();
     expect(screen.getByText(/No AI model was used/)).toBeTruthy();
-    expect(screen.queryByText('Route advice (AI estimate)')).toBeNull();
+    expect(screen.queryByText('AI estimate')).toBeNull();
+    queryClient.clear();
+  });
+});
+
+describe('a place field', () => {
+  beforeEach(async () => { await i18n.changeLanguage('en'); });
+
+  it('takes typing again straight after the cross, without leaving the field', async () => {
+    const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
+    await screen.findByTestId('about-map');
+    await pick('planner-origin', 'Kollupitiya Railway', 'Kollupitiya Railway Station');
+    const field = screen.getByTestId('planner-origin');
+    await fireEvent(field, 'focus');
+    await fireEvent.press(screen.getByLabelText('Clear Start'));
+    // No new focus event: the cursor never left.
+    await fireEvent.changeText(screen.getByTestId('planner-origin'), 'Fort');
+    expect(screen.getByTestId('planner-origin').props.value).toBe('Fort');
+    expect(await screen.findByText('Colombo Fort Railway Station')).toBeTruthy();
     queryClient.clear();
   });
 });
@@ -312,8 +646,11 @@ describe('backend wire contract', () => {
       origin_in_reported_area: true, destination_in_reported_area: false, evidence_level: 'limited',
       uses_street_network: true, pedestrian_profile_available: false, hotspot_data_available: true,
       reason_codes: ['fastest_already_clear', 'origin_in_reported_area'], reasoning: 'x',
-      advice: { case_id: 'abc', status: 'pending' },
+      advice: { case_id: 'abc', status: 'pending' }, extra_time: 'more',
+      extra_time_limits: { default: 5, more: 10 }, hidden_route: { extra_minutes: 24, extra_time: 'any' },
     });
+    expect(result).toMatchObject({ extraTime: 'more', extraTimeLimits: { default: 5, more: 10 },
+      hiddenRoute: { extraMinutes: 24, extraTime: 'any' } });
     expect(result.routes[0]).toMatchObject({
       durationSeconds: 750, distanceMeters: 1010, hotspotsPassed: 1,
       geometry: [{ latitude: 6.9, longitude: 79.85 }, { latitude: 6.91, longitude: 79.85 }],

@@ -85,6 +85,8 @@ function buildRoute(id: string, origin: Coordinate, destination: Coordinate, ben
     geometry,
     exposureScore: exposureOf(passed),
     hotspotsPassed: passed.length,
+    // The demo draws lines, not streets: no distance inside areas is claimed.
+    areaDistanceMeters: 0,
     incidentCategories: [...new Set(passed.flatMap((h) => h.topIncidentCategories))].slice(0, 3),
     safetyConcerns: [...new Set(passed.flatMap((h) => h.topSafetyConcerns))].slice(0, 3),
     avoidablePassed: passedAvoidable.length,
@@ -165,5 +167,9 @@ export function buildSyntheticComparison(
     reasonCodes,
     reasoning: '',
     advice: { caseId: 'mock-advice', status: 'unavailable' },
+    // The demo draws lines, not streets: there is no extra time to choose.
+    extraTime: 'default',
+    extraTimeLimits: null,
+    hiddenRoute: null,
   };
 }

@@ -122,6 +122,11 @@ export interface HotspotsRequest {
 export const travelModeSchema = z.enum(['walk', 'drive']);
 export const routeRoleSchema = z.enum(['fastest', 'lower-exposure', 'alternative', 'avoids-all']);
 
+// How much longer the traveller accepts to pass fewer reported areas. What each
+// choice means in minutes depends on the trip, and comes back with the routes.
+export const extraTimeSchema = z.enum(['default', 'more', 'any']);
+
+export type ExtraTime = z.infer<typeof extraTimeSchema>;
 export type RouteRole = z.infer<typeof routeRoleSchema>;
 export type TravelMode = z.infer<typeof travelModeSchema>;
 
@@ -135,6 +140,8 @@ const routeWireSchema = z.object({
   exposure_count: z.number().int().min(0),
   // Relative proximity to reported areas, 0-100. Not a safety score.
   exposure_score: z.number().min(0).max(100),
+  // How far the route runs inside reported areas.
+  area_distance_km: z.number().min(0).default(0),
   recommended: z.boolean(),
   reasoning: z.string(),
   geometry: z.array(wireCoordinateSchema).min(2),
@@ -150,6 +157,7 @@ export const routeSchema = routeWireSchema.transform((route) => ({
   extraDurationSeconds: Math.round(route.extra_minutes * 60),
   geometry: route.geometry,
   exposureScore: route.exposure_score,
+  areaDistanceMeters: Math.round(route.area_distance_km * 1000),
   hotspotsPassed: route.exposure_count,
   recommended: route.recommended,
   reasoning: route.reasoning,
@@ -186,6 +194,11 @@ export const routeComparisonResultSchema = z
     reason_codes: z.array(reasonCodeSchema),
     reasoning: z.string(),
     advice: z.object({ case_id: z.string().min(1), status: z.enum(['pending', 'unavailable']) }),
+    extra_time: extraTimeSchema.default('default'),
+    extra_time_limits: z.object({ default: z.number().min(0), more: z.number().min(0) }).nullable().default(null),
+    // A route passing fewer areas that needs more extra time than was chosen.
+    hidden_route: z.object({ extra_minutes: z.number().min(1), extra_time: extraTimeSchema })
+      .nullable().default(null),
   })
   .transform((result) => ({
     routes: result.routes,
@@ -202,6 +215,11 @@ export const routeComparisonResultSchema = z
     reasonCodes: result.reason_codes,
     reasoning: result.reasoning,
     advice: { caseId: result.advice.case_id, status: result.advice.status },
+    extraTime: result.extra_time,
+    extraTimeLimits: result.extra_time_limits,
+    hiddenRoute: result.hidden_route
+      ? { extraMinutes: result.hidden_route.extra_minutes, extraTime: result.hidden_route.extra_time }
+      : null,
   }));
 
 export type RouteComparisonResult = z.infer<typeof routeComparisonResultSchema>;
@@ -211,8 +229,7 @@ export interface RouteComparisonRequest {
   destination: Coordinate;
   timePeriod: TimePeriodFilter;
   travelMode: TravelMode;
-  // EXTRA TIME LIMIT (removed for now):
-  // maxExtraMinutes?: number;
+  extraTime?: ExtraTime;
   language?: AdviceLanguage;
 }
 
@@ -226,6 +243,8 @@ export const routeAdviceSchema = z
     advice: z.string().nullable(),
     source: z.enum(['route_risk_agent', 'template']).nullable(),
     estimate: z.literal(true),
+    // Why the text comes from the route data: null when no AI model is switched on.
+    fallback_reason: z.enum(['single_route', 'nothing_reported', 'ai_unavailable', 'check_failed']).nullable().default(null),
     // In the language the routes were requested in.
     language: z.enum(['en', 'si', 'ta']).default('en'),
     // Integrity's assessment of the reported areas near the journey.
@@ -239,6 +258,7 @@ export const routeAdviceSchema = z
     status: advice.status,
     advice: advice.advice,
     source: advice.source,
+    fallbackReason: advice.fallback_reason,
     language: advice.language,
     evidenceQuality: advice.evidence_quality,
     recommendedRouteId: advice.recommended_route_id,
