@@ -192,10 +192,26 @@ Model calls have deadlines, bounded retries and a rate limiter. Outputs are vali
 
 ### 6.3 Observability
 
-- **Request logs.** JsonFormatter and RequestIdMiddleware emit JSON request metadata.
+- **Request logs.** `JsonFormatter` and `RequestIdMiddleware` emit JSON request metadata.
 - **Analysis logs.** They record fixed stage and reason codes, factor values and timing, without report text.
 - **Route traces.** The route orchestrator records dispatch and results, including validated route output, in its case trace. A recorded journey can be replayed through one agent.
-- **Evaluation.** The evaluation records calls, tokens and time.
+- **Evaluation.** The evaluation records calls, tokens and time. The following trace rows are abridged from the actual evaluator run for `low_verbal_01`.
+
+```json
+{
+  "id": "low_verbal_01",
+  "reviews": [{"reason_code": "agree"}],
+  "call_metrics": {
+    "calls": [
+      {"operation": "INCIDENT_ANALYSIS", "attempt": 1, "status_code": 200},
+      {"operation": "SEVERITY_ASSESSMENT", "attempt": 1, "status_code": 200},
+      {"operation": "SEVERITY_CRITIC", "attempt": 1, "status_code": 200}
+    ]
+  }
+}
+```
+
+[JsonFormatter](https://github.com/NadhiyaNashath/copy/blob/main/project/app/core/logging.py) · [run_agent](https://github.com/NadhiyaNashath/copy/blob/main/project/app/agents/orchestrator/trace.py) · [Full pipeline trace](https://github.com/NadhiyaNashath/copy/blob/main/project/docs/evidence/analysis_eval_full_pipeline.json)
 
 ### 5.3 Handling of complex tasks and changing requirements
 
