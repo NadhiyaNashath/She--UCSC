@@ -37,7 +37,7 @@ Withheld places (distinct cells whose reports formed no area) are counted in `su
 
 **Contract to journeys.** Modules cannot import each other, so hotspots publishes `HotspotArea` (`app/shared/schemas/hotspots.py`, an additive shared file that needs all-owner agreement), and `main.py` injects `hotspots.service.hotspot_areas` as `app.state.hotspot_source`.
 
-**Accepted reports only.** The map uses a report once Incident Analysis has completed it (`report_analyses`) and either it needed no review (no `report_cases` row) or the review confirmed it. Cases that are open, in review, waiting for information or dismissed are left out.
+**Accepted reports only.** The map uses a report once Incident Analysis has completed it (`report_analyses`) and either it needed no review (no `report_cases` row) or the review confirmed it. Cases that are open, in review, waiting for information or dismissed are left out. Reports the anomaly checks flagged, such as a possible duplicate or spam (`report_integrity_checks`, migration 008), are always left out: anomalies are not sent to the authority, so a confirmed case does not clear a flag. Reports classified as `garbage` (gibberish) are left out unless a review confirmed them. A report whose check has not finished or failed carries no flag and is used.
 
 **Area names** are looked up in the background and cached; a map request waits at most one second for them, and after a failed lookup the geocoder is left alone for 5 minutes. Areas are shown without a name meanwhile.
 
@@ -176,7 +176,7 @@ Names are in `.env.example`: `OSRM_BASE_URL`, `OSRM_FOOT_PROFILE_AVAILABLE`, `OS
 
 1. Migrations 012-014 are applied (as 007-009, their numbers before a renumbering), but saving a journey and share through `SupabaseJourneyStore` has not been tested end to end. The `hotspot_eligible_reports` read has been run against it.
 2. Public OSRM and Photon are demo services (rate-limited, no foot profile). Production needs the self-hosted OSRM in `infra/osrm`, hosted with the backend. No router here knows about traffic, so driving times are optimistic in busy streets.
-3. Integrity duplicate/spam flags count towards the map only through the review case they open.
+3. Anomaly flags are heuristics and nobody reviews them: identical reports can be independent accounts of one event, and a genuine report flagged by mistake stays off the map. Duplicate checks match only the same text.
 4. "Accepted" is not "verified": a report that needed no review has not been checked by a person. Live location is sent only while the app is open.
 5. Route advice runs on FastAPI `BackgroundTasks` directly, because `core.db.enqueue_job` only accepts the `report_analysis` stub today.
 6. New Sinhala/Tamil strings (mobile reasons, sharing, tracking page, route advice phrases in `shared/locales`) need fluent review.

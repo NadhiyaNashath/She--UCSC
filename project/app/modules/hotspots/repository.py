@@ -8,8 +8,9 @@ Two sources, one shape:
   turned into points here. Of those, only **accepted** reports are used: ones
   Incident Analysis has classified (``report_analyses``, completed) that needed
   no review (no ``report_cases`` row), or whose review confirmed them. Reports
-  awaiting review and dismissed ones are left out. This code narrows the view
-  and never widens it.
+  awaiting review and dismissed ones are left out, as are reports the anomaly
+  checks flagged (``report_integrity_checks``) and, without a confirming review,
+  reports classified as garbage. This code narrows the view and never widens it.
 * A committed **fictional** fixture, only when ``APP_ENV`` is ``dev`` or
   ``test`` and Supabase is not configured, so the map is demonstrable offline.
 
@@ -33,9 +34,11 @@ FIXTURE = Path(__file__).resolve().parent / "fixtures" / "synthetic_eligible_rep
 TIME_PERIODS = {"morning", "afternoon", "evening", "night", "late_night", "unknown"}
 MAX_ROWS = 5_000
 PAGE_ROWS = 1_000
-# A report in review is not yet accepted. Only a "confirmed" case, or no case at
-# all (nothing needed review), counts. Listed states are left out.
-NOT_ACCEPTED_CASES = ("open", "in_review", "info_requested", "dismissed")
+# A report in review is not yet accepted. Only this case state, or no case at all
+# (nothing needed review), counts.
+CONFIRMED_CASE = "confirmed"
+# Incident Analysis's type for text that describes no incident (gibberish).
+GARBAGE_TYPE = "garbage"
 # Ids per lookup, so a request URL stays short.
 LOOKUP_BATCH = 200
 
@@ -90,18 +93,32 @@ def _fixture_reports(query: HotspotQuery) -> list[EligibleReport]:
 
 
 def _classifications(client, ids: list[str]) -> dict[str, dict]:
-    """Completed analyses of the accepted reports among these."""
+    """Completed analyses of the accepted reports among these.
+
+    A report with an anomaly flag (such as a possible duplicate) is always left
+    out: anomalies are not sent to the authority, so a confirmation of the case
+    says nothing about the flag. Gibberish is left out unless a review confirmed
+    it.
+    """
     found: dict[str, dict] = {}
+    confirmed: set[str] = set()
     not_accepted: set[str] = set()
+    flagged: set[str] = set()
     for start in range(0, len(ids), LOOKUP_BATCH):
         batch = ids[start:start + LOOKUP_BATCH]
         analyses = (client.table("report_analyses").select("report_id,incident_type,severity,confidence")
                     .eq("state", "completed").in_("report_id", batch).execute().data)
-        cases = (client.table("report_cases").select("report_id")
-                 .in_("state", list(NOT_ACCEPTED_CASES)).in_("report_id", batch).execute().data)
+        cases = (client.table("report_cases").select("report_id,state")
+                 .in_("report_id", batch).execute().data)
+        checks = (client.table("report_integrity_checks").select("report_id,flags")
+                  .in_("report_id", batch).execute().data)
         found.update({str(row["report_id"]): row for row in analyses})
-        not_accepted.update(str(row["report_id"]) for row in cases)
-    return {report_id: row for report_id, row in found.items() if report_id not in not_accepted}
+        for row in cases:
+            (confirmed if row["state"] == CONFIRMED_CASE else not_accepted).add(str(row["report_id"]))
+        flagged.update(str(row["report_id"]) for row in checks if row.get("flags"))
+    return {report_id: row for report_id, row in found.items()
+            if report_id not in not_accepted and report_id not in flagged
+            and (row.get("incident_type") != GARBAGE_TYPE or report_id in confirmed)}
 
 
 def _eligible_rows(client, query: HotspotQuery, since: datetime) -> list[dict]:
@@ -142,7 +159,7 @@ def _supabase_reports(query: HotspotQuery) -> list[EligibleReport]:
         rows = _eligible_rows(client, query, since)
         analyses = _classifications(client, [str(row["report_id"]) for row in rows])
     except Exception:  # noqa: BLE001 - provider errors must not leak details
-        # Without the classifications nothing can be shown to be classified.
+        # Without the classifications and checks, nothing can be shown to be accepted.
         raise MapDataError("eligible_reports_unavailable") from None
 
     now = datetime.now(UTC)
@@ -150,7 +167,7 @@ def _supabase_reports(query: HotspotQuery) -> list[EligibleReport]:
     for row in rows:
         analysis = analyses.get(str(row.get("report_id")))
         if analysis is None:
-            continue  # not classified (yet), or dismissed
+            continue  # not classified (yet), or not accepted
         try:
             confidence = analysis.get("confidence")
             received = datetime.fromisoformat(str(row["received_at"]).replace("Z", "+00:00"))
