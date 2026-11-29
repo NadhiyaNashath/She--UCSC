@@ -76,7 +76,7 @@ class IncidentAnalysisJobResult(BaseModel):
 
 
 def apply_garbage_confidence_safeguard(analysis: IncidentAnalysisOutput) -> IncidentAnalysisOutput:
-    """Honor garbage only at high confidence; otherwise escalate as unknown."""
+    """Honor garbage only at high confidence; otherwise relabel it as unknown."""
     if analysis.incident_type == "garbage" and analysis.confidence < 0.8:
         return analysis.model_copy(update={"incident_type": "unknown"})
     return analysis
