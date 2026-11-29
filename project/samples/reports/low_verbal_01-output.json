@@ -1,0 +1,77 @@
+{
+  "model": "openai/gpt-oss-20b",
+  "completed": true,
+  "result": {
+    "incident_type": "verbal_harassment",
+    "severity": "low",
+    "confidence": 0.9,
+    "escalated": false,
+    "priority": null,
+    "reason": null
+  },
+  "failure_reason_codes": [],
+  "agent_trace": {
+    "1_classifier": {
+      "incident_type": "verbal_harassment",
+      "severity": "low",
+      "confidence": 0.9,
+      "red_flags": []
+    },
+    "2_severity_assessor": [
+      {
+        "severity": "low",
+        "confidence": 0.95,
+        "factor_values": {
+          "repetition_or_persistence": "no",
+          "physical_contact": "no",
+          "weapon_involved": "no",
+          "threat_made": "no",
+          "injury": "no",
+          "victim_feels_unsafe": "no",
+          "immediate_danger": "no"
+        }
+      }
+    ],
+    "3_severity_critic": [
+      {
+        "reason_code": "agree",
+        "factor_values": {
+          "repetition_or_persistence": "no",
+          "physical_contact": "no",
+          "weapon_involved": "no",
+          "threat_made": "no",
+          "injury": "no",
+          "victim_feels_unsafe": "no",
+          "immediate_danger": "no"
+        }
+      }
+    ],
+    "4_revision_reasons": []
+  },
+  "model_calls": [
+    {
+      "operation": "INCIDENT_ANALYSIS",
+      "status_code": 200,
+      "total_tokens": 702,
+      "latency_ms": null
+    },
+    {
+      "operation": "SEVERITY_ASSESSMENT",
+      "status_code": 200,
+      "total_tokens": 1965,
+      "latency_ms": null
+    },
+    {
+      "operation": "SEVERITY_CRITIC",
+      "status_code": 200,
+      "total_tokens": 776,
+      "latency_ms": null
+    }
+  ],
+  "total_tokens": 3443,
+  "expected_by_the_team": {
+    "incident_type": "verbal_harassment",
+    "severity": "low",
+    "escalated": false
+  }
+}

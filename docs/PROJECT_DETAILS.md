@@ -116,6 +116,7 @@ Deterministic work (redaction patterns, location coarsening, clustering, route s
 - Results: [benchmark summary](../project/docs/evidence/benchmark_summary.md)
 - Cases: [cases.jsonl](../project/tests/eval/cases.jsonl). Sinhala and Tamil cases are not translated first in this test, unlike in the app
 - Run: from `project/`, `python scripts/run_eval.py`, then `python scripts/human_benchmark.py score`
+- Samples: [input and output samples](../project/samples/README.md)
 - Human raters: [instructions](../project/docs/evidence/human/instructions.md)
 - Automated tests: backend `pytest`, mobile and web `npm run check`
 

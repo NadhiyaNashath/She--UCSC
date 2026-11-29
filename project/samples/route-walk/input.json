@@ -1,0 +1,16 @@
+{
+  "POST /journeys/routes": {
+    "from": {
+      "lat": 6.9485,
+      "lng": 79.8607
+    },
+    "to": {
+      "lat": 6.9147,
+      "lng": 79.8777
+    },
+    "mode": "walk",
+    "time_period": "all",
+    "extra_time": "more",
+    "language": "en"
+  }
+}

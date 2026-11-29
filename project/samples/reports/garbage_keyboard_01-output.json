@@ -1,0 +1,77 @@
+{
+  "model": "openai/gpt-oss-20b",
+  "completed": true,
+  "result": {
+    "incident_type": "garbage",
+    "severity": "unknown",
+    "confidence": 1.0,
+    "escalated": false,
+    "priority": null,
+    "reason": null
+  },
+  "failure_reason_codes": [],
+  "agent_trace": {
+    "1_classifier": {
+      "incident_type": "garbage",
+      "severity": "unknown",
+      "confidence": 1.0,
+      "red_flags": []
+    },
+    "2_severity_assessor": [
+      {
+        "severity": "unknown",
+        "confidence": 0.96,
+        "factor_values": {
+          "repetition_or_persistence": "unknown",
+          "physical_contact": "unknown",
+          "weapon_involved": "unknown",
+          "threat_made": "unknown",
+          "injury": "unknown",
+          "victim_feels_unsafe": "unknown",
+          "immediate_danger": "unknown"
+        }
+      }
+    ],
+    "3_severity_critic": [
+      {
+        "reason_code": "agree",
+        "factor_values": {
+          "repetition_or_persistence": "unknown",
+          "physical_contact": "unknown",
+          "weapon_involved": "unknown",
+          "threat_made": "unknown",
+          "injury": "unknown",
+          "victim_feels_unsafe": "unknown",
+          "immediate_danger": "unknown"
+        }
+      }
+    ],
+    "4_revision_reasons": []
+  },
+  "model_calls": [
+    {
+      "operation": "INCIDENT_ANALYSIS",
+      "status_code": 200,
+      "total_tokens": 628,
+      "latency_ms": 597.2
+    },
+    {
+      "operation": "SEVERITY_ASSESSMENT",
+      "status_code": 200,
+      "total_tokens": 1962,
+      "latency_ms": 770.2
+    },
+    {
+      "operation": "SEVERITY_CRITIC",
+      "status_code": 200,
+      "total_tokens": 735,
+      "latency_ms": 961.3
+    }
+  ],
+  "total_tokens": 3325,
+  "expected_by_the_team": {
+    "incident_type": "garbage",
+    "severity": "unknown",
+    "escalated": false
+  }
+}
