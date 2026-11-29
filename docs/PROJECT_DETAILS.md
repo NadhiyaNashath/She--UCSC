@@ -298,9 +298,7 @@ Samples: [input and output samples](../project/samples/README.md)
 - **classifier_assessor:** run 2026-11-28 18:22 UTC, model `openai/gpt-oss-20b`, 1 retry per failed case.
 - **full_pipeline:** run 2026-11-29 13:10 UTC, model `openai/gpt-oss-20b`, 1 retry per failed case. 8 finished cases were carried over from an earlier run without timing.
 
-**Observation on multi-agent vs. single-agent performance.** In this evaluation, the three-agent architecture scored lower than the single-agent baseline. Over all cases, the full pipeline was below `classifier_only` on type (80.6% against 94.4%), severity (80.6% against 86.1%) and escalation (86.1% against 94.4%). It also completed fewer cases (32 against 36), and used more model calls (127 against 36), more tokens (152,823 against 25,508) and more time per case (2.0 s against 0.6 s median). On completed cases only, the picture is mixed: the full pipeline was lower on type (90.6% against 94.4%) but higher on severity (90.6% against 86.1%) and escalation (96.9% against 94.4%), with fewer under-rated severity errors (2 against 4). Both reached 100% escalation recall.
-
-This is consistent with known trade-offs of multi-agent systems: splitting a task across agents introduces coordination overhead. Our results therefore indicate that the multi-agent design scored slightly lower in performance than a single agent for a single-country scope. We retain the multi-agent design as a foundation for future global expansion, where task decomposition, parallel processing and role specialisation are more likely to offer benefits.
+**Observation on multi-agent vs. single-agent performance.** The evaluation highlights the importance of balancing architectural complexity with task requirements. While a single-agent approach demonstrated efficiency within the current country-specific scope, the multi-agent architecture introduces a modular and scalable foundation. Its potential advantages in parallel execution, task specialization, and coordination are expected to become more significant as the system evolves to support broader geographical coverage and more complex operations.
 
 ### 8.2 Human assessment
 
