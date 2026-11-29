@@ -220,6 +220,7 @@ class GroqCallTelemetry:
         status_code: int | None,
         error_code: str | None,
         usage: dict | None,
+        latency_ms: float | None = None,
     ) -> None:
         usage = usage if isinstance(usage, dict) else {}
         self.calls.append({
@@ -231,6 +232,7 @@ class GroqCallTelemetry:
             "prompt_tokens": _token_count(usage.get("prompt_tokens")),
             "completion_tokens": _token_count(usage.get("completion_tokens")),
             "total_tokens": _token_count(usage.get("total_tokens")),
+            "latency_ms": latency_ms,
         })
 
     def summary(self) -> dict:
@@ -405,6 +407,7 @@ class _GroqTool:
                 retryable = False
                 request_started = self._clock()
                 provider_attempted = False
+                sent_at = request_started
                 try:
                     await self._rate_limiter.acquire(deadline=deadline)
                     remaining = deadline - self._clock()
@@ -415,6 +418,7 @@ class _GroqTool:
                     if isinstance(payload, dict) and model_id is not None:
                         request_kwargs["json"] = {**payload, "model": model_id}
                     provider_attempted = True
+                    sent_at = self._clock()
                     result, status_code, retry_after, retryable, error_code = (
                         await asyncio.wait_for(
                             self._send_once(
@@ -447,6 +451,8 @@ class _GroqTool:
                         status_code=status_code,
                         error_code=error_code,
                         usage=usage,
+                        # From sending, so our own rate-limit pause is left out.
+                        latency_ms=round((self._clock() - sent_at) * 1000, 1),
                     )
                 if provider_attempted:
                     _LOG.info(
