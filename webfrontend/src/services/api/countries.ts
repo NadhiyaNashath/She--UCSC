@@ -15,7 +15,7 @@ const countrySchema = z.object({
   }),
   // District names only. Their reference points are not used: a district must never be drawn as a place
   // where something happened.
-  districts: z.record(z.string(), z.object({ names: z.record(z.string(), z.string()).default({}) })).default({}),
+  districts: z.record(z.string(), z.object({ names: z.record(z.string(), z.string()).default({}), centre: point.optional() })).default({}),
 })
 
 export type CountryConfig = z.infer<typeof countrySchema>

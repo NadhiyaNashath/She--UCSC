@@ -26,13 +26,15 @@ export function useFormat() {
     return names?.[i18n.language] ?? names?.en ?? titleCase(id)
   }, [districts, i18n.language])
 
-  const area = useCallback((value: CaseArea | undefined) => {
+  // Reporting regions (provinces). Names live in the language files; an unlisted region keeps a readable id.
+  const region = useCallback((id: string) => t(`regions.${id}`, { defaultValue: titleCase(id.replace(/-/g, '_')) }), [t])
+
+  // Never a grid cell id: a coarse point is described by its province and the ~1 km it stands for.
+  const area = useCallback((value: CaseArea | undefined, regionId: string) => {
     if (!value) return t('notProvided')
-    if (value.kind === 'district') return t('area.districtOnly', { district: district(value.districtId) })
-    return value.districtId
-      ? t('area.cellInDistrict', { district: district(value.districtId), cell: value.gridId })
-      : t('area.cell', { cell: value.gridId })
-  }, [district, t])
+    if (value.kind === 'district') return t('area.district', { district: district(value.districtId) })
+    return t('area.near', { region: region(regionId) })
+  }, [district, region, t])
 
   const when = useCallback((item: AuthorityCase) => {
     if (!item.period && !item.incidentDate) return t('notProvided')
@@ -53,5 +55,5 @@ export function useFormat() {
     () => (country.data ? t(`countries.${country.data.code.toLowerCase()}`, { defaultValue: country.data.name }) : undefined),
     [country.data, t])
 
-  return { timestamp, district, area, when, caseText, actionText, countryName }
+  return { timestamp, district, region, area, when, caseText, actionText, countryName }
 }

@@ -11,8 +11,8 @@ vi.mock('../services/authority', () => {
   const refuse = async () => { throw new ApiRequestError(401) }
   return {
     createAuthoritySource: () => ({
-      mode: 'api', sendsDecision: false, listCases: refuse, getCase: refuse, recordAction: refuse,
-      getHotspots: refuse, getCellDetail: refuse, listActions: refuse,
+      mode: 'api', listCases: refuse, getCase: refuse, recordAction: refuse,
+      getHotspots: refuse, listActions: refuse, caseHistory: refuse,
     }),
   }
 })

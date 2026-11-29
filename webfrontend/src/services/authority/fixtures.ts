@@ -1,117 +1,129 @@
 // Fictional sample data for mock mode. None of these describe a real report, person or officer, and the
-// grid cells are invented so the screens can be reviewed. Summaries stand in for AI-generated case summaries.
-import type { AuthorityAction, AuthorityCase, CellDetail, DistrictTotal, HotspotCell } from './types'
+// grid cells and areas are invented so the screens can be reviewed. Summaries stand in for the incident
+// analysis's English summary. The vocabulary is the backend's (report_cases and report_analyses).
+import type { AuthorityAction, AuthorityCase, DistrictTotal, HotspotArea } from './types'
 
-const scope = { country: 'lk', region: 'sample-region' }
+// The fictional sample officer's own regions. Everything else is visible only in the whole-country view.
+export const sampleOfficerRegions = ['western', 'central', 'southern', 'north-western']
+
+const western = { country: 'lk', region: 'western' }
+const central = { country: 'lk', region: 'central' }
+const southern = { country: 'lk', region: 'southern' }
 
 export const sampleCases: AuthorityCase[] = [
   {
-    ...scope, id: 'SAMPLE-1042', status: 'pending', incidentType: 'physical_assault', severity: 'high',
-    escalationReasons: ['high_severity'],
+    ...western, id: 'SAMPLE-1042', referenceCode: 'SAMPLE-1042', status: 'open', priority: 'high',
+    reason: 'high_severity', analysis: 'completed', incidentType: 'physical_harassment', severity: 'high',
+    confidence: 0.78, redFlags: [], missingDetails: ['offender_description'], subject: 'me',
     summary: 'The report describes unwanted physical contact by a stranger near a bus stop. The reporter says they moved away and other people were nearby.',
-    evidenceNote: 'One report with a clear account. No matching reports were found for this area and time, so nothing else corroborates it yet.',
-    area: { kind: 'coarse_point', gridId: 'sample-cell-colombo-01', districtId: 'colombo' },
+    area: { kind: 'coarse_point', gridId: 'sample-cell-colombo-01', centre: { lat: 6.9335, lng: 79.8505 }, districtId: 'colombo' },
     period: 'evening', incidentDate: '2026-11-24', receivedAt: '2026-11-24T14:12:00Z', language: 'si_en',
     identity: { state: 'anonymous' },
   },
   {
-    ...scope, id: 'SAMPLE-1047', status: 'pending', incidentType: 'following', severity: 'high',
-    escalationReasons: ['high_severity'],
+    ...central, id: 'SAMPLE-1047', referenceCode: 'SAMPLE-1047', status: 'open', priority: 'high',
+    reason: 'red_flag', analysis: 'completed', incidentType: 'stalking', severity: 'high',
+    confidence: 0.85, redFlags: ['repeated_offender', 'in_danger_now'], missingDetails: [], subject: 'me',
     summary: 'The report says the reporter was followed on foot for several streets after leaving a station, and that this has happened before.',
-    evidenceNote: 'Details are consistent. Two earlier reports in the same grid cell describe being followed; they may or may not concern the same events.',
-    area: { kind: 'coarse_point', gridId: 'sample-cell-kandy-01', districtId: 'kandy' },
+    area: { kind: 'coarse_point', gridId: 'sample-cell-kandy-01', centre: { lat: 7.2905, lng: 80.6335 }, districtId: 'kandy' },
     period: 'night', incidentDate: '2026-11-25', receivedAt: '2026-11-25T17:40:00Z', language: 'en',
     identity: { state: 'shared', name: 'Sample Reporter', email: 'reporter@example.invalid' },
   },
   {
-    ...scope, id: 'SAMPLE-1039', status: 'pending', incidentType: 'verbal_harassment', severity: 'medium',
-    escalationReasons: ['disputed'],
+    ...western, id: 'SAMPLE-1039', referenceCode: 'SAMPLE-1039', status: 'open', priority: 'standard',
+    reason: 'reviewer_disagreement', analysis: 'completed', incidentType: 'verbal_harassment', severity: 'medium',
+    confidence: 0.64, redFlags: [], missingDetails: ['time'], subject: 'someone_else',
     summary: 'The report describes repeated sexual comments from a group at a roadside waiting area.',
-    evidenceNote: 'Disputed: very similar wording appears in two other reports sent close together. This can mean duplicates, or several people describing one event.',
     area: { kind: 'district', districtId: 'gampaha' },
     period: 'morning', receivedAt: '2026-11-23T03:05:00Z', language: 'ta_en',
     identity: { state: 'anonymous' },
   },
   {
-    ...scope, id: 'SAMPLE-1051', status: 'pending', incidentType: 'unknown', severity: 'unknown',
-    escalationReasons: ['disputed'],
+    ...southern, id: 'SAMPLE-1051', referenceCode: 'SAMPLE-1051', status: 'open', priority: 'standard',
+    reason: 'unknown_severity', analysis: 'completed', incidentType: 'unknown', severity: 'unknown',
+    confidence: 0.35, redFlags: [], missingDetails: ['what_happened', 'time'], subject: 'me',
     summary: 'The report says something happened on a bus that made the reporter feel threatened. It does not say what was done or when.',
-    evidenceNote: 'Not enough information to estimate seriousness. The incident analysis and integrity checks did not agree after one revision.',
     area: { kind: 'district', districtId: 'galle' },
     period: 'unknown', receivedAt: '2026-11-26T01:20:00Z', language: 'ta',
     identity: { state: 'anonymous' },
   },
   {
-    ...scope, id: 'SAMPLE-1031', status: 'info_requested', incidentType: 'theft', severity: 'high',
-    escalationReasons: ['high_severity'],
+    ...western, id: 'SAMPLE-1055', referenceCode: 'SAMPLE-1055', status: 'open', priority: 'standard',
+    reason: 'analysis_failed', analysis: 'failed', redFlags: [], missingDetails: [], subject: 'me',
+    area: { kind: 'district', districtId: 'gampaha' },
+    period: 'afternoon', receivedAt: '2026-11-26T08:50:00Z', language: 'si',
+    identity: { state: 'anonymous' },
+  },
+  {
+    ...western, id: 'SAMPLE-1031', referenceCode: 'SAMPLE-1031', status: 'info_requested', priority: 'high',
+    reason: 'red_flag', analysis: 'completed', incidentType: 'theft', severity: 'high',
+    confidence: 0.81, redFlags: ['injury'], missingDetails: ['time'], subject: 'me',
     summary: 'The report describes a bag being snatched by someone on a motorcycle, with the reporter pulled to the ground.',
-    evidenceNote: 'The account is clear, but the time of day is missing.',
-    area: { kind: 'coarse_point', gridId: 'sample-cell-colombo-02', districtId: 'colombo' },
+    area: { kind: 'coarse_point', gridId: 'sample-cell-colombo-02', centre: { lat: 6.8935, lng: 79.8765 }, districtId: 'colombo' },
     period: 'unknown', receivedAt: '2026-11-21T09:30:00Z', language: 'si',
     identity: { state: 'anonymous' },
   },
   {
-    ...scope, id: 'SAMPLE-1024', status: 'confirmed', incidentType: 'physical_assault', severity: 'high',
-    escalationReasons: ['high_severity'],
+    ...southern, id: 'SAMPLE-1024', referenceCode: 'SAMPLE-1024', status: 'confirmed', priority: 'high',
+    reason: 'high_severity', analysis: 'completed', incidentType: 'threat', severity: 'high',
+    confidence: 0.9, redFlags: [], missingDetails: [], subject: 'me',
     summary: 'The report describes a threat of physical harm on an unlit footpath.',
-    evidenceNote: 'Consistent account, supported by other reports about poor lighting in the same grid cell.',
-    area: { kind: 'coarse_point', gridId: 'sample-cell-galle-01', districtId: 'galle' },
+    area: { kind: 'coarse_point', gridId: 'sample-cell-galle-01', centre: { lat: 6.0325, lng: 80.2175 }, districtId: 'galle' },
     period: 'late_night', incidentDate: '2026-11-18', receivedAt: '2026-11-19T02:15:00Z', language: 'en',
+    identity: { state: 'anonymous' },
+  },
+  // Outside the sample officer's area: shown only in the whole-country view, read-only.
+  {
+    country: 'lk', region: 'northern', id: 'SAMPLE-1060', referenceCode: 'SAMPLE-1060', status: 'open', priority: 'high',
+    reason: 'high_severity', analysis: 'completed', incidentType: 'assault', severity: 'high',
+    confidence: 0.76, redFlags: ['injury'], missingDetails: [], subject: 'someone_else',
+    summary: 'The report describes a person being pushed and hit near a market in the evening.',
+    area: { kind: 'coarse_point', gridId: 'sample-cell-jaffna-01', centre: { lat: 9.6645, lng: 80.0165 }, districtId: 'jaffna' },
+    period: 'evening', incidentDate: '2026-11-26', receivedAt: '2026-11-26T15:05:00Z', language: 'ta',
+    identity: { state: 'shared', name: 'Sample Reporter', email: 'reporter@example.invalid' },
+  },
+  {
+    country: 'lk', region: 'eastern', id: 'SAMPLE-1062', referenceCode: 'SAMPLE-1062', status: 'open', priority: 'standard',
+    reason: 'low_confidence', analysis: 'completed', incidentType: 'verbal_harassment', severity: 'low',
+    confidence: 0.42, redFlags: [], missingDetails: ['location'], subject: 'me',
+    summary: 'The report describes rude comments from a passenger on a bus.',
+    area: { kind: 'district', districtId: 'batticaloa' },
+    period: 'morning', receivedAt: '2026-11-27T04:40:00Z', language: 'ta_en',
     identity: { state: 'anonymous' },
   },
 ]
 
 export const sampleActions: AuthorityAction[] = [
   {
-    ...scope, id: 'SAMPLE-ACT-2', caseId: 'SAMPLE-1031', decision: 'request_info',
+    ...western, id: 'SAMPLE-ACT-2', caseId: 'SAMPLE-1031', referenceCode: 'SAMPLE-1031', decision: 'request_info',
     reason: 'Sample reason: the time of day is needed before this can be assessed.',
     officer: 'Sample officer', recordedAt: '2026-11-22T04:45:00Z',
   },
   {
-    ...scope, id: 'SAMPLE-ACT-1', caseId: 'SAMPLE-1024', decision: 'confirm',
+    ...southern, id: 'SAMPLE-ACT-1', caseId: 'SAMPLE-1024', referenceCode: 'SAMPLE-1024', decision: 'confirm',
     reason: 'Sample reason: the account is consistent with the other evidence for this area.',
     officer: 'Sample officer', recordedAt: '2026-11-20T08:10:00Z',
   },
 ]
 
-export const sampleCells: HotspotCell[] = [
-  { ...scope, cellId: 'sample-cell-colombo-01', districtId: 'colombo', centre: { lat: 6.9335, lng: 79.8505 }, gridSizeKm: 1, reportCount: 14 },
-  { ...scope, cellId: 'sample-cell-colombo-02', districtId: 'colombo', centre: { lat: 6.8935, lng: 79.8765 }, gridSizeKm: 1, reportCount: 7 },
-  { ...scope, cellId: 'sample-cell-kandy-01', districtId: 'kandy', centre: { lat: 7.2905, lng: 80.6335 }, gridSizeKm: 1, reportCount: 6 },
-  { ...scope, cellId: 'sample-cell-galle-01', districtId: 'galle', centre: { lat: 6.0325, lng: 80.2175 }, gridSizeKm: 1, reportCount: 4 },
-  { ...scope, cellId: 'sample-cell-jaffna-01', districtId: 'jaffna', centre: { lat: 9.6645, lng: 80.0165 }, gridSizeKm: 1, reportCount: 3 },
+// Shaped like the hotspots module's published areas (the mobile Safety Map's areas). Codes are the mobile app's.
+export const sampleAreas: HotspotArea[] = [
+  { ...western, id: 'western/hotspot-1', centre: { lat: 6.9335, lng: 79.8505 }, radiusM: 900, intensity: 1, reportCount: 14,
+    incidentCategories: ['VERBAL_SEXUAL_HARASSMENT', 'UNWANTED_FOLLOWING'], safetyConcerns: ['UNSAFE_BUS_STOP'] },
+  { ...western, id: 'western/hotspot-2', centre: { lat: 6.8935, lng: 79.8765 }, radiusM: 600, intensity: 0.55, reportCount: 7,
+    incidentCategories: ['UNWANTED_PHYSICAL_CONTACT'], safetyConcerns: [] },
+  { ...central, id: 'central/hotspot-1', centre: { lat: 7.2905, lng: 80.6335 }, radiusM: 700, intensity: 0.45, reportCount: 6,
+    incidentCategories: ['UNWANTED_FOLLOWING'], safetyConcerns: ['ISOLATED_OR_DESERTED_ROAD'] },
+  { ...southern, id: 'southern/hotspot-1', centre: { lat: 6.0325, lng: 80.2175 }, radiusM: 500, intensity: 0.3, reportCount: 4,
+    incidentCategories: [], safetyConcerns: ['POOR_STREET_LIGHTING'] },
+  { country: 'lk', region: 'northern', id: 'northern/hotspot-1', centre: { lat: 9.6645, lng: 80.0165 }, radiusM: 500, intensity: 0.2,
+    reportCount: 3, incidentCategories: [], safetyConcerns: [] },
 ]
-
-// Each list adds up to its cell's report count and covers the sample cases in that cell.
-export const sampleCellDetails: Record<string, Pick<CellDetail, 'incidentTypes' | 'periods'>> = {
-  'sample-cell-colombo-01': {
-    incidentTypes: [
-      { key: 'verbal_harassment', count: 6 }, { key: 'following', count: 3 }, { key: 'transport_issue', count: 2 },
-      { key: 'unsafe_conditions', count: 2 }, { key: 'physical_assault', count: 1 },
-    ],
-    periods: [{ key: 'evening', count: 7 }, { key: 'night', count: 4 }, { key: 'afternoon', count: 2 }, { key: 'unknown', count: 1 }],
-  },
-  'sample-cell-colombo-02': {
-    incidentTypes: [{ key: 'transport_issue', count: 3 }, { key: 'theft', count: 2 }, { key: 'verbal_harassment', count: 2 }],
-    periods: [{ key: 'morning', count: 3 }, { key: 'evening', count: 2 }, { key: 'unknown', count: 2 }],
-  },
-  'sample-cell-kandy-01': {
-    incidentTypes: [{ key: 'following', count: 3 }, { key: 'verbal_harassment', count: 2 }, { key: 'unsafe_conditions', count: 1 }],
-    periods: [{ key: 'night', count: 4 }, { key: 'evening', count: 2 }],
-  },
-  'sample-cell-galle-01': {
-    incidentTypes: [{ key: 'unsafe_conditions', count: 3 }, { key: 'physical_assault', count: 1 }],
-    periods: [{ key: 'late_night', count: 2 }, { key: 'night', count: 2 }],
-  },
-  'sample-cell-jaffna-01': {
-    incidentTypes: [{ key: 'verbal_harassment', count: 2 }, { key: 'other', count: 1 }],
-    periods: [{ key: 'afternoon', count: 2 }, { key: 'unknown', count: 1 }],
-  },
-}
 
 // District-level totals come from district-only reports. They are listed, never plotted.
 export const sampleDistrictTotals: DistrictTotal[] = [
-  { districtId: 'gampaha', reportCount: 9 },
-  { districtId: 'galle', reportCount: 4 },
-  { districtId: 'kurunegala', reportCount: null },
+  { districtId: 'gampaha', region: 'western', reportCount: 9 },
+  { districtId: 'galle', region: 'southern', reportCount: 4 },
+  { districtId: 'kurunegala', region: 'north-western', reportCount: null },
+  { districtId: 'batticaloa', region: 'eastern', reportCount: 5 },
 ]

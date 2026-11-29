@@ -16,6 +16,8 @@ export default defineConfig({
       VITE_SUPABASE_URL: 'https://fictional-project.supabase.co',
       VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_fictional',
       VITE_API_BASE_URL: 'http://api.test',
+      // Sample data, whatever a developer's own .env selects; API-mode tests build their source explicitly.
+      VITE_DATA_MODE: 'mock',
     },
   },
 })
