@@ -1,25 +1,10 @@
 # Journeys, sharing and hotspots (owner A)
 
-How the journey planner, live journey, location sharing, hotspot clustering and the Route Risk agent work in the agentic architecture, and why. Ported from the previous `safety_map` and `journeys` modules (GitReset-SafeAI/backend, frontend-mobile, frontend-web); user-facing behaviour is the same, the plumbing follows [ARCHITECTURE.md](../ARCHITECTURE.md).
+How the journey planner, live journey, location sharing, hotspot clustering and the Route Risk agent work in the agentic architecture, and why. The structure follows [ARCHITECTURE.md](../ARCHITECTURE.md).
 
-## 1. What changed from the previous implementation
+## 1. Hotspots (`app/modules/hotspots`)
 
-| Previous | Now | Why |
-|---|---|---|
-| `/api/v1/safety-map/*`, `/api/v1/journeys` | Architecture routes: `/journeys/*`, `/share-sessions`, `/track/{token}`, `/hotspots` | Section 12 API surface |
-| `{latitude, longitude}` | Shared `Coordinates` `{lat, lng}` | Shared schema |
-| `walking` / `driving` | `walk` / `drive` (country `enabled_travel_modes`) | Country config |
-| `not_sure` time | `unknown` (same as `reports.time_period`) | One vocabulary |
-| Raw report points, eps 150 m, radius ≥150 m | ~1 km coarsened cell centres, eps 1,100 m, radius ≥500 m | Rule 8.2: only coarse locations reach clustering |
-| Category/severity/confidence from `incident_ai_analyses` | Optional; null until `report_analysis` exists | New reporting tables have no analysis yet |
-| In-process journey store, owner key header | Supabase tables (migration 012) + signed-in owner; memory store only in dev/test | Stateless API, Supabase auth |
-| Share link shows the journey for up to 2 h | Journey time + 60 min, max 240 | Section 12 gives a 30-minute default, which can end before the journey does |
-| Web tracking page | Backend-served page at `/t/{token}` | Contacts need no app or account |
-| Deterministic reasoning only | + Route Risk agent draft, audited by Integrity, in the background | Section 6.5 route graph |
-
-## 2. Hotspots (`app/modules/hotspots`)
-
-**Input.** `public.hotspot_eligible_reports` (migration 004) when Supabase is configured. The view owns eligibility (received, not withdrawn, `coarse_point` only). District-only reports are never in it and are never turned into points. Without Supabase, `APP_ENV=dev|test` serves a **fictional** fixture (`fixtures/synthetic_eligible_reports.json`, built by `scripts/generate_synthetic_hotspot_fixture.py` from the old synthetic set through the real `coarsen` tool) and labels the response `data_source: "synthetic"`. Production without Supabase returns 503, never fixture data.
+**Input.** `public.hotspot_eligible_reports` (migration 004) when Supabase is configured. The view owns eligibility (received, not withdrawn, `coarse_point` only). District-only reports are never in it and are never turned into points. Without Supabase, `APP_ENV=dev|test` serves a **fictional** fixture (`fixtures/synthetic_eligible_reports.json`, built by `scripts/generate_synthetic_hotspot_fixture.py` from a synthetic dataset through the real `coarsen` tool) and labels the response `data_source: "synthetic"`. Production without Supabase returns 503, never fixture data.
 
 **DBSCAN** (`clustering.py`), haversine metric:
 
@@ -33,7 +18,7 @@ How the journey planner, live journey, location sharing, hotspot clustering and 
 
 Withheld places (distinct cells whose reports formed no area) are counted in `suppressed_area_count` and returned to the app. The app no longer shows the number; its "About the map" pop-up says a blank space doesn't mean safety, as some places have few reports or none. No areas means `evidence_level: "insufficient"`, never "low".
 
-`GET /hotspots?country=lk&time_period=night&window_days=30[&bbox=min_lng,min_lat,max_lng,max_lat]`. With no `bbox` the whole country is clustered. This fixes the old bug where zooming in made areas shrink or vanish. Area names come from Photon reverse geocoding at district/city level only, best effort.
+`GET /hotspots?country=lk&time_period=night&window_days=30[&bbox=min_lng,min_lat,max_lng,max_lat]`. With no `bbox` the whole country is clustered. So zooming in cannot make areas shrink or vanish. Area names come from Photon reverse geocoding at district/city level only, best effort.
 
 **Contract to journeys.** Modules cannot import each other, so hotspots publishes `HotspotArea` (`app/shared/schemas/hotspots.py`, an additive shared file that needs all-owner agreement), and `main.py` injects `hotspots.service.hotspot_areas` as `app.state.hotspot_source`.
 
@@ -43,7 +28,7 @@ Withheld places (distinct cells whose reports formed no area) are counted in `su
 
 **Precomputed areas.** `app/modules/hotspots/job.py` clusters each country every 15 minutes, and within a minute of a report being withdrawn or deleted (`hotspot_invalidate` events in `report_outbox`, which it then marks delivered). Areas are stored by geohash cell and region (migration `014_hotspot_areas.sql`). Saved areas have a slot of their own for the current area rules (`AREA_RULES_SLOT` in `store.py`, added to the stored number of days, as the tables have no column for it), so a backend still running older rules cannot overwrite them; raise it when the rules change. The API serves the stored snapshot only while it is current: if the tables are missing, the job is behind, a withdrawal is pending or was made since it was saved, or a different window or region is asked for, it clusters live as before. One refresh by hand: `python -m app.modules.hotspots.job`.
 
-## 3. Journey planner (`app/modules/journeys`)
+## 2. Journey planner (`app/modules/journeys`)
 
 `POST /journeys/search-places` proxies Photon, bounded by the country record's bounding box (no hard-coded Sri Lanka box).
 
@@ -69,7 +54,7 @@ Driving routes more than 50 % longer in distance than the fastest also need Any.
 
 Timing: drive uses OSRM duration, which knows nothing of traffic (the app says so); walk uses OSRM duration only from a real foot profile (a self-hosted router in `OSRM_REGIONS`, or `OSRM_FOOT_PROFILE_AVAILABLE=true`), otherwise distance ÷ 1.35 m/s, because the public OSRM has only the car profile (`pedestrian_profile_available: false`).
 
-## 4. Route agents: Route Risk, audited by Integrity
+## 3. Route agents: Route Risk, audited by Integrity
 
 The route graph (`build_route_graph`) runs as a background job (`jobs.run_route_advice`) after the routes response is sent, never inside the request. It follows proposal 6.2:
 
@@ -104,7 +89,7 @@ routing tool output (times, distances, exposure facts)  ||  Integrity: corridor 
 
 **Other owners' files touched for this (additive; defaults keep their behaviour):** D's `shared/schemas/case_record.py` and `agent_message.py` (new optional fields, including `RouteAreaFact`, `RouteToolOutput.areas`, `RouteRiskOutput.tool_calls` and `model_failure`), the shared `hotspots.py` contract (report age and peak time) and `shared/locales/*.json` (route keys); C's `orchestrator/graphs.py` (route graph only) and `rules.py` (optional language); B's `integrity/agent.py` (route branch only; report audits unchanged) and `prompts.py`.
 
-## 5. Live journey and sharing
+## 4. Live journey and sharing
 
 **What is saved, and for how long.** Following a route happens on the phone. The app saves a journey on the server only when sharing starts, and Stop sharing or End journey deletes the journey, its link and the position at once. A link lasts the journey's expected time plus `SHARE_BUFFER_MINUTES` (60), up to `SHARE_MAX_MINUTES` (240). The cleanup (every `JOURNEY_PURGE_MINUTES`) deletes expired links and journeys left without one. Route advice records, which hold no coordinates or account id, are kept for the proposal's traces.
 
@@ -127,7 +112,7 @@ Privacy rules held in code: 256-bit tokens stored only as SHA-256; only the late
 
 **Country config.** `GET /journeys/config?country=lk` returns the country record's map bounds, default centre and zoom, enabled travel modes and languages. The mobile Safety Map reads it at start-up for its start view and Walk/Drive choices (a single enabled mode hides the toggle), so another country is a config row, not a code change.
 
-**The rules narrow, the agent recommends.** Reported exposure comes first, and only `allowed` routes (step 6 of section 3) may be chosen. The quickest allowed route is the rules' default. With `ROUTE_ADVICE_LLM_ENABLED=true` and `GROQ_API_KEY`, Route Risk's model picks one allowed route and gives its reason; it may prefer a few extra minutes that clearly cut the distance or reports passed. Integrity rejects a pick outside the allowed set (`pick_not_allowed`) or advice recommending any other route. If there is one route, or the model is off, fails or its draft is rejected twice, the fallback of proposal 6.2 is shown: the rule-written reasoning from tool output (`source: "template"`), with the rules' suggested route. `GET /journeys/routes/{case_id}/advice` returns `recommended_route_id` and `picked_by` (`ai` or `rules`), and the app marks that route and says when no AI was used.
+**The rules narrow, the agent recommends.** Reported exposure comes first, and only `allowed` routes (step 6 of section 2) may be chosen. The quickest allowed route is the rules' default. With `ROUTE_ADVICE_LLM_ENABLED=true` and `GROQ_API_KEY`, Route Risk's model picks one allowed route and gives its reason; it may prefer a few extra minutes that clearly cut the distance or reports passed. Integrity rejects a pick outside the allowed set (`pick_not_allowed`) or advice recommending any other route. If there is one route, or the model is off, fails or its draft is rejected twice, the fallback of proposal 6.2 is shown: the rule-written reasoning from tool output (`source: "template"`), with the rules' suggested route. `GET /journeys/routes/{case_id}/advice` returns `recommended_route_id` and `picked_by` (`ai` or `rules`), and the app marks that route and says when no AI was used.
 
 The model client waits once when Groq answers "rate limited" with 10 seconds or less to wait. A comparison with tool calls takes up to four drafting calls and an audit, so on the free tier (8,000 tokens a minute and 200,000 a day for `openai/gpt-oss-20b`) expect only a comparison or two a minute; beyond that the template is shown. A failed call is logged with its status and the provider's short error code only (`route model call failed: http_429 rate_limit_exceeded`).
 
@@ -149,7 +134,7 @@ Replay works while the advice row is kept (until it expires).
 
 **Storage.** `app/db/migrations/012_journeys_sharing.sql` was applied to the project database as 007; it needs owner B's review. `SupabaseJourneyStore` is written against it. In `APP_ENV=dev|test` without Supabase, an in-process store is used (lost on restart, single worker only).
 
-## 6. Mobile (`frontend/src/features/safety`)
+## 5. Mobile (`frontend/src/features/safety`)
 
 | File | Role |
 |---|---|
@@ -166,13 +151,13 @@ Replay works while the advice row is kept (until it expires).
 | `storage/journeyMemory.ts` | The journey in progress, encrypted on the device |
 | `hooks/useRouteAdvice.ts` | Polls advice (capped at ~1 minute) |
 
-Interface decisions kept from before: the time filter defaults to the current period; map taps never change the planned journey; colour never carries meaning alone; unknown category codes degrade to a neutral label. New: the position is sent only while sharing, at most every 10 s; the route and destination freeze at start; mock mode runs the moving dot offline but says sharing needs the backend rather than faking a link.
+Interface decisions: the time filter defaults to the current period; map taps never change the planned journey; colour never carries meaning alone; unknown category codes degrade to a neutral label. The position is sent only while sharing, at most every 10 s; the route and destination freeze at start; mock mode runs the moving dot offline but says sharing needs the backend rather than faking a link.
 
-## 7. Configuration
+## 6. Configuration
 
 Names are in `.env.example`: `OSRM_BASE_URL`, `OSRM_FOOT_PROFILE_AVAILABLE`, `OSRM_TIMEOUT_SECONDS`, `PHOTON_BASE_URL`, `PHOTON_TIMEOUT_SECONDS`, `TRACKING_PAGE_BASE_URL` (public origin for links; empty uses the request origin, fine on a LAN), `JOURNEY_PURGE_MINUTES`, `ROUTE_TRACE_RETENTION_DAYS`, `OSRM_REGIONS`, `JOURNEY_STORE` (`memory` keeps journeys in-process in dev even with Supabase configured, until migration 012 is applied), `SHARE_BUFFER_MINUTES`, `SHARE_MAX_MINUTES`, `JOURNEY_MAX_HOURS`, `ROUTE_ADVICE_LLM_ENABLED`, `ROUTE_ADVICE_MODEL`, `ROUTE_AUDIT_LLM_ENABLED`, `HOTSPOT_AREA_NAMES_ENABLED`.
 
-## 8. Known limits
+## 7. Known limits
 
 1. Migrations 012-014 are applied (as 007-009, their numbers before a renumbering), but saving a journey and share through `SupabaseJourneyStore` has not been tested end to end. The `hotspot_eligible_reports` read has been run against it.
 2. Public OSRM and Photon are demo services (rate-limited, no foot profile). Production needs the self-hosted OSRM in `infra/osrm`, hosted with the backend. No router here knows about traffic, so driving times are optimistic in busy streets.

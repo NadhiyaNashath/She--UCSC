@@ -1,6 +1,6 @@
 # SafeStep Web
 
-The web side of SafeStep: a public **landing page** and the **authority (officer) console**. Travellers use the
+The web side of SafeStep, for authorities: the **officer console** and its public **landing page**. Travellers use the
 mobile app in [`../frontend`](../frontend); the web is not a traveller product in this repository.
 
 React 19, Vite, TypeScript, Tailwind CSS 4, react-i18next (English, Sinhala, Tamil).
@@ -9,7 +9,7 @@ React 19, Vite, TypeScript, Tailwind CSS 4, react-i18next (English, Sinhala, Tam
 
 | Part | State |
 | --- | --- |
-| Landing page (`/`) | Migrated from the earlier `frontend-web` repository, see [MIGRATION.md](MIGRATION.md) |
+| Landing page (`/`) | Done; the text still needs rewriting for officers (see Open decisions) |
 | Officer login (`/login`) | Done: Supabase Auth, officer role only, confirmed with `GET /auth/me` |
 | Console: case queue and case detail (`/console/cases`) | Done. Sample data by default; `api` mode uses the [authority API](../project/docs/authority-api.md) |
 | Console: hotspot map (`/console/map`) | Done, as above. In `api` mode it shows the same published areas as the mobile Safety Map |
@@ -155,5 +155,3 @@ manual SQL above.
 - ARCHITECTURE section 10 says officers pick a language in their profile; today the header switcher stores it in
   this browser only.
 - The meaning of "confirm" and "dismiss" for map evidence is not defined, so the UI makes no claim about it.
-- The tracking page (`GET /track/{token}`, contact view) is in the architecture diagram, owned by A. The
-  earlier web repository has one (`SharedEmergencyLocationPage`); decide whether it belongs here.

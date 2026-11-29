@@ -16,12 +16,9 @@ Tested on a Mac (Apple silicon). Windows and Linux have not been tested yet.
 ## 1. Get the code
 
 ```sh
-git fetch origin
-git switch feature/journeys-hotspots
+git switch main
 git pull
 ```
-
-Once that branch is merged, use `main` instead.
 
 ## 2. Build the map data (once)
 

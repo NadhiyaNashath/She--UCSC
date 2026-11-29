@@ -1,65 +1,223 @@
-
 # SafeStep
 
 ### An AI-Powered Safety Intelligence Platform
 
-SafeStep is an AI-powered safety platform designed to address women's safety concerns. It aims to transform incident reports and contextual information into actionable safety insights, helping users make more informed decisions about their personal safety and daily journeys.
+SafeStep helps women and girls who travel alone make better-informed journey decisions, starting in Sri Lanka. It turns incident reports into area-level safety insights, compares routes by what has been reported along them, and lets a traveller share a journey with someone they trust.
 
-By combining artificial intelligence, geospatial analysis, and community-driven incident reporting, SafeStep identifies potentially unsafe areas, detects incident patterns, and provides risk-aware route recommendations.
+**SafeStep never claims that a place or route is safe.** It can only say which option has the lowest reported exposure. No reports in a place does not mean it is safe.
 
+▶ [Demo video](project-demo.mp4)
 
-## Getting Started
+## What it does
 
-### Backend Setup
+| Feature | What works today |
+| --- | --- |
+| Accounts | Traveller signup and login (Supabase), up to 5 emergency contacts |
+| SOS | Call a saved contact, or prepare an SMS with a 30-minute location link |
+| Reporting | Text report → personal details redacted → review → submit, report history, support and legal guidance when enabled. Voice input in the app is a demo that records nothing |
+| Report analysis | Background AI analysis, duplicate and spam checks, serious or uncertain reports sent to an officer |
+| Safety Map | Approximate reported areas (never individual reports), time-of-day filter |
+| Journey planner | Walking and driving routes compared by reported exposure and time, a choice of extra time, AI route advice that is checked before it is shown |
+| Live journey and sharing | Position followed on the phone; a private tracking link for an emergency contact only while sharing |
+| Officer web console | Case queue, decisions with reasons, hotspot map, action log |
 
-On Windows PowerShell, run this from the repository root once the backend environment is configured:
+Still placeholders: SOS alert dispatch, nearby police lookup and AI follow-up questions after submission. Sinhala and Tamil text needs review by fluent speakers.
+
+## Repository layout
+
+| Folder | What it is | Details |
+| --- | --- | --- |
+| [`project/`](project) | Backend: FastAPI, LangGraph agents, Supabase migrations | [Backend README](project/README.md), [architecture](project/ARCHITECTURE.md) |
+| [`frontend/`](frontend) | Traveller mobile app: Expo and React Native | [Mobile README](frontend/README.md) |
+| [`webfrontend/`](webfrontend) | Web app for authorities (officer console and landing page): React and Vite | [Web README](webfrontend/README.md) |
+| [`project/infra/osrm/`](project/infra/osrm) | Our own routing server (optional) | [Setup guide](project/docs/own-routing-server.md) |
+
+## How it works
+
+1. **Report.** Supported personal identifiers are redacted before the text is classified, translated and stored. Only an approximate location (about 1 km) or a district is kept.
+2. **Check.** An analyst model and a reviewer model assess the report in the background, and separate checks flag likely duplicates and spam. Fixed rules decide which reports an officer must review.
+3. **Map.** DBSCAN clusters accepted reports into areas. A report is left out if it is awaiting review, dismissed, flagged by the duplicate or spam checks, or classified as gibberish and not confirmed. District-only reports are never placed on the map.
+4. **Route.** Candidate routes come from OSRM and are scored against the reported areas. Fixed rules limit which routes may be suggested; the Route Risk agent writes the advice and the Integrity agent audits it. If it fails the check or the AI is unavailable, the app shows advice written from the route data.
+
+More detail: [journeys, hotspots and sharing](project/docs/journeys-and-hotspots.md), [reporting contract](project/docs/reporting-contract.md), [authority API](project/docs/authority-api.md).
+
+## Getting started
+
+### What you need
+
+| For | Install |
+| --- | --- |
+| Everything | Git |
+| Backend | Python 3.11 or later (3.12 recommended) |
+| Mobile app | Node.js 22.13 or later (24 LTS recommended), and Expo Go for SDK 58 on your phone |
+| Web console | Node.js 22.12 or later |
+| Accounts and saved data | A Supabase project |
+| AI analysis and advice | A Groq API key |
+| Own routing server (optional) | Docker Desktop, about 2 GB of disk space |
+
+### 1. Backend
+
+macOS or Linux, from the repository root:
+
+```sh
+cd project
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+[ -f .env ] || cp .env.example .env
+```
+
+Windows PowerShell, from the repository root:
 
 ```powershell
 cd project
-.\.venv\Scripts\python.exe -m uvicorn main:app --reload --host 0.0.0.0 --port 8000
-```
-
-For first-time setup, run these commands from `project/` before starting the server:
-
-```powershell
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
-Fill in the required backend settings in the ignored `project/.env`; the example contains names only. Configure `NIC_HASH_PEPPER` before startup, and the Supabase settings and database migrations before using signup. Keep backend secrets out of frontend configuration. See [backend setup and configuration](project/README.md) for details and macOS/Linux commands.
+Fill in `project/.env`. The example lists names only; write each as `NAME=value`.
 
-Why this startup command is used:
+| Setting | Needed for | Notes |
+| --- | --- | --- |
+| `NIC_HASH_PEPPER` | Starting the backend | Random secret, at least 32 characters |
+| `REPORT_OWNER_PEPPER` | Starting the backend | A **different** random secret, at least 32 characters |
+| `APP_ENV` | Local development | `dev`. The default is `production` |
+| `SUPABASE_URL`, `SUPABASE_SECRET_KEY` | Signup, contacts, reports, live map data | Secret key stays on the backend |
+| `GROQ_API_KEY` | Report preparation and analysis, AI advice | |
+| `ROUTE_ADVICE_LLM_ENABLED`, `ROUTE_AUDIT_LLM_ENABLED` | AI route advice and its AI audit | `true` to turn on; off by default. Each uses your Groq allowance |
+| `CORS_ORIGINS` | Web console on another address | Default `http://localhost:5173` |
+| `TRACKING_PAGE_BASE_URL` | Journey links with a fixed address | Empty uses the address the app called |
+| `OSRM_REGIONS` | [Own routing server](#own-routing-server-optional) | Optional |
+
+Generate each pepper with:
+
+```sh
+python3 -c "import secrets; print(secrets.token_urlsafe(48))"
+```
+
+On Windows use `py` instead of `python3`. **Everyone using the same database must use the same two peppers**, and they must not change afterwards. Get them from your team privately; never commit `.env`.
+
+Start the backend from `project/`.
+
+macOS or Linux:
+
+```sh
+.venv/bin/python -m uvicorn main:app --reload --host 0.0.0.0 --port 8000
+```
+
+Windows PowerShell:
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn main:app --reload --host 0.0.0.0 --port 8000
+```
 
 | Part | Purpose |
 | --- | --- |
-| `.\.venv\Scripts\python.exe` | Uses the backend's virtual environment and installed dependencies without needing to activate it. |
-| `-m uvicorn` | Runs Uvicorn using that same Python environment. |
-| `main:app` | Loads the FastAPI object named `app` from `project/main.py`; run from `project/` so the module can be found. |
-| `--reload` | Restarts the server when backend code changes during development. Omit it for production. |
-| `--host 0.0.0.0` | Listens on all network interfaces so Expo Go on a physical phone can reach the backend over the LAN. Uvicorn's loopback default only accepts connections from the backend computer. |
-| `--port 8000` | Explicitly selects the API port, which must match the frontend API base URL. This is also Uvicorn's default. |
+| `main:app` | Loads the app in `project/main.py`, so run it from `project/` |
+| `--reload` | Restarts on code changes. Leave it out in production |
+| `--host 0.0.0.0` | Lets a phone on the same network reach the backend |
+| `--port 8000` | Must match the address the apps use |
 
-The backend will be available at:
+Check it at http://127.0.0.1:8000/health. All endpoints are listed at http://127.0.0.1:8000/docs.
 
-- **API:** http://127.0.0.1:8000
-- **API Documentation:** http://127.0.0.1:8000/docs
-- **Health Check:** http://127.0.0.1:8000/health
+Without Supabase and with `APP_ENV=dev`, the map shows labelled **demo** areas and journeys are kept in memory until the backend restarts. Signing in to the apps still needs Supabase.
 
-Those addresses are for the backend computer. For Expo Go on a physical phone, set `EXPO_PUBLIC_API_BASE_URL` in `frontend/.env` to `http://<computer-LAN-IP>:8000`, keep the phone and computer on the same network, and restart Expo after changing the setting. `localhost` on the phone refers to the phone itself; `0.0.0.0` is a listening address, not the address to enter in the app. If connections are blocked, allow the backend through Windows Firewall on the private network.
+### 2. Database
+
+The backend does not change the database itself. Run the SQL files in [`project/app/db/migrations/`](project/app/db/migrations) in the Supabase SQL Editor, in number order, and read the [migration notes](project/app/db/migrations/README.md) first.
+
+- **Shared team database:** do not run anything without checking with the team. Several files were renumbered after being applied, so running them again is wrong.
+- Some numbers are used by two files (006, 007, 008, 010, 011, 012, 015). Run both on a new database.
+- The map needs the reporting, incident analysis and integrity check tables. If it cannot read them, it shows an error instead of unchecked reports.
+
+### 3. Mobile app
+
+Create `frontend/.env` (there is no example file):
+
+```dotenv
+EXPO_PUBLIC_DATA_MODE=api
+EXPO_PUBLIC_API_BASE_URL=http://<computer-LAN-IP>:8000
+EXPO_PUBLIC_SUPABASE_URL=https://<your-project>.supabase.co
+EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<publishable key>
+```
+
+Then:
+
+```sh
+cd frontend
+npm ci
+npm start
+```
+
+Scan the QR code with Expo Go.
+
+- `EXPO_PUBLIC_DATA_MODE=mock` (the default) shows sample data without the backend. Login is always real.
+- Find your computer's address with `ipconfig getifaddr en0` (macOS Wi-Fi) or `ipconfig` (Windows). `localhost` on a phone means the phone itself.
+- Keep the phone and computer on the same network. On Windows, allow the backend through the firewall on private networks.
+- Restart Expo after changing `.env`.
+- Every `EXPO_PUBLIC_` value is visible inside the app. Never put secret keys or peppers there.
+- A standalone Android build also needs `GOOGLE_MAPS_ANDROID_API_KEY`.
+
+### 4. Web console
+
+```sh
+cd webfrontend
+cp .env.example .env     # then fill in the public Supabase settings
+npm install
+npm run dev
+```
+
+Open http://localhost:5173. It shows sample cases unless `VITE_DATA_MODE=api`. Signing in needs an officer account: follow the [web console setup](webfrontend/README.md#setup).
+
+## Own routing server (optional)
+
+Without it the app uses a public routing server that routes cars only, so walking routes follow roads meant for cars. Our own server (OSRM with a Sri Lanka map) adds real walking routes. It only has to run on the computer that runs the backend.
+
+Open Docker Desktop. On Windows, run steps 1 and 2 in an Ubuntu (WSL) terminal.
+
+```sh
+# 1. Build the map data (once; downloads about 145 MB)
+cd project/infra/osrm
+./prepare.sh
+
+# 2. Start both routers
+docker compose up -d
+docker compose ps          # osrm-car and osrm-foot should show Up
+
+# 3. Test: each reply should contain "code":"Ok"
+curl "http://localhost:5100/route/v1/driving/79.8613,6.9022;79.8545,6.8915?overview=false"
+curl "http://localhost:5101/route/v1/foot/79.8613,6.9022;79.8545,6.8915?overview=false"
+```
+
+4. Add this line to `project/.env`, then restart the backend:
+
+   ```dotenv
+   OSRM_REGIONS={"lk": {"drive": "http://localhost:5100", "walk": "http://localhost:5101"}}
+   ```
+
+5. Compare walking routes in the app, then check that the requests arrived. Look for lines containing `SafeStep`:
+
+   ```sh
+   docker compose logs --since 5m osrm-foot
+   ```
+
+| To | Run in `project/infra/osrm` |
+| --- | --- |
+| Start | `docker compose up -d` |
+| Stop | `docker compose down` |
+| Update the map | `docker compose down`, `./prepare.sh`, `docker compose up -d` |
+
+Tested on a Mac (Apple silicon); Windows and Linux have not been tested yet. Troubleshooting: [full setup guide](project/docs/own-routing-server.md).
+
+## Tests
+
+| Part | Run |
+| --- | --- |
+| Backend (from `project/`) | `.venv/bin/python -m pytest -q` (Windows: `.\.venv\Scripts\python.exe -m pytest -q`) |
+| Mobile app (from `frontend/`) | `npm run check` |
+| Web console (from `webfrontend/`) | `npm run check` |
 
 
-## Reporting contract and privacy design
+## Team
 
-The approved reporting design uses **Groq Whisper whisper-large-v3** for speech-to-text and **Groq-hosted faithful English translation** after the reporter edits/confirms her transcript and the server redacts it. Groq is the only Phase 1 provider; no fallback or Google Cloud speech/translation setup is used. The project owner must confirm Groq organization/feature **Zero Data Retention** for both audio and text inference before real voice/model-bound text; until confirmed use fictional voices and already-redacted fictional text only. A configured API key does not establish ZDR. Sinhala/Tamil and mixed-language accuracy and translation quality remain unverified.
-
-Audio is PCM captured in phone memory (maximum 55 seconds and 10 MB), uploaded once and wrapped as WAV in backend memory; no disk files, spooling, logs or retries. Prepare is synchronous: confirmed text -> redact -> classify -> translate under an approximately 30-second deadline, then review redacted source beside English labelled Machine translated. Text sends no language; voice uses a changeable interface-derived hint, never an automatic stored-language assertion. Full agents remain background-only.
-
-The server stores only redacted source and English. Raw coordinates are coarsened immediately inside prepare and never flow downstream or into errors/logs. A reports row contains no user ID or owner hash: private HMAC ownership is separate from the restricted, revocable consent link used to resolve account name/email at view time. Default is anonymous; every versioned consent choice is recorded. NIC registry is never linked to reporting. Idempotency prevents duplicate creates/additions; withdraw/delete remove evidence from hotspots and suppress stale aggregates below the three-report threshold. Encrypted account-bound phone drafts may hold her own unredacted text, never audio/raw coordinates; clear on successful submit/logout/Start over and exclude backups/sync. An unlocked signed-in phone can expose the draft.
-
-Backend-only **GROQ_API_KEY** and **REPORT_OWNER_PEPPER** are listed by name in project/.env.example. Never put them in frontend settings. The owner pepper follows the NIC pepper rules (distinct stable secret, at least 32 characters, no fallback, required outside tests); runtime settings/startup checks for the new names are future work. No values or key-path values are supplied here.
-
-Status: shared schemas and the isolated classifier tool exist; new reporting endpoints, database implementation, native memory-only voice, encrypted offline storage and mobile integration are **planned, not enabled**. Before enabling prepare/create/additions, the future app-wide RequestValidationError handler and tests must prove 422 responses/logs expose only safe field/type diagnostics, never report text or coordinates. See the [backend contract](project/docs/reporting-contract.md), [B's table requirements](project/docs/reporting-tables.md), [mobile plan](frontend/docs/reporting-contract-mobile.md) and [backend README](project/README.md) for the full design and pending release gates.
-
-
-Reporting location clarification (design, pending code alignment): district-only reports count only in district-level totals and are never mapped as incident points, clustered into hotspots or used for route exposure. Only eligible location_kind=coarse_point reports supply spatial evidence; district administrative reference points must never substitute for incidents. Four-decimal reference formatting does not imply accuracy. All district map displays require manual spot-checking first; see the backend district-reference documentation. Reports routes still allow no queries; authority list pagination has only the limit/cursor allowlist with a required future route-inspection test for owner C.
+Nadhiya Nashath, Sathya Abeytunge, Anuki Wanniarachchi, Ravindi Fernando.

@@ -1,6 +1,6 @@
 """Owner A: build the FICTIONAL hotspot fixture used when Supabase is not configured.
 
-Input is the previous project's synthetic map dataset (invented reports placed on
+Input is a synthetic map dataset (invented reports placed on
 public landmarks; not real reports and not real risk). Every point is passed
 through the reports module's spherical-bands-v1 ``coarsen`` tool, so the fixture
 has exactly the shape of ``hotspot_eligible_reports``: ~1 km cell centres only,

@@ -1,14 +1,8 @@
 # SafeStep — Mobile App
 
-**SafeStep** is an AI-assisted safety-reporting and safety-awareness platform for girls and women who travel alone in Sri Lanka. This is the **companion mobile app** (iOS and Android, built with Expo and React Native). It brings the same ideas as the web platform to a phone: report an incident in your own language, see where incidents have been reported, plan a safer journey, and reach someone you trust with one tap.
+**SafeStep** is an AI-assisted safety-reporting and safety-awareness platform for girls and women who travel alone in Sri Lanka. This is the **traveller mobile app** (iOS and Android, built with Expo and React Native): report an incident in your own language, see where incidents have been reported, plan a safer journey, and reach someone you trust with one tap.
 
-> Built for **Hack for Humanity — Best Social Impact Web Platform** (Hacktoberfest Hack Day Colombo, organised by AI Collective Colombo with MLH). **The web platform is the main submission; this mobile app is an additional component.** The repository history starts on 24 October 2026, the day of the hackathon.
-
-| Repository | Role |
-| --- | --- |
-| [frontend-web](https://github.com/GitReset-SafeAI/frontend-web) | **The main product:** responsive web platform (React + Vite) |
-| [backend](https://github.com/GitReset-SafeAI/backend) | FastAPI service, AI pipeline, Supabase schema |
-| **[frontend-mobile](https://github.com/GitReset-SafeAI/frontend-mobile)** (this repo) | Companion mobile app (Expo / React Native) |
+This app lives in `frontend/`. The backend is in [`../project`](../project) and the web app for authorities in [`../webfrontend`](../webfrontend). To set up everything together, see the [main README](../README.md).
 
 ## The problem
 
@@ -35,9 +29,9 @@ Status reflects the code in this repository.
 | Account: up to 5 emergency contacts (name, Sri Lankan phone number, optional relationship), make primary, edit, remove, call, log out | Stored privately on the backend in API mode; unavailable in mock data mode |
 | Account → My reports: own report history, prepared text, reference, submission date, status badge, saved severity, refresh and pagination | Connected in API mode after migration 011; clearly labelled samples in mock mode |
 | Traveller signup and login | Signup through FastAPI, login directly through Supabase; persistent native session, traveller role required; no demo or guest entry |
-| Report flow: Describe, When & where (approximate location or district), Details, Review, Result | Implemented |
+| Report flow: Describe, When & where (approximate location or district), Details, Review, Submit, then guidance | Implemented; live backend in API mode |
 | Voice input with transcript confirmation | **Demo:** records no audio and returns a sample transcript |
-| AI estimate of a report (category, severity, confidence, extracted details, what is missing) | **Mock:** keyword-based, labelled as demo in the UI |
+| AI analysis of a report | Runs on the backend after submission; the app shows the saved severity in My reports. Mock mode uses labelled keyword-based samples |
 | Safety Map with reported areas, report counts, issue types, time-of-day filter (defaults to the current period), evidence notice | Implemented; live backend data in API mode, sample data in mock mode |
 | Journey planner: place search, walking or driving, route comparison, recommended / lowest-exposure / clear route | Implemented; live backend in API mode, synthetic routes in mock mode |
 | English, සිංහල and தமிழ் interface, including the map's strings (a test fails if a string is missing in any language) | Implemented |
@@ -45,9 +39,9 @@ Status reflects the code in this repository.
 | Live journey with a moving map dot, and sharing a tokenised tracking link with an emergency contact (SMS draft or share sheet) | Implemented; sharing needs API mode and the backend |
 | Route reasoning in the viewer's language, plus Route Risk agent advice labelled as an AI estimate | Implemented; agent advice needs API mode |
 
-## Approved reporting replacement (plan only)
+## Reporting contract
 
-The existing reporting flow/adapters below predate the approved contract. [Mobile reporting contract mirror](docs/reporting-contract-mobile.md) maps the new Zod schemas, ten API operations, keep/change/remove/add analysis, existing files and build order. No reporting code changes are delivered by these documentation steps. The new design replaces direct legacy submission with synchronous prepare -> redacted-source/English review -> idempotent create, then optional additions/follow-ups and owner consent/withdraw/delete actions. Text sends no language; voice sends a changeable si/ta/en hint. Stored language is separate from interface locale.
+Text reporting follows the [mobile reporting contract](docs/reporting-contract-mobile.md): synchronous prepare, review of the redacted source beside the English text, then an idempotent create. In API mode the app uses these backend routes. Voice and encrypted offline drafts are not built; the points below about them describe the design.
 
 Groq Whisper whisper-large-v3 and Groq-hosted faithful translation are the sole Phase 1 providers. Real voice/model-bound text requires project-owner confirmation of Groq organization/feature Zero Data Retention for audio and text inference; until confirmed use fictional voices and already-redacted fictional text only. Edit/confirm before redaction/translation, compare redacted source beside English labelled Machine translated, and preserve placeholders/hedges. Sinhala/Tamil and mixed-language quality remains unverified. The demo recorder does not establish memory-only PCM support: verify the native/Expo Go path before enabling real voice; never fall back to disk recording. Capture at most 55 seconds/10 MB in memory, upload once, backend wraps WAV in memory, no audio files/logs/retries.
 
@@ -55,12 +49,12 @@ Server reports hold only redacted source/English and coarse context, no user ID/
 
 ## AI usage
 
-The mobile app does not run AI models on the device. AI features are provided by the [backend](https://github.com/GitReset-SafeAI/backend), and the app shows their results.
+The mobile app does not run AI models on the device. AI features are provided by the [backend](../project), and the app shows their results.
 
 | Feature | Where the AI runs | In this app |
 | --- | --- | --- |
-| Incident classification, severity and translation | Backend: `openai/gpt-oss-20b` (open-weight) via Groq | **Not connected yet.** The result screen uses keyword-based mock results, labelled as demo |
-| Voice transcription | Planned backend: Groq Whisper `whisper-large-v3` | **Not connected yet.** Demo transcript |
+| Incident classification, severity and translation | Backend: `openai/gpt-oss-20b` (open-weight) via Groq | Translation at review time, analysis after submission, in API mode |
+| Voice transcription | Backend: Groq Whisper `whisper-large-v3` | **Not connected in the app.** Demo transcript in mock mode |
 | Reported-area (hotspot) detection | Backend: DBSCAN clustering of AI-analysed reports | **Connected** in API mode |
 | Safer-route comparison | Backend: proximity of each route to reported areas | **Connected** in API mode |
 
@@ -80,7 +74,7 @@ AI output is decision support, not a verdict. It is shown separately from the us
 
 ## Getting started
 
-Requires Node.js 24 LTS and npm, and Expo Go compatible with SDK 58 (or an SDK 58 development build).
+Requires Node.js 22.13 or later (24 LTS recommended) and npm, and Expo Go compatible with SDK 58 (or an SDK 58 development build).
 
 ```sh
 npm ci
@@ -89,11 +83,11 @@ npm start
 
 Press `a` for an Android emulator, `i` for an iOS simulator (macOS only), or scan the QR code with a compatible Expo Go. If your Expo Go does not support SDK 58, use a compatible release or a development build; do not downgrade native packages.
 
-**Configure Supabase and FastAPI before using authentication.** The app opens on Auth when signed out, even in mock feature-data mode. Copy `.env.example` to `.env`, fill in the public settings described below, and restart Metro. Web authentication remains blocked; browser session storage was skipped.
+**Configure Supabase and FastAPI before using authentication.** The app opens on Auth when signed out, even in mock feature-data mode. Create `frontend/.env` with the public settings described below (there is no example file), and restart Metro. Web authentication remains blocked; browser session storage was skipped.
 
 ### Feature data and authentication
 
-The environment template contains variable names only. All `EXPO_PUBLIC_*` values are bundled into the app. Set the Supabase project URL and public `sb_publishable_` key for the same project as FastAPI, plus a device-reachable backend origin. Never add secret/service-role keys, `NIC_HASH_PEPPER`, passwords or session tokens.
+All `EXPO_PUBLIC_*` values are bundled into the app. Set the Supabase project URL and public `sb_publishable_` key for the same project as FastAPI, plus a device-reachable backend origin. Never add secret/service-role keys, `NIC_HASH_PEPPER`, passwords or session tokens.
 
 | Mode | `EXPO_PUBLIC_DATA_MODE` | Behaviour |
 | --- | --- | --- |
@@ -113,7 +107,7 @@ EXPO_PUBLIC_API_BASE_URL=http://<your-computer-LAN-IP>:8000
 
 A physical phone cannot reach your computer through `127.0.0.1`; use its LAN address. Set `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` too. `EXPO_PUBLIC_API_PREFIX` defaults to empty: no `/api/v1` is added automatically. Leave it empty for this backend. Feature adapters with explicit legacy paths retain those paths and require matching backend contracts; they are not rewritten by auth setup.
 
-`react-native-maps` is a native component, so the map needs a development build (`npx expo run:ios` or `npx expo run:android`) rather than plain Expo Go. Android additionally needs `GOOGLE_MAPS_ANDROID_API_KEY` at build time, restricted by package name and SHA-1 fingerprint; iOS uses Apple Maps and needs no key.
+The map (`react-native-maps`) runs in Expo Go. A standalone Android build needs `GOOGLE_MAPS_ANDROID_API_KEY` at build time, restricted by package name and SHA-1 fingerprint; iOS uses Apple Maps and needs no key.
 
 ### Signup, login and sessions
 
@@ -160,7 +154,7 @@ npm run deps:check
 npx expo-doctor
 ```
 
-Tests use no backend. They cover the report flow, SOS, accounts and contacts, phone numbers, service contracts, the API client, the Safety Map (including Tamil), the current-time-period filter, and language parity. Results of the foundation checks and known dependency advisories are in [docs/verification.md](docs/verification.md).
+Tests use no backend. They cover the report flow, SOS, accounts and contacts, phone numbers, service contracts, the API client, the Safety Map (including Tamil), the current-time-period filter, and language parity.
 
 ## Project structure
 

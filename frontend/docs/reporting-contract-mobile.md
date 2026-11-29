@@ -112,7 +112,7 @@ Paths below are relative to frontend/. Existing files are modified only in a fut
 | src/features/account/authContext.tsx, src/services/queryKeys.ts, queryLifecycle.ts, queryClient.ts | Integrate encrypted draft purge, owner-bound reads and cancellation/cache cleanup only where needed; preserve existing auth/session behavior. |
 | src/services/mocks/index.ts | Remove old runtime report success/demo transcription from the real reporting path; keep unrelated feature mocks and test-only fictional fixtures. |
 | src/test/reportsApi.test.ts, reportSubmission.test.ts, reportServices.test.ts, reportDraft.test.tsx, reportFlow.test.tsx, serviceContracts.test.ts, apiClient.test.ts, localeParity.test.ts | Replace legacy reporting expectations and add contract/privacy, revision/retry, safe errors, consent/lifecycle and storage tests. |
-| docs/contract-decisions.md, docs/architecture.md, docs/verification.md, README.md | Reconcile provisional reporting decisions and update implementation status after code lands. |
+| docs/contract-decisions.md, docs/architecture.md, README.md | Reconcile provisional reporting decisions and update implementation status after code lands. |
 
 Proposed additions in existing directories: services/contracts/reporting.ts; reporting/draftStorage.ts; hooks/usePrepareReport.ts and useReportDetail.ts; screens for consent/owner detail/follow-ups only where existing screens cannot serve; focused tests under src/test/. Do not add folders or install a recorder/encryption package without the separately approved implementation plan. Keep shared AnalysisSummary available for future provenance-labelled estimates; an estimate is not a create response and its absence never blocks reporting.
 
