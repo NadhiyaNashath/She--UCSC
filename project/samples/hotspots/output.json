@@ -1,0 +1,146 @@
+{
+  "generated_at": "2026-11-29T12:59:45.402644Z",
+  "country": "lk",
+  "window_days": 30,
+  "min_reports_per_hotspot": 3,
+  "grid_version": "spherical-bands-v1",
+  "hotspots": [
+    {
+      "id": "hotspot-1",
+      "center": {
+        "lat": 6.893,
+        "lng": 79.852
+      },
+      "area_name": null,
+      "radius_m": 500.0,
+      "report_count": 17,
+      "intensity": 1.0,
+      "top_incident_categories": [
+        "UNWANTED_FOLLOWING",
+        "UNCOMFORTABLE_STARING",
+        "THREATENING_BEHAVIOUR"
+      ],
+      "top_safety_concerns": [
+        "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION",
+        "POOR_STREET_LIGHTING",
+        "ISOLATED_OR_DESERTED_ROAD"
+      ],
+      "peak_time_period": "night",
+      "most_recent_report_days_ago": 1,
+      "mean_confidence": 0.72,
+      "evidence_level": "moderate"
+    },
+    {
+      "id": "hotspot-2",
+      "center": {
+        "lat": 6.938,
+        "lng": 79.86
+      },
+      "area_name": null,
+      "radius_m": 500.0,
+      "report_count": 9,
+      "intensity": 0.66,
+      "top_incident_categories": [
+        "VERBAL_SEXUAL_HARASSMENT",
+        "UNWANTED_PHYSICAL_CONTACT"
+      ],
+      "top_safety_concerns": [
+        "UNSAFE_BUS_STOP"
+      ],
+      "peak_time_period": "afternoon",
+      "most_recent_report_days_ago": 2,
+      "mean_confidence": 0.75,
+      "evidence_level": "moderate"
+    },
+    {
+      "id": "hotspot-3",
+      "center": {
+        "lat": 6.866,
+        "lng": 79.902
+      },
+      "area_name": null,
+      "radius_m": 500.0,
+      "report_count": 8,
+      "intensity": 0.35,
+      "top_incident_categories": [
+        "UNCOMFORTABLE_STARING",
+        "VERBAL_SEXUAL_HARASSMENT"
+      ],
+      "top_safety_concerns": [
+        "FEELING_UNSAFE_WITHOUT_CONFIRMED_INCIDENT"
+      ],
+      "peak_time_period": "evening",
+      "most_recent_report_days_ago": 6,
+      "mean_confidence": 0.72,
+      "evidence_level": "moderate"
+    },
+    {
+      "id": "hotspot-4",
+      "center": {
+        "lat": 6.929,
+        "lng": 79.863
+      },
+      "area_name": null,
+      "radius_m": 500.0,
+      "report_count": 6,
+      "intensity": 0.45,
+      "top_incident_categories": [
+        "UNWANTED_FOLLOWING",
+        "THREATENING_BEHAVIOUR"
+      ],
+      "top_safety_concerns": [
+        "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+      ],
+      "peak_time_period": "evening",
+      "most_recent_report_days_ago": 6,
+      "mean_confidence": 0.71,
+      "evidence_level": "moderate"
+    },
+    {
+      "id": "hotspot-5",
+      "center": {
+        "lat": 6.92,
+        "lng": 79.874
+      },
+      "area_name": null,
+      "radius_m": 500.0,
+      "report_count": 5,
+      "intensity": 0.17,
+      "top_incident_categories": [
+        "UNCOMFORTABLE_STARING"
+      ],
+      "top_safety_concerns": [
+        "POOR_STREET_LIGHTING",
+        "ISOLATED_OR_DESERTED_ROAD"
+      ],
+      "peak_time_period": "late_night",
+      "most_recent_report_days_ago": 5,
+      "mean_confidence": 0.68,
+      "evidence_level": "limited"
+    },
+    {
+      "id": "hotspot-6",
+      "center": {
+        "lat": 6.893,
+        "lng": 79.861
+      },
+      "area_name": null,
+      "radius_m": 500.0,
+      "report_count": 3,
+      "intensity": 0.24,
+      "top_incident_categories": [
+        "UNWANTED_FOLLOWING"
+      ],
+      "top_safety_concerns": [
+        "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+      ],
+      "peak_time_period": "night",
+      "most_recent_report_days_ago": 11,
+      "mean_confidence": 0.79,
+      "evidence_level": "limited"
+    }
+  ],
+  "suppressed_area_count": 2,
+  "evidence_level": "moderate",
+  "data_source": "synthetic"
+}

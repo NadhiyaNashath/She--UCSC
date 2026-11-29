@@ -1,8 +1,8 @@
 """Owner A: DBSCAN clustering of eligible, coarsened reports into publishable areas.
 
-Ported from the previous safety-map module, adapted to the new privacy design:
-report locations now arrive as ~1 km spherical-bands-v1 cell centres
-(``hotspot_eligible_reports``), never raw points. So:
+Built around the privacy design: report locations arrive as ~1 km
+spherical-bands-v1 cell centres (``hotspot_eligible_reports``), never raw
+points. So:
 
 * many reports share one exact centre, and DBSCAN's ``min_samples`` of 3 is
   the publication floor, so an area too small to publish is never formed;

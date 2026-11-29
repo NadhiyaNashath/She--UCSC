@@ -1,6 +1,6 @@
 """Owner A: OSRM candidate routes and route-exposure scoring (deterministic tools).
 
-Ported from the previous safety-map module. Exposure is a relative indicator of
+Exposure is a relative indicator of
 how much of a route runs near areas with reported incidents. It is never a
 safety score: advice built on it says "lowest reported exposure", never "safe".
 

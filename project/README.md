@@ -1,6 +1,6 @@
 # SafeStep Phase 1 backend
 
-Owner D: backend setup and shared integration documentation. SafeStep is a safety platform for women travelling alone, starting in Sri Lanka. Traveller authentication uses Supabase Auth and profiles. Owner A's journeys, sharing and hotspots modules are live: OSRM routing, Photon place search, exposure scoring, DBSCAN hotspots, tokenised share links and the Route Risk agent with its Integrity audit (see [docs/journeys-and-hotspots.md](docs/journeys-and-hotspots.md)). The authority console API serves the incident-analysis worker's escalated cases and the published hotspot areas to officers once migration 015 is applied ([authority API](docs/authority-api.md)). The other feature modules remain working stubs; reports and SOS events are fictional and never persisted. Reporting shared schemas and an isolated classifier tool are implemented, while the new reporting API, storage and mobile integration are approved designs awaiting implementation.
+Owner D: backend setup and shared integration documentation. SafeStep is a safety platform for women travelling alone, starting in Sri Lanka. First time here? Start with the [main README](../README.md). Live: traveller authentication (Supabase Auth and profiles), emergency contacts, SOS calls and SMS location links, report preparation, submission, history and guidance, and background report analysis. Owner A's journeys, sharing and hotspots modules are live: OSRM routing, Photon place search, exposure scoring, DBSCAN hotspots, tokenised share links and the Route Risk agent with its Integrity audit (see [docs/journeys-and-hotspots.md](docs/journeys-and-hotspots.md)). The authority console API serves the incident-analysis worker's escalated cases and the published hotspot areas to officers once migration 015 is applied ([authority API](docs/authority-api.md)). SOS alert dispatch, nearby police lookup and the older report follow-up and consent routes are still stubs.
 
 ## Run locally
 
@@ -45,6 +45,23 @@ Open [health](http://127.0.0.1:8000/health), [Swagger docs](http://127.0.0.1:800
 
 These links work on the backend computer. A physical phone must use `http://<computer-LAN-IP>:8000` as `EXPO_PUBLIC_API_BASE_URL` in `frontend/.env`, on the same network as the computer. Restart Expo after changing its environment settings. `localhost` on the phone means the phone itself, and `0.0.0.0` is only a listening address. If needed, allow the backend through Windows Firewall on the private network. Keep `EXPO_PUBLIC_API_PREFIX` empty for this backend; routes have no automatic `/api/v1` prefix.
 
+## Own routing server (optional)
+
+Without it, routes come from the public OSRM server, which routes cars only. To run a Sri Lanka car and foot router on the backend computer (Docker Desktop needed), from `project/infra/osrm`:
+
+```sh
+./prepare.sh            # once; builds the map data
+docker compose up -d    # car on localhost:5100, foot on localhost:5101
+```
+
+Add this to `.env` and restart the backend:
+
+```dotenv
+OSRM_REGIONS={"lk": {"drive": "http://localhost:5100", "walk": "http://localhost:5101"}}
+```
+
+Testing, Windows notes and troubleshooting: [own routing server guide](docs/own-routing-server.md).
+
 ## Production logging privacy
 
 Run production Uvicorn with access logs disabled or with a reviewed privacy filter; for example, from project/ on Windows PowerShell:
@@ -81,82 +98,36 @@ Do not use --reload in production. --no-access-log disables Uvicorn's access log
 | `SUPABASE_KEY`, `DATABASE_URL` | Legacy/reserved settings, unused by authentication |
 | `COUNTRIES_DIR` | `app/shared/countries`, resolved from the backend directory |
 | `LOCALES_DIR` | `app/shared/locales`, resolved from the backend directory |
+| `OSRM_REGIONS` | Empty; own routers per routing region and travel mode, as JSON (see above) |
+| `OSRM_BASE_URL` | `https://router.project-osrm.org`; the shared router, car profile only |
+| `PHOTON_BASE_URL` | `https://photon.komoot.io`; place search |
+| `GEOAPIFY_API_KEY` | Optional backup place search, used only when Photon cannot be reached |
+| `TRACKING_PAGE_BASE_URL` | Empty; public origin for journey links, otherwise the request's origin |
+| `ROUTE_ADVICE_LLM_ENABLED`, `ROUTE_AUDIT_LLM_ENABLED` | Both `false`; model-written route advice and the extra model audit, needing `GROQ_API_KEY` |
+| `JOURNEY_STORE`, `HOTSPOT_SOURCE` | `auto`; in `APP_ENV=dev` or `test`, `memory` and `synthetic` keep journeys in memory and show demo areas even with Supabase set |
 
-Settings load `project/.env` independently of the working directory; environment values take precedence. Startup requires NIC_HASH_PEPPER outside explicit APP_ENV=test, including when running feature stubs. Country and locale paths default to absolute package-relative paths. Explicit path overrides should use absolute paths for consistent startup from other directories. `.env` is ignored by Git; `.env.example` remains trackable.
+Other journey settings are listed in [journeys and hotspots](docs/journeys-and-hotspots.md#6-configuration).
+
+Settings load `project/.env` independently of the working directory; environment values take precedence. Startup requires NIC_HASH_PEPPER and a different REPORT_OWNER_PEPPER outside explicit APP_ENV=test. Country and locale paths default to absolute package-relative paths. Explicit path overrides should use absolute paths for consistent startup from other directories. `.env` is ignored by Git; `.env.example` remains trackable.
 
 ## Folder map
 
 ```text
 project/
-  main.py
+  main.py              app factory, routers, background loops
   requirements.txt
   .env.example
-  README.md
   app/
-    core/
-      config.py
-      db.py
-      auth.py
-      countries.py
-      i18n.py
-      logging.py
-    modules/
-      journeys/
-        router.py
-        service.py
-        schemas.py
-      hotspots/
-        router.py
-        service.py
-        schemas.py
-      sos/
-        router.py
-        service.py
-        schemas.py
-      reports/
-        router.py
-        service.py
-        schemas.py
-      authority/
-        router.py
-        service.py
-        schemas.py
-    agents/
-      base.py
-      incident_analysis/
-        agent.py
-        prompts.py
-      integrity/
-        agent.py
-        prompts.py
-      route_risk/
-        agent.py
-        prompts.py
-      orchestrator/
-        graphs.py
-        rules.py
-        trace.py
-    db/
-      migrations/
-        README.md
-    shared/
-      schemas/
-        case_record.py
-        agent_message.py
-        trace_entry.py
-        common.py
-      countries/
-        lk.json
-      locales/
-        en.json
-        si.json
-        ta.json
+    core/              settings, auth, jobs, logging
+    modules/           auth, authority, emergency_contacts, hotspots, journeys,
+                       legal_info, reports, sos, support_resources
+    agents/            incident_analysis, integrity, route_risk, orchestrator
+    db/migrations/     SQL, applied by hand
+    shared/            schemas, country records, locales
+  infra/osrm/          own routing server
+  scripts/             data generation, imports, evaluation, checks
+  docs/
   tests/
-    test_health.py
-    test_country_config.py
-    test_locales_parity.py
-    test_agent_interface.py
-    test_decision_rules.py
 ```
 
 Generated caches and local virtual environments are omitted. Python namespace packages are used, so no `__init__.py` files are needed. Start Uvicorn and pytest from `project/`.
@@ -181,12 +152,14 @@ Use Swagger for complete Pydantic request and response models. Report intake, co
 | Area | Endpoints |
 | --- | --- |
 | Core | `GET /`, `GET /health`, `GET /config/country/{code}` |
-| Journeys (live) | `POST /journeys/search-places`, `POST /journeys/routes`, `GET /journeys/routes/{case_id}/advice`, `POST /journeys/start`, `POST /journeys/{id}/location`, `POST /journeys/{id}/stop` |
+| Journeys (live) | `GET /journeys/config`, `POST /journeys/search-places`, `POST /journeys/routes`, `GET /journeys/routes/{case_id}/advice`, `POST /journeys/start`, `POST /journeys/{id}/location`, `POST /journeys/{id}/arrival`, `POST /journeys/{id}/stop` |
 | Sharing (live) | `POST /share-sessions`, `POST /share-sessions/{id}/stop`, `GET /track/{token}`, tracking page `GET /t/{token}` (HTML, not in the schema) |
-| SOS | `GET /sos/call-target/{contact_id}`, `POST /sos/trigger`, `GET /sos/nearby-police`, `GET /sos/emergency-numbers` |
-| Reports (current legacy stubs) | `POST /reports`, `POST /reports/{id}/followup`, `POST /reports/{id}/consent`; incompatible with the planned reporting contract below |
+| SOS | `GET /sos/call-target/{contact_id}` (live), `/emergency-location-shares` (live, below); stubs: `POST /sos/trigger`, `GET /sos/nearby-police`, `GET /sos/emergency-numbers` |
+| Auth and contacts (live) | `POST /auth/signup`, `GET /auth/me`, `GET /emergency-contacts`, `POST /emergency-contacts` |
+| Reports (live) | `POST /reports/transcribe`, `POST /reports/prepare`, `POST /reports`, `POST /reports/history`, `GET /reports/{report_id}`, `DELETE /reports/{report_id}`, `GET /reports/{report_id}/guidance`, `POST /reports/{report_id}/withdraw`, `PATCH /reports/{report_id}/consent`, `POST /reports/{report_id}/details`, `GET /health/support-resources` |
+| Reports (legacy stubs) | `POST /reports/{id}/followup`, `POST /reports/{id}/consent` |
 | Hotspots (live) | `GET /hotspots` |
-| Authority | `GET /authority/cases`, `GET /authority/cases/{id}`, `POST /authority/cases/{id}/actions`, `GET /authority/hotspots`, `GET /authority/actions` |
+| Authority | `GET /authority/cases`, `GET /authority/cases/{id}`, `POST /authority/cases/{id}/actions`, `GET /authority/hotspots`, `GET /authority/actions`, `GET /authority/all/cases`, `GET /authority/all/hotspots` |
 
 ### SOS emergency-contact calls
 
@@ -336,7 +309,7 @@ Domain reporting tables carry `country` and `region`. The live `reports` row con
 | Geographic scope | `country`/`region` record fields and JSON country configs | Data residency and partition strategy by country/region; add configs without a code registry |
 | Auth/jurisdiction | Supabase signup, verified JWT roles, profile lookup; dev header only in dev; officer (country, region) jurisdictions in draft migration 015 | Apply B's migrations and verify project settings; an agency model and admin provisioning process are still to agree |
 | Agents | Fixed outputs, bounded LangGraph paths, local traces | Inject model clients in workers, persist traces and evaluate outputs; retain code-enforced rules |
-| Geospatial tools | Fictional routes, grid cells, and scores | Real routing, deterministic scoring, clustering and ~1 km privacy coarsening behind current functions |
+| Geospatial tools | Real routing (OSRM), exposure scoring, DBSCAN clustering and ~1 km coarsening in the modules | A hosted router with the backend; traffic is not modelled |
 | Localisation | English plus marked Sinhala/Tamil placeholders | Reviewed translations with continued key/template parity checks |
 
 ## Tests and verification
@@ -420,7 +393,7 @@ Task 2 implements bounded English spoken-digit phone redaction in the existing p
 
 Task 3 adds app/modules/reports/provider_tools.py behind async Transcriber/Translator interfaces. It reuses HTTPX (no new dependency), reads GROQ_API_KEY from settings, and defaults translation to the model already named by the frontend README/reporting contract: openai/gpt-oss-20b. Optional short vocabulary prompts are limited to 200 UTF-8 bytes; only approved non-personal vocabulary is permitted. Audio is mono 16-bit PCM, at most 55 seconds/10 MB, WAV-wrapped and uploaded in memory; no tempfiles, retries, redirects, logging of content or disk storage. Translation has a 15-second default deadline and preserves the exact placeholder multiset (including repeated labels), rejecting loss/duplication/invention. Fixed event/status/latency logs contain no provider exception/body. Threshold settings -0.5/0.6 are unverified review guesses. GROQ_* template additions are names only; no actual .env values are printed by task tooling, and no credentials/settings were changed in the ignored .env.
 
-Official Groq documentation was checked for transcription/chat endpoints, parameters, response metadata, file/minimum-duration/prompt limits and ZDR. Read [provider notes, verification limits and test evidence](docs/reporting-contract.md#25-task-3-groq-adapters-and-limits). Owner-confirmed organization/feature ZDR must cover both audio transcription and chat/text inference before real data; a key is not confirmation. Model permissions, si/ta/mixed-speech quality, faithful translation, native in-memory recording and operational privacy remain unverified. The adapters are now registered in the reporting preparation and post-submission analysis paths; tests mock provider HTTP and no live inference was performed.
+Official Groq documentation was checked for transcription/chat endpoints, parameters, response metadata, file/minimum-duration/prompt limits and ZDR. Read [provider notes, verification limits and test evidence](docs/reporting-contract.md#25-task-3-groq-speech-and-translation-adapters). Owner-confirmed organization/feature ZDR must cover both audio transcription and chat/text inference before real data; a key is not confirmation. Model permissions, si/ta/mixed-speech quality, faithful translation, native in-memory recording and operational privacy remain unverified. The adapters are now registered in the reporting preparation and post-submission analysis paths; tests mock provider HTTP and no live inference was performed.
 
 The preceding redaction update also allows pure digit/repeat fragments across full stops/commas/question marks only if joined length is exactly 9/10 digits, and masks uninterrupted 12-digit spoken NIC shapes as ID_n. Spoken old NICs with V/X pronounced remain a gap (the numeric part may be phone-masked). Sinhala/Tamil number words remain unsupported. Routes, frontend, migrations and persistence are unchanged.
 

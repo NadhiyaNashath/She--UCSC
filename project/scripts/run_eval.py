@@ -512,10 +512,45 @@ def _comparison_markdown(payloads):
     return "\n".join(lines)
 
 
-async def _run_variant(cases, variant, settings, case_retries):
+# Cases in a row refused for rate limits before a run gives up, to keep the
+# remaining allowance.
+RATE_LIMIT_STOP = 3
+
+
+def _not_run(case):
+    return {
+        "id": case["id"], "expected": case["expected"], "predicted": None, "completed": False,
+        "attempt_count": 0, "attempt_failure_reason_codes": [], "failure_reason_codes": ["NOT_RUN"],
+        "classifier": None, "severity_assessments": [], "reviews": [], "revision_reason_codes": [],
+        "call_metrics": _aggregate_calls([]),
+    }
+
+
+def _completed_results(variant):
+    """Finished cases of the saved run, for --resume."""
+    path = EVIDENCE_DIR / f"analysis_eval_{variant}.json"
+    if not path.exists():
+        return {}
+    saved = json.loads(path.read_text(encoding="utf-8"))
+    return {result["id"]: result for result in saved["results"] if result["completed"]}
+
+
+async def _run_variant(cases, variant, settings, case_retries, resume=False):
+    kept = _completed_results(variant) if resume else {}
     results = []
+    refused = 0
     for case in cases:
-        results.append(await _run_case(case, variant, settings, case_retries))
+        if case["id"] in kept:
+            results.append(kept[case["id"]])
+            continue
+        if refused >= RATE_LIMIT_STOP:
+            results.append(_not_run(case))
+            continue
+        result = await _run_case(case, variant, settings, case_retries)
+        results.append(result)
+        refused = refused + 1 if "RATE_LIMITED" in result["failure_reason_codes"] else 0
+        print(f"{variant} {len(results)}/{len(cases)} {case['id']} "
+              f"{'done' if result['completed'] else result['failure_reason_codes']}", file=sys.stderr, flush=True)
     return _variant_payload(variant, cases, results, settings, case_retries)
 
 
@@ -532,6 +567,11 @@ def main():
         type=int,
         default=1,
         help="Retry failed cases this many times after their initial attempt.",
+    )
+    parser.add_argument(
+        "--resume",
+        action="store_true",
+        help="Keep the finished cases of the saved run and run only the others.",
     )
     args = parser.parse_args()
     if args.case_retries < 0 or args.case_retries > 5:
@@ -589,6 +629,7 @@ def main():
                 variant,
                 settings,
                 args.case_retries,
+                args.resume,
             ))
             payloads.append(payload)
 
