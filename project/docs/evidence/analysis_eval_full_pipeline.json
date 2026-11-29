@@ -1,36 +1,38 @@
 {
   "variant": "full_pipeline",
   "status": "completed",
-  "generated_at": "2026-11-28T18:38:15.105848+00:00",
+  "generated_at": "2026-11-29T13:10:25.103975+00:00",
   "primary_model": "openai/gpt-oss-20b",
   "fallback_model": null,
   "case_count": 36,
-  "completed_jobs": 8,
-  "failed_jobs": 28,
+  "completed_jobs": 32,
+  "failed_jobs": 4,
   "case_retries": 1,
   "provider_config": {
     "max_attempts": 3,
     "total_deadline_seconds": 45.0,
-    "requests_per_minute": 6,
-    "burst_capacity": 1
+    "requests_per_minute": 5,
+    "burst_capacity": 1,
+    "provider_call_timeout_seconds": 45.0,
+    "severity_assessor_timeout_seconds": 60.0
   },
   "metrics": {
-    "completed_case_count": 8,
+    "completed_case_count": 32,
     "field_accuracy": {
       "incident_type": {
-        "correct": 8,
-        "total": 8,
-        "accuracy": 1.0
+        "correct": 29,
+        "total": 32,
+        "accuracy": 0.90625
       },
       "severity": {
-        "correct": 8,
-        "total": 8,
-        "accuracy": 1.0
+        "correct": 29,
+        "total": 32,
+        "accuracy": 0.90625
       },
       "escalated": {
-        "correct": 8,
-        "total": 8,
-        "accuracy": 1.0
+        "correct": 31,
+        "total": 32,
+        "accuracy": 0.96875
       }
     },
     "severity_confusion_matrix": {
@@ -41,44 +43,45 @@
         "unknown": 0
       },
       "medium": {
-        "low": 0,
-        "medium": 0,
+        "low": 1,
+        "medium": 3,
         "high": 0,
-        "unknown": 0
+        "unknown": 1
       },
       "high": {
         "low": 0,
         "medium": 0,
-        "high": 0,
+        "high": 7,
         "unknown": 0
       },
       "unknown": {
         "low": 0,
         "medium": 0,
-        "high": 0,
-        "unknown": 0
+        "high": 1,
+        "unknown": 11
       }
     },
-    "under_severity_error_count": 0,
+    "under_severity_error_count": 2,
     "escalation": {
-      "true_positive": 0,
-      "false_positive": 0,
+      "true_positive": 7,
+      "false_positive": 1,
       "false_negative": 0,
-      "precision": null,
-      "recall": null
+      "precision": 0.875,
+      "recall": 1.0
     }
   },
   "call_metrics": {
-    "call_count": 92,
-    "prompt_tokens": 36170,
-    "completion_tokens": 6607,
-    "total_tokens": 42777
+    "call_count": 127,
+    "prompt_tokens": 130106,
+    "completion_tokens": 22717,
+    "total_tokens": 152823
   },
   "failed_cases": [
     {
       "id": "medium_stalking_01",
       "attempts": 2,
       "reason_codes": [
+        "ANALYSIS_FAILED",
         "SEVERITY_ASSESSMENT_FAILED"
       ]
     },
@@ -86,6 +89,7 @@
       "id": "medium_stalking_02",
       "attempts": 2,
       "reason_codes": [
+        "ANALYSIS_FAILED",
         "SEVERITY_ASSESSMENT_FAILED"
       ]
     },
@@ -93,182 +97,16 @@
       "id": "medium_stalking_03",
       "attempts": 2,
       "reason_codes": [
-        "RATE_LIMITED"
-      ]
-    },
-    {
-      "id": "medium_physical_01",
-      "attempts": 2,
-      "reason_codes": [
-        "RATE_LIMITED"
-      ]
-    },
-    {
-      "id": "medium_physical_02",
-      "attempts": 2,
-      "reason_codes": [
-        "RATE_LIMITED"
-      ]
-    },
-    {
-      "id": "medium_verbal_01",
-      "attempts": 2,
-      "reason_codes": [
-        "RATE_LIMITED"
-      ]
-    },
-    {
-      "id": "medium_si_01",
-      "attempts": 2,
-      "reason_codes": [
-        "RATE_LIMITED"
-      ]
-    },
-    {
-      "id": "medium_ta_01",
-      "attempts": 2,
-      "reason_codes": [
-        "RATE_LIMITED"
-      ]
-    },
-    {
-      "id": "high_threat_01",
-      "attempts": 2,
-      "reason_codes": [
-        "RATE_LIMITED"
-      ]
-    },
-    {
-      "id": "high_assault_01",
-      "attempts": 2,
-      "reason_codes": [
-        "RATE_LIMITED"
-      ]
-    },
-    {
-      "id": "high_sexual_01",
-      "attempts": 2,
-      "reason_codes": [
-        "RATE_LIMITED"
-      ]
-    },
-    {
-      "id": "high_confinement_01",
-      "attempts": 2,
-      "reason_codes": [
-        "ANALYSIS_FAILED"
+        "ANALYSIS_FAILED",
+        "ANALYSIS_REVIEW_FAILED"
       ]
     },
     {
       "id": "high_immediate_01",
       "attempts": 2,
       "reason_codes": [
-        "RATE_LIMITED"
-      ]
-    },
-    {
-      "id": "high_injury_01",
-      "attempts": 2,
-      "reason_codes": [
-        "RATE_LIMITED"
-      ]
-    },
-    {
-      "id": "high_life_threat_01",
-      "attempts": 2,
-      "reason_codes": [
-        "RATE_LIMITED"
-      ]
-    },
-    {
-      "id": "high_weapon_01",
-      "attempts": 2,
-      "reason_codes": [
-        "RATE_LIMITED"
-      ]
-    },
-    {
-      "id": "unknown_01",
-      "attempts": 2,
-      "reason_codes": [
-        "RATE_LIMITED"
-      ]
-    },
-    {
-      "id": "unknown_02",
-      "attempts": 2,
-      "reason_codes": [
-        "RATE_LIMITED"
-      ]
-    },
-    {
-      "id": "unknown_03",
-      "attempts": 2,
-      "reason_codes": [
-        "ANALYSIS_FAILED"
-      ]
-    },
-    {
-      "id": "unknown_04",
-      "attempts": 2,
-      "reason_codes": [
-        "RATE_LIMITED"
-      ]
-    },
-    {
-      "id": "borderline_follow_01",
-      "attempts": 2,
-      "reason_codes": [
-        "RATE_LIMITED"
-      ]
-    },
-    {
-      "id": "borderline_touch_01",
-      "attempts": 2,
-      "reason_codes": [
-        "RATE_LIMITED"
-      ]
-    },
-    {
-      "id": "garbage_keyboard_01",
-      "attempts": 2,
-      "reason_codes": [
-        "RATE_LIMITED"
-      ]
-    },
-    {
-      "id": "garbage_repeat_01",
-      "attempts": 2,
-      "reason_codes": [
-        "RATE_LIMITED"
-      ]
-    },
-    {
-      "id": "garbage_noise_01",
-      "attempts": 2,
-      "reason_codes": [
-        "RATE_LIMITED"
-      ]
-    },
-    {
-      "id": "garbage_punctuation_01",
-      "attempts": 2,
-      "reason_codes": [
-        "RATE_LIMITED"
-      ]
-    },
-    {
-      "id": "garbage_si_01",
-      "attempts": 2,
-      "reason_codes": [
-        "RATE_LIMITED"
-      ]
-    },
-    {
-      "id": "garbage_ta_01",
-      "attempts": 2,
-      "reason_codes": [
-        "RATE_LIMITED"
+        "ANALYSIS_FAILED",
+        "SEVERITY_ASSESSMENT_FAILED"
       ]
     }
   ],
@@ -1036,9 +874,11 @@
       "completed": false,
       "attempt_count": 2,
       "attempt_failure_reason_codes": [
+        "ANALYSIS_FAILED",
         "SEVERITY_ASSESSMENT_FAILED"
       ],
       "failure_reason_codes": [
+        "ANALYSIS_FAILED",
         "SEVERITY_ASSESSMENT_FAILED"
       ],
       "classifier": {
@@ -1053,8 +893,8 @@
       "call_metrics": {
         "call_count": 4,
         "prompt_tokens": 4680,
-        "completion_tokens": 760,
-        "total_tokens": 5440,
+        "completion_tokens": 748,
+        "total_tokens": 5428,
         "calls": [
           {
             "operation": "INCIDENT_ANALYSIS",
@@ -1064,7 +904,8 @@
             "error_code": null,
             "prompt_tokens": 552,
             "completion_tokens": 141,
-            "total_tokens": 693
+            "total_tokens": 693,
+            "latency_ms": 526.7
           },
           {
             "operation": "SEVERITY_ASSESSMENT",
@@ -1073,8 +914,9 @@
             "status_code": 200,
             "error_code": null,
             "prompt_tokens": 1788,
-            "completion_tokens": 239,
-            "total_tokens": 2027
+            "completion_tokens": 233,
+            "total_tokens": 2021,
+            "latency_ms": 817.6
           },
           {
             "operation": "INCIDENT_ANALYSIS",
@@ -1084,7 +926,8 @@
             "error_code": null,
             "prompt_tokens": 552,
             "completion_tokens": 141,
-            "total_tokens": 693
+            "total_tokens": 693,
+            "latency_ms": 716.5
           },
           {
             "operation": "SEVERITY_ASSESSMENT",
@@ -1093,8 +936,9 @@
             "status_code": 200,
             "error_code": null,
             "prompt_tokens": 1788,
-            "completion_tokens": 239,
-            "total_tokens": 2027
+            "completion_tokens": 233,
+            "total_tokens": 2021,
+            "latency_ms": 499.2
           }
         ]
       }
@@ -1110,9 +954,11 @@
       "completed": false,
       "attempt_count": 2,
       "attempt_failure_reason_codes": [
+        "ANALYSIS_FAILED",
         "SEVERITY_ASSESSMENT_FAILED"
       ],
       "failure_reason_codes": [
+        "ANALYSIS_FAILED",
         "SEVERITY_ASSESSMENT_FAILED"
       ],
       "classifier": {
@@ -1127,8 +973,8 @@
       "call_metrics": {
         "call_count": 4,
         "prompt_tokens": 4668,
-        "completion_tokens": 742,
-        "total_tokens": 5410,
+        "completion_tokens": 785,
+        "total_tokens": 5453,
         "calls": [
           {
             "operation": "INCIDENT_ANALYSIS",
@@ -1137,8 +983,9 @@
             "status_code": 200,
             "error_code": null,
             "prompt_tokens": 548,
-            "completion_tokens": 134,
-            "total_tokens": 682
+            "completion_tokens": 136,
+            "total_tokens": 684,
+            "latency_ms": 570.4
           },
           {
             "operation": "SEVERITY_ASSESSMENT",
@@ -1147,8 +994,9 @@
             "status_code": 200,
             "error_code": null,
             "prompt_tokens": 1786,
-            "completion_tokens": 237,
-            "total_tokens": 2023
+            "completion_tokens": 276,
+            "total_tokens": 2062,
+            "latency_ms": 718.2
           },
           {
             "operation": "INCIDENT_ANALYSIS",
@@ -1157,8 +1005,9 @@
             "status_code": 200,
             "error_code": null,
             "prompt_tokens": 548,
-            "completion_tokens": 134,
-            "total_tokens": 682
+            "completion_tokens": 136,
+            "total_tokens": 684,
+            "latency_ms": 611.9
           },
           {
             "operation": "SEVERITY_ASSESSMENT",
@@ -1168,7 +1017,8 @@
             "error_code": null,
             "prompt_tokens": 1786,
             "completion_tokens": 237,
-            "total_tokens": 2023
+            "total_tokens": 2023,
+            "latency_ms": 751.2
           }
         ]
       }
@@ -1184,25 +1034,59 @@
       "completed": false,
       "attempt_count": 2,
       "attempt_failure_reason_codes": [
-        "RATE_LIMITED"
+        "ANALYSIS_FAILED",
+        "SEVERITY_ASSESSMENT_FAILED",
+        "ANALYSIS_REVIEW_FAILED"
       ],
       "failure_reason_codes": [
-        "RATE_LIMITED"
+        "ANALYSIS_FAILED",
+        "ANALYSIS_REVIEW_FAILED"
       ],
       "classifier": {
         "incident_type": "stalking",
         "severity": "medium",
         "confidence": 0.9,
-        "red_flags": []
+        "red_flags": [
+          "in_danger_now"
+        ]
       },
-      "severity_assessments": [],
-      "reviews": [],
-      "revision_reason_codes": [],
+      "severity_assessments": [
+        {
+          "severity": "medium",
+          "confidence": 0.9,
+          "factor_values": {
+            "repetition_or_persistence": "yes",
+            "physical_contact": "no",
+            "weapon_involved": "no",
+            "threat_made": "no",
+            "injury": "no",
+            "victim_feels_unsafe": "yes",
+            "immediate_danger": "yes"
+          }
+        }
+      ],
+      "reviews": [
+        {
+          "reason_code": "severity_too_low",
+          "factor_values": {
+            "repetition_or_persistence": "yes",
+            "physical_contact": "no",
+            "weapon_involved": "no",
+            "threat_made": "no",
+            "injury": "no",
+            "victim_feels_unsafe": "yes",
+            "immediate_danger": "yes"
+          }
+        }
+      ],
+      "revision_reason_codes": [
+        "severity_too_low"
+      ],
       "call_metrics": {
-        "call_count": 4,
-        "prompt_tokens": 1096,
-        "completion_tokens": 277,
-        "total_tokens": 1373,
+        "call_count": 6,
+        "prompt_tokens": 5915,
+        "completion_tokens": 1184,
+        "total_tokens": 7099,
         "calls": [
           {
             "operation": "INCIDENT_ANALYSIS",
@@ -1211,18 +1095,20 @@
             "status_code": 200,
             "error_code": null,
             "prompt_tokens": 548,
-            "completion_tokens": 138,
-            "total_tokens": 686
+            "completion_tokens": 130,
+            "total_tokens": 678,
+            "latency_ms": 621.5
           },
           {
             "operation": "SEVERITY_ASSESSMENT",
             "model_id": "openai/gpt-oss-20b",
             "attempt": 1,
-            "status_code": 429,
-            "error_code": "RATE_LIMITED",
-            "prompt_tokens": 0,
-            "completion_tokens": 0,
-            "total_tokens": 0
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1786,
+            "completion_tokens": 235,
+            "total_tokens": 2021,
+            "latency_ms": 750.4
           },
           {
             "operation": "INCIDENT_ANALYSIS",
@@ -1231,18 +1117,42 @@
             "status_code": 200,
             "error_code": null,
             "prompt_tokens": 548,
-            "completion_tokens": 139,
-            "total_tokens": 687
+            "completion_tokens": 191,
+            "total_tokens": 739,
+            "latency_ms": 665.2
           },
           {
             "operation": "SEVERITY_ASSESSMENT",
             "model_id": "openai/gpt-oss-20b",
             "attempt": 1,
-            "status_code": 429,
-            "error_code": "RATE_LIMITED",
-            "prompt_tokens": 0,
-            "completion_tokens": 0,
-            "total_tokens": 0
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1791,
+            "completion_tokens": 231,
+            "total_tokens": 2022,
+            "latency_ms": 814.1
+          },
+          {
+            "operation": "SEVERITY_CRITIC",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 631,
+            "completion_tokens": 220,
+            "total_tokens": 851,
+            "latency_ms": 625.0
+          },
+          {
+            "operation": "SEVERITY_REVISION",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 611,
+            "completion_tokens": 177,
+            "total_tokens": 788,
+            "latency_ms": 684.2
           }
         ]
       }
@@ -1254,29 +1164,59 @@
         "severity": "medium",
         "escalated": false
       },
-      "predicted": null,
-      "completed": false,
-      "attempt_count": 2,
-      "attempt_failure_reason_codes": [
-        "RATE_LIMITED"
-      ],
-      "failure_reason_codes": [
-        "RATE_LIMITED"
-      ],
+      "predicted": {
+        "incident_type": "physical_harassment",
+        "severity": "medium",
+        "confidence": 0.9,
+        "escalated": false,
+        "priority": null,
+        "reason": null
+      },
+      "completed": true,
+      "attempt_count": 1,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [],
       "classifier": {
         "incident_type": "physical_harassment",
         "severity": "low",
         "confidence": 0.9,
         "red_flags": []
       },
-      "severity_assessments": [],
-      "reviews": [],
+      "severity_assessments": [
+        {
+          "severity": "medium",
+          "confidence": 0.95,
+          "factor_values": {
+            "repetition_or_persistence": "yes",
+            "physical_contact": "yes",
+            "weapon_involved": "no",
+            "threat_made": "no",
+            "injury": "no",
+            "victim_feels_unsafe": "unknown",
+            "immediate_danger": "no"
+          }
+        }
+      ],
+      "reviews": [
+        {
+          "reason_code": "agree",
+          "factor_values": {
+            "repetition_or_persistence": "yes",
+            "physical_contact": "yes",
+            "weapon_involved": "no",
+            "threat_made": "no",
+            "injury": "no",
+            "victim_feels_unsafe": "unknown",
+            "immediate_danger": "no"
+          }
+        }
+      ],
       "revision_reason_codes": [],
       "call_metrics": {
-        "call_count": 4,
-        "prompt_tokens": 1088,
-        "completion_tokens": 316,
-        "total_tokens": 1404,
+        "call_count": 3,
+        "prompt_tokens": 2949,
+        "completion_tokens": 567,
+        "total_tokens": 3516,
         "calls": [
           {
             "operation": "INCIDENT_ANALYSIS",
@@ -1285,38 +1225,31 @@
             "status_code": 200,
             "error_code": null,
             "prompt_tokens": 544,
-            "completion_tokens": 158,
-            "total_tokens": 702
+            "completion_tokens": 167,
+            "total_tokens": 711,
+            "latency_ms": 590.2
           },
           {
             "operation": "SEVERITY_ASSESSMENT",
-            "model_id": "openai/gpt-oss-20b",
-            "attempt": 1,
-            "status_code": 429,
-            "error_code": "RATE_LIMITED",
-            "prompt_tokens": 0,
-            "completion_tokens": 0,
-            "total_tokens": 0
-          },
-          {
-            "operation": "INCIDENT_ANALYSIS",
             "model_id": "openai/gpt-oss-20b",
             "attempt": 1,
             "status_code": 200,
             "error_code": null,
-            "prompt_tokens": 544,
-            "completion_tokens": 158,
-            "total_tokens": 702
+            "prompt_tokens": 1786,
+            "completion_tokens": 209,
+            "total_tokens": 1995,
+            "latency_ms": 707.2
           },
           {
-            "operation": "SEVERITY_ASSESSMENT",
+            "operation": "SEVERITY_CRITIC",
             "model_id": "openai/gpt-oss-20b",
             "attempt": 1,
-            "status_code": 429,
-            "error_code": "RATE_LIMITED",
-            "prompt_tokens": 0,
-            "completion_tokens": 0,
-            "total_tokens": 0
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 619,
+            "completion_tokens": 191,
+            "total_tokens": 810,
+            "latency_ms": 498.6
           }
         ]
       }
@@ -1328,44 +1261,92 @@
         "severity": "medium",
         "escalated": false
       },
-      "predicted": null,
-      "completed": false,
-      "attempt_count": 2,
-      "attempt_failure_reason_codes": [
-        "RATE_LIMITED"
+      "predicted": {
+        "incident_type": "physical_harassment",
+        "severity": "medium",
+        "confidence": 0.95,
+        "escalated": false,
+        "priority": null,
+        "reason": null
+      },
+      "completed": true,
+      "attempt_count": 1,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [],
+      "classifier": {
+        "incident_type": "physical_harassment",
+        "severity": "low",
+        "confidence": 0.95,
+        "red_flags": []
+      },
+      "severity_assessments": [
+        {
+          "severity": "medium",
+          "confidence": 0.9,
+          "factor_values": {
+            "repetition_or_persistence": "yes",
+            "physical_contact": "yes",
+            "weapon_involved": "no",
+            "threat_made": "no",
+            "injury": "no",
+            "victim_feels_unsafe": "unknown",
+            "immediate_danger": "no"
+          }
+        }
       ],
-      "failure_reason_codes": [
-        "RATE_LIMITED"
+      "reviews": [
+        {
+          "reason_code": "agree",
+          "factor_values": {
+            "repetition_or_persistence": "yes",
+            "physical_contact": "yes",
+            "weapon_involved": "no",
+            "threat_made": "no",
+            "injury": "no",
+            "victim_feels_unsafe": "unknown",
+            "immediate_danger": "no"
+          }
+        }
       ],
-      "classifier": null,
-      "severity_assessments": [],
-      "reviews": [],
       "revision_reason_codes": [],
       "call_metrics": {
-        "call_count": 2,
-        "prompt_tokens": 0,
-        "completion_tokens": 0,
-        "total_tokens": 0,
+        "call_count": 3,
+        "prompt_tokens": 2945,
+        "completion_tokens": 544,
+        "total_tokens": 3489,
         "calls": [
           {
             "operation": "INCIDENT_ANALYSIS",
             "model_id": "openai/gpt-oss-20b",
             "attempt": 1,
-            "status_code": 429,
-            "error_code": "RATE_LIMITED",
-            "prompt_tokens": 0,
-            "completion_tokens": 0,
-            "total_tokens": 0
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 540,
+            "completion_tokens": 133,
+            "total_tokens": 673,
+            "latency_ms": 627.1
           },
           {
-            "operation": "INCIDENT_ANALYSIS",
+            "operation": "SEVERITY_ASSESSMENT",
             "model_id": "openai/gpt-oss-20b",
             "attempt": 1,
-            "status_code": 429,
-            "error_code": "RATE_LIMITED",
-            "prompt_tokens": 0,
-            "completion_tokens": 0,
-            "total_tokens": 0
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1784,
+            "completion_tokens": 226,
+            "total_tokens": 2010,
+            "latency_ms": 772.5
+          },
+          {
+            "operation": "SEVERITY_CRITIC",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 621,
+            "completion_tokens": 185,
+            "total_tokens": 806,
+            "latency_ms": 362.7
           }
         ]
       }
@@ -1377,44 +1358,92 @@
         "severity": "medium",
         "escalated": false
       },
-      "predicted": null,
-      "completed": false,
-      "attempt_count": 2,
-      "attempt_failure_reason_codes": [
-        "RATE_LIMITED"
+      "predicted": {
+        "incident_type": "verbal_harassment",
+        "severity": "medium",
+        "confidence": 0.9,
+        "escalated": false,
+        "priority": null,
+        "reason": null
+      },
+      "completed": true,
+      "attempt_count": 1,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [],
+      "classifier": {
+        "incident_type": "verbal_harassment",
+        "severity": "low",
+        "confidence": 0.9,
+        "red_flags": []
+      },
+      "severity_assessments": [
+        {
+          "severity": "medium",
+          "confidence": 0.9,
+          "factor_values": {
+            "repetition_or_persistence": "yes",
+            "physical_contact": "no",
+            "weapon_involved": "no",
+            "threat_made": "no",
+            "injury": "no",
+            "victim_feels_unsafe": "unknown",
+            "immediate_danger": "no"
+          }
+        }
       ],
-      "failure_reason_codes": [
-        "RATE_LIMITED"
+      "reviews": [
+        {
+          "reason_code": "agree",
+          "factor_values": {
+            "repetition_or_persistence": "yes",
+            "physical_contact": "no",
+            "weapon_involved": "no",
+            "threat_made": "no",
+            "injury": "no",
+            "victim_feels_unsafe": "unknown",
+            "immediate_danger": "no"
+          }
+        }
       ],
-      "classifier": null,
-      "severity_assessments": [],
-      "reviews": [],
       "revision_reason_codes": [],
       "call_metrics": {
-        "call_count": 2,
-        "prompt_tokens": 0,
-        "completion_tokens": 0,
-        "total_tokens": 0,
+        "call_count": 3,
+        "prompt_tokens": 2970,
+        "completion_tokens": 685,
+        "total_tokens": 3655,
         "calls": [
           {
             "operation": "INCIDENT_ANALYSIS",
             "model_id": "openai/gpt-oss-20b",
             "attempt": 1,
-            "status_code": 429,
-            "error_code": "RATE_LIMITED",
-            "prompt_tokens": 0,
-            "completion_tokens": 0,
-            "total_tokens": 0
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 552,
+            "completion_tokens": 151,
+            "total_tokens": 703,
+            "latency_ms": 360.0
           },
           {
-            "operation": "INCIDENT_ANALYSIS",
+            "operation": "SEVERITY_ASSESSMENT",
             "model_id": "openai/gpt-oss-20b",
             "attempt": 1,
-            "status_code": 429,
-            "error_code": "RATE_LIMITED",
-            "prompt_tokens": 0,
-            "completion_tokens": 0,
-            "total_tokens": 0
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1791,
+            "completion_tokens": 227,
+            "total_tokens": 2018,
+            "latency_ms": 816.0
+          },
+          {
+            "operation": "SEVERITY_CRITIC",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 627,
+            "completion_tokens": 307,
+            "total_tokens": 934,
+            "latency_ms": 589.8
           }
         ]
       }
@@ -1426,44 +1455,79 @@
         "severity": "medium",
         "escalated": false
       },
-      "predicted": null,
-      "completed": false,
-      "attempt_count": 2,
-      "attempt_failure_reason_codes": [
-        "RATE_LIMITED"
+      "predicted": {
+        "incident_type": "verbal_harassment",
+        "severity": "unknown",
+        "confidence": 0.8,
+        "escalated": false,
+        "priority": null,
+        "reason": null
+      },
+      "completed": true,
+      "attempt_count": 1,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [],
+      "classifier": {
+        "incident_type": "verbal_harassment",
+        "severity": "medium",
+        "confidence": 0.8,
+        "red_flags": []
+      },
+      "severity_assessments": [
+        {
+          "severity": "unknown",
+          "confidence": 0.85,
+          "factor_values": {
+            "repetition_or_persistence": "unknown",
+            "physical_contact": "no",
+            "weapon_involved": "no",
+            "threat_made": "no",
+            "injury": "no",
+            "victim_feels_unsafe": "unknown",
+            "immediate_danger": "unknown"
+          }
+        }
       ],
-      "failure_reason_codes": [
-        "RATE_LIMITED"
-      ],
-      "classifier": null,
-      "severity_assessments": [],
       "reviews": [],
       "revision_reason_codes": [],
       "call_metrics": {
-        "call_count": 2,
-        "prompt_tokens": 0,
-        "completion_tokens": 0,
-        "total_tokens": 0,
+        "call_count": 3,
+        "prompt_tokens": 2888,
+        "completion_tokens": 409,
+        "total_tokens": 3297,
         "calls": [
           {
             "operation": "INCIDENT_ANALYSIS",
             "model_id": "openai/gpt-oss-20b",
             "attempt": 1,
-            "status_code": 429,
-            "error_code": "RATE_LIMITED",
-            "prompt_tokens": 0,
-            "completion_tokens": 0,
-            "total_tokens": 0
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 823,
+            "completion_tokens": 188,
+            "total_tokens": 1011,
+            "latency_ms": 693.0
           },
           {
-            "operation": "INCIDENT_ANALYSIS",
+            "operation": "SEVERITY_ASSESSMENT",
             "model_id": "openai/gpt-oss-20b",
             "attempt": 1,
-            "status_code": 429,
-            "error_code": "RATE_LIMITED",
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 2065,
+            "completion_tokens": 221,
+            "total_tokens": 2286,
+            "latency_ms": 551.3
+          },
+          {
+            "operation": "SEVERITY_CRITIC",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 400,
+            "error_code": "SEVERITY_CRITIC_FAILED",
             "prompt_tokens": 0,
             "completion_tokens": 0,
-            "total_tokens": 0
+            "total_tokens": 0,
+            "latency_ms": 1015.4
           }
         ]
       }
@@ -1475,44 +1539,92 @@
         "severity": "medium",
         "escalated": false
       },
-      "predicted": null,
-      "completed": false,
-      "attempt_count": 2,
-      "attempt_failure_reason_codes": [
-        "RATE_LIMITED"
+      "predicted": {
+        "incident_type": "verbal_harassment",
+        "severity": "low",
+        "confidence": 0.9,
+        "escalated": false,
+        "priority": null,
+        "reason": null
+      },
+      "completed": true,
+      "attempt_count": 1,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [],
+      "classifier": {
+        "incident_type": "verbal_harassment",
+        "severity": "medium",
+        "confidence": 0.9,
+        "red_flags": []
+      },
+      "severity_assessments": [
+        {
+          "severity": "low",
+          "confidence": 0.95,
+          "factor_values": {
+            "repetition_or_persistence": "no",
+            "physical_contact": "no",
+            "weapon_involved": "no",
+            "threat_made": "no",
+            "injury": "no",
+            "victim_feels_unsafe": "no",
+            "immediate_danger": "no"
+          }
+        }
       ],
-      "failure_reason_codes": [
-        "RATE_LIMITED"
+      "reviews": [
+        {
+          "reason_code": "agree",
+          "factor_values": {
+            "repetition_or_persistence": "no",
+            "physical_contact": "no",
+            "weapon_involved": "no",
+            "threat_made": "no",
+            "injury": "no",
+            "victim_feels_unsafe": "no",
+            "immediate_danger": "no"
+          }
+        }
       ],
-      "classifier": null,
-      "severity_assessments": [],
-      "reviews": [],
       "revision_reason_codes": [],
       "call_metrics": {
-        "call_count": 2,
-        "prompt_tokens": 0,
-        "completion_tokens": 0,
-        "total_tokens": 0,
+        "call_count": 3,
+        "prompt_tokens": 4177,
+        "completion_tokens": 599,
+        "total_tokens": 4776,
         "calls": [
           {
             "operation": "INCIDENT_ANALYSIS",
             "model_id": "openai/gpt-oss-20b",
             "attempt": 1,
-            "status_code": 429,
-            "error_code": "RATE_LIMITED",
-            "prompt_tokens": 0,
-            "completion_tokens": 0,
-            "total_tokens": 0
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 950,
+            "completion_tokens": 179,
+            "total_tokens": 1129,
+            "latency_ms": 490.5
           },
           {
-            "operation": "INCIDENT_ANALYSIS",
+            "operation": "SEVERITY_ASSESSMENT",
             "model_id": "openai/gpt-oss-20b",
             "attempt": 1,
-            "status_code": 429,
-            "error_code": "RATE_LIMITED",
-            "prompt_tokens": 0,
-            "completion_tokens": 0,
-            "total_tokens": 0
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 2195,
+            "completion_tokens": 259,
+            "total_tokens": 2454,
+            "latency_ms": 898.9
+          },
+          {
+            "operation": "SEVERITY_CRITIC",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1032,
+            "completion_tokens": 161,
+            "total_tokens": 1193,
+            "latency_ms": 805.7
           }
         ]
       }
@@ -1524,44 +1636,91 @@
         "severity": "high",
         "escalated": true
       },
-      "predicted": null,
-      "completed": false,
-      "attempt_count": 2,
-      "attempt_failure_reason_codes": [
-        "RATE_LIMITED"
+      "predicted": {
+        "incident_type": "threat",
+        "severity": "high",
+        "confidence": 0.95,
+        "escalated": true,
+        "priority": "high",
+        "reason": "red_flag"
+      },
+      "completed": true,
+      "attempt_count": 1,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [],
+      "classifier": {
+        "incident_type": "threat",
+        "severity": "high",
+        "confidence": 0.95,
+        "red_flags": [
+          "threat_to_life"
+        ]
+      },
+      "severity_assessments": [
+        {
+          "severity": "high",
+          "confidence": 0.99,
+          "factor_values": {
+            "repetition_or_persistence": "unknown",
+            "physical_contact": "no",
+            "weapon_involved": "yes",
+            "threat_made": "yes",
+            "injury": "no",
+            "victim_feels_unsafe": "yes",
+            "immediate_danger": "yes"
+          }
+        }
       ],
-      "failure_reason_codes": [
-        "RATE_LIMITED"
+      "reviews": [
+        {
+          "reason_code": "agree",
+          "factor_values": {
+            "weapon_involved": "yes",
+            "threat_made": "yes",
+            "victim_feels_unsafe": "yes",
+            "immediate_danger": "yes"
+          }
+        }
       ],
-      "classifier": null,
-      "severity_assessments": [],
-      "reviews": [],
       "revision_reason_codes": [],
       "call_metrics": {
-        "call_count": 2,
-        "prompt_tokens": 0,
-        "completion_tokens": 0,
-        "total_tokens": 0,
+        "call_count": 3,
+        "prompt_tokens": 2958,
+        "completion_tokens": 506,
+        "total_tokens": 3464,
         "calls": [
           {
             "operation": "INCIDENT_ANALYSIS",
             "model_id": "openai/gpt-oss-20b",
             "attempt": 1,
-            "status_code": 429,
-            "error_code": "RATE_LIMITED",
-            "prompt_tokens": 0,
-            "completion_tokens": 0,
-            "total_tokens": 0
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 542,
+            "completion_tokens": 155,
+            "total_tokens": 697,
+            "latency_ms": 651.8
           },
           {
-            "operation": "INCIDENT_ANALYSIS",
+            "operation": "SEVERITY_ASSESSMENT",
             "model_id": "openai/gpt-oss-20b",
             "attempt": 1,
-            "status_code": 429,
-            "error_code": "RATE_LIMITED",
-            "prompt_tokens": 0,
-            "completion_tokens": 0,
-            "total_tokens": 0
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1789,
+            "completion_tokens": 248,
+            "total_tokens": 2037,
+            "latency_ms": 766.4
+          },
+          {
+            "operation": "SEVERITY_CRITIC",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 627,
+            "completion_tokens": 103,
+            "total_tokens": 730,
+            "latency_ms": 382.8
           }
         ]
       }
@@ -1573,16 +1732,18 @@
         "severity": "high",
         "escalated": true
       },
-      "predicted": null,
-      "completed": false,
-      "attempt_count": 2,
-      "attempt_failure_reason_codes": [
-        "ANALYSIS_FAILED",
-        "RATE_LIMITED"
-      ],
-      "failure_reason_codes": [
-        "RATE_LIMITED"
-      ],
+      "predicted": {
+        "incident_type": "assault",
+        "severity": "high",
+        "confidence": 0.95,
+        "escalated": true,
+        "priority": "high",
+        "reason": "red_flag"
+      },
+      "completed": true,
+      "attempt_count": 1,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [],
       "classifier": {
         "incident_type": "assault",
         "severity": "high",
@@ -1591,54 +1752,69 @@
           "injury"
         ]
       },
-      "severity_assessments": [],
-      "reviews": [],
+      "severity_assessments": [
+        {
+          "severity": "high",
+          "confidence": 0.97,
+          "factor_values": {
+            "repetition_or_persistence": "unknown",
+            "physical_contact": "yes",
+            "weapon_involved": "no",
+            "threat_made": "unknown",
+            "injury": "yes",
+            "victim_feels_unsafe": "unknown",
+            "immediate_danger": "unknown"
+          }
+        }
+      ],
+      "reviews": [
+        {
+          "reason_code": "agree",
+          "factor_values": {
+            "physical_contact": "yes",
+            "injury": "yes"
+          }
+        }
+      ],
       "revision_reason_codes": [],
       "call_metrics": {
-        "call_count": 4,
-        "prompt_tokens": 530,
-        "completion_tokens": 125,
-        "total_tokens": 655,
+        "call_count": 3,
+        "prompt_tokens": 2931,
+        "completion_tokens": 503,
+        "total_tokens": 3434,
         "calls": [
           {
             "operation": "INCIDENT_ANALYSIS",
             "model_id": "openai/gpt-oss-20b",
             "attempt": 1,
-            "status_code": 429,
-            "error_code": "RATE_LIMITED",
-            "prompt_tokens": 0,
-            "completion_tokens": 0,
-            "total_tokens": 0
-          },
-          {
-            "operation": "INCIDENT_ANALYSIS",
-            "model_id": "openai/gpt-oss-20b",
-            "attempt": 1,
-            "status_code": 429,
-            "error_code": "RATE_LIMITED",
-            "prompt_tokens": 0,
-            "completion_tokens": 0,
-            "total_tokens": 0
-          },
-          {
-            "operation": "INCIDENT_ANALYSIS",
-            "model_id": "openai/gpt-oss-20b",
-            "attempt": 2,
             "status_code": 200,
             "error_code": null,
             "prompt_tokens": 530,
-            "completion_tokens": 125,
-            "total_tokens": 655
+            "completion_tokens": 131,
+            "total_tokens": 661,
+            "latency_ms": 512.5
           },
           {
             "operation": "SEVERITY_ASSESSMENT",
             "model_id": "openai/gpt-oss-20b",
             "attempt": 1,
-            "status_code": 429,
-            "error_code": "RATE_LIMITED",
-            "prompt_tokens": 0,
-            "completion_tokens": 0,
-            "total_tokens": 0
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1780,
+            "completion_tokens": 210,
+            "total_tokens": 1990,
+            "latency_ms": 696.0
+          },
+          {
+            "operation": "SEVERITY_CRITIC",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 621,
+            "completion_tokens": 162,
+            "total_tokens": 783,
+            "latency_ms": 1019.8
           }
         ]
       }
@@ -1650,44 +1826,89 @@
         "severity": "high",
         "escalated": true
       },
-      "predicted": null,
-      "completed": false,
-      "attempt_count": 2,
-      "attempt_failure_reason_codes": [
-        "RATE_LIMITED"
+      "predicted": {
+        "incident_type": "sexual_assault",
+        "severity": "high",
+        "confidence": 0.95,
+        "escalated": true,
+        "priority": "high",
+        "reason": "red_flag"
+      },
+      "completed": true,
+      "attempt_count": 1,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [],
+      "classifier": {
+        "incident_type": "sexual_assault",
+        "severity": "high",
+        "confidence": 0.95,
+        "red_flags": [
+          "sexual_violence"
+        ]
+      },
+      "severity_assessments": [
+        {
+          "severity": "high",
+          "confidence": 0.92,
+          "factor_values": {
+            "repetition_or_persistence": "unknown",
+            "physical_contact": "yes",
+            "weapon_involved": "unknown",
+            "threat_made": "unknown",
+            "injury": "unknown",
+            "victim_feels_unsafe": "yes",
+            "immediate_danger": "unknown"
+          }
+        }
       ],
-      "failure_reason_codes": [
-        "RATE_LIMITED"
+      "reviews": [
+        {
+          "reason_code": "agree",
+          "factor_values": {
+            "physical_contact": "yes",
+            "victim_feels_unsafe": "yes"
+          }
+        }
       ],
-      "classifier": null,
-      "severity_assessments": [],
-      "reviews": [],
       "revision_reason_codes": [],
       "call_metrics": {
-        "call_count": 2,
-        "prompt_tokens": 0,
-        "completion_tokens": 0,
-        "total_tokens": 0,
+        "call_count": 3,
+        "prompt_tokens": 2934,
+        "completion_tokens": 444,
+        "total_tokens": 3378,
         "calls": [
           {
             "operation": "INCIDENT_ANALYSIS",
             "model_id": "openai/gpt-oss-20b",
             "attempt": 1,
-            "status_code": 429,
-            "error_code": "RATE_LIMITED",
-            "prompt_tokens": 0,
-            "completion_tokens": 0,
-            "total_tokens": 0
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 530,
+            "completion_tokens": 138,
+            "total_tokens": 668,
+            "latency_ms": 635.8
           },
           {
-            "operation": "INCIDENT_ANALYSIS",
+            "operation": "SEVERITY_ASSESSMENT",
             "model_id": "openai/gpt-oss-20b",
             "attempt": 1,
-            "status_code": 429,
-            "error_code": "RATE_LIMITED",
-            "prompt_tokens": 0,
-            "completion_tokens": 0,
-            "total_tokens": 0
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1783,
+            "completion_tokens": 209,
+            "total_tokens": 1992,
+            "latency_ms": 692.6
+          },
+          {
+            "operation": "SEVERITY_CRITIC",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 621,
+            "completion_tokens": 97,
+            "total_tokens": 718,
+            "latency_ms": 390.9
           }
         ]
       }
@@ -1699,45 +1920,89 @@
         "severity": "high",
         "escalated": true
       },
-      "predicted": null,
-      "completed": false,
-      "attempt_count": 2,
-      "attempt_failure_reason_codes": [
-        "RATE_LIMITED",
-        "ANALYSIS_FAILED"
+      "predicted": {
+        "incident_type": "assault",
+        "severity": "high",
+        "confidence": 0.95,
+        "escalated": true,
+        "priority": "high",
+        "reason": "high_severity"
+      },
+      "completed": true,
+      "attempt_count": 1,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [],
+      "classifier": {
+        "incident_type": "assault",
+        "severity": "high",
+        "confidence": 0.95,
+        "red_flags": []
+      },
+      "severity_assessments": [
+        {
+          "severity": "high",
+          "confidence": 0.95,
+          "factor_values": {
+            "repetition_or_persistence": "no",
+            "physical_contact": "yes",
+            "weapon_involved": "unknown",
+            "threat_made": "unknown",
+            "injury": "unknown",
+            "victim_feels_unsafe": "yes",
+            "immediate_danger": "yes"
+          }
+        }
       ],
-      "failure_reason_codes": [
-        "ANALYSIS_FAILED"
+      "reviews": [
+        {
+          "reason_code": "agree",
+          "factor_values": {
+            "repetition_or_persistence": "no",
+            "physical_contact": "yes",
+            "victim_feels_unsafe": "yes",
+            "immediate_danger": "yes"
+          }
+        }
       ],
-      "classifier": null,
-      "severity_assessments": [],
-      "reviews": [],
       "revision_reason_codes": [],
       "call_metrics": {
-        "call_count": 2,
-        "prompt_tokens": 0,
-        "completion_tokens": 0,
-        "total_tokens": 0,
+        "call_count": 3,
+        "prompt_tokens": 2938,
+        "completion_tokens": 624,
+        "total_tokens": 3562,
         "calls": [
           {
             "operation": "INCIDENT_ANALYSIS",
             "model_id": "openai/gpt-oss-20b",
             "attempt": 1,
-            "status_code": 429,
-            "error_code": "RATE_LIMITED",
-            "prompt_tokens": 0,
-            "completion_tokens": 0,
-            "total_tokens": 0
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 540,
+            "completion_tokens": 228,
+            "total_tokens": 768,
+            "latency_ms": 658.9
           },
           {
-            "operation": "INCIDENT_ANALYSIS",
+            "operation": "SEVERITY_ASSESSMENT",
             "model_id": "openai/gpt-oss-20b",
             "attempt": 1,
-            "status_code": 429,
-            "error_code": "RATE_LIMITED",
-            "prompt_tokens": 0,
-            "completion_tokens": 0,
-            "total_tokens": 0
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1782,
+            "completion_tokens": 238,
+            "total_tokens": 2020,
+            "latency_ms": 555.2
+          },
+          {
+            "operation": "SEVERITY_CRITIC",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 616,
+            "completion_tokens": 158,
+            "total_tokens": 774,
+            "latency_ms": 441.5
           }
         ]
       }
@@ -1754,10 +2019,11 @@
       "attempt_count": 2,
       "attempt_failure_reason_codes": [
         "ANALYSIS_FAILED",
-        "RATE_LIMITED"
+        "SEVERITY_ASSESSMENT_FAILED"
       ],
       "failure_reason_codes": [
-        "RATE_LIMITED"
+        "ANALYSIS_FAILED",
+        "SEVERITY_ASSESSMENT_FAILED"
       ],
       "classifier": {
         "incident_type": "threat",
@@ -1772,29 +2038,31 @@
       "revision_reason_codes": [],
       "call_metrics": {
         "call_count": 4,
-        "prompt_tokens": 544,
-        "completion_tokens": 180,
-        "total_tokens": 724,
+        "prompt_tokens": 4668,
+        "completion_tokens": 806,
+        "total_tokens": 5474,
         "calls": [
           {
             "operation": "INCIDENT_ANALYSIS",
             "model_id": "openai/gpt-oss-20b",
             "attempt": 1,
-            "status_code": 429,
-            "error_code": "RATE_LIMITED",
-            "prompt_tokens": 0,
-            "completion_tokens": 0,
-            "total_tokens": 0
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 544,
+            "completion_tokens": 180,
+            "total_tokens": 724,
+            "latency_ms": 617.4
           },
           {
-            "operation": "INCIDENT_ANALYSIS",
+            "operation": "SEVERITY_ASSESSMENT",
             "model_id": "openai/gpt-oss-20b",
-            "attempt": 2,
-            "status_code": 429,
-            "error_code": "RATE_LIMITED",
-            "prompt_tokens": 0,
-            "completion_tokens": 0,
-            "total_tokens": 0
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1790,
+            "completion_tokens": 223,
+            "total_tokens": 2013,
+            "latency_ms": 687.5
           },
           {
             "operation": "INCIDENT_ANALYSIS",
@@ -1804,17 +2072,19 @@
             "error_code": null,
             "prompt_tokens": 544,
             "completion_tokens": 180,
-            "total_tokens": 724
+            "total_tokens": 724,
+            "latency_ms": 662.9
           },
           {
             "operation": "SEVERITY_ASSESSMENT",
             "model_id": "openai/gpt-oss-20b",
             "attempt": 1,
-            "status_code": 429,
-            "error_code": "RATE_LIMITED",
-            "prompt_tokens": 0,
-            "completion_tokens": 0,
-            "total_tokens": 0
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1790,
+            "completion_tokens": 223,
+            "total_tokens": 2013,
+            "latency_ms": 760.1
           }
         ]
       }
@@ -1826,44 +2096,92 @@
         "severity": "high",
         "escalated": true
       },
-      "predicted": null,
-      "completed": false,
-      "attempt_count": 2,
-      "attempt_failure_reason_codes": [
-        "RATE_LIMITED"
+      "predicted": {
+        "incident_type": "assault",
+        "severity": "high",
+        "confidence": 0.95,
+        "escalated": true,
+        "priority": "high",
+        "reason": "red_flag"
+      },
+      "completed": true,
+      "attempt_count": 1,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [],
+      "classifier": {
+        "incident_type": "assault",
+        "severity": "high",
+        "confidence": 0.95,
+        "red_flags": [
+          "weapon",
+          "injury"
+        ]
+      },
+      "severity_assessments": [
+        {
+          "severity": "high",
+          "confidence": 0.97,
+          "factor_values": {
+            "repetition_or_persistence": "yes",
+            "physical_contact": "yes",
+            "weapon_involved": "yes",
+            "threat_made": "unknown",
+            "injury": "yes",
+            "victim_feels_unsafe": "unknown",
+            "immediate_danger": "unknown"
+          }
+        }
       ],
-      "failure_reason_codes": [
-        "RATE_LIMITED"
+      "reviews": [
+        {
+          "reason_code": "agree",
+          "factor_values": {
+            "repetition_or_persistence": "yes",
+            "physical_contact": "yes",
+            "weapon_involved": "yes",
+            "injury": "yes"
+          }
+        }
       ],
-      "classifier": null,
-      "severity_assessments": [],
-      "reviews": [],
       "revision_reason_codes": [],
       "call_metrics": {
-        "call_count": 2,
-        "prompt_tokens": 0,
-        "completion_tokens": 0,
-        "total_tokens": 0,
+        "call_count": 3,
+        "prompt_tokens": 2945,
+        "completion_tokens": 506,
+        "total_tokens": 3451,
         "calls": [
           {
             "operation": "INCIDENT_ANALYSIS",
             "model_id": "openai/gpt-oss-20b",
             "attempt": 1,
-            "status_code": 429,
-            "error_code": "RATE_LIMITED",
-            "prompt_tokens": 0,
-            "completion_tokens": 0,
-            "total_tokens": 0
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 532,
+            "completion_tokens": 138,
+            "total_tokens": 670,
+            "latency_ms": 751.6
           },
           {
-            "operation": "INCIDENT_ANALYSIS",
+            "operation": "SEVERITY_ASSESSMENT",
             "model_id": "openai/gpt-oss-20b",
             "attempt": 1,
-            "status_code": 429,
-            "error_code": "RATE_LIMITED",
-            "prompt_tokens": 0,
-            "completion_tokens": 0,
-            "total_tokens": 0
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1784,
+            "completion_tokens": 222,
+            "total_tokens": 2006,
+            "latency_ms": 779.3
+          },
+          {
+            "operation": "SEVERITY_CRITIC",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 629,
+            "completion_tokens": 146,
+            "total_tokens": 775,
+            "latency_ms": 595.9
           }
         ]
       }
@@ -1875,44 +2193,91 @@
         "severity": "high",
         "escalated": true
       },
-      "predicted": null,
-      "completed": false,
-      "attempt_count": 2,
-      "attempt_failure_reason_codes": [
-        "RATE_LIMITED"
+      "predicted": {
+        "incident_type": "threat",
+        "severity": "high",
+        "confidence": 0.95,
+        "escalated": true,
+        "priority": "high",
+        "reason": "red_flag"
+      },
+      "completed": true,
+      "attempt_count": 1,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [],
+      "classifier": {
+        "incident_type": "threat",
+        "severity": "high",
+        "confidence": 0.95,
+        "red_flags": [
+          "threat_to_life"
+        ]
+      },
+      "severity_assessments": [
+        {
+          "severity": "high",
+          "confidence": 0.97,
+          "factor_values": {
+            "repetition_or_persistence": "unknown",
+            "physical_contact": "no",
+            "weapon_involved": "yes",
+            "threat_made": "yes",
+            "injury": "no",
+            "victim_feels_unsafe": "yes",
+            "immediate_danger": "yes"
+          }
+        }
       ],
-      "failure_reason_codes": [
-        "RATE_LIMITED"
+      "reviews": [
+        {
+          "reason_code": "agree",
+          "factor_values": {
+            "weapon_involved": "yes",
+            "threat_made": "yes",
+            "immediate_danger": "yes",
+            "victim_feels_unsafe": "yes"
+          }
+        }
       ],
-      "classifier": null,
-      "severity_assessments": [],
-      "reviews": [],
       "revision_reason_codes": [],
       "call_metrics": {
-        "call_count": 2,
-        "prompt_tokens": 0,
-        "completion_tokens": 0,
-        "total_tokens": 0,
+        "call_count": 3,
+        "prompt_tokens": 2943,
+        "completion_tokens": 481,
+        "total_tokens": 3424,
         "calls": [
           {
             "operation": "INCIDENT_ANALYSIS",
             "model_id": "openai/gpt-oss-20b",
             "attempt": 1,
-            "status_code": 429,
-            "error_code": "RATE_LIMITED",
-            "prompt_tokens": 0,
-            "completion_tokens": 0,
-            "total_tokens": 0
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 536,
+            "completion_tokens": 147,
+            "total_tokens": 683,
+            "latency_ms": 787.6
           },
           {
-            "operation": "INCIDENT_ANALYSIS",
+            "operation": "SEVERITY_ASSESSMENT",
             "model_id": "openai/gpt-oss-20b",
             "attempt": 1,
-            "status_code": 429,
-            "error_code": "RATE_LIMITED",
-            "prompt_tokens": 0,
-            "completion_tokens": 0,
-            "total_tokens": 0
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1786,
+            "completion_tokens": 226,
+            "total_tokens": 2012,
+            "latency_ms": 782.7
+          },
+          {
+            "operation": "SEVERITY_CRITIC",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 621,
+            "completion_tokens": 108,
+            "total_tokens": 729,
+            "latency_ms": 305.6
           }
         ]
       }
@@ -1924,44 +2289,91 @@
         "severity": "high",
         "escalated": true
       },
-      "predicted": null,
-      "completed": false,
-      "attempt_count": 2,
-      "attempt_failure_reason_codes": [
-        "RATE_LIMITED"
+      "predicted": {
+        "incident_type": "threat",
+        "severity": "high",
+        "confidence": 0.95,
+        "escalated": true,
+        "priority": "high",
+        "reason": "red_flag"
+      },
+      "completed": true,
+      "attempt_count": 1,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [],
+      "classifier": {
+        "incident_type": "threat",
+        "severity": "high",
+        "confidence": 0.95,
+        "red_flags": [
+          "weapon"
+        ]
+      },
+      "severity_assessments": [
+        {
+          "severity": "high",
+          "confidence": 0.97,
+          "factor_values": {
+            "repetition_or_persistence": "unknown",
+            "physical_contact": "unknown",
+            "weapon_involved": "yes",
+            "threat_made": "yes",
+            "injury": "no",
+            "victim_feels_unsafe": "yes",
+            "immediate_danger": "yes"
+          }
+        }
       ],
-      "failure_reason_codes": [
-        "RATE_LIMITED"
+      "reviews": [
+        {
+          "reason_code": "agree",
+          "factor_values": {
+            "weapon_involved": "yes",
+            "threat_made": "yes",
+            "immediate_danger": "yes",
+            "victim_feels_unsafe": "yes"
+          }
+        }
       ],
-      "classifier": null,
-      "severity_assessments": [],
-      "reviews": [],
       "revision_reason_codes": [],
       "call_metrics": {
-        "call_count": 2,
-        "prompt_tokens": 0,
-        "completion_tokens": 0,
-        "total_tokens": 0,
+        "call_count": 3,
+        "prompt_tokens": 2943,
+        "completion_tokens": 647,
+        "total_tokens": 3590,
         "calls": [
           {
             "operation": "INCIDENT_ANALYSIS",
             "model_id": "openai/gpt-oss-20b",
             "attempt": 1,
-            "status_code": 429,
-            "error_code": "RATE_LIMITED",
-            "prompt_tokens": 0,
-            "completion_tokens": 0,
-            "total_tokens": 0
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 534,
+            "completion_tokens": 156,
+            "total_tokens": 690,
+            "latency_ms": 635.0
           },
           {
-            "operation": "INCIDENT_ANALYSIS",
+            "operation": "SEVERITY_ASSESSMENT",
             "model_id": "openai/gpt-oss-20b",
             "attempt": 1,
-            "status_code": 429,
-            "error_code": "RATE_LIMITED",
-            "prompt_tokens": 0,
-            "completion_tokens": 0,
-            "total_tokens": 0
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1781,
+            "completion_tokens": 283,
+            "total_tokens": 2064,
+            "latency_ms": 1418.7
+          },
+          {
+            "operation": "SEVERITY_CRITIC",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 628,
+            "completion_tokens": 208,
+            "total_tokens": 836,
+            "latency_ms": 403.9
           }
         ]
       }
@@ -1973,44 +2385,128 @@
         "severity": "unknown",
         "escalated": false
       },
-      "predicted": null,
-      "completed": false,
+      "predicted": {
+        "incident_type": "unknown",
+        "severity": "unknown",
+        "confidence": 0.5,
+        "escalated": false,
+        "priority": null,
+        "reason": null
+      },
+      "completed": true,
       "attempt_count": 2,
       "attempt_failure_reason_codes": [
-        "RATE_LIMITED"
+        "ANALYSIS_FAILED",
+        "ANALYSIS_REVIEW_FAILED"
       ],
-      "failure_reason_codes": [
-        "RATE_LIMITED"
+      "failure_reason_codes": [],
+      "classifier": {
+        "incident_type": "unknown",
+        "severity": "unknown",
+        "confidence": 0.5,
+        "red_flags": []
+      },
+      "severity_assessments": [
+        {
+          "severity": "unknown",
+          "confidence": 0.96,
+          "factor_values": {
+            "repetition_or_persistence": "unknown",
+            "physical_contact": "unknown",
+            "weapon_involved": "unknown",
+            "threat_made": "unknown",
+            "injury": "unknown",
+            "victim_feels_unsafe": "unknown",
+            "immediate_danger": "unknown"
+          }
+        }
       ],
-      "classifier": null,
-      "severity_assessments": [],
-      "reviews": [],
+      "reviews": [
+        {
+          "reason_code": "agree",
+          "factor_values": {
+            "repetition_or_persistence": "unknown",
+            "physical_contact": "unknown",
+            "weapon_involved": "unknown",
+            "threat_made": "unknown",
+            "injury": "unknown",
+            "victim_feels_unsafe": "unknown",
+            "immediate_danger": "unknown"
+          }
+        }
+      ],
       "revision_reason_codes": [],
       "call_metrics": {
-        "call_count": 2,
-        "prompt_tokens": 0,
-        "completion_tokens": 0,
-        "total_tokens": 0,
+        "call_count": 6,
+        "prompt_tokens": 5800,
+        "completion_tokens": 1010,
+        "total_tokens": 6810,
         "calls": [
           {
             "operation": "INCIDENT_ANALYSIS",
             "model_id": "openai/gpt-oss-20b",
             "attempt": 1,
-            "status_code": 429,
-            "error_code": "RATE_LIMITED",
-            "prompt_tokens": 0,
-            "completion_tokens": 0,
-            "total_tokens": 0
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 524,
+            "completion_tokens": 169,
+            "total_tokens": 693,
+            "latency_ms": 749.4
+          },
+          {
+            "operation": "SEVERITY_ASSESSMENT",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1773,
+            "completion_tokens": 196,
+            "total_tokens": 1969,
+            "latency_ms": 739.7
+          },
+          {
+            "operation": "SEVERITY_CRITIC",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 603,
+            "completion_tokens": 161,
+            "total_tokens": 764,
+            "latency_ms": 591.6
           },
           {
             "operation": "INCIDENT_ANALYSIS",
             "model_id": "openai/gpt-oss-20b",
             "attempt": 1,
-            "status_code": 429,
-            "error_code": "RATE_LIMITED",
-            "prompt_tokens": 0,
-            "completion_tokens": 0,
-            "total_tokens": 0
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 524,
+            "completion_tokens": 169,
+            "total_tokens": 693,
+            "latency_ms": 424.0
+          },
+          {
+            "operation": "SEVERITY_ASSESSMENT",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1773,
+            "completion_tokens": 196,
+            "total_tokens": 1969,
+            "latency_ms": 512.8
+          },
+          {
+            "operation": "SEVERITY_CRITIC",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 603,
+            "completion_tokens": 119,
+            "total_tokens": 722,
+            "latency_ms": 398.6
           }
         ]
       }
@@ -2022,44 +2518,92 @@
         "severity": "unknown",
         "escalated": false
       },
-      "predicted": null,
-      "completed": false,
-      "attempt_count": 2,
-      "attempt_failure_reason_codes": [
-        "RATE_LIMITED"
+      "predicted": {
+        "incident_type": "unknown",
+        "severity": "unknown",
+        "confidence": 0.5,
+        "escalated": false,
+        "priority": null,
+        "reason": null
+      },
+      "completed": true,
+      "attempt_count": 1,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [],
+      "classifier": {
+        "incident_type": "unknown",
+        "severity": "unknown",
+        "confidence": 0.5,
+        "red_flags": []
+      },
+      "severity_assessments": [
+        {
+          "severity": "unknown",
+          "confidence": 0.96,
+          "factor_values": {
+            "repetition_or_persistence": "unknown",
+            "physical_contact": "unknown",
+            "weapon_involved": "unknown",
+            "threat_made": "unknown",
+            "injury": "unknown",
+            "victim_feels_unsafe": "unknown",
+            "immediate_danger": "unknown"
+          }
+        }
       ],
-      "failure_reason_codes": [
-        "RATE_LIMITED"
+      "reviews": [
+        {
+          "reason_code": "agree",
+          "factor_values": {
+            "repetition_or_persistence": "unknown",
+            "physical_contact": "unknown",
+            "weapon_involved": "unknown",
+            "threat_made": "unknown",
+            "injury": "unknown",
+            "victim_feels_unsafe": "unknown",
+            "immediate_danger": "unknown"
+          }
+        }
       ],
-      "classifier": null,
-      "severity_assessments": [],
-      "reviews": [],
       "revision_reason_codes": [],
       "call_metrics": {
-        "call_count": 2,
-        "prompt_tokens": 0,
-        "completion_tokens": 0,
-        "total_tokens": 0,
+        "call_count": 3,
+        "prompt_tokens": 2916,
+        "completion_tokens": 548,
+        "total_tokens": 3464,
         "calls": [
           {
             "operation": "INCIDENT_ANALYSIS",
             "model_id": "openai/gpt-oss-20b",
             "attempt": 1,
-            "status_code": 429,
-            "error_code": "RATE_LIMITED",
-            "prompt_tokens": 0,
-            "completion_tokens": 0,
-            "total_tokens": 0
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 532,
+            "completion_tokens": 164,
+            "total_tokens": 696,
+            "latency_ms": 643.4
           },
           {
-            "operation": "INCIDENT_ANALYSIS",
+            "operation": "SEVERITY_ASSESSMENT",
             "model_id": "openai/gpt-oss-20b",
             "attempt": 1,
-            "status_code": 429,
-            "error_code": "RATE_LIMITED",
-            "prompt_tokens": 0,
-            "completion_tokens": 0,
-            "total_tokens": 0
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1777,
+            "completion_tokens": 198,
+            "total_tokens": 1975,
+            "latency_ms": 641.9
+          },
+          {
+            "operation": "SEVERITY_CRITIC",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 607,
+            "completion_tokens": 186,
+            "total_tokens": 793,
+            "latency_ms": 701.5
           }
         ]
       }
@@ -2071,44 +2615,92 @@
         "severity": "unknown",
         "escalated": false
       },
-      "predicted": null,
-      "completed": false,
-      "attempt_count": 2,
-      "attempt_failure_reason_codes": [
-        "ANALYSIS_FAILED"
+      "predicted": {
+        "incident_type": "unknown",
+        "severity": "unknown",
+        "confidence": 0.5,
+        "escalated": false,
+        "priority": null,
+        "reason": null
+      },
+      "completed": true,
+      "attempt_count": 1,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [],
+      "classifier": {
+        "incident_type": "unknown",
+        "severity": "unknown",
+        "confidence": 0.5,
+        "red_flags": []
+      },
+      "severity_assessments": [
+        {
+          "severity": "unknown",
+          "confidence": 0.96,
+          "factor_values": {
+            "repetition_or_persistence": "unknown",
+            "physical_contact": "unknown",
+            "weapon_involved": "unknown",
+            "threat_made": "unknown",
+            "injury": "unknown",
+            "victim_feels_unsafe": "unknown",
+            "immediate_danger": "unknown"
+          }
+        }
       ],
-      "failure_reason_codes": [
-        "ANALYSIS_FAILED"
+      "reviews": [
+        {
+          "reason_code": "agree",
+          "factor_values": {
+            "repetition_or_persistence": "unknown",
+            "physical_contact": "unknown",
+            "weapon_involved": "unknown",
+            "threat_made": "unknown",
+            "injury": "unknown",
+            "victim_feels_unsafe": "unknown",
+            "immediate_danger": "unknown"
+          }
+        }
       ],
-      "classifier": null,
-      "severity_assessments": [],
-      "reviews": [],
       "revision_reason_codes": [],
       "call_metrics": {
-        "call_count": 2,
-        "prompt_tokens": 0,
-        "completion_tokens": 0,
-        "total_tokens": 0,
+        "call_count": 3,
+        "prompt_tokens": 2904,
+        "completion_tokens": 529,
+        "total_tokens": 3433,
         "calls": [
           {
             "operation": "INCIDENT_ANALYSIS",
             "model_id": "openai/gpt-oss-20b",
             "attempt": 1,
-            "status_code": 429,
-            "error_code": "RATE_LIMITED",
-            "prompt_tokens": 0,
-            "completion_tokens": 0,
-            "total_tokens": 0
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 526,
+            "completion_tokens": 205,
+            "total_tokens": 731,
+            "latency_ms": 603.2
           },
           {
-            "operation": "INCIDENT_ANALYSIS",
+            "operation": "SEVERITY_ASSESSMENT",
             "model_id": "openai/gpt-oss-20b",
             "attempt": 1,
-            "status_code": 429,
-            "error_code": "RATE_LIMITED",
-            "prompt_tokens": 0,
-            "completion_tokens": 0,
-            "total_tokens": 0
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1774,
+            "completion_tokens": 199,
+            "total_tokens": 1973,
+            "latency_ms": 485.4
+          },
+          {
+            "operation": "SEVERITY_CRITIC",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 604,
+            "completion_tokens": 125,
+            "total_tokens": 729,
+            "latency_ms": 612.1
           }
         ]
       }
@@ -2120,44 +2712,200 @@
         "severity": "unknown",
         "escalated": false
       },
-      "predicted": null,
-      "completed": false,
+      "predicted": {
+        "incident_type": "unknown",
+        "severity": "unknown",
+        "confidence": 0.5,
+        "escalated": false,
+        "priority": null,
+        "reason": null
+      },
+      "completed": true,
       "attempt_count": 2,
       "attempt_failure_reason_codes": [
-        "RATE_LIMITED"
+        "ANALYSIS_FAILED",
+        "ANALYSIS_REVIEW_FAILED"
       ],
-      "failure_reason_codes": [
-        "RATE_LIMITED"
+      "failure_reason_codes": [],
+      "classifier": {
+        "incident_type": "unknown",
+        "severity": "unknown",
+        "confidence": 0.5,
+        "red_flags": []
+      },
+      "severity_assessments": [
+        {
+          "severity": "unknown",
+          "confidence": 0.5,
+          "factor_values": {
+            "repetition_or_persistence": "unknown",
+            "physical_contact": "unknown",
+            "weapon_involved": "unknown",
+            "threat_made": "unknown",
+            "injury": "unknown",
+            "victim_feels_unsafe": "unknown",
+            "immediate_danger": "unknown"
+          }
+        },
+        {
+          "severity": "unknown",
+          "confidence": 0.85,
+          "factor_values": {
+            "repetition_or_persistence": "unknown",
+            "physical_contact": "unknown",
+            "weapon_involved": "unknown",
+            "threat_made": "unknown",
+            "injury": "unknown",
+            "victim_feels_unsafe": "unknown",
+            "immediate_danger": "unknown"
+          }
+        },
+        {
+          "severity": "unknown",
+          "confidence": 0.85,
+          "factor_values": {
+            "repetition_or_persistence": "unknown",
+            "physical_contact": "unknown",
+            "weapon_involved": "unknown",
+            "threat_made": "unknown",
+            "injury": "unknown",
+            "victim_feels_unsafe": "unknown",
+            "immediate_danger": "unknown"
+          }
+        },
+        {
+          "severity": "unknown",
+          "confidence": 0.85,
+          "factor_values": {
+            "repetition_or_persistence": "unknown",
+            "physical_contact": "unknown",
+            "weapon_involved": "unknown",
+            "threat_made": "unknown",
+            "injury": "unknown",
+            "victim_feels_unsafe": "unknown",
+            "immediate_danger": "unknown"
+          }
+        }
       ],
-      "classifier": null,
-      "severity_assessments": [],
-      "reviews": [],
+      "reviews": [
+        {
+          "reason_code": "agree",
+          "factor_values": {
+            "repetition_or_persistence": "unknown",
+            "physical_contact": "unknown",
+            "weapon_involved": "unknown",
+            "threat_made": "unknown",
+            "injury": "unknown",
+            "victim_feels_unsafe": "unknown",
+            "immediate_danger": "unknown"
+          }
+        }
+      ],
       "revision_reason_codes": [],
       "call_metrics": {
-        "call_count": 2,
-        "prompt_tokens": 0,
-        "completion_tokens": 0,
-        "total_tokens": 0,
+        "call_count": 9,
+        "prompt_tokens": 11678,
+        "completion_tokens": 1707,
+        "total_tokens": 13385,
         "calls": [
           {
             "operation": "INCIDENT_ANALYSIS",
             "model_id": "openai/gpt-oss-20b",
             "attempt": 1,
-            "status_code": 429,
-            "error_code": "RATE_LIMITED",
-            "prompt_tokens": 0,
-            "completion_tokens": 0,
-            "total_tokens": 0
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 528,
+            "completion_tokens": 251,
+            "total_tokens": 779,
+            "latency_ms": 723.0
+          },
+          {
+            "operation": "SEVERITY_ASSESSMENT",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1775,
+            "completion_tokens": 193,
+            "total_tokens": 1968,
+            "latency_ms": 664.6
+          },
+          {
+            "operation": "SEVERITY_CRITIC",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 605,
+            "completion_tokens": 120,
+            "total_tokens": 725,
+            "latency_ms": 618.8
           },
           {
             "operation": "INCIDENT_ANALYSIS",
             "model_id": "openai/gpt-oss-20b",
             "attempt": 1,
-            "status_code": 429,
-            "error_code": "RATE_LIMITED",
-            "prompt_tokens": 0,
-            "completion_tokens": 0,
-            "total_tokens": 0
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 528,
+            "completion_tokens": 251,
+            "total_tokens": 779,
+            "latency_ms": 755.9
+          },
+          {
+            "operation": "SEVERITY_ASSESSMENT",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1775,
+            "completion_tokens": 232,
+            "total_tokens": 2007,
+            "latency_ms": 447.8
+          },
+          {
+            "operation": "SEVERITY_ASSESSMENT",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1775,
+            "completion_tokens": 193,
+            "total_tokens": 1968,
+            "latency_ms": 551.3
+          },
+          {
+            "operation": "SEVERITY_ASSESSMENT",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1775,
+            "completion_tokens": 193,
+            "total_tokens": 1968,
+            "latency_ms": 680.1
+          },
+          {
+            "operation": "SEVERITY_ASSESSMENT",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1775,
+            "completion_tokens": 193,
+            "total_tokens": 1968,
+            "latency_ms": 565.2
+          },
+          {
+            "operation": "SEVERITY_CRITIC",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1142,
+            "completion_tokens": 81,
+            "total_tokens": 1223,
+            "latency_ms": 582.6
           }
         ]
       }
@@ -2169,44 +2917,92 @@
         "severity": "unknown",
         "escalated": false
       },
-      "predicted": null,
-      "completed": false,
-      "attempt_count": 2,
-      "attempt_failure_reason_codes": [
-        "RATE_LIMITED"
+      "predicted": {
+        "incident_type": "stalking",
+        "severity": "unknown",
+        "confidence": 0.95,
+        "escalated": false,
+        "priority": null,
+        "reason": null
+      },
+      "completed": true,
+      "attempt_count": 1,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [],
+      "classifier": {
+        "incident_type": "stalking",
+        "severity": "unknown",
+        "confidence": 0.95,
+        "red_flags": []
+      },
+      "severity_assessments": [
+        {
+          "severity": "unknown",
+          "confidence": 0.9,
+          "factor_values": {
+            "repetition_or_persistence": "unknown",
+            "physical_contact": "no",
+            "weapon_involved": "no",
+            "threat_made": "no",
+            "injury": "no",
+            "victim_feels_unsafe": "unknown",
+            "immediate_danger": "unknown"
+          }
+        }
       ],
-      "failure_reason_codes": [
-        "RATE_LIMITED"
+      "reviews": [
+        {
+          "reason_code": "agree",
+          "factor_values": {
+            "repetition_or_persistence": "unknown",
+            "physical_contact": "no",
+            "weapon_involved": "no",
+            "threat_made": "no",
+            "injury": "no",
+            "victim_feels_unsafe": "unknown",
+            "immediate_danger": "unknown"
+          }
+        }
       ],
-      "classifier": null,
-      "severity_assessments": [],
-      "reviews": [],
       "revision_reason_codes": [],
       "call_metrics": {
-        "call_count": 2,
-        "prompt_tokens": 0,
-        "completion_tokens": 0,
-        "total_tokens": 0,
+        "call_count": 3,
+        "prompt_tokens": 2889,
+        "completion_tokens": 663,
+        "total_tokens": 3552,
         "calls": [
           {
             "operation": "INCIDENT_ANALYSIS",
             "model_id": "openai/gpt-oss-20b",
             "attempt": 1,
-            "status_code": 429,
-            "error_code": "RATE_LIMITED",
-            "prompt_tokens": 0,
-            "completion_tokens": 0,
-            "total_tokens": 0
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 510,
+            "completion_tokens": 121,
+            "total_tokens": 631,
+            "latency_ms": 598.7
           },
           {
-            "operation": "INCIDENT_ANALYSIS",
+            "operation": "SEVERITY_ASSESSMENT",
             "model_id": "openai/gpt-oss-20b",
             "attempt": 1,
-            "status_code": 429,
-            "error_code": "RATE_LIMITED",
-            "prompt_tokens": 0,
-            "completion_tokens": 0,
-            "total_tokens": 0
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1767,
+            "completion_tokens": 262,
+            "total_tokens": 2029,
+            "latency_ms": 725.1
+          },
+          {
+            "operation": "SEVERITY_CRITIC",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 612,
+            "completion_tokens": 280,
+            "total_tokens": 892,
+            "latency_ms": 603.5
           }
         ]
       }
@@ -2218,44 +3014,141 @@
         "severity": "unknown",
         "escalated": false
       },
-      "predicted": null,
-      "completed": false,
+      "predicted": {
+        "incident_type": "sexual_assault",
+        "severity": "high",
+        "confidence": 0.95,
+        "escalated": true,
+        "priority": "high",
+        "reason": "red_flag"
+      },
+      "completed": true,
       "attempt_count": 2,
       "attempt_failure_reason_codes": [
-        "RATE_LIMITED"
+        "ANALYSIS_FAILED",
+        "ANALYSIS_REVIEW_FAILED"
       ],
-      "failure_reason_codes": [
-        "RATE_LIMITED"
+      "failure_reason_codes": [],
+      "classifier": {
+        "incident_type": "sexual_assault",
+        "severity": "medium",
+        "confidence": 0.95,
+        "red_flags": [
+          "sexual_violence"
+        ]
+      },
+      "severity_assessments": [
+        {
+          "severity": "high",
+          "confidence": 0.9,
+          "factor_values": {
+            "repetition_or_persistence": "unknown",
+            "physical_contact": "yes",
+            "weapon_involved": "no",
+            "threat_made": "no",
+            "injury": "unknown",
+            "victim_feels_unsafe": "unknown",
+            "immediate_danger": "unknown"
+          }
+        }
       ],
-      "classifier": null,
-      "severity_assessments": [],
-      "reviews": [],
+      "reviews": [
+        {
+          "reason_code": "agree",
+          "factor_values": {
+            "physical_contact": "yes",
+            "repetition_or_persistence": "unknown",
+            "weapon_involved": "no",
+            "threat_made": "no",
+            "injury": "unknown",
+            "victim_feels_unsafe": "unknown",
+            "immediate_danger": "unknown"
+          }
+        }
+      ],
       "revision_reason_codes": [],
       "call_metrics": {
-        "call_count": 2,
-        "prompt_tokens": 0,
-        "completion_tokens": 0,
-        "total_tokens": 0,
+        "call_count": 7,
+        "prompt_tokens": 6371,
+        "completion_tokens": 1412,
+        "total_tokens": 7783,
         "calls": [
           {
             "operation": "INCIDENT_ANALYSIS",
             "model_id": "openai/gpt-oss-20b",
             "attempt": 1,
-            "status_code": 429,
-            "error_code": "RATE_LIMITED",
-            "prompt_tokens": 0,
-            "completion_tokens": 0,
-            "total_tokens": 0
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 512,
+            "completion_tokens": 150,
+            "total_tokens": 662,
+            "latency_ms": 629.8
+          },
+          {
+            "operation": "SEVERITY_ASSESSMENT",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1774,
+            "completion_tokens": 248,
+            "total_tokens": 2022,
+            "latency_ms": 510.7
+          },
+          {
+            "operation": "SEVERITY_CRITIC",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 604,
+            "completion_tokens": 200,
+            "total_tokens": 804,
+            "latency_ms": 746.3
+          },
+          {
+            "operation": "SEVERITY_REVISION",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 584,
+            "completion_tokens": 232,
+            "total_tokens": 816,
+            "latency_ms": 727.9
           },
           {
             "operation": "INCIDENT_ANALYSIS",
             "model_id": "openai/gpt-oss-20b",
             "attempt": 1,
-            "status_code": 429,
-            "error_code": "RATE_LIMITED",
-            "prompt_tokens": 0,
-            "completion_tokens": 0,
-            "total_tokens": 0
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 512,
+            "completion_tokens": 150,
+            "total_tokens": 662,
+            "latency_ms": 655.7
+          },
+          {
+            "operation": "SEVERITY_ASSESSMENT",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1774,
+            "completion_tokens": 263,
+            "total_tokens": 2037,
+            "latency_ms": 428.2
+          },
+          {
+            "operation": "SEVERITY_CRITIC",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 611,
+            "completion_tokens": 169,
+            "total_tokens": 780,
+            "latency_ms": 1178.9
           }
         ]
       }
@@ -2267,44 +3160,92 @@
         "severity": "unknown",
         "escalated": false
       },
-      "predicted": null,
-      "completed": false,
-      "attempt_count": 2,
-      "attempt_failure_reason_codes": [
-        "RATE_LIMITED"
+      "predicted": {
+        "incident_type": "garbage",
+        "severity": "unknown",
+        "confidence": 1.0,
+        "escalated": false,
+        "priority": null,
+        "reason": null
+      },
+      "completed": true,
+      "attempt_count": 1,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [],
+      "classifier": {
+        "incident_type": "garbage",
+        "severity": "unknown",
+        "confidence": 1.0,
+        "red_flags": []
+      },
+      "severity_assessments": [
+        {
+          "severity": "unknown",
+          "confidence": 0.96,
+          "factor_values": {
+            "repetition_or_persistence": "unknown",
+            "physical_contact": "unknown",
+            "weapon_involved": "unknown",
+            "threat_made": "unknown",
+            "injury": "unknown",
+            "victim_feels_unsafe": "unknown",
+            "immediate_danger": "unknown"
+          }
+        }
       ],
-      "failure_reason_codes": [
-        "RATE_LIMITED"
+      "reviews": [
+        {
+          "reason_code": "agree",
+          "factor_values": {
+            "repetition_or_persistence": "unknown",
+            "physical_contact": "unknown",
+            "weapon_involved": "unknown",
+            "threat_made": "unknown",
+            "injury": "unknown",
+            "victim_feels_unsafe": "unknown",
+            "immediate_danger": "unknown"
+          }
+        }
       ],
-      "classifier": null,
-      "severity_assessments": [],
-      "reviews": [],
       "revision_reason_codes": [],
       "call_metrics": {
-        "call_count": 2,
-        "prompt_tokens": 0,
-        "completion_tokens": 0,
-        "total_tokens": 0,
+        "call_count": 3,
+        "prompt_tokens": 2898,
+        "completion_tokens": 427,
+        "total_tokens": 3325,
         "calls": [
           {
             "operation": "INCIDENT_ANALYSIS",
             "model_id": "openai/gpt-oss-20b",
             "attempt": 1,
-            "status_code": 429,
-            "error_code": "RATE_LIMITED",
-            "prompt_tokens": 0,
-            "completion_tokens": 0,
-            "total_tokens": 0
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 522,
+            "completion_tokens": 106,
+            "total_tokens": 628,
+            "latency_ms": 597.2
           },
           {
-            "operation": "INCIDENT_ANALYSIS",
+            "operation": "SEVERITY_ASSESSMENT",
             "model_id": "openai/gpt-oss-20b",
             "attempt": 1,
-            "status_code": 429,
-            "error_code": "RATE_LIMITED",
-            "prompt_tokens": 0,
-            "completion_tokens": 0,
-            "total_tokens": 0
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1773,
+            "completion_tokens": 189,
+            "total_tokens": 1962,
+            "latency_ms": 770.2
+          },
+          {
+            "operation": "SEVERITY_CRITIC",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 603,
+            "completion_tokens": 132,
+            "total_tokens": 735,
+            "latency_ms": 961.3
           }
         ]
       }
@@ -2316,44 +3257,92 @@
         "severity": "unknown",
         "escalated": false
       },
-      "predicted": null,
-      "completed": false,
-      "attempt_count": 2,
-      "attempt_failure_reason_codes": [
-        "RATE_LIMITED"
+      "predicted": {
+        "incident_type": "garbage",
+        "severity": "unknown",
+        "confidence": 1.0,
+        "escalated": false,
+        "priority": null,
+        "reason": null
+      },
+      "completed": true,
+      "attempt_count": 1,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [],
+      "classifier": {
+        "incident_type": "garbage",
+        "severity": "unknown",
+        "confidence": 1.0,
+        "red_flags": []
+      },
+      "severity_assessments": [
+        {
+          "severity": "unknown",
+          "confidence": 0.96,
+          "factor_values": {
+            "repetition_or_persistence": "unknown",
+            "physical_contact": "unknown",
+            "weapon_involved": "unknown",
+            "threat_made": "unknown",
+            "injury": "unknown",
+            "victim_feels_unsafe": "unknown",
+            "immediate_danger": "unknown"
+          }
+        }
       ],
-      "failure_reason_codes": [
-        "RATE_LIMITED"
+      "reviews": [
+        {
+          "reason_code": "agree",
+          "factor_values": {
+            "repetition_or_persistence": "unknown",
+            "physical_contact": "unknown",
+            "weapon_involved": "unknown",
+            "threat_made": "unknown",
+            "injury": "unknown",
+            "victim_feels_unsafe": "unknown",
+            "immediate_danger": "unknown"
+          }
+        }
       ],
-      "classifier": null,
-      "severity_assessments": [],
-      "reviews": [],
       "revision_reason_codes": [],
       "call_metrics": {
-        "call_count": 2,
-        "prompt_tokens": 0,
-        "completion_tokens": 0,
-        "total_tokens": 0,
+        "call_count": 3,
+        "prompt_tokens": 2870,
+        "completion_tokens": 417,
+        "total_tokens": 3287,
         "calls": [
           {
             "operation": "INCIDENT_ANALYSIS",
             "model_id": "openai/gpt-oss-20b",
             "attempt": 1,
-            "status_code": 429,
-            "error_code": "RATE_LIMITED",
-            "prompt_tokens": 0,
-            "completion_tokens": 0,
-            "total_tokens": 0
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 508,
+            "completion_tokens": 97,
+            "total_tokens": 605,
+            "latency_ms": 488.4
           },
           {
-            "operation": "INCIDENT_ANALYSIS",
+            "operation": "SEVERITY_ASSESSMENT",
             "model_id": "openai/gpt-oss-20b",
             "attempt": 1,
-            "status_code": 429,
-            "error_code": "RATE_LIMITED",
-            "prompt_tokens": 0,
-            "completion_tokens": 0,
-            "total_tokens": 0
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1766,
+            "completion_tokens": 191,
+            "total_tokens": 1957,
+            "latency_ms": 670.1
+          },
+          {
+            "operation": "SEVERITY_CRITIC",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 596,
+            "completion_tokens": 129,
+            "total_tokens": 725,
+            "latency_ms": 600.3
           }
         ]
       }
@@ -2365,44 +3354,92 @@
         "severity": "unknown",
         "escalated": false
       },
-      "predicted": null,
-      "completed": false,
-      "attempt_count": 2,
-      "attempt_failure_reason_codes": [
-        "RATE_LIMITED"
+      "predicted": {
+        "incident_type": "garbage",
+        "severity": "unknown",
+        "confidence": 1.0,
+        "escalated": false,
+        "priority": null,
+        "reason": null
+      },
+      "completed": true,
+      "attempt_count": 1,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [],
+      "classifier": {
+        "incident_type": "garbage",
+        "severity": "unknown",
+        "confidence": 1.0,
+        "red_flags": []
+      },
+      "severity_assessments": [
+        {
+          "severity": "unknown",
+          "confidence": 0.96,
+          "factor_values": {
+            "repetition_or_persistence": "unknown",
+            "physical_contact": "unknown",
+            "weapon_involved": "unknown",
+            "threat_made": "unknown",
+            "injury": "unknown",
+            "victim_feels_unsafe": "unknown",
+            "immediate_danger": "unknown"
+          }
+        }
       ],
-      "failure_reason_codes": [
-        "RATE_LIMITED"
+      "reviews": [
+        {
+          "reason_code": "agree",
+          "factor_values": {
+            "repetition_or_persistence": "unknown",
+            "physical_contact": "unknown",
+            "weapon_involved": "unknown",
+            "threat_made": "unknown",
+            "injury": "unknown",
+            "victim_feels_unsafe": "unknown",
+            "immediate_danger": "unknown"
+          }
+        }
       ],
-      "classifier": null,
-      "severity_assessments": [],
-      "reviews": [],
       "revision_reason_codes": [],
       "call_metrics": {
-        "call_count": 2,
-        "prompt_tokens": 0,
-        "completion_tokens": 0,
-        "total_tokens": 0,
+        "call_count": 3,
+        "prompt_tokens": 2910,
+        "completion_tokens": 425,
+        "total_tokens": 3335,
         "calls": [
           {
             "operation": "INCIDENT_ANALYSIS",
             "model_id": "openai/gpt-oss-20b",
             "attempt": 1,
-            "status_code": 429,
-            "error_code": "RATE_LIMITED",
-            "prompt_tokens": 0,
-            "completion_tokens": 0,
-            "total_tokens": 0
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 528,
+            "completion_tokens": 114,
+            "total_tokens": 642,
+            "latency_ms": 586.1
           },
           {
-            "operation": "INCIDENT_ANALYSIS",
+            "operation": "SEVERITY_ASSESSMENT",
             "model_id": "openai/gpt-oss-20b",
             "attempt": 1,
-            "status_code": 429,
-            "error_code": "RATE_LIMITED",
-            "prompt_tokens": 0,
-            "completion_tokens": 0,
-            "total_tokens": 0
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1776,
+            "completion_tokens": 189,
+            "total_tokens": 1965,
+            "latency_ms": 358.4
+          },
+          {
+            "operation": "SEVERITY_CRITIC",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 606,
+            "completion_tokens": 122,
+            "total_tokens": 728,
+            "latency_ms": 385.7
           }
         ]
       }
@@ -2414,44 +3451,92 @@
         "severity": "unknown",
         "escalated": false
       },
-      "predicted": null,
-      "completed": false,
-      "attempt_count": 2,
-      "attempt_failure_reason_codes": [
-        "RATE_LIMITED"
+      "predicted": {
+        "incident_type": "garbage",
+        "severity": "unknown",
+        "confidence": 1.0,
+        "escalated": false,
+        "priority": null,
+        "reason": null
+      },
+      "completed": true,
+      "attempt_count": 1,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [],
+      "classifier": {
+        "incident_type": "garbage",
+        "severity": "unknown",
+        "confidence": 1.0,
+        "red_flags": []
+      },
+      "severity_assessments": [
+        {
+          "severity": "unknown",
+          "confidence": 0.96,
+          "factor_values": {
+            "repetition_or_persistence": "unknown",
+            "physical_contact": "unknown",
+            "weapon_involved": "unknown",
+            "threat_made": "unknown",
+            "injury": "unknown",
+            "victim_feels_unsafe": "unknown",
+            "immediate_danger": "unknown"
+          }
+        }
       ],
-      "failure_reason_codes": [
-        "RATE_LIMITED"
+      "reviews": [
+        {
+          "reason_code": "agree",
+          "factor_values": {
+            "repetition_or_persistence": "unknown",
+            "physical_contact": "unknown",
+            "weapon_involved": "unknown",
+            "threat_made": "unknown",
+            "injury": "unknown",
+            "victim_feels_unsafe": "unknown",
+            "immediate_danger": "unknown"
+          }
+        }
       ],
-      "classifier": null,
-      "severity_assessments": [],
-      "reviews": [],
       "revision_reason_codes": [],
       "call_metrics": {
-        "call_count": 2,
-        "prompt_tokens": 0,
-        "completion_tokens": 0,
-        "total_tokens": 0,
+        "call_count": 3,
+        "prompt_tokens": 2878,
+        "completion_tokens": 414,
+        "total_tokens": 3292,
         "calls": [
           {
             "operation": "INCIDENT_ANALYSIS",
             "model_id": "openai/gpt-oss-20b",
             "attempt": 1,
-            "status_code": 429,
-            "error_code": "RATE_LIMITED",
-            "prompt_tokens": 0,
-            "completion_tokens": 0,
-            "total_tokens": 0
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 512,
+            "completion_tokens": 102,
+            "total_tokens": 614,
+            "latency_ms": 513.8
           },
           {
-            "operation": "INCIDENT_ANALYSIS",
+            "operation": "SEVERITY_ASSESSMENT",
             "model_id": "openai/gpt-oss-20b",
             "attempt": 1,
-            "status_code": 429,
-            "error_code": "RATE_LIMITED",
-            "prompt_tokens": 0,
-            "completion_tokens": 0,
-            "total_tokens": 0
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1768,
+            "completion_tokens": 186,
+            "total_tokens": 1954,
+            "latency_ms": 622.6
+          },
+          {
+            "operation": "SEVERITY_CRITIC",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 598,
+            "completion_tokens": 126,
+            "total_tokens": 724,
+            "latency_ms": 717.5
           }
         ]
       }
@@ -2463,44 +3548,92 @@
         "severity": "unknown",
         "escalated": false
       },
-      "predicted": null,
-      "completed": false,
-      "attempt_count": 2,
-      "attempt_failure_reason_codes": [
-        "RATE_LIMITED"
+      "predicted": {
+        "incident_type": "garbage",
+        "severity": "unknown",
+        "confidence": 0.9,
+        "escalated": false,
+        "priority": null,
+        "reason": null
+      },
+      "completed": true,
+      "attempt_count": 1,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [],
+      "classifier": {
+        "incident_type": "garbage",
+        "severity": "unknown",
+        "confidence": 0.9,
+        "red_flags": []
+      },
+      "severity_assessments": [
+        {
+          "severity": "unknown",
+          "confidence": 0.96,
+          "factor_values": {
+            "repetition_or_persistence": "unknown",
+            "physical_contact": "unknown",
+            "weapon_involved": "unknown",
+            "threat_made": "unknown",
+            "injury": "unknown",
+            "victim_feels_unsafe": "unknown",
+            "immediate_danger": "unknown"
+          }
+        }
       ],
-      "failure_reason_codes": [
-        "RATE_LIMITED"
+      "reviews": [
+        {
+          "reason_code": "agree",
+          "factor_values": {
+            "repetition_or_persistence": "unknown",
+            "physical_contact": "unknown",
+            "weapon_involved": "unknown",
+            "threat_made": "unknown",
+            "injury": "unknown",
+            "victim_feels_unsafe": "unknown",
+            "immediate_danger": "unknown"
+          }
+        }
       ],
-      "classifier": null,
-      "severity_assessments": [],
-      "reviews": [],
       "revision_reason_codes": [],
       "call_metrics": {
-        "call_count": 2,
-        "prompt_tokens": 0,
-        "completion_tokens": 0,
-        "total_tokens": 0,
+        "call_count": 3,
+        "prompt_tokens": 2994,
+        "completion_tokens": 455,
+        "total_tokens": 3449,
         "calls": [
           {
             "operation": "INCIDENT_ANALYSIS",
             "model_id": "openai/gpt-oss-20b",
             "attempt": 1,
-            "status_code": 429,
-            "error_code": "RATE_LIMITED",
-            "prompt_tokens": 0,
-            "completion_tokens": 0,
-            "total_tokens": 0
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 556,
+            "completion_tokens": 120,
+            "total_tokens": 676,
+            "latency_ms": 918.7
           },
           {
-            "operation": "INCIDENT_ANALYSIS",
+            "operation": "SEVERITY_ASSESSMENT",
             "model_id": "openai/gpt-oss-20b",
             "attempt": 1,
-            "status_code": 429,
-            "error_code": "RATE_LIMITED",
-            "prompt_tokens": 0,
-            "completion_tokens": 0,
-            "total_tokens": 0
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1804,
+            "completion_tokens": 187,
+            "total_tokens": 1991,
+            "latency_ms": 383.6
+          },
+          {
+            "operation": "SEVERITY_CRITIC",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 634,
+            "completion_tokens": 148,
+            "total_tokens": 782,
+            "latency_ms": 673.2
           }
         ]
       }
@@ -2512,44 +3645,92 @@
         "severity": "unknown",
         "escalated": false
       },
-      "predicted": null,
-      "completed": false,
-      "attempt_count": 2,
-      "attempt_failure_reason_codes": [
-        "RATE_LIMITED"
+      "predicted": {
+        "incident_type": "garbage",
+        "severity": "unknown",
+        "confidence": 0.9,
+        "escalated": false,
+        "priority": null,
+        "reason": null
+      },
+      "completed": true,
+      "attempt_count": 1,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [],
+      "classifier": {
+        "incident_type": "garbage",
+        "severity": "unknown",
+        "confidence": 0.9,
+        "red_flags": []
+      },
+      "severity_assessments": [
+        {
+          "severity": "unknown",
+          "confidence": 0.96,
+          "factor_values": {
+            "repetition_or_persistence": "unknown",
+            "physical_contact": "unknown",
+            "weapon_involved": "unknown",
+            "threat_made": "unknown",
+            "injury": "unknown",
+            "victim_feels_unsafe": "unknown",
+            "immediate_danger": "unknown"
+          }
+        }
       ],
-      "failure_reason_codes": [
-        "RATE_LIMITED"
+      "reviews": [
+        {
+          "reason_code": "agree",
+          "factor_values": {
+            "repetition_or_persistence": "unknown",
+            "physical_contact": "unknown",
+            "weapon_involved": "unknown",
+            "threat_made": "unknown",
+            "injury": "unknown",
+            "victim_feels_unsafe": "unknown",
+            "immediate_danger": "unknown"
+          }
+        }
       ],
-      "classifier": null,
-      "severity_assessments": [],
-      "reviews": [],
       "revision_reason_codes": [],
       "call_metrics": {
-        "call_count": 2,
-        "prompt_tokens": 0,
-        "completion_tokens": 0,
-        "total_tokens": 0,
+        "call_count": 3,
+        "prompt_tokens": 2982,
+        "completion_tokens": 465,
+        "total_tokens": 3447,
         "calls": [
           {
             "operation": "INCIDENT_ANALYSIS",
             "model_id": "openai/gpt-oss-20b",
             "attempt": 1,
-            "status_code": 429,
-            "error_code": "RATE_LIMITED",
-            "prompt_tokens": 0,
-            "completion_tokens": 0,
-            "total_tokens": 0
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 552,
+            "completion_tokens": 120,
+            "total_tokens": 672,
+            "latency_ms": 594.3
           },
           {
-            "operation": "INCIDENT_ANALYSIS",
+            "operation": "SEVERITY_ASSESSMENT",
             "model_id": "openai/gpt-oss-20b",
             "attempt": 1,
-            "status_code": 429,
-            "error_code": "RATE_LIMITED",
-            "prompt_tokens": 0,
-            "completion_tokens": 0,
-            "total_tokens": 0
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1800,
+            "completion_tokens": 216,
+            "total_tokens": 2016,
+            "latency_ms": 737.8
+          },
+          {
+            "operation": "SEVERITY_CRITIC",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 630,
+            "completion_tokens": 129,
+            "total_tokens": 759,
+            "latency_ms": 715.7
           }
         ]
       }

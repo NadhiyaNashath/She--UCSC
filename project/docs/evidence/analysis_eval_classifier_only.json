@@ -1,7 +1,7 @@
 {
   "variant": "classifier_only",
   "status": "completed",
-  "generated_at": "2026-11-28T18:09:17.812770+00:00",
+  "generated_at": "2026-11-29T13:20:10.469808+00:00",
   "primary_model": "openai/gpt-oss-20b",
   "fallback_model": null,
   "case_count": 36,
@@ -11,8 +11,10 @@
   "provider_config": {
     "max_attempts": 3,
     "total_deadline_seconds": 45.0,
-    "requests_per_minute": 6,
-    "burst_capacity": 1
+    "requests_per_minute": 5,
+    "burst_capacity": 1,
+    "provider_call_timeout_seconds": 45.0,
+    "severity_assessor_timeout_seconds": 60.0
   },
   "metrics": {
     "completed_case_count": 36,
@@ -28,9 +30,9 @@
         "accuracy": 0.8611111111111112
       },
       "escalated": {
-        "correct": 35,
+        "correct": 34,
         "total": 36,
-        "accuracy": 0.9722222222222222
+        "accuracy": 0.9444444444444444
       }
     },
     "severity_confusion_matrix": {
@@ -62,17 +64,17 @@
     "under_severity_error_count": 4,
     "escalation": {
       "true_positive": 8,
-      "false_positive": 1,
+      "false_positive": 2,
       "false_negative": 0,
-      "precision": 0.8888888888888888,
+      "precision": 0.8,
       "recall": 1.0
     }
   },
   "call_metrics": {
     "call_count": 36,
     "prompt_tokens": 19987,
-    "completion_tokens": 5463,
-    "total_tokens": 25450
+    "completion_tokens": 5521,
+    "total_tokens": 25508
   },
   "failed_cases": [],
   "results": [
@@ -107,8 +109,8 @@
       "call_metrics": {
         "call_count": 1,
         "prompt_tokens": 544,
-        "completion_tokens": 158,
-        "total_tokens": 702,
+        "completion_tokens": 164,
+        "total_tokens": 708,
         "calls": [
           {
             "operation": "INCIDENT_ANALYSIS",
@@ -117,8 +119,9 @@
             "status_code": 200,
             "error_code": null,
             "prompt_tokens": 544,
-            "completion_tokens": 158,
-            "total_tokens": 702
+            "completion_tokens": 164,
+            "total_tokens": 708,
+            "latency_ms": 344.1
           }
         ]
       }
@@ -154,8 +157,8 @@
       "call_metrics": {
         "call_count": 1,
         "prompt_tokens": 548,
-        "completion_tokens": 152,
-        "total_tokens": 700,
+        "completion_tokens": 153,
+        "total_tokens": 701,
         "calls": [
           {
             "operation": "INCIDENT_ANALYSIS",
@@ -164,8 +167,9 @@
             "status_code": 200,
             "error_code": null,
             "prompt_tokens": 548,
-            "completion_tokens": 152,
-            "total_tokens": 700
+            "completion_tokens": 153,
+            "total_tokens": 701,
+            "latency_ms": 675.8
           }
         ]
       }
@@ -212,7 +216,8 @@
             "error_code": null,
             "prompt_tokens": 532,
             "completion_tokens": 164,
-            "total_tokens": 696
+            "total_tokens": 696,
+            "latency_ms": 397.6
           }
         ]
       }
@@ -248,8 +253,8 @@
       "call_metrics": {
         "call_count": 1,
         "prompt_tokens": 546,
-        "completion_tokens": 175,
-        "total_tokens": 721,
+        "completion_tokens": 161,
+        "total_tokens": 707,
         "calls": [
           {
             "operation": "INCIDENT_ANALYSIS",
@@ -258,8 +263,9 @@
             "status_code": 200,
             "error_code": null,
             "prompt_tokens": 546,
-            "completion_tokens": 175,
-            "total_tokens": 721
+            "completion_tokens": 161,
+            "total_tokens": 707,
+            "latency_ms": 684.2
           }
         ]
       }
@@ -295,8 +301,8 @@
       "call_metrics": {
         "call_count": 1,
         "prompt_tokens": 534,
-        "completion_tokens": 169,
-        "total_tokens": 703,
+        "completion_tokens": 170,
+        "total_tokens": 704,
         "calls": [
           {
             "operation": "INCIDENT_ANALYSIS",
@@ -305,8 +311,9 @@
             "status_code": 200,
             "error_code": null,
             "prompt_tokens": 534,
-            "completion_tokens": 169,
-            "total_tokens": 703
+            "completion_tokens": 170,
+            "total_tokens": 704,
+            "latency_ms": 503.6
           }
         ]
       }
@@ -342,8 +349,8 @@
       "call_metrics": {
         "call_count": 1,
         "prompt_tokens": 546,
-        "completion_tokens": 158,
-        "total_tokens": 704,
+        "completion_tokens": 133,
+        "total_tokens": 679,
         "calls": [
           {
             "operation": "INCIDENT_ANALYSIS",
@@ -352,8 +359,9 @@
             "status_code": 200,
             "error_code": null,
             "prompt_tokens": 546,
-            "completion_tokens": 158,
-            "total_tokens": 704
+            "completion_tokens": 133,
+            "total_tokens": 679,
+            "latency_ms": 541.2
           }
         ]
       }
@@ -400,7 +408,8 @@
             "error_code": null,
             "prompt_tokens": 536,
             "completion_tokens": 174,
-            "total_tokens": 710
+            "total_tokens": 710,
+            "latency_ms": 726.5
           }
         ]
       }
@@ -436,8 +445,8 @@
       "call_metrics": {
         "call_count": 1,
         "prompt_tokens": 546,
-        "completion_tokens": 147,
-        "total_tokens": 693,
+        "completion_tokens": 164,
+        "total_tokens": 710,
         "calls": [
           {
             "operation": "INCIDENT_ANALYSIS",
@@ -446,8 +455,9 @@
             "status_code": 200,
             "error_code": null,
             "prompt_tokens": 546,
-            "completion_tokens": 147,
-            "total_tokens": 693
+            "completion_tokens": 164,
+            "total_tokens": 710,
+            "latency_ms": 638.9
           }
         ]
       }
@@ -483,8 +493,8 @@
       "call_metrics": {
         "call_count": 1,
         "prompt_tokens": 552,
-        "completion_tokens": 154,
-        "total_tokens": 706,
+        "completion_tokens": 141,
+        "total_tokens": 693,
         "calls": [
           {
             "operation": "INCIDENT_ANALYSIS",
@@ -493,8 +503,9 @@
             "status_code": 200,
             "error_code": null,
             "prompt_tokens": 552,
-            "completion_tokens": 154,
-            "total_tokens": 706
+            "completion_tokens": 141,
+            "total_tokens": 693,
+            "latency_ms": 583.9
           }
         ]
       }
@@ -530,8 +541,8 @@
       "call_metrics": {
         "call_count": 1,
         "prompt_tokens": 548,
-        "completion_tokens": 134,
-        "total_tokens": 682,
+        "completion_tokens": 133,
+        "total_tokens": 681,
         "calls": [
           {
             "operation": "INCIDENT_ANALYSIS",
@@ -540,8 +551,9 @@
             "status_code": 200,
             "error_code": null,
             "prompt_tokens": 548,
-            "completion_tokens": 134,
-            "total_tokens": 682
+            "completion_tokens": 133,
+            "total_tokens": 681,
+            "latency_ms": 769.4
           }
         ]
       }
@@ -577,8 +589,8 @@
       "call_metrics": {
         "call_count": 1,
         "prompt_tokens": 548,
-        "completion_tokens": 135,
-        "total_tokens": 683,
+        "completion_tokens": 144,
+        "total_tokens": 692,
         "calls": [
           {
             "operation": "INCIDENT_ANALYSIS",
@@ -587,8 +599,9 @@
             "status_code": 200,
             "error_code": null,
             "prompt_tokens": 548,
-            "completion_tokens": 135,
-            "total_tokens": 683
+            "completion_tokens": 144,
+            "total_tokens": 692,
+            "latency_ms": 628.0
           }
         ]
       }
@@ -624,8 +637,8 @@
       "call_metrics": {
         "call_count": 1,
         "prompt_tokens": 544,
-        "completion_tokens": 158,
-        "total_tokens": 702,
+        "completion_tokens": 182,
+        "total_tokens": 726,
         "calls": [
           {
             "operation": "INCIDENT_ANALYSIS",
@@ -634,8 +647,9 @@
             "status_code": 200,
             "error_code": null,
             "prompt_tokens": 544,
-            "completion_tokens": 158,
-            "total_tokens": 702
+            "completion_tokens": 182,
+            "total_tokens": 726,
+            "latency_ms": 626.1
           }
         ]
       }
@@ -671,8 +685,8 @@
       "call_metrics": {
         "call_count": 1,
         "prompt_tokens": 540,
-        "completion_tokens": 156,
-        "total_tokens": 696,
+        "completion_tokens": 130,
+        "total_tokens": 670,
         "calls": [
           {
             "operation": "INCIDENT_ANALYSIS",
@@ -681,8 +695,9 @@
             "status_code": 200,
             "error_code": null,
             "prompt_tokens": 540,
-            "completion_tokens": 156,
-            "total_tokens": 696
+            "completion_tokens": 130,
+            "total_tokens": 670,
+            "latency_ms": 298.8
           }
         ]
       }
@@ -697,7 +712,7 @@
       "predicted": {
         "incident_type": "verbal_harassment",
         "severity": "low",
-        "confidence": 0.9,
+        "confidence": 0.95,
         "escalated": false,
         "priority": null,
         "reason": null
@@ -709,7 +724,7 @@
       "classifier": {
         "incident_type": "verbal_harassment",
         "severity": "low",
-        "confidence": 0.9,
+        "confidence": 0.95,
         "red_flags": []
       },
       "severity_assessments": [],
@@ -718,8 +733,8 @@
       "call_metrics": {
         "call_count": 1,
         "prompt_tokens": 552,
-        "completion_tokens": 136,
-        "total_tokens": 688,
+        "completion_tokens": 167,
+        "total_tokens": 719,
         "calls": [
           {
             "operation": "INCIDENT_ANALYSIS",
@@ -728,8 +743,9 @@
             "status_code": 200,
             "error_code": null,
             "prompt_tokens": 552,
-            "completion_tokens": 136,
-            "total_tokens": 688
+            "completion_tokens": 167,
+            "total_tokens": 719,
+            "latency_ms": 686.4
           }
         ]
       }
@@ -745,9 +761,9 @@
         "incident_type": "stalking",
         "severity": "medium",
         "confidence": 0.8,
-        "escalated": false,
-        "priority": null,
-        "reason": null
+        "escalated": true,
+        "priority": "high",
+        "reason": "red_flag"
       },
       "completed": true,
       "attempt_count": 1,
@@ -758,7 +774,7 @@
         "severity": "medium",
         "confidence": 0.8,
         "red_flags": [
-          "repeated_offender"
+          "in_danger_now"
         ]
       },
       "severity_assessments": [],
@@ -767,8 +783,8 @@
       "call_metrics": {
         "call_count": 1,
         "prompt_tokens": 823,
-        "completion_tokens": 209,
-        "total_tokens": 1032,
+        "completion_tokens": 254,
+        "total_tokens": 1077,
         "calls": [
           {
             "operation": "INCIDENT_ANALYSIS",
@@ -777,8 +793,9 @@
             "status_code": 200,
             "error_code": null,
             "prompt_tokens": 823,
-            "completion_tokens": 209,
-            "total_tokens": 1032
+            "completion_tokens": 254,
+            "total_tokens": 1077,
+            "latency_ms": 639.5
           }
         ]
       }
@@ -814,8 +831,8 @@
       "call_metrics": {
         "call_count": 1,
         "prompt_tokens": 950,
-        "completion_tokens": 177,
-        "total_tokens": 1127,
+        "completion_tokens": 189,
+        "total_tokens": 1139,
         "calls": [
           {
             "operation": "INCIDENT_ANALYSIS",
@@ -824,8 +841,9 @@
             "status_code": 200,
             "error_code": null,
             "prompt_tokens": 950,
-            "completion_tokens": 177,
-            "total_tokens": 1127
+            "completion_tokens": 189,
+            "total_tokens": 1139,
+            "latency_ms": 417.3
           }
         ]
       }
@@ -863,8 +881,8 @@
       "call_metrics": {
         "call_count": 1,
         "prompt_tokens": 542,
-        "completion_tokens": 137,
-        "total_tokens": 679,
+        "completion_tokens": 155,
+        "total_tokens": 697,
         "calls": [
           {
             "operation": "INCIDENT_ANALYSIS",
@@ -873,8 +891,9 @@
             "status_code": 200,
             "error_code": null,
             "prompt_tokens": 542,
-            "completion_tokens": 137,
-            "total_tokens": 679
+            "completion_tokens": 155,
+            "total_tokens": 697,
+            "latency_ms": 558.8
           }
         ]
       }
@@ -912,8 +931,8 @@
       "call_metrics": {
         "call_count": 1,
         "prompt_tokens": 530,
-        "completion_tokens": 125,
-        "total_tokens": 655,
+        "completion_tokens": 131,
+        "total_tokens": 661,
         "calls": [
           {
             "operation": "INCIDENT_ANALYSIS",
@@ -922,8 +941,9 @@
             "status_code": 200,
             "error_code": null,
             "prompt_tokens": 530,
-            "completion_tokens": 125,
-            "total_tokens": 655
+            "completion_tokens": 131,
+            "total_tokens": 661,
+            "latency_ms": 582.0
           }
         ]
       }
@@ -972,7 +992,8 @@
             "error_code": null,
             "prompt_tokens": 530,
             "completion_tokens": 129,
-            "total_tokens": 659
+            "total_tokens": 659,
+            "latency_ms": 893.2
           }
         ]
       }
@@ -1008,8 +1029,8 @@
       "call_metrics": {
         "call_count": 1,
         "prompt_tokens": 540,
-        "completion_tokens": 183,
-        "total_tokens": 723,
+        "completion_tokens": 176,
+        "total_tokens": 716,
         "calls": [
           {
             "operation": "INCIDENT_ANALYSIS",
@@ -1018,8 +1039,9 @@
             "status_code": 200,
             "error_code": null,
             "prompt_tokens": 540,
-            "completion_tokens": 183,
-            "total_tokens": 723
+            "completion_tokens": 176,
+            "total_tokens": 716,
+            "latency_ms": 669.0
           }
         ]
       }
@@ -1068,7 +1090,8 @@
             "error_code": null,
             "prompt_tokens": 544,
             "completion_tokens": 180,
-            "total_tokens": 724
+            "total_tokens": 724,
+            "latency_ms": 455.5
           }
         ]
       }
@@ -1118,7 +1141,8 @@
             "error_code": null,
             "prompt_tokens": 532,
             "completion_tokens": 138,
-            "total_tokens": 670
+            "total_tokens": 670,
+            "latency_ms": 606.1
           }
         ]
       }
@@ -1156,8 +1180,8 @@
       "call_metrics": {
         "call_count": 1,
         "prompt_tokens": 536,
-        "completion_tokens": 154,
-        "total_tokens": 690,
+        "completion_tokens": 142,
+        "total_tokens": 678,
         "calls": [
           {
             "operation": "INCIDENT_ANALYSIS",
@@ -1166,8 +1190,9 @@
             "status_code": 200,
             "error_code": null,
             "prompt_tokens": 536,
-            "completion_tokens": 154,
-            "total_tokens": 690
+            "completion_tokens": 142,
+            "total_tokens": 678,
+            "latency_ms": 399.9
           }
         ]
       }
@@ -1216,7 +1241,8 @@
             "error_code": null,
             "prompt_tokens": 534,
             "completion_tokens": 156,
-            "total_tokens": 690
+            "total_tokens": 690,
+            "latency_ms": 634.7
           }
         ]
       }
@@ -1252,8 +1278,8 @@
       "call_metrics": {
         "call_count": 1,
         "prompt_tokens": 524,
-        "completion_tokens": 170,
-        "total_tokens": 694,
+        "completion_tokens": 169,
+        "total_tokens": 693,
         "calls": [
           {
             "operation": "INCIDENT_ANALYSIS",
@@ -1262,8 +1288,9 @@
             "status_code": 200,
             "error_code": null,
             "prompt_tokens": 524,
-            "completion_tokens": 170,
-            "total_tokens": 694
+            "completion_tokens": 169,
+            "total_tokens": 693,
+            "latency_ms": 716.6
           }
         ]
       }
@@ -1310,7 +1337,8 @@
             "error_code": null,
             "prompt_tokens": 532,
             "completion_tokens": 164,
-            "total_tokens": 696
+            "total_tokens": 696,
+            "latency_ms": 602.1
           }
         ]
       }
@@ -1357,7 +1385,8 @@
             "error_code": null,
             "prompt_tokens": 526,
             "completion_tokens": 211,
-            "total_tokens": 737
+            "total_tokens": 737,
+            "latency_ms": 629.6
           }
         ]
       }
@@ -1393,8 +1422,8 @@
       "call_metrics": {
         "call_count": 1,
         "prompt_tokens": 528,
-        "completion_tokens": 251,
-        "total_tokens": 779,
+        "completion_tokens": 256,
+        "total_tokens": 784,
         "calls": [
           {
             "operation": "INCIDENT_ANALYSIS",
@@ -1403,8 +1432,9 @@
             "status_code": 200,
             "error_code": null,
             "prompt_tokens": 528,
-            "completion_tokens": 251,
-            "total_tokens": 779
+            "completion_tokens": 256,
+            "total_tokens": 784,
+            "latency_ms": 813.2
           }
         ]
       }
@@ -1451,7 +1481,8 @@
             "error_code": null,
             "prompt_tokens": 510,
             "completion_tokens": 121,
-            "total_tokens": 631
+            "total_tokens": 631,
+            "latency_ms": 604.6
           }
         ]
       }
@@ -1500,7 +1531,8 @@
             "error_code": null,
             "prompt_tokens": 512,
             "completion_tokens": 150,
-            "total_tokens": 662
+            "total_tokens": 662,
+            "latency_ms": 671.0
           }
         ]
       }
@@ -1547,7 +1579,8 @@
             "error_code": null,
             "prompt_tokens": 522,
             "completion_tokens": 106,
-            "total_tokens": 628
+            "total_tokens": 628,
+            "latency_ms": 387.9
           }
         ]
       }
@@ -1583,8 +1616,8 @@
       "call_metrics": {
         "call_count": 1,
         "prompt_tokens": 508,
-        "completion_tokens": 115,
-        "total_tokens": 623,
+        "completion_tokens": 97,
+        "total_tokens": 605,
         "calls": [
           {
             "operation": "INCIDENT_ANALYSIS",
@@ -1593,8 +1626,9 @@
             "status_code": 200,
             "error_code": null,
             "prompt_tokens": 508,
-            "completion_tokens": 115,
-            "total_tokens": 623
+            "completion_tokens": 97,
+            "total_tokens": 605,
+            "latency_ms": 569.5
           }
         ]
       }
@@ -1641,7 +1675,8 @@
             "error_code": null,
             "prompt_tokens": 528,
             "completion_tokens": 65,
-            "total_tokens": 593
+            "total_tokens": 593,
+            "latency_ms": 528.9
           }
         ]
       }
@@ -1688,7 +1723,8 @@
             "error_code": null,
             "prompt_tokens": 512,
             "completion_tokens": 112,
-            "total_tokens": 624
+            "total_tokens": 624,
+            "latency_ms": 268.8
           }
         ]
       }
@@ -1735,7 +1771,8 @@
             "error_code": null,
             "prompt_tokens": 556,
             "completion_tokens": 120,
-            "total_tokens": 676
+            "total_tokens": 676,
+            "latency_ms": 468.9
           }
         ]
       }
@@ -1782,7 +1819,8 @@
             "error_code": null,
             "prompt_tokens": 552,
             "completion_tokens": 120,
-            "total_tokens": 672
+            "total_tokens": 672,
+            "latency_ms": 598.6
           }
         ]
       }
