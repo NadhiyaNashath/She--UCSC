@@ -2,6 +2,7 @@
 
     python scripts/human_benchmark.py sheet   # write docs/evidence/human/blank_sheet.csv
     python scripts/human_benchmark.py score   # write docs/evidence/benchmark_summary.md
+                                             # and docs/evidence/human/comparison.csv
 
 Each rater copies the blank sheet to docs/evidence/human/rater_<n>.csv and fills
 it in. No model is called by either command.
@@ -69,7 +70,7 @@ def read_rater(path, cases):
     return results, seconds
 
 
-def row(name, cases, results, seconds, calls, tokens_in, tokens_out, prices):
+def row_values(name, cases, results, seconds, calls, tokens_in, tokens_out, prices):
     metrics = _metrics(cases, results)
     done = metrics["completed_case_count"]
     cells = [name, f"{done}/{len(cases)}"]
@@ -85,7 +86,11 @@ def row(name, cases, results, seconds, calls, tokens_in, tokens_out, prices):
     if prices:
         cost = None if tokens_in is None else (tokens_in * prices[0] + tokens_out * prices[1]) / 1_000_000
         cells.append("not measured" if cost is None else f"{cost:.4f}")
-    return "| " + " | ".join(cells) + " |"
+    return cells
+
+
+def row(name, cases, results, seconds, calls, tokens_in, tokens_out, prices):
+    return "| " + " | ".join(row_values(name, cases, results, seconds, calls, tokens_in, tokens_out, prices)) + " |"
 
 
 def score(cases, prices):
@@ -99,6 +104,7 @@ def score(cases, prices):
              "severity are over completed cases.", "",
              "| " + " | ".join(header) + " |", "|" + "---|" * len(header)]
     conditions = []
+    comparison_rows = []
     for variant in VARIANTS:
         path = EVIDENCE_DIR / f"analysis_eval_{variant}.json"
         if not path.exists():
@@ -111,8 +117,10 @@ def score(cases, prices):
                    for calls in (result["call_metrics"]["calls"] for result in results if result["completed"])
                    if calls and all(call.get("latency_ms") is not None for call in calls)]
         used = payload["call_metrics"]
-        lines.append(row(variant, cases, results, seconds, used["call_count"], used["prompt_tokens"],
-                         used["completion_tokens"], prices))
+        cells = row_values(variant, cases, results, seconds, used["call_count"], used["prompt_tokens"],
+                           used["completion_tokens"], prices)
+        comparison_rows.append(cells)
+        lines.append("| " + " | ".join(cells) + " |")
         untimed = sum(result["completed"] for result in results) - len(seconds)
         carried = (f" {untimed} finished cases were carried over from an earlier run without timing."
                    if seconds and untimed else "")
@@ -121,7 +129,9 @@ def score(cases, prices):
     raters = sorted(HUMAN_DIR.glob("rater_*.csv"))
     for path in raters:
         results, seconds = read_rater(path, cases)
-        lines.append(row(path.stem, cases, results, seconds, None, None, None, prices))
+        cells = row_values(path.stem, cases, results, seconds, None, None, None, prices)
+        comparison_rows.append(cells)
+        lines.append("| " + " | ".join(cells) + " |")
     if not raters:
         lines += ["", "**No human results yet.**"]
     lines += ["", "## Test conditions", "", *conditions,
@@ -133,7 +143,17 @@ def score(cases, prices):
               "- Model time depends on the provider's load and rate limits.", ""]
     path = EVIDENCE_DIR / "benchmark_summary.md"
     path.write_text("\n".join(lines), encoding="utf-8")
+    HUMAN_DIR.mkdir(parents=True, exist_ok=True)
+    csv_path = HUMAN_DIR / "comparison.csv"
+    csv_header = list(header)
+    for index in (2, 3, 4):
+        csv_header[index] += " accuracy all cases (completed cases)"
+    with csv_path.open("w", encoding="utf-8-sig", newline="") as handle:
+        writer = csv.writer(handle)
+        writer.writerow(csv_header)
+        writer.writerows(comparison_rows)
     print("\n".join(lines))
+    print(f"\nCSV comparison: {csv_path}")
 
 
 def main():
