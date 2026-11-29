@@ -1,13 +1,3 @@
-# Labelling the benchmark cases (for human raters)
-
-You will label 36 short, **fictional** safety reports. Some are upsetting: they describe harassment and violence. You can stop at any time.
-
-## Before you start
-
-- Use a rater who did **not** write the cases and has **not** seen the expected answers (`tests/eval/cases.jsonl`) or the AI results.
-- Work alone. Do not use an AI tool.
-- Copy `blank_sheet.csv` to `rater_1.csv` (the next person uses `rater_2.csv`), in this folder.
-- Read these rules once. Timing starts when you open the first report.
 
 ## For each report, fill in
 
@@ -34,3 +24,17 @@ Save the file as CSV (UTF-8).
 | `unknown` | Too little detail to apply these rules |
 
 **Escalate.** Answer `yes` if severity is `high`, or the report shows any of: sexual violence, a weapon, an injury, a threat to life, a child involved, or danger right now. Otherwise `no`.
+
+
+
+From the `project` directory, run:
+
+```powershell
+.\.venv\Scripts\python.exe scripts/human_benchmark.py score
+```
+
+This generates `comparison.csv` in this folder and refreshes
+`../benchmark_summary.md` using the saved model results and reviewer files.
+No AI calls are made and reviewer answers are not changed. Accuracy is against
+the benchmark's expected answers, not a majority vote of reviewers. The first
+percentage uses all 36 cases; the percentage in brackets uses completed cases.
