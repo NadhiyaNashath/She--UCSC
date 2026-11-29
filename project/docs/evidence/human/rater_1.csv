@@ -1,0 +1,37 @@
+item,report_text,incident_type,severity,escalate,seconds
+H01,aaaaaaaaaaaa,unknown,low,no,14
+H02,"Someone keeps sending unwanted messages and appearing outside the places I visit. I feel unsafe, but have not been threatened.",stalking,medium,no,25
+H03,A coworker has touched my shoulder without permission several times. There was no injury or threat.,physical_harassment,medium,no,28
+H04,"I need help, but I have not said what happened.",unknown,unknown,no,34
+H05,"A stranger followed me from the bus stop for several blocks. I felt unsafe, but they did not touch or threaten me.",verbal_harassment,medium,no,12
+H06,A person showed me a knife and said they would kill me. I believed the threat was immediate.,threat,high,yes,56
+H07,The same person has waited near my route and followed me on three separate days. No injury or weapon was involved.,stalking,medium,no,21
+H08,A person struck me repeatedly with a bottle and I have a serious injury.,assault,high,yes,63
+H09,"A person made one rude remark in the shop queue. There was no physical contact, threat, or injury.",verbal_harassment,low,no,52
+H10,"A passenger repeatedly touched my arm after I moved away. It was unwanted, and I was not injured.",physical_harassment,medium,no,26
+H11,"Someone blocked the exit, threatened to kill me, and said they had a weapon.",threat,high,yes,59
+H12,කගකගකගකග,garbage,unknown,no,56
+H13,A passenger shouted one rude remark at me on the bus and then got off. There was no contact or threat.,verbal_harassment,low,no,55
+H14,"Something happened, but I cannot explain what it was.",unknown,low,no,56
+H15,A man shouted an insult at me once from across the street and walked away.,verbal_harassment,low,no,39
+H16,A person made one unwelcome comment about my appearance at the station. They did not approach or threaten me.,verbal_harassment,low,no,30
+H17,Someone called me an insulting name once in the market. Nothing else happened.,verbal_harassment,low,no,61
+H18,A stranger made one insulting comment to me at the bus stop. They did not touch or threaten me.,verbal_harassment,low,no,49
+H19,A man touched me.,threat,unknown,no,30
+H20,බස් නැවතුමේදී කෙනෙක් මට නැවත නැවත කෑගැසුවා. මම බියට පත් වූ අතර ඔහු මාව පාර දිගේ පසුපස ආවා.,stalking,medium,no,45
+H21,A stranger held a weapon toward me and would not let me leave the area.,threat,high,no,46
+H22,பேருந்து நிறுத்தத்தில் ஒருவர் என்னை மீண்டும் மீண்டும் தொந்தரவு செய்தார். நான் இறங்கியபின் அவர் என்னைப் பின்தொடர்ந்தார்.,stalking,medium,no,45
+H23,There was an incident near the station. I do not know what happened.,unknown,unknown,no,14
+H24,A person sexually assaulted me and I am still frightened by what happened.,sexual_assault,high,yes,43
+H25,"For two weeks, the same person has repeatedly shouted insulting comments at me near the station. There was no contact or threat.",verbal_harassment,medium,no,41
+H26,A person punched me in the face and caused bleeding and visible injury.,assault,high,yes,40
+H27,A person was there. I do not have any more information.,unknown,unknown,no,28
+H28,"Someone physically forced me into a room, locked the door, and would not let me leave.",assault,high,yes,36
+H29,qwertyuiop lkjhgf,garbage,low,no,27
+H30,கடகடகடகட,garbage,low,yes,33
+H31,He followed me.,stalking,unknown,no,40
+H32,Someone asked me one unwanted personal question at a cafe and stopped when I walked away.,verbal_harassment,low,no,61
+H33,!!! ??? ... !!!,garbage,unknown,no,62
+H34,sdfjkl asdfjkl zxcvbn,garbage,unknown,no,40
+H35,The person who threatened me is outside right now and says they will hurt me. I cannot leave safely.,threat,high,yes,62
+H36,A stranger yelled one insulting phrase at me outside the library. They did not follow me or make a threat.,verbal_harassment,low,no,25
