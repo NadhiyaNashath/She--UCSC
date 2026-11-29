@@ -31,10 +31,6 @@ ENDPOINTS: list[tuple[str, str, dict[str, object] | None]] = [
     ("GET", "/sos/nearby-police", None), ("GET", "/sos/emergency-numbers", None),
     ("POST", "/reports/stub-id/followup", {**SCOPE, "text": "STUB follow-up"}),
     ("POST", "/reports/stub-id/consent", {**SCOPE, "consent": True}),
-    ("GET", "/authority/cases", None),
-    ("GET", "/authority/cases/stub-id", None),
-    ("POST", "/authority/cases/stub-id/actions", {**SCOPE, "reason": "STUB review"}),
-    ("GET", "/authority/hotspots", None), ("GET", "/authority/actions", None),
 ]
 @pytest.mark.parametrize("method,path,payload", ENDPOINTS)
 def test_all_stub_endpoints(
@@ -68,7 +64,10 @@ def test_preserved_health_root_and_docs(client: TestClient) -> None:
     assert {"from", "to", "mode"} <= route_input.keys()
 
 
-@pytest.mark.parametrize("path", ["/authority/cases", "/authority/cases/stub-id", "/authority/hotspots", "/authority/actions"])
+CASE = "00000000-0000-4000-8000-000000000001"
+
+
+@pytest.mark.parametrize("path", ["/authority/cases", f"/authority/cases/{CASE}", "/authority/hotspots", "/authority/actions"])
 def test_authority_get_guards(client: TestClient, path: str, monkeypatch: pytest.MonkeyPatch) -> None:
     assert client.get(path).status_code == 401
     assert client.get(path, headers={"X-Dev-Role": "traveller"}).status_code == 403
@@ -77,13 +76,16 @@ def test_authority_get_guards(client: TestClient, path: str, monkeypatch: pytest
 
 
 def test_authority_action_guard_and_reason(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
-    path = "/authority/cases/stub-id/actions"
-    assert client.post(path, json={**SCOPE, "reason": "STUB"}).status_code == 401
-    headers = {"X-Dev-Role": "officer"}
-    for payload in (SCOPE, {**SCOPE, "reason": ""}, {**SCOPE, "reason": "   "}):
+    path = f"/authority/cases/{CASE}/actions"
+    valid = {"decision": "confirm", "reason": "Fictional reason"}
+    assert client.post(path, json=valid).status_code == 401
+    headers = {"X-Dev-Role": "officer", "Idempotency-Key": CASE}
+    # Rejected before any storage access: missing/blank reason, no decision, or caller-chosen scope.
+    for payload in ({"decision": "confirm"}, {**valid, "reason": ""}, {**valid, "reason": "   "},
+                    {"reason": "Fictional reason"}, {**valid, **SCOPE}):
         assert client.post(path, json=payload, headers=headers).status_code == 422
     monkeypatch.setenv("APP_ENV", "staging")
-    assert client.post(path, json={**SCOPE, "reason": "STUB"}, headers=headers).status_code == 401
+    assert client.post(path, json=valid, headers=headers).status_code == 401
 
 
 def test_validation_and_identity_rejection(client: TestClient) -> None:
@@ -104,9 +106,7 @@ def test_request_ids_cors_and_no_report_reflection(client: TestClient) -> None:
     assert "private fictional text" not in response.text
 
 
-def test_jurisdiction_query_and_stateless_tracking(client: TestClient) -> None:
-    response = client.get("/authority/cases?country=lk&region=other-fictional-region", headers={"X-Dev-Role": "officer"})
-    assert response.json()["cases"][0]["region"] == "other-fictional-region"
+def test_stateless_tracking(client: TestClient) -> None:
     # Owner A: an unknown token is never resolvable, and a location post for a
     # journey that does not exist neither creates one nor changes that answer.
     before = client.get("/track/unknown-token-000000000000")

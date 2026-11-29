@@ -2,6 +2,7 @@ import { Info, Loader2, RotateCw } from 'lucide-react'
 import type { PropsWithChildren } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { MAX_LIST_ITEMS } from '../../../services/authority/types'
 import { Button } from '../../../shared/components/Button'
 import { loadErrorKey } from '../errors'
 import type { Resource } from '../hooks/useResource'
@@ -15,9 +16,10 @@ export function Note({ children }: PropsWithChildren) {
   )
 }
 
-export function StubNotice({ show }: { show: boolean }) {
+// Lists load page by page up to a limit; say so when there is more than was loaded.
+export function TruncatedNotice({ show }: { show: boolean }) {
   const { t } = useTranslation('console')
-  return show ? <Note>{t('data.stub')}</Note> : null
+  return show ? <Note>{t('data.truncated', { count: MAX_LIST_ITEMS })}</Note> : null
 }
 
 // Loading and error states. Renders nothing once data is available and the latest load succeeded.

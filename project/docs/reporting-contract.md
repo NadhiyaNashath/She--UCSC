@@ -611,6 +611,8 @@ Tests accept district/coarse_point outputs and no-location outputs, reject legac
 
 Authority routes remain unchanged. GET /authority/cases, /authority/cases/{id}, /authority/hotspots and /authority/actions currently declare country and region. The list-route pagination allowlist handoff to C remains pending, not implemented by this schema change.
 
+**Update (C, authority API):** the authority routes no longer declare country or region; list routes declare only limit (1–100, default 50) and an opaque keyset cursor, and the required route-inspection test is `tests/test_authority_api.py::test_authority_routes_take_only_limit_and_cursor_and_opaque_ids`. Jurisdiction comes from `officer_jurisdictions`. The read-only whole-country view uses the fixed list routes `/authority/all/cases` and `/authority/all/hotspots`, which are covered by the same test and also take only limit and cursor. See [authority-api.md](authority-api.md).
+
 
 ## 23. Task 2: English spoken-digit phone redaction
 

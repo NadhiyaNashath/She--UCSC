@@ -1,38 +1,65 @@
-import { type DistrictTotal, type HotspotCell, MIN_HOTSPOT_REPORTS } from '../../services/authority/types'
+import { type AuthorityCase, type DistrictTotal, type HotspotArea, MIN_HOTSPOT_REPORTS } from '../../services/authority/types'
 
-// A district total can be opened only when it meets the same three-report minimum.
+// A district total is shown only when it meets the same three-report minimum as a map area.
 export const isPublished = (total: DistrictTotal) => total.reportCount !== null && total.reportCount >= MIN_HOTSPOT_REPORTS
-
-export interface DistrictGroup {
-  districtId: string
-  cells: HotspotCell[]
-  // Sum of the published cells only. District-only reports are never added to it.
-  reportCount: number
-}
-
-// Groups published cells for the zoomed-out view. Cells with no district stay on their own.
-export function groupByDistrict(cells: HotspotCell[]): { groups: DistrictGroup[]; ungrouped: HotspotCell[] } {
-  const groups = new Map<string, DistrictGroup>()
-  const ungrouped: HotspotCell[] = []
-  for (const cell of cells) {
-    if (!cell.districtId) { ungrouped.push(cell); continue }
-    const group = groups.get(cell.districtId) ?? { districtId: cell.districtId, cells: [], reportCount: 0 }
-    group.cells.push(cell)
-    group.reportCount += cell.reportCount
-    groups.set(cell.districtId, group)
-  }
-  return { groups: [...groups.values()].sort((a, b) => b.reportCount - a.reportCount), ungrouped }
-}
 
 export interface Point { lat: number; lng: number }
 
-export const centresOf = (cells: HotspotCell[]): Point[] => cells.flatMap((cell) => (cell.centre ? [cell.centre] : []))
+// Cases sent to a person, pinned at the centre of their ~1 km grid cell (every report in the cell shares it).
+// Cases in the same cell share one pin. District-only cases have no point and are never pinned.
+export interface CasePin {
+  id: string // the grid cell id: used in the address only, never shown
+  region: string
+  centre: Point
+  cases: AuthorityCase[]
+}
 
-// A district's marker sits among its own cells. It never uses an administrative reference point.
-export function middleOf(points: Point[]): Point | undefined {
-  if (!points.length) return undefined
-  return {
-    lat: points.reduce((sum, point) => sum + point.lat, 0) / points.length,
-    lng: points.reduce((sum, point) => sum + point.lng, 0) / points.length,
+export function casePins(cases: AuthorityCase[]): CasePin[] {
+  const pins = new Map<string, CasePin>()
+  for (const item of cases) {
+    if (item.area?.kind !== 'coarse_point' || !item.area.centre) continue
+    const pin = pins.get(item.area.gridId) ?? { id: item.area.gridId, region: item.region, centre: item.area.centre, cases: [] }
+    pin.cases.push(item)
+    pins.set(item.area.gridId, pin)
   }
+  return [...pins.values()].sort((a, b) => b.cases.length - a.cases.length || a.id.localeCompare(b.id))
+}
+
+const EARTH_RADIUS_M = 6_371_008.8
+function distanceM(a: Point, b: Point): number {
+  const rad = (value: number) => (value * Math.PI) / 180
+  const h = Math.sin(rad(b.lat - a.lat) / 2) ** 2
+    + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lng - a.lng) / 2) ** 2
+  return 2 * EARTH_RADIUS_M * Math.asin(Math.sqrt(h))
+}
+
+// Cases whose grid cell centre lies inside a published area. Areas are built from those same cell centres, so a
+// case counted in an area falls within its radius.
+export const casesInArea = (area: HotspotArea, pins: CasePin[]): AuthorityCase[] =>
+  pins.filter((pin) => distanceM(pin.centre, area.centre) <= area.radiusM).flatMap((pin) => pin.cases)
+
+// One province on the zoomed-out map: every case sent to a person there, placed among its own cases. District-only
+// cases count at their district's reference point; they never get a pin of their own.
+export interface ProvinceGroup {
+  region: string
+  cases: AuthorityCase[]
+  pins: CasePin[]
+  centre?: Point
+}
+
+export function provinceGroups(cases: AuthorityCase[], districtCentre: (id: string) => Point | undefined): ProvinceGroup[] {
+  const groups = new Map<string, AuthorityCase[]>()
+  for (const item of cases) groups.set(item.region, [...(groups.get(item.region) ?? []), item])
+  return [...groups.entries()].map(([region, items]) => {
+    const points = items.flatMap((item) => {
+      if (item.area?.kind === 'coarse_point' && item.area.centre) return [item.area.centre]
+      const centre = item.area?.kind === 'district' ? districtCentre(item.area.districtId) : undefined
+      return centre ? [centre] : []
+    })
+    const centre = points.length ? {
+      lat: points.reduce((sum, point) => sum + point.lat, 0) / points.length,
+      lng: points.reduce((sum, point) => sum + point.lng, 0) / points.length,
+    } : undefined
+    return { region, cases: items, pins: casePins(items), centre }
+  }).sort((a, b) => b.cases.length - a.cases.length || a.region.localeCompare(b.region))
 }

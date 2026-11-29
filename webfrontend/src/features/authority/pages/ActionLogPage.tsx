@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 
 import { DecisionLabel } from '../components/ActionEntry'
-import { ResourceState, StubNotice } from '../components/Notices'
+import { ResourceState, TruncatedNotice } from '../components/Notices'
+import { actionCaseLabel } from '../caseId'
 import { useConsole } from '../consoleContext'
 import { useFormat } from '../format'
 import { useResource } from '../hooks/useResource'
@@ -23,7 +24,7 @@ export function ActionLogPage() {
   return (
     <div className="flex flex-col gap-4">
       <h2 className="text-2xl">{t('log.title')}</h2>
-      <StubNotice show={source.mode === 'api' && actions.data?.stub === true} />
+      <TruncatedNotice show={actions.data?.truncated === true} />
       <ResourceState resource={actions} />
 
       {entries && !entries.length ? <p className="m-0 text-ink-muted">{t('log.empty')}</p> : null}
@@ -46,7 +47,7 @@ export function ActionLogPage() {
                 const cells: Record<(typeof columns)[number], ReactNode> = {
                   when: format.timestamp(entry.recordedAt),
                   who: text.officer ?? <span className="text-ink-muted">{t('notProvided')}</span>,
-                  case: <Link to={`/console/cases/${encodeURIComponent(entry.caseId)}`} className="font-semibold whitespace-nowrap text-navy underline">{entry.caseId}</Link>,
+                  case: <Link to={`/console/cases/${encodeURIComponent(entry.caseId)}`} className="font-semibold whitespace-nowrap text-navy underline">{actionCaseLabel(entry)}</Link>,
                   action: <DecisionLabel decision={entry.decision} />,
                   why: <span className="whitespace-pre-wrap">{text.reason}</span>,
                 }

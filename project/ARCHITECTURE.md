@@ -249,7 +249,7 @@ The database is owned by B. This is the intended set of tables. Every table carr
 Key rules:
 
 - A report **never stores reporter identity**. Identity lives only in the vault and is linked only if the user consented.
-- Authority users reach only authorized agency/jurisdiction data. Reporting tables are backend-only with RLS, no client policies and explicit revoked client privileges. A global service-role connection bypasses RLS and must enforce officer jurisdiction in reviewed backend queries; it does not supply per-officer RLS automatically.
+- Authority users act only within their authorized agency/jurisdiction: their own regions are the default view, and only there can they record decisions or see a consenting reporter's contact details. They may also open a read-only view of every region of their own country (cases and published hotspot areas, never identity or report text); see [docs/authority-api.md](docs/authority-api.md). Reporting tables are backend-only with RLS, no client policies and explicit revoked client privileges. A global service-role connection bypasses RLS and must enforce officer jurisdiction in reviewed backend queries; it does not supply per-officer RLS automatically.
 - Hotspots are stored on grid cells (H3 or geohash) with `country` and `region`, so map queries stay fast as data grows.
 
 ---
@@ -284,7 +284,7 @@ Existing rules have tests in `tests/`. Runtime tests cover the implemented repor
 
 - Roles: `traveller`, `officer`, `admin`, read only from backend-managed `app_metadata.role`.
 - `core/auth.py` verifies Supabase JWT signatures using cached JWKS (RS256/ES256), expiry, issuer and audience `authenticated`. Legacy HS256 is rejected until explicitly configured. It returns id, email, role and nic_verified. Missing/invalid tokens return 401; wrong roles return 403.
-- The default environment is `production`. Only explicit `APP_ENV=dev` permits `X-Dev-Role`. A supplied Authorization header never falls back to the stub. Authority routes require `officer`; agency jurisdiction remains a separate unimplemented feature.
+- The default environment is `production`. Only explicit `APP_ENV=dev` permits `X-Dev-Role`. A supplied Authorization header never falls back to the stub. Authority routes require `officer`. Officer jurisdiction is a set of (country, region) rows in `officer_jurisdictions` (draft migration 015), checked inside every authority SQL function; an agency model is not yet defined. See [docs/authority-api.md](docs/authority-api.md).
 - Public Supabase signups are disabled. `POST /auth/signup` accepts email, password, confirm_password, nic and optional name. It consumes an atomic per-IP rolling-hour attempt in Postgres, validates details, checks female NIC eligibility locally, computes its canonical keyed hash, discards raw/canonical NIC, creates an email-confirmed traveller via the backend-only admin API, inserts nic_registry, then inserts profiles (country defaults to `LK`). No client role or arbitrary user_metadata is accepted. Passwords require 8–72 characters, letters and numbers, and at most 72 UTF-8 bytes; passwords are never truncated. Supabase's official Auth implementation sets MaxPasswordLength=72 and compares Go string byte length: https://github.com/supabase/auth/blob/master/internal/api/password.go.
 - Optional name is trimmed; missing/null/empty/whitespace-only is absent. A supplied nonempty name must be 1–60 characters after trimming or receives the same generic 422 as other signup validation failures. Only the backend maps it to user_metadata.display_name, never app_metadata. It has no authorization meaning. Signup still returns only 201 {id, email}; request bodies remain excluded from logs.
 - CORS_ORIGINS accepts comma-separated explicit origins (whitespace trimmed, empty entries ignored); legacy JSON lists remain supported. Default is http://localhost:5173. Wildcard origins are rejected, credentials are disabled, and Authorization/Content-Type headers are allowed. CORS_ORIGINS appears as a name only in .env.example. Routes remain /auth/signup and /auth/me, with no /api/v1 prefix.
@@ -335,7 +335,7 @@ Map behaviour:
 
 - Routing is one OSRM instance per region. Phase 1 runs a single Sri Lanka instance.
 - Place search and police-station lookup are filtered by the country's region.
-- Hotspots are stored on grid cells with `country` and `region`. The console loads only the cells inside the user's jurisdiction.
+- Hotspots are stored on grid cells with `country` and `region`. The console loads the areas inside the user's jurisdiction by default, and every region of their country in its read-only whole-country view.
 - The base map provider is a setting, and the map is wrapped in one shared component, so providers can change without touching feature code.
 
 ---

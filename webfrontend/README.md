@@ -11,9 +11,9 @@ React 19, Vite, TypeScript, Tailwind CSS 4, react-i18next (English, Sinhala, Tam
 | --- | --- |
 | Landing page (`/`) | Migrated from the earlier `frontend-web` repository, see [MIGRATION.md](MIGRATION.md) |
 | Officer login (`/login`) | Done: Supabase Auth, officer role only, confirmed with `GET /auth/me` |
-| Console: case queue and case detail (`/console/cases`) | UI done. **Demo** with sample data; the backend is a stub |
-| Console: hotspot map (`/console/map`) | UI done. **Demo** with sample data; backend cells have no positions yet |
-| Console: actions with reasons, action log (`/console/actions`) | UI done. **Demo**: nothing is stored in either data mode |
+| Console: case queue and case detail (`/console/cases`) | Done. Sample data by default; `api` mode uses the [authority API](../project/docs/authority-api.md) |
+| Console: hotspot map (`/console/map`) | Done, as above. In `api` mode it shows the same published areas as the mobile Safety Map |
+| Console: actions with reasons, action log (`/console/actions`) | Done. Stored in `api` mode once migration 015 is applied; kept in memory in sample mode |
 
 ## Run it
 
@@ -59,6 +59,9 @@ for usability only; the backend enforces roles on every authority route.
      where email = 'officer@example.com';
    insert into public.profiles (id, country)
      select id, 'LK' from auth.users where email = 'officer@example.com';
+   -- Only for API mode, after migration 015 is applied: the regions this officer may see.
+   insert into public.officer_jurisdictions (officer_id, country, region)
+     select id, 'lk', 'western' from auth.users where email = 'officer@example.com';
    ```
 
    Never use real officer details. Log in at http://localhost:5173/login; you should land on `/console`.
@@ -70,19 +73,20 @@ Browser variables are public: never put a secret or service-role key in them.
 
 | Screen | What it does |
 | --- | --- |
-| Case queue | Filters (needs review, waiting, closed, all). Higher severity first, then unknown, so unknown is never treated as low; then longest waiting |
-| Case detail | Why it was escalated, AI summary labelled as an estimate, evidence-quality note, incident type, severity, approximate area, time, language, reporter identity only under consent, earlier actions on the case |
+| Area switch | "My area" or "All of Sri Lanka" on the queue (starts with "My area") and the map (starts with the whole country). Outside the officer's own regions everything is read-only outside the officer's own regions: those cases are badged "Outside your area", offer no decisions and never show the reporter's contact details. The action log always shows the officer's own area |
+| Case queue | Filters (needs review, waiting, closed, all). High priority first, then higher severity, then unknown, so unknown is never treated as low; then longest waiting. Cases are named by the reference code the reporter was given |
+| Case detail | Why it was sent to a person (one line) and any warning signs, the AI summary labelled as an estimate (or a clear note when the analysis failed), incident type, severity, confidence band, missing details, who it happened to, approximate area in words ("Western Province, within about 1 km", with "Show on map"), time, reporter identity only under consent, earlier actions on the case |
 | Actions with reasons | Confirm, dismiss or request more information. A non-blank reason (max 1000 characters) is required, with a review step before recording. Never retried automatically; after an uncertain failure the officer is told to check the log |
-| Hotspot map | Drill-down: district circles (sum of their published cells), then the district’s ~1 km cells shaded by report count (navy ramp), then what was reported in one cell. A matching list works at every level. Cells under 3 reports are dropped. District totals are never plotted; a total of 3 or more opens its escalated district-only cases |
+| Hotspot map | Starts with the whole country: one navy bubble per province showing its number of cases sent to a person, with the same list beside the map ("My area" narrows it to the officer's own provinces). Selecting a province zooms in to its cases as pins at their ~1 km cells, over the shaded report areas travellers see on the mobile Safety Map. Selecting a pin lists its cases; selecting a case opens it beside the map with the decision form in the officer's own area, read-only elsewhere. A breadcrumb and the browser's Back button go back up a level |
 | Action log | When, who, case, action and why. No edit or delete. Rows stack on phones |
 
-**What a cell shows.** Counts by incident type and by time of day over all its reports (no per-report rows, text,
-dates or type-by-time table), then the cases from that cell that were escalated to a person, with their AI summaries
-and a link to each. Reports that were not escalated cannot be opened. The open level is in the address
-(`?district=&cell=`), so the browser’s Back button works and a case opened from the map links back to it.
+**What the numbers are.** The only numbers on the map are cases sent to a person: a province bubble counts all of the
+province's cases (district-only ones too), a pin counts the cases in its ~1 km cell. Report areas are shaded without a
+number; selecting one shows its report count over the last 30 days, its most common incident types and the cases inside
+it. The console never shows grid cell IDs: a case's area reads "Western Province, within about 1 km". The open level is
+in the address (`?region=&pin=&case=` or `?region=&area=`).
 
-**To agree:** counts by type or time can be 1 even though the cell has at least 3 reports. Decide whether small
-sub-counts must be hidden before real data is used.
+Cases are named by their reference code (the code the reporter was given in the app); links use the case ID.
 
 A confirmed or dismissed sample case offers no further actions. Whether a decided case can be reopened is not agreed.
 
@@ -93,8 +97,8 @@ falls back to sample data. Any other value stops the app at start-up.
 
 | Mode | Behaviour |
 | --- | --- |
-| `mock` (default) | Fictional sample cases, cells and log entries. There is no on-screen banner: sample IDs start with `SAMPLE-` or `sample-`, and recording an action says nothing was saved. Actions live in memory and are lost on logout, reload or leaving the console |
-| `api` | Calls `/authority/*` with the officer token and no query parameters. Fields the backend does not send show as "Not provided" |
+| `mock` (default) | Fictional sample cases, areas and log entries. The sample officer's own area is the Western, Central, Southern and North Western provinces; the northern and eastern samples appear only under "All of Sri Lanka". There is no on-screen banner: sample IDs start with `SAMPLE-` or `sample-`, and recording an action says nothing was saved. Actions live in memory and are lost on logout, reload or leaving the console |
+| `api` | Calls `/authority/*` with the officer token. Lists load 100 at a time with the backend's cursor, up to 500 items, and say when there are more. Each recorded action carries an `Idempotency-Key`, reused if the officer presses Record again after a failure, so it cannot be logged twice. Needs migration 015 and an officer jurisdiction (see Run it); without one the console says the account has no area |
 
 Both modes read the map region and district names from `GET /config/country/{code}`, so the backend must be running.
 
@@ -108,7 +112,7 @@ language, if placeholders differ, or if English appears on the console pages it 
 - **Adding a country:** add its name under `countries` in each `console.json` (otherwise the configured name shows).
 - **Dates:** Chrome has no Sinhala date data, so `dateFormats.ts` writes numeric dates when a browser lacks the
   language.
-- **Not translated:** the SafeStep name, record and grid cell IDs, people’s names, text an officer typed, the
+- **Not translated:** the SafeStep name, reference codes, record IDs, people’s names, text an officer typed, the
   OpenStreetMap credit and the place names drawn on the map tiles.
 
 Code: screens in `src/features/authority/`, data in `src/services/authority/` (`index.ts` picks the source, `types.ts`
@@ -120,22 +124,13 @@ The map uses Leaflet with OpenStreetMap tiles, set in `src/config/maps.ts`. Tile
 viewed to the tile provider; no case data is sent. Review the
 [OSM tile usage policy](https://operations.osmfoundation.org/policies/tiles/) or change provider before deployment.
 
-### Backend changes needed (owner C, with B for storage)
+### Backend
 
-| Route | Today | Needed by the UI |
-| --- | --- | --- |
-| `GET /authority/cases`, `/{id}` | `id`, `status: stub_hold`, `summary` | Statuses, incident type, severity, evidence-quality note, escalation reasons, district or grid cell id, time period/date, received time, report language, consent-resolved identity |
-| `POST /authority/cases/{id}/actions` | `country`, `region`, `reason`; extra fields rejected | A `decision` field (confirm, dismiss, request more information). **Until then the chosen decision is not sent**, and the UI says so |
-| `GET /authority/actions` | `id`, `case_id`, `reason` | Decision, officer and timestamp, plus `limit`/`cursor` pagination (the UI has no paging yet) |
-| `GET /authority/hotspots` | `cell_id`, `report_count` | Published cell centre and size, district, and district-only totals (null below 3) |
-| Cell breakdown (no route yet) | None | An agreed route returning a published cell’s counts by incident type and time period. Until then API mode says the breakdown is not provided |
-| All of the above | `country`/`region` query filter placeholder | Verified jurisdiction authorization; only `limit` and `cursor` as query parameters |
-
-Also required before real data: durable append-only storage for actions, and a rule that officers' reasons are
-checked or redacted for personal details (the UI only asks them not to include any).
-
-When a field is added, extend the zod schema in `apiSource.ts`, set `sendsDecision` once the decision is accepted,
-and agree the final shapes with the owners.
+The API contract, its privacy rules and open questions are in
+[project/docs/authority-api.md](../project/docs/authority-api.md). `apiSource.ts` mirrors it with zod and drops every
+field it does not list. The vocabulary (statuses, incident types, severities, red flags, reasons) is the incident-analysis
+worker's, the same one the mobile app's reports produce. In API mode cases appear as soon as the worker escalates a
+report in the officer's regions.
 
 ## What still has to be built
 
@@ -155,8 +150,8 @@ manual SQL above.
   the header's "Log in" is the only entry point. The text needs an officer-oriented rewrite.
 - **The Sinhala and Tamil console and officer login strings need review by native speakers.** They were
   machine-written, as were the translations of the sample case text (`src/services/authority/fixtureTranslations.ts`).
-- The backend does not yet generate case summaries and evidence notes in the viewer's language, so in API mode its
-  text appears as sent.
+- The incident analysis writes an English summary only, so in API mode the Sinhala and Tamil console shows the
+  English summary with a note saying so. Sample cases have Sinhala and Tamil summaries for review.
 - ARCHITECTURE section 10 says officers pick a language in their profile; today the header switcher stores it in
   this browser only.
 - The meaning of "confirm" and "dismiss" for map evidence is not defined, so the UI makes no claim about it.

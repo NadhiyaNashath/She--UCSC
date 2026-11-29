@@ -199,6 +199,18 @@ This query needs a privileged database maintenance role; no public cleanup or
 table-write permission is granted. No location history or SMS delivery status is
 stored, and precise SOS positions are never joined to reports or hotspots.
 
+`015_authority_console.sql` is **owner C's draft for B's review**, applied to the shared project for testing. It
+was first named 010, then 012; renumbering changed only the file name, so a database that already has
+`officer_jurisdictions` must not run it again. It builds the authority
+console on the incident-analysis tables from 006/007 instead of keeping a second case store: it adds only
+`officer_jurisdictions`, the append-only `authority_actions` log (cascading from `report_cases`) and the SQL
+functions the authority API calls, and changes no existing table. Every function checks the officer's
+jurisdiction itself: officers read their own regions, or every region of their country read-only, but decide and
+see consenting reporters' identity only in their own regions; officer decisions move `report_cases.state`. Clients get no access; `service_role` may only
+select and insert log entries, and a trigger refuses edits and any delete other than a cascade. Apply after
+004–007. `scripts/test_authority_console.mjs` runs 004–007 and 015 in PGlite, opening cases through the analysis
+worker's own functions, to check these rules. See [docs/authority-api.md](../../docs/authority-api.md).
+
 `012_journeys_sharing.sql` (journeys, share links, shared position and route
 advice), `013_route_advice_case_record.sql` (the case record kept with advice)
 and `014_hotspot_areas.sql` (precomputed hotspot areas) add new tables only and

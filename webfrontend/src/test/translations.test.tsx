@@ -40,7 +40,7 @@ describe('translation files', () => {
 const me = { id: OFFICER_ID, email: 'officer@example.invalid', role: 'officer', country: 'LK' }
 const districts = {
   colombo: ['කොළඹ', 'கொழும்பு'], kandy: ['මහනුවර', 'கண்டி'], galle: ['ගාල්ල', 'காலி'], jaffna: ['යාපනය', 'யாழ்ப்பாணம்'],
-  gampaha: ['ගම්පහ', 'கம்பஹா'], kurunegala: ['කුරුණෑගල', 'குருநாகல்'],
+  gampaha: ['ගම්පහ', 'கம்பஹா'], kurunegala: ['කුරුණෑගල', 'குருநாகல்'], batticaloa: ['මඩකලපුව', 'மட்டக்களப்பு'],
 }
 const country = {
   code: 'lk', name: 'Sri Lanka',
@@ -82,9 +82,13 @@ describe.each(['si', 'ta'])('console in %s', (language) => {
     ['queue', '/console/cases', 'li a'],
     ['case with shared identity', '/console/cases/SAMPLE-1047', 'article textarea'],
     ['decided case', '/console/cases/SAMPLE-1024', 'article li'],
-    ['map', '/console/map', 'dl, nav ol'],
-    ['district', '/console/map?district=galle', 'nav ol'],
-    ['cell', '/console/map?district=colombo&cell=sample-cell-colombo-01', 'dl'],
+    ['map', '/console/map', 'section li button'],
+    ['province', '/console/map?region=western', 'section li button'],
+    ['pin', '/console/map?region=western&pin=sample-cell-colombo-02', 'section li button'],
+    ['area', '/console/map?region=western&area=western/hotspot-1', 'section h4'],
+    ['case on the map', '/console/map?region=western&pin=sample-cell-colombo-02&case=SAMPLE-1031', 'article textarea'],
+    ['case whose analysis failed', '/console/cases/SAMPLE-1055', 'article textarea'],
+    ['case outside the area', '/console/cases/SAMPLE-1060', 'article dl'],
     ['action log', '/console/actions', 'tbody tr'],
   ])('shows no English on the %s page', async (_name, path, ready) => {
     renderApp(path)

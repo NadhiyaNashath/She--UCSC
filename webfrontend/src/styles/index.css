@@ -41,11 +41,14 @@
   --color-sos-ring-inner: #f9dce0;
   --color-sos-ring-outer: #fcedef;
 
-  /* Reported-activity ramp: light to dark navy, never red or green (a pale area is not "safe"). */
-  --color-activity-insufficient: #ffffff;
-  --color-activity-low: #c9d6e2;
-  --color-activity-moderate: #5b7c99;
-  --color-activity-high: #133148;
+  /* Hotspot map, as in the mobile app (frontend/src/shared/theme/tokens.ts, safety palette): reported areas are
+     coral, never red or green (a quiet area is not "safe"); deep shades are for outlines, icons and counts on
+     white; soft tints sit behind navy text. */
+  --color-coral-deep: #af5650;
+  --color-coral-soft: #fbe7e4;
+  --color-mint-deep: #5b7d74;
+  --color-navy-soft: #e8eef3;
+  --color-issue-unknown: #4a5c6c;
 
   --radius-sm: 8px;
   --radius-md: 16px;
@@ -359,27 +362,46 @@
   outline-offset: 2px;
 }
 
-/* Authority console: the report count marker on each hotspot cell. The fill follows the navy activity ramp;
-   the number and the list beside the map carry the meaning, so colour is never the only signal. */
+/* Authority console. Navy markers count cases sent to a person: a province bubble its total, a pin the cases at one
+   ~1 km cell. Report areas are shaded only, so no other number is on the map. */
 .safety-map .console-count-marker {
   display: grid;
   place-items: center;
-  border: 2px solid var(--color-navy);
   border-radius: 999px;
-  box-shadow: 0 0 0 2px var(--color-surface);
-  font-size: 0.875rem;
   font-weight: 700;
 }
-.safety-map .console-district-marker {
-  border-width: 4px;
-  border-style: double;
-  background: var(--color-surface);
-  color: var(--color-navy);
-  font-size: 1rem;
+.safety-map .console-region-marker {
+  border: 3px solid var(--color-surface);
+  background: var(--color-navy);
+  color: #ffffff;
+  box-shadow: 0 0 0 2px var(--color-navy), 0 3px 10px rgb(19 49 72 / 0.35);
+  font-size: 1.125rem;
 }
-.safety-map .console-cell-marker-fewer { background: var(--color-activity-low); color: var(--color-navy); }
-.safety-map .console-cell-marker-more { background: var(--color-activity-moderate); color: #ffffff; }
-.safety-map .console-cell-marker-most { background: var(--color-activity-high); color: #ffffff; }
+/* A case sent to a person: a navy pin whose tip sits on its ~1 km grid cell centre, never on a reported spot. */
+.safety-map .console-case-marker {
+  border: none;
+  box-shadow: none;
+  background: transparent;
+  color: #ffffff;
+}
+.safety-map .console-case-marker .console-pin {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 2px solid var(--color-surface);
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+  background: var(--color-navy);
+  box-shadow: 0 2px 6px rgb(19 49 72 / 0.35);
+}
+/* The number stays upright inside the rotated pin. */
+.safety-map .console-case-marker .console-marker-count { transform: rotate(45deg); }
+.safety-map .console-case-marker.is-selected .console-pin {
+  box-shadow: 0 0 0 3px var(--color-surface), 0 0 0 6px var(--color-coral);
+}
 .safety-map .console-count-marker.is-selected {
   box-shadow: 0 0 0 3px var(--color-surface), 0 0 0 7px var(--color-coral);
 }
+/* A pin's ring is drawn on the pin itself, not on its square hit box. */
+.safety-map .console-case-marker.is-selected { box-shadow: none; }

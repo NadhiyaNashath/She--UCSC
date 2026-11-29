@@ -5,6 +5,7 @@ import { NavLink, Outlet } from 'react-router-dom'
 
 import { getCountryConfig } from '../../services/api/countries'
 import { createAuthoritySource } from '../../services/authority'
+import type { ViewScope } from '../../services/authority/types'
 import type { Officer } from '../../services/auth/officerAuth'
 import { useAuth } from '../account/authContext'
 import { ConsoleContext } from './consoleContext'
@@ -22,7 +23,8 @@ function Console({ officer }: { officer: Officer }) {
   // One source per signed-in officer: logging out discards it, including any sample actions.
   const [source] = useState(() => createAuthoritySource(officer.name))
   const country = useResource(`country:${officer.country}`, () => getCountryConfig(officer.country))
-  const value = useMemo(() => ({ source, country }), [source, country])
+  const [scope, setScope] = useState<ViewScope>('mine')
+  const value = useMemo(() => ({ source, country, scope, setScope }), [source, country, scope])
 
   return (
     <ConsoleContext.Provider value={value}>
