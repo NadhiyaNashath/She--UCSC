@@ -113,8 +113,11 @@ def score(cases, prices):
         used = payload["call_metrics"]
         lines.append(row(variant, cases, results, seconds, used["call_count"], used["prompt_tokens"],
                          used["completion_tokens"], prices))
+        untimed = sum(result["completed"] for result in results) - len(seconds)
+        carried = (f" {untimed} finished cases were carried over from an earlier run without timing."
+                   if seconds and untimed else "")
         conditions.append(f"- `{variant}`: run {payload['generated_at'][:16]} UTC, model "
-                          f"`{payload['primary_model']}`, {payload['case_retries']} retry per failed case.")
+                          f"`{payload['primary_model']}`, {payload['case_retries']} retry per failed case.{carried}")
     raters = sorted(HUMAN_DIR.glob("rater_*.csv"))
     for path in raters:
         results, seconds = read_rater(path, cases)

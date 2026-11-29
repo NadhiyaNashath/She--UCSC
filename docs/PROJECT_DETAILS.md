@@ -114,7 +114,7 @@ Deterministic work (redaction patterns, location coarsening, clustering, route s
 36 fictional report cases with expected type, severity and escalation, mostly English. Three variants run on the same cases and model: a single agent (classifier only), classifier with assessor, and the full multi-agent pipeline. People label the same cases blind.
 
 - Results: [benchmark summary](../project/docs/evidence/benchmark_summary.md)
-- Cases: [cases.jsonl](../project/tests/eval/cases.jsonl)
+- Cases: [cases.jsonl](../project/tests/eval/cases.jsonl). Sinhala and Tamil cases are not translated first in this test, unlike in the app
 - Run: from `project/`, `python scripts/run_eval.py`, then `python scripts/human_benchmark.py score`
 - Human raters: [instructions](../project/docs/evidence/human/instructions.md)
 - Automated tests: backend `pytest`, mobile and web `npm run check`

@@ -4,17 +4,17 @@ The same 36 fictional cases. Accuracy is over **all cases**, an unfinished case 
 
 | Who | Completed | Type | Severity | Escalation | Under-rated severity | Escalation recall | Median seconds per case | Model calls | Tokens |
 |---|---|---|---|---|---|---|---|---|---|
-| classifier_only | 36/36 | 94.4% (94.4%) | 86.1% (86.1%) | 97.2% (97.2%) | 4 | 100.0% | not recorded | 36 | 25450 |
+| classifier_only | 36/36 | 94.4% (94.4%) | 86.1% (86.1%) | 94.4% (94.4%) | 4 | 100.0% | 0.6 | 36 | 25508 |
 | classifier_assessor | 33/36 | 86.1% (93.9%) | 83.3% (90.9%) | 86.1% (93.9%) | 1 | 100.0% | not recorded | 78 | 102633 |
-| full_pipeline | 8/36 | 22.2% (100.0%) | 22.2% (100.0%) | 22.2% (100.0%) | 0 | N/A | not recorded | 92 | 42777 |
+| full_pipeline | 32/36 | 80.6% (90.6%) | 80.6% (90.6%) | 86.1% (96.9%) | 2 | 100.0% | 2.0 | 127 | 152823 |
 
 **No human results yet.**
 
 ## Test conditions
 
-- `classifier_only`: run 2026-11-28T18:09 UTC, model `openai/gpt-oss-20b`, 1 retry per failed case.
+- `classifier_only`: run 2026-11-29T13:20 UTC, model `openai/gpt-oss-20b`, 1 retry per failed case.
 - `classifier_assessor`: run 2026-11-28T18:22 UTC, model `openai/gpt-oss-20b`, 1 retry per failed case.
-- `full_pipeline`: run 2026-11-28T18:38 UTC, model `openai/gpt-oss-20b`, 1 retry per failed case.
+- `full_pipeline`: run 2026-11-29T13:10 UTC, model `openai/gpt-oss-20b`, 1 retry per failed case. 8 finished cases were carried over from an earlier run without timing.
 - People: 0 rater(s), blind to the expected answers, labelling from [the same rules](human/instructions.md) the agents are given.
 
 ## Limitations
