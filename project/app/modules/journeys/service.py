@@ -168,25 +168,26 @@ async def plan_routes(payload: RoutesRequest, source: HotspotSource | None,
     street_network = bool(candidates)
     if not candidates:
         candidates = routing.fallback_candidates(start, end)
-    # Every candidate near enough runs through an area: ask the street network for
-    # ways round it. Those too much longer are not offered.
+    # Every candidate within the usual extra time runs through an area: ask the
+    # street network for ways round it. The search is the same whatever extra time
+    # was chosen, so accepting more never loses a shorter way round just because a
+    # much longer route already avoids the areas.
     foot_profile = router.own_profile if payload.mode == "walk" else None
-    near = routing.within_reach(candidates, payload.mode, extra_time=payload.extra_time,
-                                street_network=street_network, foot_profile=foot_profile)
+    near = routing.within_reach(candidates, payload.mode, street_network=street_network, foot_profile=foot_profile)
     if street_network and avoidable and all(routing.score_route(g, avoidable)[1] for g, _ in near):
         detours = await routing.find_detours(start, end, candidates, avoidable, payload.mode, region)
         candidates = routing.add_detours(candidates, detours, avoidable, payload.mode)
-    def compare() -> routing.Comparison:
+    def compare(extra_time: str) -> routing.Comparison:
         return routing.compare_routes(
             candidates, areas, payload.mode, avoidable=avoidable, street_network=street_network,
-            extra_time=payload.extra_time, foot_profile=foot_profile,
+            extra_time=extra_time, foot_profile=foot_profile,
         )
 
-    comparison = compare()
     # Too few to choose from: look for other streets close to the direct line.
-    if street_network and len(comparison.routes) < routing.SHOWN_CHOICES:
+    # Judged on the usual extra time too, so every choice weighs the same routes.
+    if street_network and len(compare("default").routes) < routing.SHOWN_CHOICES:
         candidates = await routing.add_nearby(start, end, candidates, payload.mode, region)
-        comparison = compare()
+    comparison = compare(payload.extra_time)
     pedestrian = routing.router_for(region, "walk").own_profile
     evidence = _evidence(areas)
     codes, summary, per_route = explain(

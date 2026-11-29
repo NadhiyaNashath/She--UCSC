@@ -446,6 +446,24 @@ def test_the_chosen_extra_time_shapes_the_comparison(client, monkeypatch) -> Non
         "mode": "walk", "extra_time": "forever"}).status_code == 422
 
 
+@pytest.mark.parametrize("extra_time", ["default", "more", "any"])
+def test_more_extra_time_never_loses_a_shorter_way_round(client, monkeypatch, extra_time: str) -> None:
+    # The street network offers a clear route about 23 minutes longer; a much
+    # shorter one is found only by asking for ways round the area.
+    far = line(ORIGIN, (6.9100, 79.8740), DESTINATION)
+    at_once, way_round = osrm_transport([DIRECT, far]).handler, osrm_transport([DETOUR]).handler
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        # Ways round an area go through two or more points beside it.
+        points = request.url.path.rsplit("/", 1)[-1].split(";")
+        return way_round(request) if len(points) >= 4 else at_once(request)
+
+    monkeypatch.setattr(routing, "transport", httpx.MockTransport(answer))
+    body = plan(client, extra_time=extra_time)
+    suggested = next(r for r in body["routes"] if r["id"] == body["recommended_route_id"])
+    assert suggested["exposure_count"] == 0 and suggested["extra_minutes"] < 10
+
+
 def test_routing_service_down_returns_approximate_lines(client) -> None:
     body = plan(client)
     assert body["uses_street_network"] is False
