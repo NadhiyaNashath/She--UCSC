@@ -4,7 +4,7 @@ import { IconButton, Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { tokens } from '../../../shared/theme/tokens';
-import { displayFont, palette } from '../constants/palette';
+import { palette } from '../constants/palette';
 
 type BottomSheetProps = PropsWithChildren<{
   visible: boolean;
@@ -49,7 +49,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     paddingLeft: tokens.spacing.lg, paddingRight: tokens.spacing.sm,
   },
-  title: { color: palette.navy, fontFamily: displayFont, fontWeight: '600' },
+  title: { color: palette.navy, fontWeight: '700' },
   close: { margin: 0 },
   body: { paddingHorizontal: tokens.spacing.lg, paddingTop: tokens.spacing.sm },
 });

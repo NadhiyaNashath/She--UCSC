@@ -4,7 +4,7 @@ import { Button, Text } from 'react-native-paper';
 
 import type { ExtraTime, PlaceSuggestion, TimePeriodFilter, TravelMode } from '../../../services/contracts';
 import { tokens } from '../../../shared/theme/tokens';
-import { displayFont, palette } from '../constants/palette';
+import { palette } from '../constants/palette';
 import { RoadArt, type JourneyProgress } from './RoadArt';
 import { ExtraTimeSelect } from './ExtraTimeSelect';
 import { ModeToggle } from './ModeToggle';
@@ -69,8 +69,8 @@ export function JourneyPlanner({
   const { t } = useTranslation('safety');
 
   return (
-    // The tab opens on the planner, straight on the screen: a serif headline,
-    // then the winding road with the journey's steps.
+    // The tab opens on the planner, straight on the screen: a headline, then
+    // the winding road with the journey's steps.
     <View style={styles.hero} testID="planner-card">
       {/* The title and the road with its four steps read as one block. */}
       <View>
@@ -124,7 +124,7 @@ export function JourneyPlanner({
 
 const styles = StyleSheet.create({
   hero: { gap: tokens.spacing.md },
-  title: { color: palette.navy, fontFamily: displayFont, fontWeight: '600', letterSpacing: -0.3 },
+  title: { color: palette.navy, fontWeight: '700' },
   places: { gap: tokens.spacing.sm },
   askRow: { flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.sm },
   choices: { flexDirection: 'row', alignItems: 'flex-end', gap: tokens.spacing.sm },
