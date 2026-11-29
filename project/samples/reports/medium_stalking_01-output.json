@@ -1,0 +1,52 @@
+{
+  "model": "openai/gpt-oss-20b",
+  "completed": false,
+  "result": null,
+  "failure_reason_codes": [
+    "ANALYSIS_FAILED",
+    "SEVERITY_ASSESSMENT_FAILED"
+  ],
+  "agent_trace": {
+    "1_classifier": {
+      "incident_type": "stalking",
+      "severity": "low",
+      "confidence": 0.95,
+      "red_flags": []
+    },
+    "2_severity_assessor": [],
+    "3_severity_critic": [],
+    "4_revision_reasons": []
+  },
+  "model_calls": [
+    {
+      "operation": "INCIDENT_ANALYSIS",
+      "status_code": 200,
+      "total_tokens": 693,
+      "latency_ms": 526.7
+    },
+    {
+      "operation": "SEVERITY_ASSESSMENT",
+      "status_code": 200,
+      "total_tokens": 2021,
+      "latency_ms": 817.6
+    },
+    {
+      "operation": "INCIDENT_ANALYSIS",
+      "status_code": 200,
+      "total_tokens": 693,
+      "latency_ms": 716.5
+    },
+    {
+      "operation": "SEVERITY_ASSESSMENT",
+      "status_code": 200,
+      "total_tokens": 2021,
+      "latency_ms": 499.2
+    }
+  ],
+  "total_tokens": 5428,
+  "expected_by_the_team": {
+    "incident_type": "stalking",
+    "severity": "medium",
+    "escalated": false
+  }
+}

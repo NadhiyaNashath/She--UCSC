@@ -1,0 +1,95 @@
+{
+  "model": "openai/gpt-oss-20b",
+  "completed": true,
+  "result": {
+    "incident_type": "unknown",
+    "severity": "unknown",
+    "confidence": 0.5,
+    "escalated": false,
+    "priority": null,
+    "reason": null
+  },
+  "failure_reason_codes": [],
+  "agent_trace": {
+    "1_classifier": {
+      "incident_type": "unknown",
+      "severity": "unknown",
+      "confidence": 0.5,
+      "red_flags": []
+    },
+    "2_severity_assessor": [
+      {
+        "severity": "unknown",
+        "confidence": 0.96,
+        "factor_values": {
+          "repetition_or_persistence": "unknown",
+          "physical_contact": "unknown",
+          "weapon_involved": "unknown",
+          "threat_made": "unknown",
+          "injury": "unknown",
+          "victim_feels_unsafe": "unknown",
+          "immediate_danger": "unknown"
+        }
+      }
+    ],
+    "3_severity_critic": [
+      {
+        "reason_code": "agree",
+        "factor_values": {
+          "repetition_or_persistence": "unknown",
+          "physical_contact": "unknown",
+          "weapon_involved": "unknown",
+          "threat_made": "unknown",
+          "injury": "unknown",
+          "victim_feels_unsafe": "unknown",
+          "immediate_danger": "unknown"
+        }
+      }
+    ],
+    "4_revision_reasons": []
+  },
+  "model_calls": [
+    {
+      "operation": "INCIDENT_ANALYSIS",
+      "status_code": 200,
+      "total_tokens": 693,
+      "latency_ms": 749.4
+    },
+    {
+      "operation": "SEVERITY_ASSESSMENT",
+      "status_code": 200,
+      "total_tokens": 1969,
+      "latency_ms": 739.7
+    },
+    {
+      "operation": "SEVERITY_CRITIC",
+      "status_code": 200,
+      "total_tokens": 764,
+      "latency_ms": 591.6
+    },
+    {
+      "operation": "INCIDENT_ANALYSIS",
+      "status_code": 200,
+      "total_tokens": 693,
+      "latency_ms": 424.0
+    },
+    {
+      "operation": "SEVERITY_ASSESSMENT",
+      "status_code": 200,
+      "total_tokens": 1969,
+      "latency_ms": 512.8
+    },
+    {
+      "operation": "SEVERITY_CRITIC",
+      "status_code": 200,
+      "total_tokens": 722,
+      "latency_ms": 398.6
+    }
+  ],
+  "total_tokens": 6810,
+  "expected_by_the_team": {
+    "incident_type": "unknown",
+    "severity": "unknown",
+    "escalated": false
+  }
+}

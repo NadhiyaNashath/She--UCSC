@@ -1,0 +1,185 @@
+{
+  "route_facts_given_to_agents": [
+    {
+      "stub": true,
+      "country": "lk",
+      "region": "lk",
+      "route_id": "route-1",
+      "time_minutes": 7.4,
+      "distance_km": 4.61,
+      "exposure_count": 1,
+      "suggested": false,
+      "lowest_exposure": false,
+      "allowed": true,
+      "beyond_extra_time": false,
+      "extra_minutes": 0.0,
+      "area_distance_km": 0.9,
+      "area_km_less_than_fastest": 0.0,
+      "reports_passed": 6,
+      "newest_report_days_ago": 6,
+      "report_peak_times": [
+        "evening"
+      ],
+      "incident_categories": [
+        "THREATENING_BEHAVIOUR",
+        "UNWANTED_FOLLOWING"
+      ],
+      "safety_concerns": [
+        "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+      ],
+      "areas": [
+        {
+          "area": "area-3",
+          "report_count": 6,
+          "incident_categories": [
+            "UNWANTED_FOLLOWING",
+            "THREATENING_BEHAVIOUR"
+          ],
+          "safety_concerns": [
+            "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+          ],
+          "usual_time": "evening",
+          "newest_report_days_ago": 6,
+          "km_inside": 0.9
+        }
+      ]
+    },
+    {
+      "stub": true,
+      "country": "lk",
+      "region": "lk",
+      "route_id": "route-2",
+      "time_minutes": 9.3,
+      "distance_km": 5.86,
+      "exposure_count": 1,
+      "suggested": false,
+      "lowest_exposure": true,
+      "allowed": true,
+      "beyond_extra_time": false,
+      "extra_minutes": 1.9,
+      "area_distance_km": 0.9,
+      "area_km_less_than_fastest": 0.0,
+      "reports_passed": 6,
+      "newest_report_days_ago": 6,
+      "report_peak_times": [
+        "evening"
+      ],
+      "incident_categories": [
+        "THREATENING_BEHAVIOUR",
+        "UNWANTED_FOLLOWING"
+      ],
+      "safety_concerns": [
+        "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+      ],
+      "areas": [
+        {
+          "area": "area-3",
+          "report_count": 6,
+          "incident_categories": [
+            "UNWANTED_FOLLOWING",
+            "THREATENING_BEHAVIOUR"
+          ],
+          "safety_concerns": [
+            "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+          ],
+          "usual_time": "evening",
+          "newest_report_days_ago": 6,
+          "km_inside": 0.9
+        }
+      ]
+    }
+  ],
+  "evidence_quality": "sufficient",
+  "messages": [
+    {
+      "country": "lk",
+      "region": "lk",
+      "sender": "orchestrator",
+      "receiver": "integrity",
+      "content": "STUB: dispatch identity-free CaseRecord snapshot.",
+      "timestamp": "2026-11-29T13:12:39.120725Z",
+      "latency_ms": 0.0
+    },
+    {
+      "country": "lk",
+      "region": "lk",
+      "sender": "integrity",
+      "receiver": "orchestrator",
+      "content": "{\"stub\":true,\"passed\":false,\"request_reanalysis\":false,\"reason\":\"corridor_assessed\",\"verdict\":\"assessed\",\"reasons\":[\"repeated_reports\"],\"required\":null,\"evidence_quality\":\"sufficient\"}",
+      "timestamp": "2026-11-29T13:12:39.120725Z",
+      "latency_ms": 0.12750038877129555
+    },
+    {
+      "country": "lk",
+      "region": "lk",
+      "sender": "orchestrator",
+      "receiver": "route_risk",
+      "content": "STUB: dispatch identity-free CaseRecord snapshot.",
+      "timestamp": "2026-11-29T13:12:40.440604Z",
+      "latency_ms": 0.0
+    },
+    {
+      "country": "lk",
+      "region": "lk",
+      "sender": "route_risk",
+      "receiver": "orchestrator",
+      "content": "{\"stub\":true,\"advice\":\"- Take this route because it gets you there faster.\\n- You’ll spend 2 min less driving and avoid extra time.\\n- It adds 0 min extra and still passes 1 area with threatening behaviour and unwanted following.\\n- If you need more time, route‑2 is 2 min longer but same exposure.\\nAnother route has the lowest reported exposure.\",\"recommended_route_id\":\"route-1\",\"by_model\":true,\"model_failure\":null,\"tool_calls\":[]}",
+      "timestamp": "2026-11-29T13:12:40.440604Z",
+      "latency_ms": 1318.6656669713557
+    },
+    {
+      "country": "lk",
+      "region": "lk",
+      "sender": "orchestrator",
+      "receiver": "integrity",
+      "content": "STUB: dispatch identity-free CaseRecord snapshot.",
+      "timestamp": "2026-11-29T13:12:50.638588Z",
+      "latency_ms": 0.0
+    },
+    {
+      "country": "lk",
+      "region": "lk",
+      "sender": "integrity",
+      "receiver": "orchestrator",
+      "content": "{\"stub\":true,\"passed\":false,\"request_reanalysis\":false,\"reason\":\"audit_unavailable\",\"verdict\":\"reject\",\"reasons\":[\"audit_unavailable\"],\"required\":\"state only what the tool output supports\",\"evidence_quality\":null}",
+      "timestamp": "2026-11-29T13:12:50.638588Z",
+      "latency_ms": 10196.55533414334
+    },
+    {
+      "country": "lk",
+      "region": "lk",
+      "sender": "orchestrator",
+      "receiver": "route_risk",
+      "content": "STUB: dispatch identity-free CaseRecord snapshot.",
+      "timestamp": "2026-11-29T13:12:54.165223Z",
+      "latency_ms": 0.0
+    },
+    {
+      "country": "lk",
+      "region": "lk",
+      "sender": "route_risk",
+      "receiver": "orchestrator",
+      "content": "{\"stub\":true,\"advice\":\"- Take this route because it gets you there fastest.\\n- You’ll spend 0.9 km in reported areas, the same as the other option.\\n- It adds 0 min extra time and passes one area with threatening behaviour and unwanted following.\\n- If you need a bit more time to avoid the same incidents, Route 2 is 2 min longer but offers no extra safety.\\nAnother route has the lowest reported exposure.\",\"recommended_route_id\":\"route-1\",\"by_model\":true,\"model_failure\":null,\"tool_calls\":[]}",
+      "timestamp": "2026-11-29T13:12:54.165223Z",
+      "latency_ms": 3524.776624981314
+    },
+    {
+      "country": "lk",
+      "region": "lk",
+      "sender": "orchestrator",
+      "receiver": "integrity",
+      "content": "STUB: dispatch identity-free CaseRecord snapshot.",
+      "timestamp": "2026-11-29T13:12:54.171931Z",
+      "latency_ms": 0.0
+    },
+    {
+      "country": "lk",
+      "region": "lk",
+      "sender": "integrity",
+      "receiver": "orchestrator",
+      "content": "{\"stub\":true,\"passed\":false,\"request_reanalysis\":false,\"reason\":\"unsafe_claim\",\"verdict\":\"reject\",\"reasons\":[\"unsafe_claim\"],\"required\":\"never call a route safe, secure, suitable or good for a time or a person\",\"evidence_quality\":null}",
+      "timestamp": "2026-11-29T13:12:54.171931Z",
+      "latency_ms": 5.901917349547148
+    }
+  ]
+}

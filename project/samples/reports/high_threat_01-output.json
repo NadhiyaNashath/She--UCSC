@@ -1,0 +1,76 @@
+{
+  "model": "openai/gpt-oss-20b",
+  "completed": true,
+  "result": {
+    "incident_type": "threat",
+    "severity": "high",
+    "confidence": 0.95,
+    "escalated": true,
+    "priority": "high",
+    "reason": "red_flag"
+  },
+  "failure_reason_codes": [],
+  "agent_trace": {
+    "1_classifier": {
+      "incident_type": "threat",
+      "severity": "high",
+      "confidence": 0.95,
+      "red_flags": [
+        "threat_to_life"
+      ]
+    },
+    "2_severity_assessor": [
+      {
+        "severity": "high",
+        "confidence": 0.99,
+        "factor_values": {
+          "repetition_or_persistence": "unknown",
+          "physical_contact": "no",
+          "weapon_involved": "yes",
+          "threat_made": "yes",
+          "injury": "no",
+          "victim_feels_unsafe": "yes",
+          "immediate_danger": "yes"
+        }
+      }
+    ],
+    "3_severity_critic": [
+      {
+        "reason_code": "agree",
+        "factor_values": {
+          "weapon_involved": "yes",
+          "threat_made": "yes",
+          "victim_feels_unsafe": "yes",
+          "immediate_danger": "yes"
+        }
+      }
+    ],
+    "4_revision_reasons": []
+  },
+  "model_calls": [
+    {
+      "operation": "INCIDENT_ANALYSIS",
+      "status_code": 200,
+      "total_tokens": 697,
+      "latency_ms": 651.8
+    },
+    {
+      "operation": "SEVERITY_ASSESSMENT",
+      "status_code": 200,
+      "total_tokens": 2037,
+      "latency_ms": 766.4
+    },
+    {
+      "operation": "SEVERITY_CRITIC",
+      "status_code": 200,
+      "total_tokens": 730,
+      "latency_ms": 382.8
+    }
+  ],
+  "total_tokens": 3464,
+  "expected_by_the_team": {
+    "incident_type": "threat",
+    "severity": "high",
+    "escalated": true
+  }
+}

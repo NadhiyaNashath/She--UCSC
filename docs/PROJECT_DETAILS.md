@@ -282,6 +282,8 @@ More traffic needs a paid model tier, an externally managed job queue, a distrib
 
 `run_eval.py` processes the same checked-in 36 fictional. Baseline escalation uses the same deterministic policy for all variants. The full variant runs the classifier plus severity assessment and review, using an in-memory repository, with optional tool lookup disabled.
 
+Samples: [input and output samples](../project/samples/README.md)
+
 **How to read the table.** Accuracy is over all 36 cases, with an unfinished case counting as wrong. The figure in brackets is over completed cases only. Escalation recall and under-rated severity are over completed cases.
 
 | Who | Completed | Type | Severity | Escalation | Under-rated severity | Escalation recall | Median seconds per case | Model calls | Tokens |

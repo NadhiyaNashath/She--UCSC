@@ -1,0 +1,64 @@
+{
+  "model": "openai/gpt-oss-20b",
+  "completed": true,
+  "result": {
+    "incident_type": "verbal_harassment",
+    "severity": "unknown",
+    "confidence": 0.8,
+    "escalated": false,
+    "priority": null,
+    "reason": null
+  },
+  "failure_reason_codes": [],
+  "agent_trace": {
+    "1_classifier": {
+      "incident_type": "verbal_harassment",
+      "severity": "medium",
+      "confidence": 0.8,
+      "red_flags": []
+    },
+    "2_severity_assessor": [
+      {
+        "severity": "unknown",
+        "confidence": 0.85,
+        "factor_values": {
+          "repetition_or_persistence": "unknown",
+          "physical_contact": "no",
+          "weapon_involved": "no",
+          "threat_made": "no",
+          "injury": "no",
+          "victim_feels_unsafe": "unknown",
+          "immediate_danger": "unknown"
+        }
+      }
+    ],
+    "3_severity_critic": [],
+    "4_revision_reasons": []
+  },
+  "model_calls": [
+    {
+      "operation": "INCIDENT_ANALYSIS",
+      "status_code": 200,
+      "total_tokens": 1011,
+      "latency_ms": 693.0
+    },
+    {
+      "operation": "SEVERITY_ASSESSMENT",
+      "status_code": 200,
+      "total_tokens": 2286,
+      "latency_ms": 551.3
+    },
+    {
+      "operation": "SEVERITY_CRITIC",
+      "status_code": 400,
+      "total_tokens": 0,
+      "latency_ms": 1015.4
+    }
+  ],
+  "total_tokens": 3297,
+  "expected_by_the_team": {
+    "incident_type": "stalking",
+    "severity": "medium",
+    "escalated": false
+  }
+}

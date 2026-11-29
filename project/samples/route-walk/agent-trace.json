@@ -1,0 +1,247 @@
+{
+  "route_facts_given_to_agents": [
+    {
+      "stub": true,
+      "country": "lk",
+      "region": "lk",
+      "route_id": "route-1",
+      "time_minutes": 58.9,
+      "distance_km": 4.9,
+      "exposure_count": 2,
+      "suggested": false,
+      "lowest_exposure": false,
+      "allowed": false,
+      "beyond_extra_time": false,
+      "extra_minutes": 0.0,
+      "area_distance_km": 1.7,
+      "area_km_less_than_fastest": 0.0,
+      "reports_passed": 11,
+      "newest_report_days_ago": 5,
+      "report_peak_times": [
+        "evening",
+        "late_night"
+      ],
+      "incident_categories": [
+        "THREATENING_BEHAVIOUR",
+        "UNCOMFORTABLE_STARING",
+        "UNWANTED_FOLLOWING"
+      ],
+      "safety_concerns": [
+        "ISOLATED_OR_DESERTED_ROAD",
+        "POOR_STREET_LIGHTING",
+        "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+      ],
+      "areas": [
+        {
+          "area": "area-3",
+          "report_count": 6,
+          "incident_categories": [
+            "UNWANTED_FOLLOWING",
+            "THREATENING_BEHAVIOUR"
+          ],
+          "safety_concerns": [
+            "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+          ],
+          "usual_time": "evening",
+          "newest_report_days_ago": 6,
+          "km_inside": 0.8
+        },
+        {
+          "area": "area-4",
+          "report_count": 5,
+          "incident_categories": [
+            "UNCOMFORTABLE_STARING"
+          ],
+          "safety_concerns": [
+            "POOR_STREET_LIGHTING",
+            "ISOLATED_OR_DESERTED_ROAD"
+          ],
+          "usual_time": "late_night",
+          "newest_report_days_ago": 5,
+          "km_inside": 0.9
+        }
+      ]
+    },
+    {
+      "stub": true,
+      "country": "lk",
+      "region": "lk",
+      "route_id": "route-2",
+      "time_minutes": 63.3,
+      "distance_km": 5.29,
+      "exposure_count": 1,
+      "suggested": true,
+      "lowest_exposure": false,
+      "allowed": true,
+      "beyond_extra_time": false,
+      "extra_minutes": 4.3,
+      "area_distance_km": 0.7,
+      "area_km_less_than_fastest": 1.0,
+      "reports_passed": 5,
+      "newest_report_days_ago": 5,
+      "report_peak_times": [
+        "late_night"
+      ],
+      "incident_categories": [
+        "UNCOMFORTABLE_STARING"
+      ],
+      "safety_concerns": [
+        "ISOLATED_OR_DESERTED_ROAD",
+        "POOR_STREET_LIGHTING"
+      ],
+      "areas": [
+        {
+          "area": "area-4",
+          "report_count": 5,
+          "incident_categories": [
+            "UNCOMFORTABLE_STARING"
+          ],
+          "safety_concerns": [
+            "POOR_STREET_LIGHTING",
+            "ISOLATED_OR_DESERTED_ROAD"
+          ],
+          "usual_time": "late_night",
+          "newest_report_days_ago": 5,
+          "km_inside": 0.7
+        }
+      ]
+    },
+    {
+      "stub": true,
+      "country": "lk",
+      "region": "lk",
+      "route_id": "route-3",
+      "time_minutes": 71.2,
+      "distance_km": 5.96,
+      "exposure_count": 1,
+      "suggested": false,
+      "lowest_exposure": true,
+      "allowed": true,
+      "beyond_extra_time": false,
+      "extra_minutes": 12.3,
+      "area_distance_km": 0.5,
+      "area_km_less_than_fastest": 1.2,
+      "reports_passed": 5,
+      "newest_report_days_ago": 5,
+      "report_peak_times": [
+        "late_night"
+      ],
+      "incident_categories": [
+        "UNCOMFORTABLE_STARING"
+      ],
+      "safety_concerns": [
+        "ISOLATED_OR_DESERTED_ROAD",
+        "POOR_STREET_LIGHTING"
+      ],
+      "areas": [
+        {
+          "area": "area-4",
+          "report_count": 5,
+          "incident_categories": [
+            "UNCOMFORTABLE_STARING"
+          ],
+          "safety_concerns": [
+            "POOR_STREET_LIGHTING",
+            "ISOLATED_OR_DESERTED_ROAD"
+          ],
+          "usual_time": "late_night",
+          "newest_report_days_ago": 5,
+          "km_inside": 0.5
+        }
+      ]
+    }
+  ],
+  "evidence_quality": "sufficient",
+  "messages": [
+    {
+      "country": "lk",
+      "region": "lk",
+      "sender": "orchestrator",
+      "receiver": "integrity",
+      "content": "STUB: dispatch identity-free CaseRecord snapshot.",
+      "timestamp": "2026-11-29T13:10:43.709880Z",
+      "latency_ms": 0.0
+    },
+    {
+      "country": "lk",
+      "region": "lk",
+      "sender": "integrity",
+      "receiver": "orchestrator",
+      "content": "{\"stub\":true,\"passed\":false,\"request_reanalysis\":false,\"reason\":\"corridor_assessed\",\"verdict\":\"assessed\",\"reasons\":[\"repeated_reports\"],\"required\":null,\"evidence_quality\":\"sufficient\"}",
+      "timestamp": "2026-11-29T13:10:43.709880Z",
+      "latency_ms": 0.15470897778868675
+    },
+    {
+      "country": "lk",
+      "region": "lk",
+      "sender": "orchestrator",
+      "receiver": "route_risk",
+      "content": "STUB: dispatch identity-free CaseRecord snapshot.",
+      "timestamp": "2026-11-29T13:10:45.306902Z",
+      "latency_ms": 0.0
+    },
+    {
+      "country": "lk",
+      "region": "lk",
+      "sender": "route_risk",
+      "receiver": "orchestrator",
+      "content": "{\"stub\":true,\"advice\":\"- Take this route because it keeps you in the least reported area.\\n- You’ll spend only 0.7 km inside reported areas, avoiding the 2‑area route.\\n- It adds 4.3 min and passes 1 area with uncomfortable staring.\\n- If you want even less time in reported areas, Route 3 is 8 min longer but only 0.2 km inside reported areas.\\nAnother route has the lowest reported exposure.\",\"recommended_route_id\":\"route-2\",\"by_model\":true,\"model_failure\":null,\"tool_calls\":[]}",
+      "timestamp": "2026-11-29T13:10:45.306902Z",
+      "latency_ms": 1595.6690828315914
+    },
+    {
+      "country": "lk",
+      "region": "lk",
+      "sender": "orchestrator",
+      "receiver": "integrity",
+      "content": "STUB: dispatch identity-free CaseRecord snapshot.",
+      "timestamp": "2026-11-29T13:10:45.962451Z",
+      "latency_ms": 0.0
+    },
+    {
+      "country": "lk",
+      "region": "lk",
+      "sender": "integrity",
+      "receiver": "orchestrator",
+      "content": "{\"stub\":true,\"passed\":false,\"request_reanalysis\":false,\"reason\":\"unfaithful_claim\",\"verdict\":\"reject\",\"reasons\":[\"unfaithful_claim\"],\"required\":\"state only what the tool output supports; do not add conditions, places or causes\",\"evidence_quality\":null}",
+      "timestamp": "2026-11-29T13:10:45.962451Z",
+      "latency_ms": 654.1554168798029
+    },
+    {
+      "country": "lk",
+      "region": "lk",
+      "sender": "orchestrator",
+      "receiver": "route_risk",
+      "content": "STUB: dispatch identity-free CaseRecord snapshot.",
+      "timestamp": "2026-11-29T13:10:46.108495Z",
+      "latency_ms": 0.0
+    },
+    {
+      "country": "lk",
+      "region": "lk",
+      "sender": "route_risk",
+      "receiver": "orchestrator",
+      "content": "{\"stub\":true,\"advice\":\"Route 2 is the suggested option: it passes fewer or more distant reported areas (reported areas passed: 1, against 2 on Route 1) for about 4 more min, a modest detour. Route 3 has the lowest reported exposure overall but needs more time. The evidence comes from repeated reports in this corridor. Reports show where incidents were reported, not what is happening now.\",\"recommended_route_id\":\"route-2\",\"by_model\":false,\"model_failure\":\"unavailable\",\"tool_calls\":[]}",
+      "timestamp": "2026-11-29T13:10:46.108495Z",
+      "latency_ms": 143.86583305895329
+    },
+    {
+      "country": "lk",
+      "region": "lk",
+      "sender": "orchestrator",
+      "receiver": "integrity",
+      "content": "STUB: dispatch identity-free CaseRecord snapshot.",
+      "timestamp": "2026-11-29T13:10:46.137913Z",
+      "latency_ms": 0.0
+    },
+    {
+      "country": "lk",
+      "region": "lk",
+      "sender": "integrity",
+      "receiver": "orchestrator",
+      "content": "{\"stub\":true,\"passed\":true,\"request_reanalysis\":false,\"reason\":\"route_advice_consistent\",\"verdict\":\"pass\",\"reasons\":[],\"required\":null,\"evidence_quality\":null}",
+      "timestamp": "2026-11-29T13:10:46.137913Z",
+      "latency_ms": 28.881125152111053
+    }
+  ]
+}
