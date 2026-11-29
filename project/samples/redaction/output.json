@@ -1,0 +1,17 @@
+{
+  "text": "A man followed me from the bus stop. My number is [PHONE_1], my email is [EMAIL_1] and my NIC is [ID_1].",
+  "replacements": [
+    {
+      "type": "PHONE",
+      "count": 1
+    },
+    {
+      "type": "EMAIL",
+      "count": 1
+    },
+    {
+      "type": "ID",
+      "count": 1
+    }
+  ]
+}
