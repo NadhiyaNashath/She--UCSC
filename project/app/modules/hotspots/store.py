@@ -14,9 +14,9 @@ INVALIDATE_EVENT = "hotspot_invalidate"
 MAX_EVENTS = 1_000
 # Saved areas have a slot of their own for the current area rules, so a backend
 # still running older rules cannot overwrite them. The tables have no column for
-# this, so it is added to the stored number of days (30 is kept as 331; the table
+# this, so it is added to the stored number of days (30 is kept as 332; the table
 # allows up to 365). Raise it by one when the rules for building areas change.
-AREA_RULES_SLOT = 301
+AREA_RULES_SLOT = 302
 
 
 @dataclass(frozen=True, slots=True)

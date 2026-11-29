@@ -501,4 +501,4 @@ follow-up, or alert behavior is implemented here.
 
 ## Garbage incident type
 
-garbage marks meaningless report text and is not escalated unless a red flag is present. Detection is best-effort (model judgment plus confidence >= 0.8; lower confidence downgrades to unknown). Hotspot and officer-side exclusion is teammate-owned and pending.
+garbage marks meaningless report text and is not escalated unless a red flag is present. Detection is best-effort (model judgment plus confidence >= 0.8; lower confidence downgrades to unknown). Hotspots leave garbage out unless a review confirmed it; officer-side exclusion is teammate-owned and pending.

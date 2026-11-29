@@ -419,7 +419,7 @@ def test_reports_beyond_the_first_page_are_read(monkeypatch) -> None:
     assert asked == [(0, 999), (1000, 1999), (2000, 2999)]
 
 
-def _database(monkeypatch, analyses, cases=(), *, broken: str | None = None):
+def _database(monkeypatch, analyses, cases=(), checks=(), *, broken: str | None = None):
     point = cell()
     now = datetime.now(UTC).isoformat()
     tables = {
@@ -427,6 +427,7 @@ def _database(monkeypatch, analyses, cases=(), *, broken: str | None = None):
             {"report_id": i, "region": "western", "centroid_latitude": point[0], "centroid_longitude": point[1],
              "time_period": "night", "received_at": now} for i in "abcdef"],
         "report_analyses": list(analyses), "report_cases": list(cases),
+        "report_integrity_checks": list(checks),
     }
     client = type("Client", (), {"table": lambda self, name: FakeQuery(tables[name], name == broken)})()
     monkeypatch.setattr(app_db, "get_admin_client", lambda: client)
@@ -459,7 +460,42 @@ def test_a_report_awaiting_review_is_not_on_the_map(monkeypatch, state: str, cou
     assert len(repository._supabase_reports(_query())) == (4 if counted else 3)
 
 
-def test_unreadable_classifications_never_fall_back_to_unclassified_reports(monkeypatch) -> None:
-    _database(monkeypatch, [_analysis(i) for i in "abc"], broken="report_analyses")
+@pytest.mark.parametrize("flags", [
+    ["possible_duplicate"], ["possible_spam", "repeated_words"], ["possible_spam", "similar_report_burst"]])
+def test_a_report_flagged_by_the_anomaly_checks_is_not_on_the_map(monkeypatch, flags: list[str]) -> None:
+    _database(monkeypatch, [_analysis(i) for i in "abcd"],
+              checks=[{"report_id": "c", "flags": []}, {"report_id": "d", "flags": flags}])
+    # a and b have no check and c's found nothing.
+    assert len(repository._supabase_reports(_query())) == 3
+
+
+def test_a_garbage_report_is_not_on_the_map(monkeypatch) -> None:
+    _database(monkeypatch, [*(_analysis(i) for i in "abc"), {**_analysis("d"), "incident_type": "garbage"}])
+    reports = repository._supabase_reports(_query())
+    assert len(reports) == 3 and "garbage" not in {r.incident_category for r in reports}
+
+
+def test_a_confirming_review_outweighs_a_garbage_label(monkeypatch) -> None:
+    _database(monkeypatch, [_analysis("a"), _analysis("b"), {**_analysis("c"), "incident_type": "garbage"}],
+              [{"report_id": "c", "state": "confirmed"}])
+    assert len(repository._supabase_reports(_query())) == 3
+
+
+def test_a_confirmed_case_does_not_clear_an_anomaly_flag(monkeypatch) -> None:
+    _database(monkeypatch, [_analysis(i) for i in "abcd"], [{"report_id": "d", "state": "confirmed"}],
+              [{"report_id": "d", "flags": ["possible_duplicate"]}])
+    assert len(repository._supabase_reports(_query())) == 3
+
+
+@pytest.mark.parametrize("state", ["open", "dismissed"])
+def test_flags_never_let_an_unaccepted_report_through(monkeypatch, state: str) -> None:
+    _database(monkeypatch, [_analysis(i) for i in "abcd"], [{"report_id": "d", "state": state}],
+              [{"report_id": "d", "flags": []}])
+    assert len(repository._supabase_reports(_query())) == 3
+
+
+@pytest.mark.parametrize("table", ["report_analyses", "report_cases", "report_integrity_checks"])
+def test_unreadable_review_data_never_falls_back_to_unchecked_reports(monkeypatch, table: str) -> None:
+    _database(monkeypatch, [_analysis(i) for i in "abc"], broken=table)
     with pytest.raises(repository.MapDataError):
         repository._supabase_reports(_query())

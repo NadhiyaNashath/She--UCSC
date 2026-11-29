@@ -58,8 +58,9 @@ def test_preserved_health_root_and_docs(client: TestClient) -> None:
     assert set(specification["paths"]["/sos/call-target/{contact_id}"]) == {"get"}
     assert set(specification["paths"]["/emergency-location-shares"]) == {"post"}
     assert set(specification["paths"]["/emergency-location-shares/{share_id}"]) == {"get", "patch", "delete"}
-    # Includes the intentional support-resource health and report-guidance GETs.
-    assert sum(len(operations) for operations in specification["paths"].values()) == 45
+    # Includes the intentional support-resource health, report-guidance and whole-country authority GETs.
+    assert {"/authority/all/cases", "/authority/all/hotspots"} <= specification["paths"].keys()
+    assert sum(len(operations) for operations in specification["paths"].values()) == 47
     route_input = specification["components"]["schemas"]["RoutesRequest"]["properties"]
     assert {"from", "to", "mode"} <= route_input.keys()
 
