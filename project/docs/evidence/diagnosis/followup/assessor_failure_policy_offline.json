@@ -1,0 +1,104 @@
+{
+  "before (recorded 11-29)": {
+    "as_recorded_failed_is_wrong": {
+      "incident_type": "29/36 (80.6%)",
+      "severity": "29/36 (80.6%)",
+      "escalated": "31/36 (86.1%)",
+      "under_rated": 2,
+      "failed_cases": [
+        "medium_stalking_01",
+        "medium_stalking_02",
+        "medium_stalking_03",
+        "high_immediate_01"
+      ]
+    },
+    "human_review_scored_escalated": {
+      "incident_type": "29/36 (80.6%)",
+      "severity": "29/36 (80.6%)",
+      "escalated": "32/36 (88.9%)",
+      "under_rated": 2,
+      "failed_cases": [
+        "medium_stalking_01",
+        "medium_stalking_02",
+        "medium_stalking_03",
+        "high_immediate_01"
+      ]
+    },
+    "classifier_severity": {
+      "incident_type": "33/36 (91.7%)",
+      "severity": "32/36 (88.9%)",
+      "escalated": "34/36 (94.4%)",
+      "under_rated": 3,
+      "failed_cases": [
+        "medium_stalking_01",
+        "medium_stalking_02",
+        "medium_stalking_03",
+        "high_immediate_01"
+      ]
+    }
+  },
+  "after (composite)": {
+    "as_recorded_failed_is_wrong": {
+      "incident_type": "33/36 (91.7%)",
+      "severity": "35/36 (97.2%)",
+      "escalated": "35/36 (97.2%)",
+      "under_rated": 0,
+      "failed_cases": [
+        "borderline_touch_01"
+      ]
+    },
+    "human_review_scored_escalated": {
+      "incident_type": "33/36 (91.7%)",
+      "severity": "35/36 (97.2%)",
+      "escalated": "35/36 (97.2%)",
+      "under_rated": 0,
+      "failed_cases": [
+        "borderline_touch_01"
+      ]
+    },
+    "classifier_severity": {
+      "incident_type": "33/36 (91.7%)",
+      "severity": "35/36 (97.2%)",
+      "escalated": "35/36 (97.2%)",
+      "under_rated": 0,
+      "failed_cases": [
+        "borderline_touch_01"
+      ]
+    }
+  },
+  "classifier_assessor (recorded)": {
+    "as_recorded_failed_is_wrong": {
+      "incident_type": "31/36 (86.1%)",
+      "severity": "30/36 (83.3%)",
+      "escalated": "31/36 (86.1%)",
+      "under_rated": 1,
+      "failed_cases": [
+        "medium_stalking_01",
+        "medium_stalking_02",
+        "high_immediate_01"
+      ]
+    },
+    "human_review_scored_escalated": {
+      "incident_type": "31/36 (86.1%)",
+      "severity": "30/36 (83.3%)",
+      "escalated": "32/36 (88.9%)",
+      "under_rated": 1,
+      "failed_cases": [
+        "medium_stalking_01",
+        "medium_stalking_02",
+        "high_immediate_01"
+      ]
+    },
+    "classifier_severity": {
+      "incident_type": "34/36 (94.4%)",
+      "severity": "32/36 (88.9%)",
+      "escalated": "34/36 (94.4%)",
+      "under_rated": 2,
+      "failed_cases": [
+        "medium_stalking_01",
+        "medium_stalking_02",
+        "high_immediate_01"
+      ]
+    }
+  }
+}

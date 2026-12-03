@@ -83,7 +83,7 @@ npm start
 
 Press `a` for an Android emulator, `i` for an iOS simulator (macOS only), or scan the QR code with a compatible Expo Go. If your Expo Go does not support SDK 58, use a compatible release or a development build; do not downgrade native packages.
 
-**Configure Supabase and FastAPI before using authentication.** The app opens on Auth when signed out, even in mock feature-data mode. Create `frontend/.env` with the public settings described below (there is no example file), and restart Metro. Web authentication remains blocked; browser session storage was skipped.
+**Configure Supabase and FastAPI before using authentication.** The app opens on Auth when signed out, even in mock feature-data mode. Copy `frontend/.env.example` to `frontend/.env`, fill in the public settings described below, and restart Metro. Web authentication remains blocked; browser session storage was skipped.
 
 ### Feature data and authentication
 

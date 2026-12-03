@@ -37,9 +37,15 @@ Still placeholders: SOS alert dispatch, nearby police lookup and AI follow-up qu
 1. **Report.** Supported personal identifiers are redacted before the text is classified, translated and stored. Only an approximate location (about 1 km) or a district is kept.
 2. **Check.** An analyst model and a reviewer model assess the report in the background, and separate checks flag likely duplicates and spam. Fixed rules decide which reports an officer must review.
 3. **Map.** DBSCAN clusters accepted reports into areas. A report is left out if it is awaiting review, dismissed, flagged by the duplicate or spam checks, or classified as gibberish and not confirmed. District-only reports are never placed on the map.
-4. **Route.** Candidate routes come from OSRM and are scored against the reported areas. Fixed rules limit which routes may be suggested; the Route Risk agent writes the advice and the Integrity agent audits it. If it fails the check or the AI is unavailable, the app shows advice written from the route data.
+4. **Route.** Places are found with Photon (OpenStreetMap data). Candidate routes come from OSRM and are scored against the reported areas. Fixed rules limit which routes may be suggested; the Route Risk agent writes the advice and the Integrity agent audits it. If it fails the check or the AI is unavailable, the app shows advice written from the route data.
 
 More detail: [journeys, hotspots and sharing](project/docs/journeys-and-hotspots.md), [reporting contract](project/docs/reporting-contract.md), [authority API](project/docs/authority-api.md).
+
+## Changes from the proposal
+
+| Proposal said | What we built | Why | Where |
+| --- | --- | --- | --- |
+| Nominatim and OpenStreetMap data for places | **Photon** for place search and for naming hotspot areas. It uses the same OpenStreetMap data. **Geoapify** is the backup, used only when Photon cannot be reached and `GEOAPIFY_API_KEY` is set. Routing still uses OSRM on OpenStreetMap data, as proposed. | The public Nominatim service does not permit search-as-you-type, which the journey planner needs. Requests go through the backend, so the phone never calls the provider directly and queries are never logged. | [places.py](project/app/modules/journeys/places.py), [area_names.py](project/app/modules/hotspots/area_names.py), [journeys and hotspots](project/docs/journeys-and-hotspots.md#L125) |
 
 ## Getting started
 
@@ -75,7 +81,7 @@ py -3.12 -m venv .venv
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
-Fill in `project/.env`. The example lists names only; write each as `NAME=value`.
+Fill in `project/.env`. The example lists every setting with its default value; the blank ones are secrets or optional. The table below covers the ones you are likely to change.
 
 | Setting | Needed for | Notes |
 | --- | --- | --- |
@@ -132,7 +138,7 @@ The backend does not change the database itself. Run the SQL files in [`project/
 
 ### 3. Mobile app
 
-Create `frontend/.env` (there is no example file):
+Copy `frontend/.env.example` to `frontend/.env` and set at least these:
 
 ```dotenv
 EXPO_PUBLIC_DATA_MODE=api

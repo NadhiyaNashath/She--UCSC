@@ -1,0 +1,229 @@
+{
+  "n": 36,
+  "metrics": {
+    "analysis_eval_classifier_only": {
+      "incident_type": {
+        "correct": 34,
+        "accuracy": 0.9444444444444444,
+        "wilson95": [
+          0.8185502589238878,
+          0.9846303362329332
+        ]
+      },
+      "severity": {
+        "correct": 31,
+        "accuracy": 0.8611111111111112,
+        "wilson95": [
+          0.7134014871960681,
+          0.9391827463688489
+        ]
+      },
+      "escalated": {
+        "correct": 34,
+        "accuracy": 0.9444444444444444,
+        "wilson95": [
+          0.8185502589238878,
+          0.9846303362329332
+        ]
+      }
+    },
+    "full_before": {
+      "incident_type": {
+        "correct": 29,
+        "accuracy": 0.8055555555555556,
+        "wilson95": [
+          0.6497163793648479,
+          0.9024702798054665
+        ]
+      },
+      "severity": {
+        "correct": 29,
+        "accuracy": 0.8055555555555556,
+        "wilson95": [
+          0.6497163793648479,
+          0.9024702798054665
+        ]
+      },
+      "escalated": {
+        "correct": 31,
+        "accuracy": 0.8611111111111112,
+        "wilson95": [
+          0.7134014871960681,
+          0.9391827463688489
+        ]
+      }
+    },
+    "full_after_composite": {
+      "incident_type": {
+        "correct": 33,
+        "accuracy": 0.9166666666666666,
+        "wilson95": [
+          0.7817298972308114,
+          0.9712519107287082
+        ]
+      },
+      "severity": {
+        "correct": 35,
+        "accuracy": 0.9722222222222222,
+        "wilson95": [
+          0.8582996626496918,
+          0.9950797197044302
+        ]
+      },
+      "escalated": {
+        "correct": 35,
+        "accuracy": 0.9722222222222222,
+        "wilson95": [
+          0.8582996626496918,
+          0.9950797197044302
+        ]
+      }
+    },
+    "analysis_eval_classifier_assessor": {
+      "incident_type": {
+        "correct": 31,
+        "accuracy": 0.8611111111111112,
+        "wilson95": [
+          0.7134014871960681,
+          0.9391827463688489
+        ]
+      },
+      "severity": {
+        "correct": 30,
+        "accuracy": 0.8333333333333334,
+        "wilson95": [
+          0.6810888526532568,
+          0.9212965937143589
+        ]
+      },
+      "escalated": {
+        "correct": 31,
+        "accuracy": 0.8611111111111112,
+        "wilson95": [
+          0.7134014871960681,
+          0.9391827463688489
+        ]
+      }
+    }
+  },
+  "mcnemar_vs_first": {
+    "analysis_eval_classifier_only vs full_before": {
+      "incident_type": {
+        "only_first_right": 5,
+        "only_second_right": 0,
+        "p_exact": 0.0625,
+        "first_right_cases": [
+          "medium_stalking_01",
+          "medium_stalking_02",
+          "medium_stalking_03",
+          "medium_si_01",
+          "high_immediate_01"
+        ],
+        "second_right_cases": []
+      },
+      "severity": {
+        "only_first_right": 5,
+        "only_second_right": 3,
+        "p_exact": 0.7265625,
+        "first_right_cases": [
+          "medium_stalking_02",
+          "medium_stalking_03",
+          "medium_si_01",
+          "medium_ta_01",
+          "high_immediate_01"
+        ],
+        "second_right_cases": [
+          "medium_physical_01",
+          "medium_physical_02",
+          "medium_verbal_01"
+        ]
+      },
+      "escalated": {
+        "only_first_right": 4,
+        "only_second_right": 1,
+        "p_exact": 0.375,
+        "first_right_cases": [
+          "medium_stalking_01",
+          "medium_stalking_02",
+          "medium_stalking_03",
+          "high_immediate_01"
+        ],
+        "second_right_cases": [
+          "medium_si_01"
+        ]
+      }
+    },
+    "analysis_eval_classifier_only vs full_after_composite": {
+      "incident_type": {
+        "only_first_right": 1,
+        "only_second_right": 0,
+        "p_exact": 1.0,
+        "first_right_cases": [
+          "medium_si_01"
+        ],
+        "second_right_cases": []
+      },
+      "severity": {
+        "only_first_right": 0,
+        "only_second_right": 4,
+        "p_exact": 0.125,
+        "first_right_cases": [],
+        "second_right_cases": [
+          "medium_stalking_01",
+          "medium_physical_01",
+          "medium_physical_02",
+          "medium_verbal_01"
+        ]
+      },
+      "escalated": {
+        "only_first_right": 0,
+        "only_second_right": 1,
+        "p_exact": 1.0,
+        "first_right_cases": [],
+        "second_right_cases": [
+          "medium_si_01"
+        ]
+      }
+    },
+    "analysis_eval_classifier_only vs analysis_eval_classifier_assessor": {
+      "incident_type": {
+        "only_first_right": 3,
+        "only_second_right": 0,
+        "p_exact": 0.25,
+        "first_right_cases": [
+          "medium_stalking_01",
+          "medium_stalking_02",
+          "high_immediate_01"
+        ],
+        "second_right_cases": []
+      },
+      "severity": {
+        "only_first_right": 4,
+        "only_second_right": 3,
+        "p_exact": 1.0,
+        "first_right_cases": [
+          "medium_stalking_02",
+          "medium_si_01",
+          "medium_ta_01",
+          "high_immediate_01"
+        ],
+        "second_right_cases": [
+          "medium_physical_01",
+          "medium_physical_02",
+          "medium_verbal_01"
+        ]
+      },
+      "escalated": {
+        "only_first_right": 3,
+        "only_second_right": 0,
+        "p_exact": 0.25,
+        "first_right_cases": [
+          "medium_stalking_01",
+          "medium_stalking_02",
+          "high_immediate_01"
+        ],
+        "second_right_cases": []
+      }
+    }
+  }
+}

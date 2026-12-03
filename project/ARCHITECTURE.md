@@ -146,7 +146,7 @@ Changes to anything in `app/shared/` need agreement from all four owners, becaus
 | Integrity and Anomaly | B | Detects identifying details, finds semantic duplicates across languages, assesses evidence quality, detects spam and manipulation, analyses patterns over time and place, audits route advice | Similarity and anomaly checks, location coarsening, area report-count lookup |
 | Route Risk | A | Weighs time cost against reported exposure for the user's mode and situation, explains uncertainty, recommends an option | OSRM routing, route-exposure scorer, hotspot data |
 
-**Tools and adapters:** Groq Whisper transcription; regex/name-address redaction; script-first language classification; Groq-hosted faithful translation; location coarsening; and the live post-submission classifier, Severity Assessor, Severity Critic, and one-revision adapters. The assessor, critic, and reviser receive redacted source text only. `IncidentAnalysisAgent.run` and `prompts.py` remain legacy stubs; the live report-analysis job is not a LangGraph run. Support-resource lookup and structured legal-source retrieval are implemented behind default-off flags. The configured demo database contains active support rows and a demo-marked legal source, but production curation is unverified. `GET /reports/{report_id}/guidance` computes localized guidance on request from persisted IDs. Similar-case lookup remains unimplemented. Model-backed outputs are bounded and validated, but are not mathematically deterministic.
+**Tools and adapters:** Groq Whisper transcription; regex/name-address redaction; script-first language classification; Groq-hosted faithful translation; location coarsening; and the live post-submission classifier, Severity Assessor, Severity Critic, and one-revision adapters. The assessor, critic, and reviser receive redacted source text only. `IncidentAnalysisAgent.run` remains a fixed-output reference agent used only by the agent-contract tests; the live report-analysis job is code-orchestrated, not a LangGraph run. Support-resource lookup and structured legal-source retrieval are implemented behind default-off flags. The configured demo database contains active support rows and a demo-marked legal source, but production curation is unverified. `GET /reports/{report_id}/guidance` computes localized guidance on request from persisted IDs. Similar-case lookup remains unimplemented. Model-backed outputs are bounded and validated, but are not mathematically deterministic.
 
 ### 6.2 The agent interface
 
@@ -392,7 +392,7 @@ The first service to split out later is the agents (as a worker service), then j
 |---|---|
 | A | Place search, OSRM routing, exposure scoring, live journey, share sessions, tracking page, DBSCAN clustering, Route Risk agent |
 | B | Database migrations and RLS, identity vault, SOS trigger, police lookup, location coarsening, similarity and anomaly checks, Integrity agent |
-| C | Authority API and console, LangGraph report and route graphs, trace log, evaluation and baseline |
+| C | Authority API and console, LangGraph route graph, trace log, evaluation and baseline |
 | D | Remaining auth/report privacy gates, reporting API and analysis-job evolution, report follow-up generation/answers, shared schemas and mobile reporting integration |
 
 ---

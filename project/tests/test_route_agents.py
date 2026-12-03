@@ -1011,3 +1011,21 @@ def test_model_client_leaves_room_for_the_answer_after_reasoning() -> None:
 def test_advice_partly_in_english_is_rejected_for_sinhala_and_tamil(lang: str, advice: str) -> None:
     rows = [r.model_dump() for r in tools(*ROW_SETS[2])]
     assert audit_route_advice(advice, rows, lang) == (False, "wrong_language")
+
+
+def test_route_prompt_and_revision_hint_name_every_word_the_wording_check_rejects() -> None:
+    """The model must be told every word the audit rejects (the drive sample's
+    revision failed on 'no extra safety', a word the prompt never named)."""
+    import re
+
+    from app.agents.route_risk.prompts import SYSTEM_PROMPT
+    from app.core.i18n import t
+    from app.modules.journeys.reasoning import _FORBIDDEN, REQUIRED_FIX
+
+    words = {term.strip() for term in t("safety_claim_terms", "en").split(",") if term.strip()}
+    words |= {"secure", "suitable", "ideal", "good for"}
+    for word in words:
+        assert _FORBIDDEN.search(word), word
+        assert re.search(rf"\b{re.escape(word)}\b", SYSTEM_PROMPT), word
+        if word != "securely":
+            assert word in REQUIRED_FIX["unsafe_claim"], word

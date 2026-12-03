@@ -1,11 +1,15 @@
 """Real asymmetric signatures and mocked JWKS; never uses the network."""
 
+import base64
+import hashlib
+import hmac
 import json
 from datetime import datetime, timezone
 from unittest.mock import Mock
 
 import jwt
 import pytest
+from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
@@ -89,6 +93,29 @@ def test_invalid_signature_and_legacy(auth):
     assert api.get("/principal", headers={"Authorization": "Bearer " + token}).status_code == 401
     token = jwt.encode({"exp": 9999999999}, "fictional-signing-value-for-tests-only", algorithm="HS256")
     assert api.get("/principal", headers={"Authorization": "Bearer " + token}).status_code == 401
+    token = jwt.encode({"exp": 9999999999}, None, algorithm="none")
+    assert api.get("/principal", headers={"Authorization": "Bearer " + token}).status_code == 401
+
+
+def test_hmac_token_signed_with_the_public_key_is_rejected(auth):
+    """Algorithm confusion: an HS256 token keyed with the JWKS public key must fail."""
+    api, _, jwks = auth
+    public_pem = jwks.get_signing_key_from_jwt.return_value.key.public_bytes(
+        serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo,
+    )
+
+    def segment(value: dict) -> bytes:
+        return base64.urlsafe_b64encode(json.dumps(value).encode()).rstrip(b"=")
+
+    claims = {
+        "sub": "00000000-0000-0000-0000-000000000002", "email": "traveller@example.com",
+        "aud": "authenticated", "iss": ISSUER, "exp": 9999999999,
+        "app_metadata": {"role": "admin"},
+    }
+    signing_input = segment({"alg": "HS256", "typ": "JWT", "kid": "fictional"}) + b"." + segment(claims)
+    signature = base64.urlsafe_b64encode(hmac.new(public_pem, signing_input, hashlib.sha256).digest()).rstrip(b"=")
+    forged = (signing_input + b"." + signature).decode()
+    assert api.get("/principal", headers={"Authorization": "Bearer " + forged}).status_code == 401
 
 
 def test_jwks_factory_cache():

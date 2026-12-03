@@ -1,0 +1,251 @@
+{
+  "variant": "full_pipeline",
+  "status": "completed",
+  "generated_at": "2026-12-01T10:05:05.456372+00:00",
+  "primary_model": "openai/gpt-oss-20b",
+  "fallback_model": null,
+  "case_count": 1,
+  "completed_jobs": 1,
+  "failed_jobs": 0,
+  "case_retries": 1,
+  "provider_config": {
+    "max_attempts": 3,
+    "total_deadline_seconds": 45.0,
+    "requests_per_minute": 6,
+    "burst_capacity": 1,
+    "provider_call_timeout_seconds": 45.0,
+    "severity_assessor_timeout_seconds": 60.0
+  },
+  "metrics": {
+    "completed_case_count": 1,
+    "field_accuracy": {
+      "incident_type": {
+        "correct": 0,
+        "total": 1,
+        "accuracy": 0.0
+      },
+      "severity": {
+        "correct": 0,
+        "total": 1,
+        "accuracy": 0.0
+      },
+      "escalated": {
+        "correct": 0,
+        "total": 1,
+        "accuracy": 0.0
+      }
+    },
+    "severity_confusion_matrix": {
+      "low": {
+        "low": 0,
+        "medium": 0,
+        "high": 0,
+        "unknown": 0
+      },
+      "medium": {
+        "low": 0,
+        "medium": 0,
+        "high": 0,
+        "unknown": 0
+      },
+      "high": {
+        "low": 0,
+        "medium": 0,
+        "high": 0,
+        "unknown": 0
+      },
+      "unknown": {
+        "low": 0,
+        "medium": 0,
+        "high": 1,
+        "unknown": 0
+      }
+    },
+    "under_severity_error_count": 0,
+    "escalation": {
+      "true_positive": 0,
+      "false_positive": 1,
+      "false_negative": 0,
+      "precision": 0.0,
+      "recall": null
+    }
+  },
+  "call_metrics": {
+    "call_count": 5,
+    "prompt_tokens": 4252,
+    "completion_tokens": 1066,
+    "total_tokens": 5318
+  },
+  "failed_cases": [],
+  "results": [
+    {
+      "id": "borderline_touch_01",
+      "expected": {
+        "incident_type": "physical_harassment",
+        "severity": "unknown",
+        "escalated": false
+      },
+      "predicted": {
+        "incident_type": "sexual_assault",
+        "severity": "high",
+        "confidence": 0.95,
+        "escalated": true,
+        "priority": "high",
+        "reason": "red_flag"
+      },
+      "completed": true,
+      "attempt_count": 1,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [],
+      "classifier": {
+        "incident_type": "sexual_assault",
+        "severity": "medium",
+        "confidence": 0.95,
+        "red_flags": [
+          "sexual_violence"
+        ]
+      },
+      "severity_assessments": [
+        {
+          "severity": "unknown",
+          "confidence": 0.82,
+          "factor_values": {
+            "repetition_or_persistence": "unknown",
+            "physical_contact": "yes",
+            "weapon_involved": "unknown",
+            "threat_made": "unknown",
+            "injury": "unknown",
+            "victim_feels_unsafe": "unknown",
+            "immediate_danger": "unknown"
+          }
+        }
+      ],
+      "reviews": [
+        {
+          "reason_code": "severity_too_low",
+          "factor_values": {
+            "physical_contact": "yes",
+            "repetition_or_persistence": "unknown",
+            "weapon_involved": "unknown",
+            "threat_made": "unknown",
+            "injury": "unknown",
+            "victim_feels_unsafe": "unknown",
+            "immediate_danger": "unknown"
+          }
+        },
+        {
+          "reason_code": "agree",
+          "factor_values": {
+            "physical_contact": "yes",
+            "repetition_or_persistence": "unknown",
+            "weapon_involved": "unknown",
+            "threat_made": "unknown",
+            "injury": "unknown",
+            "victim_feels_unsafe": "unknown",
+            "immediate_danger": "unknown"
+          }
+        }
+      ],
+      "revision_reason_codes": [
+        "severity_too_low"
+      ],
+      "call_metrics": {
+        "call_count": 5,
+        "prompt_tokens": 4252,
+        "completion_tokens": 1066,
+        "total_tokens": 5318,
+        "calls": [
+          {
+            "operation": "INCIDENT_ANALYSIS",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 512,
+            "completion_tokens": 150,
+            "total_tokens": 662,
+            "latency_ms": 734.0
+          },
+          {
+            "operation": "SEVERITY_ASSESSMENT",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1769,
+            "completion_tokens": 221,
+            "total_tokens": 1990,
+            "latency_ms": 953.0
+          },
+          {
+            "operation": "SEVERITY_CRITIC",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 601,
+            "completion_tokens": 207,
+            "total_tokens": 808,
+            "latency_ms": 1390.0
+          },
+          {
+            "operation": "SEVERITY_REVISION",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 763,
+            "completion_tokens": 317,
+            "total_tokens": 1080,
+            "latency_ms": 1296.0
+          },
+          {
+            "operation": "SEVERITY_CRITIC",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 607,
+            "completion_tokens": 171,
+            "total_tokens": 778,
+            "latency_ms": 1172.0
+          }
+        ]
+      }
+    }
+  ],
+  "case_ids": [
+    "borderline_touch_01"
+  ],
+  "run_config": {
+    "ablation": "full_pipeline",
+    "model": "openai/gpt-oss-20b",
+    "fallback_model": null,
+    "temperature": 0,
+    "seed": null,
+    "reasoning_effort": "low",
+    "case_file": "tests\\eval\\cases.jsonl",
+    "case_file_sha": "543cb769e0bfe023",
+    "case_retries": 1,
+    "assessor_failure_policy": "human_review",
+    "schema_retry": false,
+    "schema_retry_temperature": 0.3,
+    "brace_repair": true,
+    "prompts_sha": {
+      "classifier": "80d37dd2909fa92d",
+      "assessor": "bc4227bdc89fc33a",
+      "critic": "4f4868e405760c8f",
+      "reviser": "aa3baf7aba00ab5b"
+    },
+    "git_head": "28b128b08fb98e52d799daa9064333294af52cf2",
+    "git_diff_sha": "32bb7ab2826e537e",
+    "provider": {
+      "max_attempts": 3,
+      "total_deadline_seconds": 45.0,
+      "requests_per_minute": 6
+    },
+    "config_sha": "44dcd65c482842a9",
+    "started_at": "2026-12-01T10:04:24.246616+00:00"
+  },
+  "not_run": []
+}

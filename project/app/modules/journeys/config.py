@@ -1,4 +1,4 @@
-"""Owner A: journeys-module settings. Names are listed in .env.example; values never are."""
+"""Owner A: journeys-module settings. Every setting is listed in .env.example with its default; secrets are left blank."""
 
 from functools import lru_cache
 from typing import Literal

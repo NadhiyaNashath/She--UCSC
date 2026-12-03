@@ -1,0 +1,34 @@
+{
+  "case": "medium_si_01",
+  "seed": 1234,
+  "samples": [
+    [
+      "stalking",
+      [
+        "repeated_offender"
+      ]
+    ],
+    [
+      "stalking",
+      [
+        "in_danger_now"
+      ]
+    ],
+    [
+      "verbal_harassment",
+      []
+    ],
+    [
+      "stalking",
+      [
+        "in_danger_now"
+      ]
+    ],
+    [
+      "stalking",
+      [
+        "in_danger_now"
+      ]
+    ]
+  ]
+}

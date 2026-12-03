@@ -47,9 +47,9 @@ def get_current_user(
     token = credentials.credentials
     issuer = settings.supabase_url.rstrip("/") + "/auth/v1"
     try:
-        # Legacy HS256 requires explicit configuration; never use a public key as HMAC.
-        if jwt.get_unverified_header(token).get("alg") not in ("RS256", "ES256"):
-            raise unauthorized()
+        # Only the asymmetric algorithms are accepted: decode rejects HS256,
+        # "none" and anything else before a key is used, so a public key can
+        # never be used as an HMAC secret.
         key = get_jwks_client(issuer + "/.well-known/jwks.json").get_signing_key_from_jwt(token)
         claims = jwt.decode(
             token, key, algorithms=["RS256", "ES256"], audience="authenticated",

@@ -16,6 +16,7 @@ from app.agents.incident_analysis.severity_assessor import (
     MockSeverityAssessor,
     SeverityAssessment,
     SeverityAssessorError,
+    parse_severity_assessment,
 )
 from app.core.config import Settings
 from app.modules.reports.analysis_review import (
@@ -165,6 +166,84 @@ def test_assessor_rejects_long_or_quoted_factor_notes(note):
     payload["factors"]["injury"]["evidence_note"] = note
     with pytest.raises(ValidationError):
         SeverityAssessment.model_validate(payload)
+
+
+def _nested(payload):
+    """The gpt-oss brace slip: top-level fields emitted inside factors."""
+    factors = dict(payload["factors"])
+    for name in ("severity", "confidence", "rationale"):
+        factors[name] = payload[name]
+    return {"factors": factors}
+
+
+def test_parser_moves_fields_nested_inside_factors_back_to_top_level():
+    parsed = parse_severity_assessment(json.dumps(_nested(assessment("high", 0.95))))
+    assert parsed.severity == "high"
+    assert float(parsed.confidence) == 0.95
+    assert set(parsed.factors.values_only()) == set(assessment()["factors"])
+
+
+@pytest.mark.parametrize("payload", [
+    # A key present at both levels stays ambiguous and is rejected.
+    {**_nested(assessment()), "severity": "low"},
+    # Any other unexpected key inside factors is still rejected.
+    {**assessment(), "factors": {**assessment()["factors"], "note": "extra"}},
+    # A missing factor is not invented.
+    {**assessment(), "factors": {
+        name: value for name, value in assessment()["factors"].items() if name != "injury"
+    }},
+])
+def test_parser_keeps_strict_validation_for_other_shapes(payload):
+    with pytest.raises(ValidationError):
+        parse_severity_assessment(json.dumps(payload))
+
+
+@pytest.mark.asyncio
+async def test_severity_stages_judge_without_classifier_red_flags_which_still_escalate():
+    repository, logger = FakeRepository(), CapturedLogger()
+    assessor = MockSeverityAssessor([assessment("medium")])
+    reviewer = MockIncidentAnalysisReviewer([critique()])
+    await make_job(
+        repository,
+        FakeClassifier(analysis(severity="medium", red_flags=["in_danger_now"])),
+        assessor,
+        reviewer,
+        MockIncidentAnalysisReviser(),
+        logger,
+    )(REPORT_ID, "lk", "western")
+
+    assert assessor.calls[0]["red_flags"] == []
+    assert reviewer.calls[0]["red_flags"] == []
+    saved = completion(repository)
+    assert saved[1][4].red_flags == ["in_danger_now"]
+    assert saved[1][4].severity == "medium"
+    assert saved[2]["escalate"] is True and saved[2]["reason"] == "red_flag"
+
+
+@pytest.mark.asyncio
+async def test_groq_assessor_and_reviser_accept_the_nested_brace_slip(monkeypatch):
+    nested = json.dumps(_nested(assessment("medium")))
+
+    async def fake_post(*args, **kwargs):
+        return {"choices": [{"finish_reason": "stop", "message": {"content": nested}}]}
+
+    assessor = GroqSeverityAssessor(Settings(_env_file=None))
+    monkeypatch.setattr(assessor, "_post", fake_post)
+    assessed = await assessor.assess(
+        report_text=REDACTED, incident_type="stalking", red_flags=[],
+    )
+    assert assessed.severity == "medium"
+
+    reviser = GroqIncidentAnalysisReviser(Settings(_env_file=None))
+    monkeypatch.setattr(reviser, "_post", fake_post)
+    revised = await reviser.revise(
+        report_text=REDACTED,
+        incident_type="stalking",
+        red_flags=[],
+        assessments=[assessed],
+        critique=IncidentAnalysisReview.model_validate(critique("severity_too_low")),
+    )
+    assert revised.severity == "medium"
 
 
 @pytest.mark.asyncio
@@ -318,8 +397,9 @@ async def test_agree_path_uses_assessor_severity_and_logs_factors_without_report
     saved = completion(repository)
     assert saved[1][4].severity == "medium"
     assert saved[2]["escalate"] is False
+    # The severity stages read the English text the classifier relies on.
     assert assessor.calls == [{
-        "report_text": REDACTED,
+        "report_text": PRIVATE,
         "incident_type": "physical_harassment",
         "red_flags": [],
     }]
@@ -455,19 +535,59 @@ async def test_assessor_timeout_fails_analysis_with_fixed_diagnostic():
 
 
 @pytest.mark.asyncio
-async def test_critic_failure_fails_closed_with_fixed_code():
+async def test_critic_invalid_reply_keeps_assessor_severity_instead_of_failing():
     repository, logger = FakeRepository(), CapturedLogger()
+    reviser = MockIncidentAnalysisReviser()
     await make_job(
         repository,
         FakeClassifier(),
-        MockSeverityAssessor([assessment()]),
-        MockIncidentAnalysisReviewer(failure=True),
-        MockIncidentAnalysisReviser(),
+        MockSeverityAssessor([assessment("high")]),
+        MockIncidentAnalysisReviewer(failure=True, provider_failure=False),
+        reviser,
         logger,
     )(REPORT_ID, "lk", "western")
-    assert any(call[0] == "fail" for call in repository.calls)
-    assert "code=analysis_failed" in logger.text
+
+    saved = completion(repository)
+    assert saved[1][4].severity == "high"
+    assert saved[2]["escalate"] is True
+    assert saved[2]["severity_review_trace"] == [{"stage": "critic", "reason_code": "critic_unavailable"}]
+    assert not any(call[0] == "fail" for call in repository.calls)
+    assert reviser.calls == []
     assert PRIVATE not in logger.text and REDACTED not in logger.text
+
+
+@pytest.mark.asyncio
+async def test_post_revision_critic_invalid_reply_restores_assessor_severity_instead_of_failing():
+    repository, logger = FakeRepository(), CapturedLogger()
+
+    class CriticInvalidAfterRevision:
+        def __init__(self):
+            self.calls = 0
+
+        async def review(self, **kwargs):
+            self.calls += 1
+            if self.calls == 1:
+                return IncidentAnalysisReview.model_validate(
+                    critique("severity_too_low", {"repetition_or_persistence": "yes"}),
+                )
+            raise AnalysisReviewError()
+
+    await make_job(
+        repository,
+        FakeClassifier(),
+        MockSeverityAssessor([assessment("medium")]),
+        CriticInvalidAfterRevision(),
+        MockIncidentAnalysisReviser([assessment("high")]),
+        logger,
+    )(REPORT_ID, "lk", "western")
+
+    saved = completion(repository)
+    assert saved[1][4].severity == "medium"
+    assert saved[2]["severity_review_trace"] == [{
+        "stage": "critic_after_revision",
+        "reason_code": "critic_unavailable",
+    }]
+    assert not any(call[0] == "fail" for call in repository.calls)
 
 
 @pytest.mark.asyncio
@@ -533,6 +653,95 @@ async def test_critic_provider_failure_keeps_assessor_severity_and_continues_loo
     assert "stage=critic reason_code=critic_unavailable" in logger.text
     assert "factor_values=" in logger.text
     assert PRIVATE not in logger.text and REDACTED not in logger.text
+
+
+@pytest.mark.asyncio
+async def test_reviser_invalid_reply_keeps_assessor_severity_instead_of_failing():
+    repository, logger = FakeRepository(), CapturedLogger()
+    await make_job(
+        repository,
+        FakeClassifier(),
+        MockSeverityAssessor([assessment("unknown")]),
+        MockIncidentAnalysisReviewer([critique("severity_too_low", {"physical_contact": "yes"})]),
+        MockIncidentAnalysisReviser(failure=True, provider_failure=False),
+        logger,
+    )(REPORT_ID, "lk", "western")
+
+    saved = completion(repository)
+    assert saved[1][4].severity == "unknown"
+    assert saved[2]["severity_review_trace"] == [{"stage": "reviser", "reason_code": "critic_unavailable"}]
+    assert not any(call[0] == "fail" for call in repository.calls)
+
+
+def test_reviser_prompt_states_the_full_output_contract():
+    prompt = INCIDENT_ANALYSIS_REVISION_SYSTEM_PROMPT
+    assert "severity-reviser-v2" in prompt
+    for required in ("value (yes, no, or unknown)", "evidence_note", "never a string",
+                     "Close factors before severity", "exactly one sentence"):
+        assert required in prompt
+    assert len(INCIDENT_ANALYSIS_PIPELINE_PROMPT_VERSION) <= 64  # report_analyses.prompt_version
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("policy", ["human_review", "classifier_severity"])
+async def test_assessor_failure_policy(policy):
+    repository, logger = FakeRepository(), CapturedLogger()
+    reviewer = MockIncidentAnalysisReviewer([critique()])
+    await make_job(
+        repository,
+        FakeClassifier(analysis(severity="medium", red_flags=["weapon"])),
+        MockSeverityAssessor(failure=True),
+        reviewer,
+        MockIncidentAnalysisReviser(),
+        logger,
+        assessor_failure_policy=policy,
+    )(REPORT_ID, "lk", "western")
+
+    if policy == "human_review":
+        assert any(call[0] == "fail" for call in repository.calls)
+        assert "code=analysis_failed" in logger.text
+    else:
+        saved = completion(repository)
+        assert saved[1][4].severity == "medium"
+        assert saved[2]["escalate"] is True and saved[2]["reason"] == "red_flag"
+        assert reviewer.calls == []
+        assert "reason_code=assessor_unavailable_classifier_severity" in logger.text
+    assert PRIVATE not in logger.text and REDACTED not in logger.text
+
+
+def test_assessor_failure_policy_rejects_unknown_values():
+    with pytest.raises(ValueError):
+        make_job(FakeRepository(), FakeClassifier(), MockSeverityAssessor(), MockIncidentAnalysisReviewer(),
+                 MockIncidentAnalysisReviser(), CapturedLogger(), assessor_failure_policy="ignore")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("retry", [False, True])
+async def test_assessor_schema_retry_sends_a_reminder_at_the_configured_temperature(monkeypatch, retry):
+    adapter = GroqSeverityAssessor(Settings(
+        _env_file=None, report_severity_schema_retry=retry, report_severity_schema_retry_temperature=0.4,
+    ))
+    flat = json.dumps({**assessment("medium"), "factors": {
+        name: "unknown" for name in assessment()["factors"]}})
+    replies = [flat, json.dumps(assessment("medium"))]
+    sent = []
+
+    async def fake_post(path, timeout, operation, **kwargs):
+        sent.append(kwargs["json"])
+        return {"choices": [{"finish_reason": "stop", "message": {"content": replies[len(sent) - 1]}}]}
+
+    monkeypatch.setattr(adapter, "_post", fake_post)
+    if not retry:
+        with pytest.raises(ProviderAdapterError):
+            await adapter.assess(report_text=REDACTED, incident_type="stalking", red_flags=[])
+        assert len(sent) == 1
+        return
+    result = await adapter.assess(report_text=REDACTED, incident_type="stalking", red_flags=[])
+    assert result.severity == "medium"
+    assert [body["temperature"] for body in sent] == [0, 0.4]
+    assert sent[1]["messages"][:2] == sent[0]["messages"]
+    assert "did not match the required JSON" in sent[1]["messages"][2]["content"]
+    assert flat not in json.dumps(sent[1])  # the rejected reply is never sent back
 
 
 @pytest.mark.asyncio
