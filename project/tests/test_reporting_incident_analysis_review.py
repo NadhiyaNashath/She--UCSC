@@ -682,7 +682,7 @@ async def test_reviser_invalid_reply_keeps_assessor_severity_instead_of_failing(
 
 def test_reviser_prompt_states_the_full_output_contract():
     prompt = INCIDENT_ANALYSIS_REVISION_SYSTEM_PROMPT
-    assert "severity-reviser-v3" in prompt
+    assert "severity-reviser-v4" in prompt
     for required in ("value (yes, no, or unknown)", "evidence_note", "never a string",
                      "Close factors before severity", "exactly one sentence"):
         assert required in prompt
@@ -848,7 +848,7 @@ async def test_post_revision_critic_provider_failure_restores_assessor_severity(
 
 def test_case_reason_schema_matches_escalation_contract():
     assert TypeAdapter(ReportCaseReason).validate_python("high_severity") == "high_severity"
-    assert INCIDENT_ANALYSIS_REVIEW_PROMPT_VERSION == "severity-critic-v2"
+    assert INCIDENT_ANALYSIS_REVIEW_PROMPT_VERSION == "severity-critic-v3"
 
 
 # --- Deterministic gates on the critic and reviser (critic-v2 / reviser-v3) ---

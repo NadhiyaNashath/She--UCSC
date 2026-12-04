@@ -245,6 +245,9 @@ def test_repository_uses_migration_rpc_arguments_and_reads_only_analysis_fields(
             "time_period": "morning",
             "language": "si",
         }],
+        # Tap details, oldest first: the later answer for a field wins.
+        [{"payload": {"lighting": "dark", "crowd": "alone"}}, {"payload": {"lighting": "dim"}}],
+        [{"analysis_round": 1, "previous_state": None, "incident_type": None, "severity": None, "red_flags": []}],
         {"escalated": True},
         {"escalated": True},
     ])
@@ -255,17 +258,19 @@ def test_repository_uses_migration_rpc_arguments_and_reads_only_analysis_fields(
     output = analysis(red_flags=["weapon"])
     repository.complete_report_analysis(
         REPORT_ID, "lk", "western", TOKEN, output, escalate=True, priority="high",
-        reason="red_flag", prompt_version="analysis-v1", model_id="configured-model",
+        reason="red_flag", prompt_version="analysis-v2", model_id="configured-model",
     )
     repository.fail_report_analysis(REPORT_ID, "lk", "western", TOKEN)
 
     select_calls = [call for call in database.calls if call[0] == "select"]
-    assert select_calls == [(
-        "select",
-        ("status,english_text,redacted_source_text,subject,time_period,language",),
-        {},
-    )]
+    assert select_calls == [
+        ("select", ("status,english_text,redacted_source_text,subject,time_period,language",), {}),
+        ("select", ("payload,created_at",), {}),
+        ("select", ("analysis_round,previous_state,incident_type,severity,red_flags",), {}),
+    ]
     assert report.subject == "me" and report.time_period == "morning"
+    assert report.tap_details == {"lighting": "dim", "crowd": "alone"}
+    assert report.previous is None  # first run
     sql = (Path(__file__).parents[1] / "app/db/migrations/006_incident_analysis.sql").read_text()
     trace_sql = (
         Path(__file__).parents[1]

@@ -109,3 +109,56 @@ class IncidentAnalysisOutput(BaseModel):
             except (TypeError, ValueError):
                 raise ValueError("analysis_reference_id_invalid") from None
         return list(dict.fromkeys(normalized))
+
+
+# Tap details the reporter chose after submitting. "unknown" and
+# "prefer_not_to_say" carry no information and are dropped before a model sees them.
+ContextLighting = Literal["daylight", "well_lit", "dim", "dark"]
+ContextCrowd = Literal["crowded", "some_people", "quiet", "alone"]
+ContextSetting = Literal[
+    "street", "public_transport", "stop_or_station", "workplace_or_education", "indoor_public_place", "other",
+]
+ContextTransport = Literal[
+    "walking", "bus", "train", "three_wheeler", "taxi_or_ride_hail", "private_vehicle", "none", "other",
+]
+_UNINFORMATIVE_TAP_ANSWERS = frozenset({"unknown", "prefer_not_to_say"})
+
+
+class ReporterContext(BaseModel):
+    """Surroundings the reporter selected; never evidence of what happened."""
+
+    model_config = ConfigDict(extra="forbid", strict=True, frozen=True)
+
+    lighting: ContextLighting | None = None
+    crowd: ContextCrowd | None = None
+    setting: ContextSetting | None = None
+    transport: ContextTransport | None = None
+
+    @classmethod
+    def from_tap_details(cls, answers: dict | None) -> "ReporterContext | None":
+        """Keep informative answers only; None when nothing informative remains."""
+        if not isinstance(answers, dict):
+            return None
+        kept = {
+            key: value for key, value in answers.items()
+            if key in cls.model_fields and isinstance(value, str) and value not in _UNINFORMATIVE_TAP_ANSWERS
+        }
+        try:
+            context = cls.model_validate(kept)
+        except Exception:
+            return None
+        return context if context.model_dump(exclude_none=True) else None
+
+    def as_payload(self) -> dict:
+        return self.model_dump(mode="json", exclude_none=True)
+
+
+# The one rule every stage that reads reporter_context is given.
+REPORTER_CONTEXT_RULE = (
+    "reporter_context, when present, holds the surroundings the reporter selected after "
+    "submitting: lighting, crowd, setting and transport. It describes where the incident "
+    "happened, not what happened. Use it only to understand the narrative, for example that "
+    "it took place on a bus or at a stop. Never infer a factor, red flag, incident type or "
+    "higher severity from lighting, crowd, setting or transport alone; each still needs the "
+    "narrative's own words. Darkness or being alone does not make an incident more severe. "
+)
