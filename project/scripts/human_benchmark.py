@@ -1,7 +1,8 @@
 """Build the blind sheet people label, and score every benchmark variant alike.
 
     python scripts/human_benchmark.py sheet   # write docs/evidence/human/blank_sheet.csv
-    python scripts/human_benchmark.py score   # write docs/evidence/benchmark_summary.md
+    python scripts/human_benchmark.py score   # write docs/evidence/benchmark_summary.md from the
+                                             # runs in docs/evidence/diagnosis/{fresh,heldout}_r1
                                              # and docs/evidence/human/comparison.csv
 
 Each rater copies the blank sheet to docs/evidence/human/rater_<n>.csv and fills
@@ -20,7 +21,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from eval_stats import mcnemar_exact, wilson  # noqa: E402
-from run_eval import EVIDENCE_DIR, VARIANTS, _load_cases, _metrics  # noqa: E402
+from run_eval import CASE_FILE, EVIDENCE_DIR, PROJECT_ROOT, _load_cases, _metrics  # noqa: E402
 
 HUMAN_DIR = EVIDENCE_DIR / "human"
 COLUMNS = ["item", "report_text", "incident_type", "severity", "escalate", "seconds"]
@@ -89,28 +90,55 @@ FIELD_NAMES = {"incident_type": "Type", "severity": "Severity", "escalated": "Es
 REFERENCE = "classifier_only"  # the single agent every other row is paired against
 ALPHA = 0.05
 
+# The benchmark's model runs: one folder per case set, all on 2026-12-04 from
+# commit 1c41030 with no uncommitted changes under app/ (run_config.git_diff_sha).
+DIAGNOSIS_DIR = EVIDENCE_DIR / "diagnosis"
+MODEL_VARIANTS = ("classifier_only", "no_critic", "full_pipeline")
+CASE_SETS = (
+    # key, title, case file, run folder, people rated it
+    ("dev", "Development set", CASE_FILE, DIAGNOSIS_DIR / "fresh_r1", True),
+    ("heldout", "Held-out set", PROJECT_ROOT / "tests" / "eval" / "heldout_cases.jsonl",
+     DIAGNOSIS_DIR / "heldout_r1", False),
+)
+RUBRIC_NOTE = ("The classifier prompt has no severity rubric, unlike the assessor, so this is not the "
+               "proposal's single-agent baseline (one prompt that carries the rubric). Its severity gap to "
+               "the other rows mostly measures adding the rubric, not adding agents.")
+
 # Facts about specific recorded runs that the JSON does not carry. Keyed by the
 # run's generated_at, so a re-run never inherits an old run's caveats; a run
 # without an entry is reported as "not reviewed".
 RUN_NOTES = {
-    "classifier_only": ("2026-11-29T13:20", [
-        "The classifier prompt has no severity rubric, unlike the multi-agent stages, so this is "
-        "not the proposal's single-agent baseline (one prompt that carries the rubric).",
-        "Classifier output varies between runs of the same prompt: `medium_si_01` changed type in "
-        "re-runs, so one run can move a figure by a case (2.8 points).",
+    ("dev", "classifier_only"): ("2026-12-04T12:38", [
+        RUBRIC_NOTE,
+        "All 4 under-rated cases are medium rated low (`medium_stalking_01`, `medium_physical_01`, "
+        "`medium_physical_02`, `medium_verbal_01`).",
     ]),
-    "classifier_assessor": ("2026-11-28T18:22", [
-        "Run a day before the others.",
-        "Predates Fixes 1-3: the assessor read the untranslated source text and the classifier's red "
-        "flags, and a recurring JSON slip failed 3 cases.",
+    ("dev", "no_critic"): ("2026-12-04T13:00", [
+        "1 case did not finish: `high_injury_01` (the assessor timed out; on the case retry the classifier "
+        "failed 3 times). It counts as wrong here. In production it would open an officer case, but at "
+        "standard priority although it should escalate: with no classifier result there is nothing to "
+        "raise the priority from.",
     ]),
-    "full_pipeline": ("2026-11-29T13:10", [
-        "8 of the 32 finished cases were carried over from an earlier run (`--resume`), so the row "
-        "mixes two runs.",
-        "Describes the code before Fixes 1-4 (2026-12-01) and before critic-v2/reviser-v3 and the "
-        "critic gates (2026-12-04). It does not measure the current pipeline.",
-        "4 cases did not finish (3 assessor JSON slips, 1 off-schema reviser reply); they count as wrong "
-        "here, although in production a failed analysis opens an officer case.",
+    ("dev", "full_pipeline"): ("2026-12-04T12:32", [
+        "1 case did not finish: `garbage_ta_01` (Tamil nonsense text; on the case retry the classifier "
+        "failed). It counts as wrong here; production would open a standard-priority officer case.",
+        "The critic challenged 5 cases and the reviser changed 2, **both wrongly**: `medium_ta_01` "
+        "medium to high (which also escalated it wrongly) and `borderline_touch_01` unknown to medium. "
+        "The other 3 challenges changed nothing. No challenge corrected an error.",
+    ]),
+    ("heldout", "classifier_only"): ("2026-12-04T13:08", [
+        RUBRIC_NOTE,
+        "Missed 1 of 14 escalations: `ho_high_03` (expected high assault) was rated medium "
+        "unsafe_environment.",
+    ]),
+    ("heldout", "no_critic"): ("2026-12-04T14:35", [
+        "All 48 cases finished; `ho_high_05` needed the case retry.",
+    ]),
+    ("heldout", "full_pipeline"): ("2026-12-04T14:16", [
+        "1 case did not finish: `ho_high_05` (the provider rejected the assessor's reply twice, HTTP 400). "
+        "It counts as wrong here. The classifier had flagged a threat to life, so production would open "
+        "the officer case at **high** priority.",
+        "The critic challenged 1 case (`ho_high_08`) and changed nothing.",
     ]),
 }
 
@@ -126,6 +154,10 @@ def _git_date(path):
 
 def _pct(value):
     return f"{value:.1%}"
+
+
+def _read_cases(path):
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
 
 
 def _correct(cases, results):
@@ -166,119 +198,176 @@ def _significance(reference, other, field, case_ids):
     first_only = sum(reference["correct"][i][field] and not other["correct"][i][field] for i in case_ids)
     other_only = sum(other["correct"][i][field] and not reference["correct"][i][field] for i in case_ids)
     p = mcnemar_exact(first_only, other_only)
-    verdict = "not significant" if p >= ALPHA else "significant"
-    return f"{other_only}-{first_only}, p = {p:.2f}, {verdict}", p
+    verdict = "not significant" if p >= ALPHA else "**significant**"
+    return f"{other_only}-{first_only}, p = {p:.3f}, {verdict}", p
 
 
-def score(cases, prices):
-    case_ids = [case["id"] for case in cases]
-    languages = statistics_counter(case["language"] for case in cases)
-    severities = statistics_counter(case["expected"]["severity"] for case in cases)
-    positives = sum(case["expected"]["escalated"] for case in cases)
-    case_line = (f"{len(cases)} cases ({', '.join(f'{v} {k}' for k, v in severities.items())}; "
-                 f"{', '.join(f'{v} {k}' for k, v in languages.items())}; {positives} should escalate)")
-
+def _model_rows(key, cases, folder, prices):
     rows = []
-    for variant in VARIANTS:
-        path = EVIDENCE_DIR / f"analysis_eval_{variant}.json"
+    for variant in MODEL_VARIANTS:
+        path = folder / f"{variant}.json"
         if not path.exists():
             continue
         payload = json.loads(path.read_text(encoding="utf-8"))
+        if payload.get("not_run"):
+            raise SystemExit(f"{path} has cases that did not run; finish it with --resume first")
         results = payload["results"]
         # Time waiting on the model for a finished case; pauses between calls are excluded.
         seconds = [sum(call["latency_ms"] for call in calls) / 1000
                    for calls in (result["call_metrics"]["calls"] for result in results if result["completed"])
                    if calls and all(call.get("latency_ms") is not None for call in calls)]
         used = payload["call_metrics"]
-        stamp, notes = RUN_NOTES.get(variant, ("", []))
-        if not payload["generated_at"].startswith(stamp) or not stamp:
+        stamp, notes = RUN_NOTES.get((key, variant), ("", []))
+        if not stamp or not payload["generated_at"].startswith(stamp):
             notes = ["Run-specific limitations not reviewed for this run."]
-        untimed = sum(result["completed"] for result in results) - len(seconds)
-        runs = (f"1 run + {untimed} cases carried over from an earlier run" if seconds and untimed
-                else "1 run")
-        source = f"`{payload['primary_model']}`, {payload['generated_at'][:10]}, {runs}, {len(cases)} cases"
+        commit = payload["run_config"]["git_head"][:7]
+        source = f"`{payload['primary_model']}`, {payload['generated_at'][:10]}, 1 run, {len(cases)} cases"
         tokens = used["prompt_tokens"] + used["completion_tokens"]
         total = (used["prompt_tokens"] * prices[0] + used["completion_tokens"] * prices[1]) / 1e6
         cost = (f"${total / len(cases):.5f}", f"${total:.4f}")
-        rows.append(_row(variant, source, cases, results, seconds, used["call_count"], tokens, notes, cost))
-    raters = sorted(HUMAN_DIR.glob("rater_*.csv"))
-    for path in raters:
+        row = _row(variant, source, cases, results, seconds, used["call_count"], tokens, notes, cost)
+        row["commit"] = commit
+        rows.append(row)
+    return rows
+
+
+def _rater_rows(cases):
+    rows = []
+    for path in sorted(HUMAN_DIR.glob("rater_*.csv")):
         results, seconds = read_rater(path, cases)
         source = f"person, sheet committed {_git_date(path)}, 1 pass, {len(cases)} cases"
         notes = ["Self-timed with a stopwatch; not comparable with model latency.",
                  "Decided escalation themselves from the written rule; the models' escalation is computed "
                  "by code from their type, severity and red flags."]
         per_case = statistics.median(seconds) / 3600 * HUMAN_USD_PER_HOUR if seconds else None
-        cost = ((f"${per_case:.4f}", f"${per_case * len(cases):.2f} (36 x median)") if per_case is not None
-                else ("not recorded", "not recorded"))
+        cost = ((f"${per_case:.4f}", f"${per_case * len(cases):.2f} ({len(cases)} x median)")
+                if per_case is not None else ("not recorded", "not recorded"))
         rows.append(_row(path.stem, source, cases, results, seconds, None, None, notes, cost))
+    return rows
 
-    reference = next((row for row in rows if row["name"] == REFERENCE), None)
-    tests = {}
-    if reference is not None:
+
+def _case_line(cases):
+    languages = statistics_counter(case["language"] for case in cases)
+    severities = statistics_counter(case["expected"]["severity"] for case in cases)
+    positives = sum(case["expected"]["escalated"] for case in cases)
+    return (f"{len(cases)} cases ({', '.join(f'{v} {k}' for k, v in severities.items())}; "
+            f"{', '.join(f'{v} {k}' for k, v in languages.items())}; {positives} should escalate)")
+
+
+def _tests_table(rows, reference_name, case_ids, others=None):
+    reference = next((row for row in rows if row["name"] == reference_name), None)
+    if reference is None:
+        return {}, []
+    tests = {row["name"]: {field: _significance(reference, row, field, case_ids) for field in FIELDS}
+             for row in rows if row is not reference and (others is None or row["name"] in others)}
+    lines = ["| Who | " + " | ".join(FIELD_NAMES[f] for f in FIELDS) + " |", "|---|" + "---|" * len(FIELDS)]
+    lines += [f"| {name} | " + " | ".join(fields[f][0] for f in FIELDS) + " |" for name, fields in tests.items()]
+    return tests, lines
+
+
+def score(prices):
+    sets = []
+    for key, title, case_file, folder, rated_by_people in CASE_SETS:
+        cases = _read_cases(case_file)
+        rows = _model_rows(key, cases, folder, prices)
+        if rated_by_people:
+            rows += _rater_rows(cases)
+        sets.append((key, title, cases, folder, rows))
+
+    commits = {row["commit"] for *_, rows in sets for row in rows if "commit" in row}
+    sections, all_p, significant = [], [], []
+    critic_lines = []
+    for key, title, cases, folder, rows in sets:
+        case_ids = [case["id"] for case in cases]
+        tests, table = _tests_table(rows, REFERENCE, case_ids)
+        critic_tests, critic_table = _tests_table(rows, "no_critic", case_ids, others={"full_pipeline"})
+        for group in (tests, critic_tests):
+            for name, fields in group.items():
+                for field, (_, p) in fields.items():
+                    all_p.append(p)
+                    if p < ALPHA:
+                        significant.append((title, name, FIELD_NAMES[field], p))
+        rel = folder.relative_to(EVIDENCE_DIR).as_posix()
+        sections += [f"## {title}: {_case_line(cases)}", "",
+                     f"Runs: [`{rel}/`]({rel}/).", "",
+                     "| Who | Model, date, runs, cases | Finished | Type | Severity | Escalate yes/no | "
+                     "Under-rated | Escalation recall |",
+                     "|---|---|---|---|---|---|---|---|"]
         for row in rows:
-            if row is not reference:
-                tests[row["name"]] = {field: _significance(reference, row, field, case_ids) for field in FIELDS}
-    any_significant = any(p < ALPHA for fields in tests.values() for _, p in fields.values())
+            sections.append(f"| {row['name']} | {row['source']} | {row['completed']}/{row['n']} | "
+                            f"{row['accuracy']['incident_type'][1]} | {row['accuracy']['severity'][1]} | "
+                            f"{row['accuracy']['escalated'][1]} | {row['under']} | {row['recall']} |")
+        if tests:
+            sections += ["", f"**Paired tests against `{REFERENCE}`** (same {len(cases)} cases). Cells read "
+                         f"*cases only this row got right - cases only `{REFERENCE}` got right*, then the exact "
+                         "McNemar p-value.", "", *table]
+        if critic_tests:
+            critic_lines += [f"**{title}**", "", *critic_table, ""]
+        sections.append("")
 
+    tests_run = len(all_p)
+    bonferroni = ALPHA / tests_run if tests_run else ALPHA
+    survives = [s for s in significant if s[3] < bonferroni]
+    if significant:
+        listed = "; ".join(f"{name} {field} on the {title.lower()} (p = {p:.3f})"
+                           for title, name, field, p in significant)
+        significance_line = (
+            f"- **Significant at p < {ALPHA}:** {listed}. Everything else in this file is not significant. "
+            f"This file runs {tests_run} paired tests; with a Bonferroni correction (p < {bonferroni:.4f}) "
+            + ("only " + "; ".join(f"{n} {f} on the {t.lower()}" for t, n, f, _ in survives) + " remains"
+               if survives else "none remains")
+            + ", so treat each one as a single, unrepeated result.")
+    else:
+        significance_line = (f"- **No difference in this file is statistically significant** (exact McNemar, "
+                             f"two-sided, alpha = {ALPHA}).")
+
+    commit_text = ", ".join(f"`{c}`" for c in sorted(commits)) or "not recorded"
     lines = [
         "# Benchmark: single agent, multi-agent and people", "",
         "## Read this first", "",
-        f"- **Case set:** {case_line}. Short, fictional, written by the team; expected answers are the "
-        "team's labels and have not been independently reviewed.",
-        "- **Every model row is a single run** with `openai/gpt-oss-20b` (Groq, temperature 0); "
-        "`full_pipeline` also carries over cases from an earlier run. No row has been repeated, so "
-        "run-to-run variation is not measured.",
-        "- **The multi-agent rows describe old code.** All model runs predate the fixes made from "
-        "2026-12-01 to 2026-12-04 (see [the diagnosis](../../../docs/multi-agent-diagnosis.md)). "
-        "Fresh same-day runs with 3 repeats are scheduled but not done.",
-        ("- **No difference in this file is statistically significant.** Every paired comparison with the "
-         f"single agent (exact McNemar test, two-sided, alpha = {ALPHA}) has p >= {ALPHA}. Do not read any "
-         "row as better or worse than another from these numbers."
-         if not any_significant else
-         "- **Some differences are significant; see the paired tests below.** All others are not."),
-        "- **These cases leaked into the assessor prompt.** All 8 of its few-shot examples paraphrase "
-        "cases here (one verbatim), so the `classifier_assessor` and `full_pipeline` rows are optimistic. "
-        "The held-out set (48 cases) has no model runs in this file yet.",
-        "", "## Results", "",
-        "Accuracy counts an unfinished case as wrong, over all cases. CI is the Wilson 95% interval. "
+        f"- **Model rows:** `openai/gpt-oss-20b` on Groq (temperature 0, reasoning effort low), all run on "
+        f"2026-12-04 from commit {commit_text} with no uncommitted changes under `app/`, so they measure the "
+        "current pipeline, including Fixes 1-4, critic-v3/reviser-v4 and the critic gates. Runs used free-tier "
+        "keys from several team accounts; the model and settings are the same.",
+        "- **Every model row is a single run.** No row has been repeated, so run-to-run variation is not "
+        "measured; the classifier's type answers are known to change between runs of the same prompt.",
+        "- **Two case sets.** The development set (36 cases) leaked into the assessor prompt: all 8 of its "
+        "few-shot examples paraphrase development cases (one verbatim), so `no_critic` and `full_pipeline` "
+        "are optimistic there. The held-out set (48 cases) was written afterwards and is not in any prompt. "
+        "People rated only the development set.",
+        significance_line,
+        "- **The significant gain is the severity rubric, not the critic.** Both multi-agent rows add the "
+        "severity assessor, which carries the rubric that `classifier_only` lacks. The critic and reviser "
+        "(`full_pipeline` vs `no_critic`) improved nothing in either set; see below.",
+        "- Accuracy counts an unfinished case as wrong, over all cases. CI is the Wilson 95% interval. "
         "Escalation recall is caught / should escalate, over finished cases. Under-rated counts finished "
         "cases rated below their expected low/medium/high severity.", "",
-        "| Who | Model, date, runs, cases | Finished | Type | Severity | Escalate yes/no | Under-rated | "
-        "Escalation recall |",
+        *sections,
+        "## Does the critic help? `full_pipeline` against `no_critic`", "",
+        "Same runs as above. Cells read *cases only `full_pipeline` got right - cases only `no_critic` got "
+        "right*, then the exact McNemar p-value.", "",
+        *critic_lines,
+        "Over both sets (84 cases) the critic challenged 6 cases; the reviser changed 2 severities, both from "
+        "right to wrong, and corrected none (see the row notes below). Its cost is the token difference in "
+        "the next table. With one run each, this does not show the critic is harmful, but it gives no "
+        "evidence that it helps.", "",
+        "With 36 or 48 cases, one case is 2.8 or 2.1 points and the 95% intervals span about 15-30 points, so "
+        "differences of a few cases cannot be told apart from noise. The diagnosis estimates about 85 cases "
+        "to detect a 10-point paired difference and about 220 for 5 points.", "",
+        "## Time and cost per case", "",
+        "Each figure is from the same single run or pass as its row above.", "",
+        "| Case set | Who | Model, date, runs, cases | Median seconds per finished case | Model calls | Tokens | "
+        "Cost per case (USD) | Cost for the whole set (USD) |",
         "|---|---|---|---|---|---|---|---|",
     ]
-    for row in rows:
-        lines.append(f"| {row['name']} | {row['source']} | {row['completed']}/{row['n']} | "
-                     f"{row['accuracy']['incident_type'][1]} | {row['accuracy']['severity'][1]} | "
-                     f"{row['accuracy']['escalated'][1]} | {row['under']} | {row['recall']} |")
-
-    if tests:
-        lines += ["", f"## Is any difference real? Paired tests against `{REFERENCE}`", "",
-                  f"Same {len(cases)} cases, each row against the single agent's run of "
-                  f"{reference['source'].split(', ')[1]}. Cells read *cases only this row got right - cases only "
-                  f"`{REFERENCE}` got right*, then the exact McNemar p-value.", "",
-                  "| Who | " + " | ".join(FIELD_NAMES[f] for f in FIELDS) + " |",
-                  "|---|" + "---|" * len(FIELDS)]
-        for name, fields in tests.items():
-            lines.append(f"| {name} | " + " | ".join(fields[f][0] for f in FIELDS) + " |")
-        lines += ["", "With 36 cases, one case is 2.8 points and the 95% intervals above span about "
-                  "20-30 points, so differences of a few cases cannot be told apart from noise. "
-                  "The diagnosis estimates about 85 cases to detect a 10-point paired difference and "
-                  "about 220 for 5 points."]
-
-    lines += ["", "## Time and cost per case", "",
-              "Each figure is from the same single run or pass as its row above.", "",
-              "| Who | Model, date, runs, cases | Median seconds per finished case | Model calls | Tokens | "
-              "Cost per case (USD) | Cost for all 36 cases (USD) |",
-              "|---|---|---|---|---|---|---|"]
-    for row in rows:
-        lines.append(f"| {row['name']} | {row['source']} | {row['seconds']} | {row['calls']} | {row['tokens']} | "
-                     f"{row['cost'][0]} | {row['cost'][1]} |")
+    for _, title, _, _, rows in sets:
+        for row in rows:
+            lines.append(f"| {title} | {row['name']} | {row['source']} | {row['seconds']} | {row['calls']} | "
+                         f"{row['tokens']} | {row['cost'][0]} | {row['cost'][1]} |")
     lines += ["", "- **Model cost** is the run's measured input and output tokens at Groq's list price for "
               f"`openai/gpt-oss-20b`, ${prices[0]} / ${prices[1]} per 1M input / output tokens (third-party "
               "price trackers, latest checked 2026-11-19; Groq's own page not read directly). It includes "
-              "retries and failed cases, divided over all 36 cases. The runs themselves used Groq's free tier, so "
+              "retries and failed cases, divided over all cases in the set. The runs used Groq's free tier, so "
               "this is what they would cost on a paid key.",
               f"- **People cost** is the median time at **${HUMAN_USD_PER_HOUR:.2f} an hour**: the Sri Lanka "
               f"Department of Census and Statistics 2025 average gross monthly salary of Rs {HUMAN_LKR_PER_MONTH:,} "
@@ -286,24 +375,35 @@ def score(cases, prices):
               f"{LKR_PER_USD} per USD. It is wages only: no overheads, training or supervision. An officer "
               "or caseworker may earn more; the cost scales linearly with the rate.",
               "- Model seconds are time spent waiting for the provider only, and depend on its load and rate "
-              "limits on that day. People timed themselves with a stopwatch.",
-              "- The model rows describe old code (see above); the current pipeline makes a similar number "
-              "of calls, but this has not been re-measured."]
+              "limits on that day. People timed themselves with a stopwatch."]
 
     lines += ["", "## Limitations of each row", ""]
-    for row in rows:
-        lines.append(f"**{row['name']}** ({row['source']})")
-        lines += [f"- {note}" for note in row["notes"]]
-        lines.append("")
+    for _, title, _, _, rows in sets:
+        for row in rows:
+            lines.append(f"**{title}, {row['name']}** ({row['source']})")
+            lines += [f"- {note}" for note in row["notes"]]
+            lines.append("")
+    dev, heldout = sets[0][2], sets[1][2]
+    dev_languages = statistics_counter(case["language"] for case in dev)
+    covered = {case["expected"]["incident_type"] for _, _, cases, _, _ in sets for case in cases}
+    missing = sorted(TYPES - covered - {"unknown", "garbage"})
     lines += ["## Limitations of the whole benchmark", "",
-              f"- {len(cases)} cases, {languages.get('en', 0)} of them English; {languages.get('si', 0)} Sinhala "
-              f"and {languages.get('ta', 0)} Tamil cases cannot support any per-language claim.",
-              f"- Only {positives} cases should escalate, so each miss moves escalation recall by "
-              f"{1 / positives:.1%}." if positives else "- No case should escalate.",
-              "- Theft, indecent exposure, unsafe environment and other are not covered at all.",
-              "- One run per model row, on two different days; nothing here measures repeatability.",
-              "- Not included: the diagnosis's post-fix \"composite\" figures. They stitch together "
-              "results from several runs and are leaked, so they are not a benchmark result.", ""]
+              f"- {len(dev) + len(heldout)} short, fictional cases written by the team; the expected answers are "
+              "the team's labels and have not been independently reviewed.",
+              f"- Sinhala and Tamil: {dev_languages.get('si', 0) + dev_languages.get('ta', 0)} development and "
+              f"{sum(case['language'] != 'en' for case in heldout)} held-out cases, too few for any "
+              "per-language claim.",
+              f"- Only {sum(c['expected']['escalated'] for c in dev)} development and "
+              f"{sum(c['expected']['escalated'] for c in heldout)} held-out cases should escalate, so each miss "
+              "moves escalation recall by 7-13 points.",
+              f"- Not covered by any case: {', '.join(missing) if missing else 'none'}.",
+              "- One run per model row; nothing here measures repeatability. Repeats 2 and 3 "
+              "(`fresh_r2`, `fresh_r3`, `heldout_r2`, `heldout_r3`) are planned but not run.",
+              "- People rated only the development set, on 2026-11-29; their figures are not comparable with "
+              "the held-out rows.",
+              "- Replaced: the earlier model rows (2026-11-28/29, `analysis_eval_*.json`) measured code from "
+              "before the fixes and are no longer reported here; they remain in the repository and its history.",
+              ""]
 
     path = EVIDENCE_DIR / "benchmark_summary.md"
     path.write_text("\n".join(lines), encoding="utf-8")
@@ -311,17 +411,19 @@ def score(cases, prices):
     csv_path = HUMAN_DIR / "comparison.csv"
     with csv_path.open("w", encoding="utf-8-sig", newline="") as handle:
         writer = csv.writer(handle)
-        writer.writerow(["Who", "Source (model, date, runs, cases)", "Finished",
+        writer.writerow(["Case set", "Who", "Source (model, date, runs, cases)", "Finished",
                          *(f"{FIELD_NAMES[f]} accuracy all cases (count; Wilson 95% CI)" for f in FIELDS),
                          *(f"{FIELD_NAMES[f]} vs {REFERENCE} (McNemar)" for f in FIELDS),
                          "Under-rated severity", "Escalation recall", "Median seconds per case",
                          "Model calls", "Tokens"])
-        for row in rows:
-            versus = tests.get(row["name"])
-            writer.writerow([row["name"], row["source"], f"{row['completed']}/{row['n']}",
-                             *(row["accuracy"][f][1] for f in FIELDS),
-                             *((versus[f][0] for f in FIELDS) if versus else ("reference",) * len(FIELDS)),
-                             row["under"], row["recall"], row["seconds"], row["calls"], row["tokens"]])
+        for _, title, cases, _, rows in sets:
+            tests, _ = _tests_table(rows, REFERENCE, [case["id"] for case in cases])
+            for row in rows:
+                versus = tests.get(row["name"])
+                writer.writerow([title, row["name"], row["source"], f"{row['completed']}/{row['n']}",
+                                 *(row["accuracy"][f][1] for f in FIELDS),
+                                 *((versus[f][0] for f in FIELDS) if versus else ("reference",) * len(FIELDS)),
+                                 row["under"], row["recall"], row["seconds"], row["calls"], row["tokens"]])
     print("\n".join(lines))
     print(f"\nCSV comparison: {csv_path}")
 
@@ -344,7 +446,7 @@ def main():
     if args.command == "sheet":
         write_sheet(cases)
     else:
-        score(cases, args.usd_per_million)
+        score(args.usd_per_million)
 
 
 if __name__ == "__main__":
