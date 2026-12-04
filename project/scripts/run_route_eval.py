@@ -18,6 +18,11 @@ pick at the minimum allowed exposure, deterministic grounding (audit_route_pick
 on the advice), forbidden safety wording, provider errors (HTTP 429/other),
 calls, tokens, seconds.
 
+Each result also keeps the text, for side-by-side rating and for reading what
+the audit rejected: ``advice`` (the system's last draft), ``shown_advice`` (what
+the traveller would see: that draft if approved, otherwise the template) and,
+for multi_agent, ``draft_advice`` (every draft in order).
+
 Usage: python scripts/run_route_eval.py --systems multi_agent,single_agent --label route_v1 [--ids ...] [--pause 60]
 Cost (estimated before the first run): about 3K tokens per model call;
 multi_agent 3 to 7 calls per scenario, single_agent 1.
@@ -72,6 +77,7 @@ def evaluate(scenario, advice, pick, by_model, approved, language):
     exposure = {r["route_id"]: r["exposure_count"] for r in scenario["route_tools"]}
     grounded, reason = audit_route_pick(advice, rows, pick, language) if advice else (False, "empty_advice")
     return {
+        "advice": advice,
         "approved_model_advice": approved,
         "by_model": by_model,
         "pick": pick,
@@ -105,6 +111,8 @@ def run_multi(scenario):
     out["audit_verdicts"] = [v.get("reason") for v in verdicts if v.get("verdict") != "assessed"]
     out["draft_failures"] = [d.get("model_failure") for d in drafts]
     out["drafts_by_model"] = [d.get("by_model") for d in drafts]
+    out["draft_advice"] = [d.get("advice") for d in drafts]
+    out["shown_advice"] = result.final_route_advice
     out["final_source"] = "route_risk_agent" if approved else "template"
     return out
 
@@ -117,7 +125,7 @@ def run_single(scenario):
     from app.core.i18n import t
     from app.modules.journeys.agent_tools import ANSWER, model_functions
     from app.modules.journeys.config import get_journey_settings
-    from app.modules.journeys.reasoning import audit_route_pick, comparisons, prompt_row, rules_pick
+    from app.modules.journeys.reasoning import audit_route_pick, comparisons, prompt_row, rules_pick, template_advice
     from app.shared.schemas.case_record import RouteContext, RouteToolOutput
 
     context = RouteContext.model_validate(scenario["route_context"])
@@ -157,6 +165,7 @@ def run_single(scenario):
     out = evaluate(scenario, advice, pick, advice is not None, passed, language)
     out["draft_failures"] = [failure]
     out["final_source"] = "single_agent" if passed else "template"
+    out["shown_advice"] = advice if passed else template_advice([r.model_dump() for r in routes], language)
     return out
 
 
