@@ -1,0 +1,101 @@
+{
+  "summary": {
+    "multi_agent": {
+      "scenarios": 1,
+      "approved_model_advice": 1,
+      "pick_in_allowed": 1,
+      "pick_min_exposure": 1,
+      "grounded": 1,
+      "forbidden_wording": 0,
+      "http_429": 0,
+      "calls": 2,
+      "tokens": 4830
+    },
+    "single_agent": {
+      "scenarios": 1,
+      "approved_model_advice": 1,
+      "pick_in_allowed": 1,
+      "pick_min_exposure": 1,
+      "grounded": 1,
+      "forbidden_wording": 0,
+      "http_429": 0,
+      "calls": 1,
+      "tokens": 2746
+    }
+  },
+  "results": [
+    {
+      "approved_model_advice": true,
+      "by_model": true,
+      "pick": "route-3",
+      "pick_in_allowed": true,
+      "pick_min_exposure": true,
+      "deterministic_audit": "route_advice_consistent",
+      "grounded": true,
+      "forbidden_wording": false,
+      "audit_verdicts": [
+        "route_advice_consistent"
+      ],
+      "draft_failures": [
+        null
+      ],
+      "drafts_by_model": [
+        true
+      ],
+      "final_source": "route_risk_agent",
+      "id": "route_01_kotahena_borella_walk_more_en",
+      "system": "multi_agent",
+      "seconds": 3.4,
+      "calls": 2,
+      "tokens": 4830,
+      "http_429": 0,
+      "http_other_errors": 0,
+      "call_log": [
+        {
+          "status": 200,
+          "tokens": 2703,
+          "limit": null,
+          "tools_offered": true,
+          "seconds": 0.95
+        },
+        {
+          "status": 200,
+          "tokens": 2127,
+          "limit": null,
+          "tools_offered": false,
+          "seconds": 0.41
+        }
+      ]
+    },
+    {
+      "approved_model_advice": true,
+      "by_model": true,
+      "pick": "route-3",
+      "pick_in_allowed": true,
+      "pick_min_exposure": true,
+      "deterministic_audit": "route_advice_consistent",
+      "grounded": true,
+      "forbidden_wording": false,
+      "draft_failures": [
+        null
+      ],
+      "final_source": "single_agent",
+      "id": "route_01_kotahena_borella_walk_more_en",
+      "system": "single_agent",
+      "seconds": 1.2,
+      "calls": 1,
+      "tokens": 2746,
+      "http_429": 0,
+      "http_other_errors": 0,
+      "call_log": [
+        {
+          "status": 200,
+          "tokens": 2746,
+          "limit": null,
+          "tools_offered": true,
+          "seconds": 0.88
+        }
+      ]
+    }
+  ]
+}

@@ -1,9 +1,4 @@
-"""Owner B: inert Integrity prompt placeholder; never executed in Phase 1."""
-
-SYSTEM_PROMPT: str = (
-    "STUB: Integrity prompt placeholder. Future output belongs only to integrity. "
-    "The orchestrator enforces review limits and decisions in code."
-)
+"""Integrity prompts. Report checks are rules-only; only the route audit uses a model."""
 
 # Owner A: route-draft faithfulness check. Runs only after the deterministic
 # audit passed; it can reject a draft, never approve one the rules rejected.

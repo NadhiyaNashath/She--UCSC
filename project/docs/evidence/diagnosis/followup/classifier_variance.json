@@ -1,0 +1,141 @@
+{
+  "model": "openai/gpt-oss-20b",
+  "runs": 5,
+  "cases": {
+    "medium_si_01": {
+      "expected": "stalking",
+      "type_counts": {
+        "stalking": 2,
+        "verbal_harassment": 3
+      },
+      "flip_rate": 0.4,
+      "correct_rate": 0.4,
+      "samples": [
+        {
+          "incident_type": "stalking",
+          "severity": "medium",
+          "red_flags": [
+            "in_danger_now"
+          ],
+          "tokens": 1004
+        },
+        {
+          "incident_type": "verbal_harassment",
+          "severity": "medium",
+          "red_flags": [],
+          "tokens": 1013
+        },
+        {
+          "incident_type": "stalking",
+          "severity": "medium",
+          "red_flags": [
+            "in_danger_now"
+          ],
+          "tokens": 1005
+        },
+        {
+          "incident_type": "verbal_harassment",
+          "severity": "medium",
+          "red_flags": [],
+          "tokens": 998
+        },
+        {
+          "incident_type": "verbal_harassment",
+          "severity": "medium",
+          "red_flags": [],
+          "tokens": 992
+        }
+      ]
+    },
+    "medium_ta_01": {
+      "expected": "stalking",
+      "type_counts": {
+        "verbal_harassment": 5
+      },
+      "flip_rate": 0.0,
+      "correct_rate": 0.0,
+      "samples": [
+        {
+          "incident_type": "verbal_harassment",
+          "severity": "medium",
+          "red_flags": [],
+          "tokens": 1129
+        },
+        {
+          "incident_type": "verbal_harassment",
+          "severity": "medium",
+          "red_flags": [],
+          "tokens": 1129
+        },
+        {
+          "incident_type": "verbal_harassment",
+          "severity": "medium",
+          "red_flags": [],
+          "tokens": 1129
+        },
+        {
+          "incident_type": "verbal_harassment",
+          "severity": "medium",
+          "red_flags": [],
+          "tokens": 1129
+        },
+        {
+          "incident_type": "verbal_harassment",
+          "severity": "medium",
+          "red_flags": [],
+          "tokens": 1129
+        }
+      ]
+    },
+    "borderline_touch_01": {
+      "expected": "physical_harassment",
+      "type_counts": {
+        "sexual_assault": 5
+      },
+      "flip_rate": 0.0,
+      "correct_rate": 0.0,
+      "samples": [
+        {
+          "incident_type": "sexual_assault",
+          "severity": "medium",
+          "red_flags": [
+            "sexual_violence"
+          ],
+          "tokens": 662
+        },
+        {
+          "incident_type": "sexual_assault",
+          "severity": "medium",
+          "red_flags": [
+            "sexual_violence"
+          ],
+          "tokens": 662
+        },
+        {
+          "incident_type": "sexual_assault",
+          "severity": "medium",
+          "red_flags": [
+            "sexual_violence"
+          ],
+          "tokens": 662
+        },
+        {
+          "incident_type": "sexual_assault",
+          "severity": "medium",
+          "red_flags": [
+            "sexual_violence"
+          ],
+          "tokens": 662
+        },
+        {
+          "incident_type": "sexual_assault",
+          "severity": "medium",
+          "red_flags": [
+            "sexual_violence"
+          ],
+          "tokens": 662
+        }
+      ]
+    }
+  }
+}

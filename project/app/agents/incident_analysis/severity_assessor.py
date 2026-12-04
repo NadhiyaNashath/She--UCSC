@@ -190,6 +190,26 @@ class SeverityAssessment(BaseModel):
         return rationale
 
 
+_TOP_LEVEL_FIELDS = ("severity", "confidence", "rationale")
+
+
+def parse_severity_assessment(content: str) -> SeverityAssessment:
+    """Validate model JSON, first undoing one known brace slip.
+
+    gpt-oss sometimes closes ``factors`` one key late, nesting severity,
+    confidence and rationale inside it. Those keys are moved back to the top
+    level only when they are missing there; every other shape is left as is,
+    and the result is still validated strictly.
+    """
+    data = json.loads(content)
+    factors = data.get("factors") if isinstance(data, dict) else None
+    if isinstance(factors, dict):
+        for name in _TOP_LEVEL_FIELDS:
+            if name in factors and name not in data:
+                data[name] = factors.pop(name)
+    return SeverityAssessment.model_validate(data)
+
+
 class SeverityAssessmentContext(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
@@ -251,47 +271,80 @@ class GroqSeverityAssessor(_GroqTool):
         except Exception:
             raise ProviderAdapterError("VALIDATION_FAILED") from None
 
-        result = await self._post(
+        messages = [
+            {"role": "system", "content": SEVERITY_ASSESSOR_SYSTEM_PROMPT},
+            {"role": "user", "content": json.dumps(
+                context.model_dump(mode="json"), ensure_ascii=True,
+            )},
+        ]
+        try:
+            return parse_severity_assessment(_reply_content(
+                await self._request(messages, temperature=0),
+            ))
+        except ProviderAdapterError:
+            raise
+        except Exception:
+            if not self.settings.report_severity_schema_retry:
+                raise ProviderAdapterError("SEVERITY_ASSESSMENT_FAILED") from None
+        # The reply failed validation. A temperature-0 repeat reproduces it, so
+        # the retry adds a fixed schema reminder (never the rejected reply) and
+        # samples at the configured temperature.
+        try:
+            return parse_severity_assessment(_reply_content(await self._request(
+                [*messages, {"role": "user", "content": SEVERITY_SCHEMA_RETRY_NOTE}],
+                temperature=self.settings.report_severity_schema_retry_temperature,
+            )))
+        except ProviderAdapterError:
+            raise
+        except Exception:
+            raise ProviderAdapterError("SEVERITY_ASSESSMENT_FAILED") from None
+
+    async def _request(self, messages: list[dict], *, temperature: float) -> dict:
+        return await self._post(
             "chat/completions",
             20.0,
             "SEVERITY_ASSESSMENT",
             retry_rate_limits=True,
             fallback_model=self.settings.groq_fallback_model,
             json={
-            "model": self.settings.groq_translation_model,
-            "messages": [
-                {"role": "system", "content": SEVERITY_ASSESSOR_SYSTEM_PROMPT},
-                {"role": "user", "content": json.dumps(
-                    context.model_dump(mode="json"), ensure_ascii=True,
-                )},
-            ],
-            "temperature": 0,
-            "stream": False,
-            "tools": [],
-            "tool_choice": "none",
-            "response_format": {"type": "json_object"},
-            "reasoning_format": "hidden",
-            "reasoning_effort": "low",
-            "max_completion_tokens": 1600,
+                "model": self.settings.groq_translation_model,
+                "messages": messages,
+                "temperature": temperature,
+                "stream": False,
+                "tools": [],
+                "tool_choice": "none",
+                "response_format": {"type": "json_object"},
+                "reasoning_format": "hidden",
+                "reasoning_effort": "low",
+                "max_completion_tokens": 1600,
             },
         )
-        try:
-            choices = result["choices"]
-            choice = choices[0]
-            message = choice["message"]
-            content = message["content"]
-            if (
-                not isinstance(result, dict)
-                or not isinstance(choices, list)
-                or len(choices) != 1
-                or not isinstance(choice, dict)
-                or choice.get("finish_reason") != "stop"
-                or not isinstance(message, dict)
-                or message.get("tool_calls")
-                or message.get("function_call")
-                or not isinstance(content, str)
-            ):
-                raise ValueError
-            return SeverityAssessment.model_validate_json(content)
-        except Exception:
-            raise ProviderAdapterError("SEVERITY_ASSESSMENT_FAILED") from None
+
+
+SEVERITY_SCHEMA_RETRY_NOTE = (
+    "Your previous reply did not match the required JSON. Reply again with JSON only: "
+    "exactly four top-level fields factors, severity, confidence, rationale. Close the "
+    "factors object after its seven factor objects, before severity. Each factor is an "
+    "object with exactly value and evidence_note. confidence is a number, not a string."
+)
+
+
+def _reply_content(result) -> str:
+    """The single stopped text reply, or ValueError."""
+    choices = result["choices"]
+    choice = choices[0]
+    message = choice["message"]
+    content = message["content"]
+    if (
+        not isinstance(result, dict)
+        or not isinstance(choices, list)
+        or len(choices) != 1
+        or not isinstance(choice, dict)
+        or choice.get("finish_reason") != "stop"
+        or not isinstance(message, dict)
+        or message.get("tool_calls")
+        or message.get("function_call")
+        or not isinstance(content, str)
+    ):
+        raise ValueError
+    return content

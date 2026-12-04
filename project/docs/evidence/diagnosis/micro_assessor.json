@@ -1,0 +1,72 @@
+[
+  {
+    "case": "medium_si_01",
+    "text": "source",
+    "incident_type": "stalking",
+    "red_flags": [
+      "in_danger_now"
+    ],
+    "expected": "medium",
+    "results": [
+      "high",
+      "high"
+    ]
+  },
+  {
+    "case": "medium_si_01",
+    "text": "english",
+    "incident_type": "stalking",
+    "red_flags": [
+      "in_danger_now"
+    ],
+    "expected": "medium",
+    "results": [
+      "high",
+      "high"
+    ]
+  },
+  {
+    "case": "medium_si_01",
+    "text": "english",
+    "incident_type": "stalking",
+    "red_flags": [],
+    "expected": "medium",
+    "results": [
+      "medium",
+      "medium"
+    ]
+  },
+  {
+    "case": "medium_ta_01",
+    "text": "source",
+    "incident_type": "verbal_harassment",
+    "red_flags": [],
+    "expected": "medium",
+    "results": [
+      "low",
+      "low"
+    ]
+  },
+  {
+    "case": "medium_ta_01",
+    "text": "english",
+    "incident_type": "verbal_harassment",
+    "red_flags": [],
+    "expected": "medium",
+    "results": [
+      "medium",
+      "medium"
+    ]
+  },
+  {
+    "case": "borderline_touch_01",
+    "text": "source",
+    "incident_type": "physical_harassment",
+    "red_flags": [],
+    "expected": "unknown",
+    "results": [
+      "unknown",
+      "unknown"
+    ]
+  }
+]

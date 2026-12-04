@@ -32,7 +32,9 @@ SHUFFLE_SEED = 2026
 
 def items(cases):
     shuffled = list(cases)
-    random.Random(SHUFFLE_SEED).shuffle(shuffled)
+    # Not a security use: a fixed, reproducible order is the requirement, and the
+    # completed rater sheets are scored by mapping item numbers back through it.
+    random.Random(SHUFFLE_SEED).shuffle(shuffled)  # NOSONAR python:S2245
     return {f"H{number:02d}": case for number, case in enumerate(shuffled, start=1)}
 
 

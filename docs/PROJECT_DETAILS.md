@@ -87,8 +87,10 @@ SafeStep does not let agents decide among themselves who works next. Code decide
 
 **Feedback loops.** Work can be sent back in two places:
 
-1. The Integrity Agent can send work back to the Incident Analysis Agent.
+1. Inside incident analysis, the Severity Critic can challenge the Severity Assessor's judgement, and the Severity Reviser may revise it once.
 2. The Integrity Agent can send route drafts back to the Route Risk Agent.
+
+The Integrity Agent's report checks do not send reports back to the Incident Analysis Agent. They run as a separate rules-based job, and their flags decide whether a report is left off the map.
 
 **Human oversight.** Authority officers review serious cases and any report whose analysis failed. They confirm, dismiss or request more information. They see the user identity only with consent.
 
@@ -98,7 +100,7 @@ Agents do not talk to each other freely. They communicate through one shared rec
 
 **Case record.** Each report or journey has one case record: a schema-validated JSON object stored in the database. An agent reads only the fields it needs and writes a structured message to its own section. It cannot overwrite another agent's section.
 
-**Two-way exchanges.** Only two exchanges are genuinely two-way: the Integrity Agent sending work back to the Incident Analysis Agent, and the Integrity Agent sending route drafts back to the Route Risk Agent. Each is limited to one round.
+**Two-way exchanges.** Only two exchanges are genuinely two-way: the Severity Critic challenging the Severity Assessor, and the Integrity Agent sending route drafts back to the Route Risk Agent. Each is limited to one round.
 
 **What shared state gives us**
 
@@ -126,7 +128,7 @@ Rationales and trade-offs below are inferred from the integration and documented
 | Application and orchestration | Python, FastAPI, Pydantic. LangGraph for route advice, async Python for live incident analysis | Typed REST contracts and APIs, strong AI libraries, explicit branch and revision limits, validated messages | The repo contains both graph and async-worker patterns. The graph exposes joins and transitions, while the worker injects adapters and calls storage explicitly. One service to scale |
 | Language model and speech | Groq chat with openai/gpt-oss-20b by default, and Whisper whisper-large-v3 for transcription | Open-weight, fast, with tool calling. A shared text model sits behind role-specific adapters. Separate transcription lets the user confirm the text before it is prepared | We considered Google Cloud, but it was too expensive for this project. Deterministic route templates are the shipped alternative to model drafting. Report chat fallback can use another configured Groq model. One provider concentrates quota and availability risk, free-tier rate limits apply. |
 | Storage and retrieval | Supabase Auth and Postgres with RPC and row-level security. Structured support filters and legal metadata and tag retrieval with GIN indexes. scikit-learn DBSCAN groups coarse incident points | Authentication, scoped and verifiable records, deterministic retrieval, and clustering that finds dense groups without a preset count | The design considers local multilingual embeddings for a larger reviewed corpus. The current implementation uses lexical and metadata coverage and has no vector database, embedding model or reranker. DBSCAN needs at least 3 reports. Migrations are applied by hand |
-| Routing and places | OSRM for routes, Photon for place search, Geoapify as backup when Photon fails and a key exists | Open data for walking and driving. Street-network alternatives feed deterministic exposure scoring. Photon allows search-as-you-type. Backup search is explicit | The repo includes an optional self-hosted OSRM. Managed endpoints reduce local setup but introduce service dependence and public service limits. No live traffic |
+| Routing and places | OSRM for routes, Photon for place search and hotspot area names, Geoapify as backup when Photon fails and a key exists. **Change from the proposal:** the proposal named Nominatim for places; we use Photon, on the same OpenStreetMap data ([places.py](../project/app/modules/journeys/places.py)) | Open data for walking and driving. Street-network alternatives feed deterministic exposure scoring. Photon allows search-as-you-type, which the public Nominatim service does not permit. Searches go through the backend and are never logged. Backup search is explicit | The repo includes an optional self-hosted OSRM. Managed endpoints reduce local setup but introduce service dependence and public service limits. No live traffic |
 | Clients | Expo and React Native for mobile. React, Vite and Leaflet for the authority console. Zod contracts | One code base for Android and iOS, native reporting and travel flows, a light browser-based console for officers, and client-side schema validation | API data and labelled mock content support different demo needs. Native maps require a development build per the mobile setup guide. No background location on mobile |
 
 Deterministic work (redaction patterns, location coarsening, clustering, route scoring, escalation) is plain code, so it is testable and costs no model calls.
@@ -173,7 +175,7 @@ Model calls have deadlines, bounded retries and a rate limiter. Outputs are vali
 |---|---|---|
 | Duplicate or stale preparation or create | Operation IDs, revisions, leases and idempotency keys checked by RPCs | Return the completed result for a valid replay. Reject stale, conflicting or expired operations with a safe code.|
 | Report chat is rate limited | Provider status and reason, and a local admission deadline | Supported analysis adapters use bounded backoff and provider retry hints where available, and can use a configured same-provider fallback. |
-| Critic or reviser provider unavailable | Provider error is distinguished from invalid output | Keep or restore the initial assessment for a recognised provider failure. Invalid or failed core analysis follows the job failure path. |
+| Critic or reviser unavailable or invalid | Provider error, or a reply that fails schema validation | Keep or restore the initial assessment and record `critic_unavailable` in the severity trace. The analysis completes. Only a failed classifier or Severity Assessor follows the job failure path. |
 | Core analysis fails or times out | Job error, deadline or stale pending lease | Write a failed result and a human-review case where the claim is valid. A periodic sweep can re-run eligible stale pending work. Withdrawn or superseded work stops quietly. |
 | Optional lookup fails, or route wording is rejected | Tool policy, schema or deadline check, or Integrity audit | Use bounded, policy-approved retrieval where available. The route graph allows one revision and then a validated deterministic template. |
 | Place search upstream fails | Photon transport or upstream failure | Try Geoapify when configured, and temporarily skip the failed Photon service. |
@@ -231,7 +233,7 @@ Model calls have deadlines, bounded retries and a rate limiter. Outputs are vali
 | Missing incident time or lighting | The user is asked through structured prompts and SQL requirements enforce the context. The system does not guess. |
 | Traveller changes mode, time budget or trip preference | The change is evaluated as a new request against the same route and exposure data. Earlier advice is never patched. |
 | Report edited or withdrawn during processing | Source revisions, leases and idempotency keys reject stale or conflicting work. Withdrawn or superseded work stops quietly. |
-| Optional lookup or provider fails | Bounded, policy-approved retrieval or a deterministic template takes over. A critic or reviser provider failure keeps the initial assessment. |
+| Optional lookup or provider fails | Bounded, policy-approved retrieval or a deterministic template takes over. A critic or reviser failure, whether the provider is unreachable or the reply is invalid, keeps the initial assessment. |
 | Too few reports in an area | Hotspots need at least 3 reports, so thin data is not presented as a pattern. |
 
 **Changing requirements.** The design is built so that requirements can change without a rewrite.

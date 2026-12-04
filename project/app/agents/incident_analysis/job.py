@@ -98,6 +98,7 @@ class IncidentAnalysisJob:
         severity_self_consistency_threshold: float = 0.65,
         severity_self_consistency_runs: int = 3,
         severity_assessor_timeout_seconds: float = 20,
+        assessor_failure_policy: Literal["human_review", "classifier_severity"] = "human_review",
         resource_limit: int = 60,
         provider_call_timeout_seconds: float | None = None,
         tool_deadline_seconds: float = 90,
@@ -116,6 +117,9 @@ class IncidentAnalysisJob:
         self._severity_self_consistency_threshold = severity_self_consistency_threshold
         self._severity_self_consistency_runs = severity_self_consistency_runs
         self._severity_assessor_timeout_seconds = severity_assessor_timeout_seconds
+        if assessor_failure_policy not in ("human_review", "classifier_severity"):
+            raise ValueError("assessor_failure_policy_invalid")
+        self._assessor_failure_policy = assessor_failure_policy
         if type(resource_limit) is not int or not 1 <= resource_limit <= 60:
             raise ValueError("report_resource_limit_out_of_bounds")
         self._resource_limit = resource_limit
@@ -180,7 +184,6 @@ class IncidentAnalysisJob:
             )
             analysis = IncidentAnalysisOutput.model_validate(analysis)
             classifier_incident_type = analysis.incident_type
-            classifier_red_flags = list(analysis.red_flags)
             emergency_requested = False
             emergency_state: Literal[
                 "not_requested", "ready", "not_configured", "unavailable",
@@ -188,10 +191,17 @@ class IncidentAnalysisJob:
             selected_resource_ids: list[str] = []
             legal_info_results = []
             model_tool_names: set[str] = set()
+            # The severity stages read the same English text the classifier
+            # relies on. It is the redacted text itself for English reports and
+            # its reviewed translation otherwise; the source alone left them
+            # judging Sinhala and Tamil reports they could not read reliably.
+            # They judge severity from the text, without the classifier's red
+            # flags: given a mistaken flag, they rated to it instead of checking
+            # it. The flags stay on the analysis and still drive escalation.
             review_context = SeverityReviewContext.model_validate({
-                "report_text": report.redacted_source_text,
+                "report_text": report.english_text,
                 "incident_type": classifier_incident_type,
-                "red_flags": classifier_red_flags,
+                "red_flags": [],
             })
 
             assessment_args = {
@@ -199,132 +209,150 @@ class IncidentAnalysisJob:
                 "incident_type": review_context.incident_type,
                 "red_flags": review_context.red_flags,
             }
-            initial_assessment = SeverityAssessment.model_validate(
-                await bounded(
-                    self._severity_assessor.assess(**assessment_args),
-                    self._severity_assessor_timeout_seconds,
-                )
-            )
-            assessments = [initial_assessment]
-            self._log_severity_assessment(
-                report_id,
-                stage="assessor",
-                reason_code="initial_assessment",
-                assessment=initial_assessment,
-                sample=0,
-            )
-            if initial_assessment.confidence < self._severity_self_consistency_threshold:
-                self._logger.info(
-                    "incident_analysis_severity_stage report_id=%s stage=self_consistency "
-                    "reason_code=low_confidence_triggered confidence=%.2f samples=%s",
-                    str(report_id),
-                    float(initial_assessment.confidence),
-                    self._severity_self_consistency_runs,
-                )
-                repeated = await bounded(
-                    asyncio.gather(*(
-                        self._severity_assessor.assess(**assessment_args)
-                        for _ in range(self._severity_self_consistency_runs)
-                    )),
-                    self._severity_assessor_timeout_seconds,
-                )
-                for sample, result in enumerate(repeated, start=1):
-                    assessment = SeverityAssessment.model_validate(result)
-                    assessments.append(assessment)
-                    self._log_severity_assessment(
-                        report_id,
-                        stage="self_consistency",
-                        reason_code="parallel_sample",
-                        assessment=assessment,
-                        sample=sample,
-                    )
-
-            final_assessment = initial_assessment
-            severity_review_trace: list[SeverityReviewTraceEntry] = []
             try:
-                first_critique = IncidentAnalysisReview.model_validate(
+                initial_assessment = SeverityAssessment.model_validate(
                     await bounded(
-                        self._reviewer.review(
-                            **assessment_args,
-                            assessments=assessments,
-                        ),
-                        model_timeout,
+                        self._severity_assessor.assess(**assessment_args),
+                        self._severity_assessor_timeout_seconds,
                     )
                 )
-            except AnalysisReviewError as error:
-                if not error.provider_error:
+            except Exception:
+                if self._assessor_failure_policy != "classifier_severity":
                     raise
-                self._record_critic_unavailable(
+                # Policy fallback: keep the classifier's own severity. Nothing is
+                # left to critique, so the critic and reviser are skipped.
+                initial_assessment = None
+                self._logger.warning(
+                    "incident_analysis_severity_stage report_id=%s stage=assessor "
+                    "reason_code=assessor_unavailable_classifier_severity",
+                    str(report_id),
+                )
+            severity_review_trace: list[SeverityReviewTraceEntry] = []
+            final_severity_value = analysis.severity
+            if initial_assessment is not None:
+                assessments = [initial_assessment]
+                self._log_severity_assessment(
                     report_id,
-                    stage="critic",
+                    stage="assessor",
+                    reason_code="initial_assessment",
                     assessment=initial_assessment,
-                    trace=severity_review_trace,
+                    sample=0,
                 )
-            else:
-                self._log_severity_critique(
-                    report_id,
-                    stage="critic",
-                    critique=first_critique,
-                )
-                if first_critique.reason_code != "agree":
-                    try:
-                        revised_assessment = SeverityAssessment.model_validate(
-                            await bounded(
-                                self._reviser.revise(
-                                    **assessment_args,
-                                    assessments=assessments,
-                                    critique=first_critique,
-                                ),
-                                model_timeout,
-                            )
-                        )
-                    except AnalysisReviewError as error:
-                        if not error.provider_error:
-                            raise
-                        self._record_critic_unavailable(
-                            report_id,
-                            stage="reviser",
-                            assessment=initial_assessment,
-                            trace=severity_review_trace,
-                        )
-                    else:
-                        final_assessment = revised_assessment
+                if initial_assessment.confidence < self._severity_self_consistency_threshold:
+                    self._logger.info(
+                        "incident_analysis_severity_stage report_id=%s stage=self_consistency "
+                        "reason_code=low_confidence_triggered confidence=%.2f samples=%s",
+                        str(report_id),
+                        float(initial_assessment.confidence),
+                        self._severity_self_consistency_runs,
+                    )
+                    repeated = await bounded(
+                        asyncio.gather(*(
+                            self._severity_assessor.assess(**assessment_args)
+                            for _ in range(self._severity_self_consistency_runs)
+                        )),
+                        self._severity_assessor_timeout_seconds,
+                    )
+                    for sample, result in enumerate(repeated, start=1):
+                        assessment = SeverityAssessment.model_validate(result)
+                        assessments.append(assessment)
                         self._log_severity_assessment(
                             report_id,
-                            stage="reviser",
-                            reason_code=first_critique.reason_code,
-                            assessment=final_assessment,
-                            sample=0,
+                            stage="self_consistency",
+                            reason_code="parallel_sample",
+                            assessment=assessment,
+                            sample=sample,
                         )
+
+                final_assessment = initial_assessment
+                try:
+                    first_critique = IncidentAnalysisReview.model_validate(
+                        await bounded(
+                            self._reviewer.review(
+                                **assessment_args,
+                                assessments=assessments,
+                            ),
+                            model_timeout,
+                        )
+                    )
+                except AnalysisReviewError:
+                    # Provider failure or a reply that failed validation: the
+                    # critic is an optional check, so keep the assessor's
+                    # severity rather than failing the whole analysis.
+                    self._record_critic_unavailable(
+                        report_id,
+                        stage="critic",
+                        assessment=initial_assessment,
+                        trace=severity_review_trace,
+                    )
+                else:
+                    self._log_severity_critique(
+                        report_id,
+                        stage="critic",
+                        critique=first_critique,
+                    )
+                    if first_critique.reason_code != "agree":
                         try:
-                            final_critique = IncidentAnalysisReview.model_validate(
+                            revised_assessment = SeverityAssessment.model_validate(
                                 await bounded(
-                                    self._reviewer.review(
+                                    self._reviser.revise(
                                         **assessment_args,
-                                        assessments=[final_assessment],
+                                        assessments=assessments,
+                                        critique=first_critique,
                                     ),
                                     model_timeout,
                                 )
                             )
-                        except AnalysisReviewError as error:
-                            if not error.provider_error:
-                                raise
-                            final_assessment = initial_assessment
+                        except AnalysisReviewError:
+                            # Provider failure or a reply that failed validation:
+                            # keep the initial assessment either way instead of
+                            # failing the whole analysis over an optional revision.
                             self._record_critic_unavailable(
                                 report_id,
-                                stage="critic_after_revision",
+                                stage="reviser",
                                 assessment=initial_assessment,
                                 trace=severity_review_trace,
                             )
                         else:
-                            self._log_severity_critique(
+                            final_assessment = revised_assessment
+                            self._log_severity_assessment(
                                 report_id,
-                                stage="critic_after_revision",
-                                critique=final_critique,
+                                stage="reviser",
+                                reason_code=first_critique.reason_code,
+                                assessment=final_assessment,
+                                sample=0,
                             )
+                            try:
+                                final_critique = IncidentAnalysisReview.model_validate(
+                                    await bounded(
+                                        self._reviewer.review(
+                                            **assessment_args,
+                                            assessments=[final_assessment],
+                                        ),
+                                        model_timeout,
+                                    )
+                                )
+                            except AnalysisReviewError:
+                                # Provider failure or invalid reply: the revision
+                                # was not confirmed, so the assessor's severity stands.
+                                final_assessment = initial_assessment
+                                self._record_critic_unavailable(
+                                    report_id,
+                                    stage="critic_after_revision",
+                                    assessment=initial_assessment,
+                                    trace=severity_review_trace,
+                                )
+                            else:
+                                self._log_severity_critique(
+                                    report_id,
+                                    stage="critic_after_revision",
+                                    critique=final_critique,
+                                )
+
+                final_severity_value = final_assessment.severity
 
             final_analysis = analysis.model_copy(update={
-                "severity": final_assessment.severity,
+                "severity": final_severity_value,
             })
             final_analysis = apply_garbage_confidence_safeguard(final_analysis)
             lookup_allowed = should_run_resource_lookups(final_analysis)
@@ -791,6 +819,7 @@ async def run_incident_analysis_job(report_id: UUID, country: str, region: str) 
         severity_assessor_timeout_seconds=(
             settings.report_severity_assessor_timeout_seconds
         ),
+        assessor_failure_policy=settings.report_severity_assessor_failure_policy,
         resource_limit=settings.report_guidance_resource_limit,
         provider_call_timeout_seconds=settings.groq_total_deadline_seconds,
         tool_deadline_seconds=settings.report_analysis_deadline_seconds,

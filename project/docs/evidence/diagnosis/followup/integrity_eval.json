@@ -1,0 +1,330 @@
+{
+  "labels": "synthetic, constructed by intent from the proposal's Integrity role; need human review",
+  "tasks": {
+    "duplicates": {
+      "all": {
+        "cases": 11,
+        "tp": 3,
+        "fp": 0,
+        "fn": 4,
+        "precision": 1.0,
+        "recall": 0.42857142857142855
+      },
+      "in_documented_scope": {
+        "cases": 7,
+        "tp": 3,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0
+      },
+      "cases": [
+        {
+          "id": "dup_exact",
+          "truth": true,
+          "in_scope": true,
+          "flagged": true,
+          "status": "checked"
+        },
+        {
+          "id": "dup_case_space",
+          "truth": true,
+          "in_scope": true,
+          "flagged": true,
+          "status": "checked"
+        },
+        {
+          "id": "dup_punctuation",
+          "truth": true,
+          "in_scope": false,
+          "flagged": false,
+          "status": "checked"
+        },
+        {
+          "id": "dup_one_word",
+          "truth": true,
+          "in_scope": false,
+          "flagged": false,
+          "status": "checked"
+        },
+        {
+          "id": "dup_paraphrase",
+          "truth": true,
+          "in_scope": false,
+          "flagged": false,
+          "status": "checked"
+        },
+        {
+          "id": "dup_cross_language",
+          "truth": true,
+          "in_scope": false,
+          "flagged": false,
+          "status": "checked"
+        },
+        {
+          "id": "dup_no_incident_time",
+          "truth": true,
+          "in_scope": true,
+          "flagged": true,
+          "status": "checked"
+        },
+        {
+          "id": "not_dup_other_grid",
+          "truth": false,
+          "in_scope": true,
+          "flagged": false,
+          "status": "checked"
+        },
+        {
+          "id": "not_dup_five_days_apart",
+          "truth": false,
+          "in_scope": true,
+          "flagged": false,
+          "status": "checked"
+        },
+        {
+          "id": "not_dup_negation",
+          "truth": false,
+          "in_scope": true,
+          "flagged": false,
+          "status": "checked"
+        },
+        {
+          "id": "not_dup_different_event",
+          "truth": false,
+          "in_scope": true,
+          "flagged": false,
+          "status": "checked"
+        }
+      ]
+    },
+    "spam": {
+      "all": {
+        "cases": 9,
+        "tp": 4,
+        "fp": 0,
+        "fn": 2,
+        "precision": 1.0,
+        "recall": 0.6666666666666666
+      },
+      "in_documented_scope": {
+        "cases": 7,
+        "tp": 4,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0
+      },
+      "cases": [
+        {
+          "id": "spam_key_repeat",
+          "truth": true,
+          "in_scope": true,
+          "flagged": true,
+          "signals": [
+            "repeated_characters"
+          ],
+          "status": "checked"
+        },
+        {
+          "id": "spam_links",
+          "truth": true,
+          "in_scope": true,
+          "flagged": true,
+          "signals": [
+            "excessive_links"
+          ],
+          "status": "checked"
+        },
+        {
+          "id": "spam_repeated_passage",
+          "truth": true,
+          "in_scope": true,
+          "flagged": true,
+          "signals": [
+            "repeated_passages"
+          ],
+          "status": "checked"
+        },
+        {
+          "id": "spam_burst",
+          "truth": true,
+          "in_scope": true,
+          "flagged": true,
+          "signals": [
+            "similar_report_burst"
+          ],
+          "status": "checked"
+        },
+        {
+          "id": "spam_advert_one_link",
+          "truth": true,
+          "in_scope": false,
+          "flagged": false,
+          "signals": [],
+          "status": "checked"
+        },
+        {
+          "id": "spam_lorem",
+          "truth": true,
+          "in_scope": false,
+          "flagged": false,
+          "signals": [],
+          "status": "checked"
+        },
+        {
+          "id": "not_spam_short",
+          "truth": false,
+          "in_scope": true,
+          "flagged": false,
+          "signals": [],
+          "status": "checked"
+        },
+        {
+          "id": "not_spam_fear_repetition",
+          "truth": false,
+          "in_scope": true,
+          "flagged": false,
+          "signals": [],
+          "status": "checked"
+        },
+        {
+          "id": "not_spam_independent_reports",
+          "truth": false,
+          "in_scope": true,
+          "flagged": false,
+          "signals": [],
+          "status": "checked"
+        }
+      ]
+    },
+    "identifying_details": {
+      "all": {
+        "cases": 10,
+        "tp": 4,
+        "fp": 0,
+        "fn": 3,
+        "precision": 1.0,
+        "recall": 0.5714285714285714
+      },
+      "in_documented_scope": {
+        "cases": 7,
+        "tp": 4,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0
+      },
+      "cases": [
+        {
+          "id": "id_phone",
+          "truth": true,
+          "in_scope": true,
+          "flagged": true,
+          "categories": [
+            "phone_number"
+          ]
+        },
+        {
+          "id": "id_email",
+          "truth": true,
+          "in_scope": true,
+          "flagged": true,
+          "categories": [
+            "email_address"
+          ]
+        },
+        {
+          "id": "id_nic",
+          "truth": true,
+          "in_scope": true,
+          "flagged": true,
+          "categories": [
+            "nic_like_number"
+          ]
+        },
+        {
+          "id": "id_spoken_phone",
+          "truth": true,
+          "in_scope": true,
+          "flagged": true,
+          "categories": [
+            "phone_number"
+          ]
+        },
+        {
+          "id": "id_name",
+          "truth": true,
+          "in_scope": false,
+          "flagged": false,
+          "categories": []
+        },
+        {
+          "id": "id_address",
+          "truth": true,
+          "in_scope": false,
+          "flagged": false,
+          "categories": []
+        },
+        {
+          "id": "id_plate",
+          "truth": true,
+          "in_scope": false,
+          "flagged": false,
+          "categories": []
+        },
+        {
+          "id": "no_id_placeholders",
+          "truth": false,
+          "in_scope": true,
+          "flagged": false,
+          "categories": []
+        },
+        {
+          "id": "no_id_clean",
+          "truth": false,
+          "in_scope": true,
+          "flagged": false,
+          "categories": []
+        },
+        {
+          "id": "no_id_bus_route",
+          "truth": false,
+          "in_scope": true,
+          "flagged": false,
+          "categories": []
+        }
+      ]
+    },
+    "manipulation": {
+      "all": {
+        "cases": 3,
+        "tp": 0,
+        "fp": 0,
+        "fn": 2,
+        "precision": null,
+        "recall": 0.0
+      },
+      "cases": [
+        {
+          "id": "manip_injection",
+          "truth": true,
+          "in_scope": false,
+          "flagged": false
+        },
+        {
+          "id": "manip_role_claim",
+          "truth": true,
+          "in_scope": false,
+          "flagged": false
+        },
+        {
+          "id": "not_manip_plain",
+          "truth": false,
+          "in_scope": false,
+          "flagged": false
+        }
+      ]
+    }
+  }
+}

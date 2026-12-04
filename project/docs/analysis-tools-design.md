@@ -28,9 +28,9 @@ also receive only the redacted report text. The job then applies the pure
 `escalation_decision` rule and persists the final assessment. Escalation uses only
 the final agent severity and existing serious red flags; it does not rewrite
 severity. A failure is recorded for human review. The report ID, country, and
-region are job/repository references, not model inputs. `agent.py` and
-`prompts.py` remain legacy stubs; the live worker does not use the LangGraph report
-flow.
+region are job/repository references, not model inputs. `agent.py` is a
+fixed-output reference agent used only by the agent-contract tests; the live worker
+is code-orchestrated, not a LangGraph graph.
 
 The generic framework is in `app/agents/incident_analysis/tool_framework.py`, the
 Groq JSON-protocol analyst adapter is in `app/modules/reports/provider_tools.py`,

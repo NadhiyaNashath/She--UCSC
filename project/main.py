@@ -63,21 +63,13 @@ async def lifespan(application: FastAPI):
     settings.validate_startup()
     stop = asyncio.Event()
 
-    tasks = (
-        [
-            asyncio.create_task(report_purge_loop(stop)),
-            asyncio.create_task(report_analysis_sweep_loop(stop)),
-        ]
-        if settings.report_purge_enabled else []
-    )
-
+    loops = [report_purge_loop, report_analysis_sweep_loop] if settings.report_purge_enabled else []
     if settings.report_integrity_enabled:
-        tasks.append(asyncio.create_task(report_integrity_loop(stop)))
-
-    tasks += [
-        asyncio.create_task(journey_purge_loop(stop)),
-        asyncio.create_task(hotspot_refresh_loop(stop)),
-    ]
+        loops.append(report_integrity_loop)
+    loops += [journey_purge_loop, hotspot_refresh_loop]
+    # Keep a reference to every task: the event loop holds only weak ones, so
+    # an unreferenced background task can be garbage-collected mid-run.
+    tasks = [asyncio.create_task(loop(stop)) for loop in loops]
 
     try:
         yield
@@ -95,13 +87,15 @@ def create_app() -> FastAPI:
     configure_logging(settings.log_level)
     application = FastAPI(title="SafeStep", description="Backend API for SafeStep", version="0.1.0", lifespan=lifespan)
     application.add_exception_handler(RequestValidationError, request_validation_error_handler)
+    application.add_middleware(RequestIdMiddleware)
+    # Added last, so it is the outermost middleware: every response, including
+    # one produced by another middleware, gets the CORS headers.
     application.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins,
                                allow_credentials=False,
                                allow_methods=["GET", "POST", "PATCH", "DELETE"],
                                # Idempotency-Key: the authority console sends one with each recorded action.
                                allow_headers=["Content-Type", "Authorization", "X-Dev-Role", "Idempotency-Key"],
                                expose_headers=["X-Request-ID"])
-    application.add_middleware(RequestIdMiddleware)
     application.add_api_route("/", root, methods=["GET"], response_model=RootResponse)
     application.add_api_route("/health", health_check, methods=["GET"], response_model=HealthResponse)
     application.add_api_route("/config/country/{code}", country_config, methods=["GET"], response_model=CountryResponse)

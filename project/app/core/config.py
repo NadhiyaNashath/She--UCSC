@@ -2,7 +2,7 @@
 
 import json
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
@@ -64,6 +64,14 @@ class Settings(BaseSettings):
     report_severity_self_consistency_threshold: float = Field(default=0.65, ge=0, le=1, allow_inf_nan=False)
     report_severity_self_consistency_runs: int = Field(default=3, ge=1, le=5)
     report_severity_assessor_timeout_seconds: float = Field(default=60, gt=0, le=90, allow_inf_nan=False)
+    # When the Severity Assessor fails: "human_review" fails the analysis, which
+    # opens an officer case (the existing behaviour); "classifier_severity" keeps
+    # the classifier's own severity and completes without critic or reviser.
+    report_severity_assessor_failure_policy: Literal["human_review", "classifier_severity"] = "human_review"
+    # One extra assessor call, with a schema reminder and this temperature, when
+    # its reply fails validation. A temperature-0 repeat reproduces the same reply.
+    report_severity_schema_retry: bool = False
+    report_severity_schema_retry_temperature: float = Field(default=0.3, ge=0, le=1, allow_inf_nan=False)
     transcription_rate_limit_per_window: int = Field(default=10, ge=1, le=100)
     transcription_rate_limit_window_seconds: int = Field(default=600, ge=60, le=3600)
     countries_dir: Path = SHARED_DIR / "countries"

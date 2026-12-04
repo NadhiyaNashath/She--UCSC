@@ -190,7 +190,8 @@ _NUMBER = re.compile(r"\d+(?:\.\d+)?")
 REQUIRED_FIX: dict[str, str] = {
     "empty_advice": "write the advice",
     "too_long": f"keep the advice under {MAX_ADVICE_CHARS} characters",
-    "unsafe_claim": "never call a route safe, secure, suitable or good for a time or a person",
+    "unsafe_claim": "never call a route safe, secure, suitable or good for a time or a person; never use safe, "
+                    "safely, safer, safest, safety, secure, suitable, ideal or good for, even in a negative sentence",
     "unknown_route": "name only the routes that were compared",
     "internal_label": "never write area labels such as area-1; describe what was reported there",
     "count_mismatch": "quote only reported-area counts from the tool output",

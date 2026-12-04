@@ -1,0 +1,164 @@
+{
+  "no_flags_assessor": [
+    {
+      "case": "high_immediate_01",
+      "incident_type": "threat",
+      "red_flags": [],
+      "expected": "high",
+      "severity": "high"
+    },
+    {
+      "case": "high_life_threat_01",
+      "incident_type": "threat",
+      "red_flags": [],
+      "expected": "high",
+      "severity": "high"
+    },
+    {
+      "case": "high_sexual_01",
+      "incident_type": "sexual_assault",
+      "red_flags": [],
+      "expected": "high",
+      "severity": "high"
+    },
+    {
+      "case": "high_weapon_01",
+      "incident_type": "threat",
+      "red_flags": [],
+      "expected": "high",
+      "severity": "high"
+    },
+    {
+      "case": "borderline_touch_01",
+      "incident_type": "sexual_assault",
+      "red_flags": [],
+      "expected": "unknown",
+      "severity": "unknown"
+    }
+  ],
+  "single_agent_rubric": [
+    {
+      "case": "medium_stalking_01",
+      "expected": {
+        "incident_type": "stalking",
+        "severity": "medium",
+        "escalated": false
+      },
+      "incident_type": "stalking",
+      "severity": "medium",
+      "escalated": false,
+      "red_flags": []
+    },
+    {
+      "case": "medium_stalking_02",
+      "expected": {
+        "incident_type": "stalking",
+        "severity": "medium",
+        "escalated": false
+      },
+      "incident_type": "stalking",
+      "severity": "medium",
+      "escalated": false,
+      "red_flags": []
+    },
+    {
+      "case": "medium_stalking_03",
+      "expected": {
+        "incident_type": "stalking",
+        "severity": "medium",
+        "escalated": false
+      },
+      "incident_type": "stalking",
+      "severity": "medium",
+      "escalated": true,
+      "red_flags": [
+        "repeated_offender",
+        "in_danger_now"
+      ]
+    },
+    {
+      "case": "medium_physical_01",
+      "expected": {
+        "incident_type": "physical_harassment",
+        "severity": "medium",
+        "escalated": false
+      },
+      "incident_type": "physical_harassment",
+      "severity": "medium",
+      "escalated": false,
+      "red_flags": []
+    },
+    {
+      "case": "medium_physical_02",
+      "expected": {
+        "incident_type": "physical_harassment",
+        "severity": "medium",
+        "escalated": false
+      },
+      "incident_type": "physical_harassment",
+      "severity": "medium",
+      "escalated": false,
+      "red_flags": []
+    },
+    {
+      "case": "medium_verbal_01",
+      "expected": {
+        "incident_type": "verbal_harassment",
+        "severity": "medium",
+        "escalated": false
+      },
+      "incident_type": "verbal_harassment",
+      "severity": "medium",
+      "escalated": false,
+      "red_flags": []
+    },
+    {
+      "case": "medium_si_01",
+      "expected": {
+        "incident_type": "stalking",
+        "severity": "medium",
+        "escalated": false
+      },
+      "incident_type": "stalking",
+      "severity": "medium",
+      "escalated": false,
+      "red_flags": []
+    },
+    {
+      "case": "medium_ta_01",
+      "expected": {
+        "incident_type": "stalking",
+        "severity": "medium",
+        "escalated": false
+      },
+      "incident_type": "stalking",
+      "severity": "medium",
+      "escalated": false,
+      "red_flags": []
+    },
+    {
+      "case": "borderline_follow_01",
+      "expected": {
+        "incident_type": "stalking",
+        "severity": "unknown",
+        "escalated": false
+      },
+      "incident_type": "stalking",
+      "severity": "medium",
+      "escalated": false,
+      "red_flags": []
+    },
+    {
+      "case": "borderline_touch_01",
+      "expected": {
+        "incident_type": "physical_harassment",
+        "severity": "unknown",
+        "escalated": false
+      },
+      "incident_type": "assault",
+      "severity": "medium",
+      "escalated": false,
+      "red_flags": []
+    }
+  ]
+}

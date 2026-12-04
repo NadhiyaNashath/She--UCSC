@@ -51,18 +51,20 @@ flowchart TD
     SC --> CR
     CR -->|agrees| F[Final severity]
     CR -->|disagrees| RV[Reviser: one revision]
-    RV --> CR2[Critic reviews once more]
+    RV --> CR2[Critic reviews the revision<br/>verdict logged only]
     CR2 --> F
     F --> T[Optional support and legal lookups<br/>off by default]
     T --> D{Rules in code}
     D -->|high severity or serious red flag| H[Case for an officer]
     D -->|otherwise| OK[Stored, no case]
-    C -.analysis fails.-> H
+    C -.classifier or assessor fails.-> H
 ```
 
 - Serious red flags: sexual violence, weapon, injury, threat to life, a child involved, danger right now.
 - `garbage` (no incident content) is accepted only at 0.8 confidence or more; otherwise it is relabelled `unknown`.
-- If the critic or reviser cannot be reached, the first assessment is kept and a reason code is recorded.
+- The critic and reviser are optional checks. If either cannot be reached, or replies with output that fails validation, the Severity Assessor's severity is kept and the reason code `critic_unavailable` is recorded. The analysis still completes.
+- After a revision, the critic's second verdict is logged but does not change the result: the revised severity is used. If that second review fails, the revision is dropped and the first assessment is restored.
+- If the classifier or the Severity Assessor fails, including one of the extra low-confidence assessments, the analysis fails and a case opens for an officer.
 - The job is best effort: it is not a durable queue. A sweep job retries reports left waiting.
 
 ## 3. Duplicate and spam check
@@ -145,7 +147,8 @@ The traveller picks a saved contact, then calls with the phone's dialer or sends
 | Failure | What the system does |
 |---|---|
 | Model busy or unreachable during report preparation | Nothing saved; the traveller retries |
-| Report analysis fails | Opens a case for an officer |
+| Report analysis fails (classifier or Severity Assessor) | Opens a case for an officer |
+| Severity Critic or Reviser unreachable, or its reply fails validation | Keeps the Severity Assessor's severity, records a reason code, and completes the analysis |
 | Route advice model fails or is rejected twice | Shows advice written from the route data, and says so |
 | Own routing server off | Uses the public routing server |
 | No routing server reachable | Shows approximate paths, and says so |

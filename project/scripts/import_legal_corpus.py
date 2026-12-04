@@ -7,7 +7,10 @@ import sys
 from pathlib import Path
 from uuid import UUID, uuid5
 
-from pydantic import ValidationError
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PROJECT_ROOT))
+
+from pydantic import ValidationError  # noqa: E402
 
 from app.modules.legal_info.schemas import (
     LEGAL_CHUNK_MAX_CHARACTERS,
@@ -201,4 +204,8 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    # Sinhala and Tamil sources: write UTF-8 even where the console default
+    # (Windows cp1252) cannot encode them.
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
     raise SystemExit(main())
