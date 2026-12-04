@@ -219,7 +219,10 @@ orchestrator. That integration belongs to the workflow owner.
    text and incident metadata, never account identity, private ownership, raw
    coordinates, or joins. It performs no writes and keeps no report cache.
 3. `duplicates.py` normalizes Unicode canonical equivalents, capitalization,
-   and whitespace. It preserves punctuation and wording, including negation.
+   and whitespace, and ignores punctuation when matching: each punctuation
+   character becomes a space, so "1.5" never merges into "15". Wording is never
+   changed, so negation still separates reports. Sinhala and Tamil vowel signs
+   and joiners are kept. The spam checks still compare text with punctuation.
 4. The checker ignores the current report, repeated candidate IDs, withdrawn
    reports, foreign scopes, and later submissions when received times are known.
 5. Matching text is flagged only when comparable known metadata agrees: the
@@ -238,7 +241,7 @@ orchestrator. That integration belongs to the workflow owner.
    model-based integrity assessment is not implemented. The CaseRecord decision is not changed.
 
 The time window is an adjustable first-version heuristic, not a calibrated
-probability. Cross-language paraphrases and changes in punctuation are outside
+probability. Cross-language paraphrases and reworded reports are outside
 this version. Identical reports can be independent accounts of the same event;
 a flag is a request for review, never proof of fraud or an instruction to delete,
 merge, reject, or down-rank a report.

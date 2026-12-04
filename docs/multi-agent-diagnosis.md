@@ -339,7 +339,7 @@ The report-side `SYSTEM_PROMPT` is a never-executed `"STUB"` ([prompts.py:3](../
 
 **Does it need to be a separate agent?** No. In-scope it is a set of deterministic functions with perfect precision and recall on this set, and it is already plain code. A model is only worth adding for semantic and cross-language duplicates and manipulation, and that would be one structured call (or embeddings) feeding the same code checks, not a conversational agent.
 
-**Fix attempted and reverted.** I tried making duplicate matching punctuation-insensitive (+1 recall). An existing test deliberately pins the opposite (`test_meaning_negation_and_punctuation_are_not_removed`), and the README documents it. That is a design decision for you, so I reverted it.
+**Fix attempted and reverted.** I tried making duplicate matching punctuation-insensitive (+1 recall). An existing test deliberately pins the opposite (`test_meaning_negation_and_punctuation_are_not_removed`), and the README documents it. That is a design decision for you, so I reverted it. **Update (2026-12-04):** decided and implemented as a separate duplicate-only match key; the spam checks keep punctuation. See row 13 of the final table.
 
 ## 11. Route agent
 
@@ -546,6 +546,6 @@ If a block hits the daily limit, the harness stops after 3 rate-limited cases an
 | 10 | Route | Prompt and hint name every rejected word (R-1) | Done; measure on Day 2 / 5 | drive sample "safety" rejection | Very low |
 | 11 | Route | On `audit_unavailable`, skip the pointless revision and go straight to the template | Proposed | drive sample | Fewer calls; no completion gain |
 | 12 | Route | Run the route eval; drop the model audit if it never catches what the deterministic audit misses | Scheduled | §11 | — |
-| 13 | Integrity | Punctuation-insensitive duplicate matching | **Your decision** (reverses a pinned design choice) | +1 recall, 0 false positives on this set | Low |
+| 13 | Integrity | Punctuation-insensitive duplicate matching | **Done** (decided 2026-12-04; reverses the earlier design choice) | Recall 3/7 → 4/7, 0 false positives on 13 cases including decimal and negation guards ([integrity_eval.json](../project/docs/evidence/diagnosis/punctuation_fix/integrity_eval.json)) | Low; spam checks unchanged |
 | 14 | Integrity | Semantic and cross-language duplicates plus manipulation via one structured call or embeddings, if those are still in scope | Proposed; baseline ≈30K tokens | recall 3/7 and 0/2 | Provider cost; privacy review |
 | 15 | Eval | Fresh same-day runs, ≥3 repeats, held-out split, 240-case target, smoke tier | Scripts and split done; runs scheduled | §12, §14 | — |
