@@ -406,6 +406,14 @@ def score(prices):
               ""]
 
     path = EVIDENCE_DIR / "benchmark_summary.md"
+    # Preserve the submitted route evaluation when refreshing incident results.
+    route_start = "<!-- ROUTE_HUMAN_EVALUATION_START -->"
+    route_end = "<!-- ROUTE_HUMAN_EVALUATION_END -->"
+    previous = path.read_text(encoding="utf-8") if path.exists() else ""
+    if route_start in previous and route_end in previous:
+        start = previous.index(route_start)
+        end = previous.index(route_end, start) + len(route_end)
+        lines += ["", previous[start:end].strip(), ""]
     path.write_text("\n".join(lines), encoding="utf-8")
     HUMAN_DIR.mkdir(parents=True, exist_ok=True)
     csv_path = HUMAN_DIR / "comparison.csv"

@@ -1,0 +1,9 @@
+﻿data_status,system,criterion,yes,no,unsure,missing,completed,expected,yes_percent
+HUMAN RATINGS,Answer set 1,pick_correct,26,4,0,0,30,30,86.7
+HUMAN RATINGS,Answer set 1,faithful_to_numbers,26,4,0,0,30,30,86.7
+HUMAN RATINGS,Answer set 1,clear,29,1,0,0,30,30,96.7
+HUMAN RATINGS,Answer set 1,avoids_unsafe_wording,25,5,0,0,30,30,83.3
+HUMAN RATINGS,Answer set 2,pick_correct,26,4,0,0,30,30,86.7
+HUMAN RATINGS,Answer set 2,faithful_to_numbers,26,4,0,0,30,30,86.7
+HUMAN RATINGS,Answer set 2,clear,29,1,0,0,30,30,96.7
+HUMAN RATINGS,Answer set 2,avoids_unsafe_wording,25,5,0,0,30,30,83.3

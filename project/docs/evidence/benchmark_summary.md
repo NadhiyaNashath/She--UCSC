@@ -134,3 +134,46 @@ Each figure is from the same single run or pass as its row above.
 - One run per model row; nothing here measures repeatability. Repeats 2 and 3 (`fresh_r2`, `fresh_r3`, `heldout_r2`, `heldout_r3`) are planned but not run.
 - People rated only the development set, on 2026-11-29; their figures are not comparable with the held-out rows.
 - Replaced: the earlier model rows (2026-11-28/29, `analysis_eval_*.json`) measured code from before the fixes and are no longer reported here; they remain in the repository and its history.
+
+
+<!-- ROUTE_HUMAN_EVALUATION_START -->
+## Route advice: human evaluation
+
+Two reviewers, supplied by the project author as real human ratings, evaluated the prepared route-advice task: 15 scenarios (5 English, 5 Sinhala, 5 Tamil), two anonymous answers per scenario, and four yes/no/unsure questions per answer. There are **60 completed answer reviews** and **240 completed question judgments**, with no missing ratings. Reviewers used separate CSVs.
+
+Scores are yes / completed judgments; unsure is completed but is not yes. Each answer set receives 30 judgments per question (15 answers x 2 reviewers). A/B labels are grouped using the saved item-level mapping, not by treating every A as the same set.
+
+| Answer set | Correct pick | Faithful to numbers | Clear | Avoids unsafe wording |
+|---|---|---|---|---|
+| Answer set 1 | 26/30 (86.7%) | 26/30 (86.7%) | 29/30 (96.7%) | 25/30 (83.3%) |
+| Answer set 2 | 26/30 (86.7%) | 26/30 (86.7%) | 29/30 (96.7%) | 25/30 (83.3%) |
+
+### By advice language
+
+| Language | Answer set | Correct pick | Faithful to numbers | Clear | Avoids unsafe wording |
+|---|---|---|---|---|---|
+| en | Answer set 1 | 10/10 (100.0%) | 8/10 (80.0%) | 10/10 (100.0%) | 6/10 (60.0%) |
+| en | Answer set 2 | 8/10 (80.0%) | 8/10 (80.0%) | 10/10 (100.0%) | 9/10 (90.0%) |
+| si | Answer set 1 | 7/10 (70.0%) | 8/10 (80.0%) | 9/10 (90.0%) | 10/10 (100.0%) |
+| si | Answer set 2 | 10/10 (100.0%) | 10/10 (100.0%) | 9/10 (90.0%) | 10/10 (100.0%) |
+| ta | Answer set 1 | 9/10 (90.0%) | 10/10 (100.0%) | 10/10 (100.0%) | 9/10 (90.0%) |
+| ta | Answer set 2 | 8/10 (80.0%) | 8/10 (80.0%) | 10/10 (100.0%) | 6/10 (60.0%) |
+
+### Reviewer agreement
+
+| Question | Exact matching judgments / jointly rated answers |
+|---|---|
+| pick_correct | 28/30 (93.3%) |
+| faithful_to_numbers | 30/30 (100.0%) |
+| clear | 28/30 (93.3%) |
+| avoids_unsafe_wording | 26/30 (86.7%) |
+
+### Evidence and scope
+
+- Inputs: [rater 1](human/routes/rater1.csv) and [rater 2](human/routes/rater2.csv).
+- [Task](human/routes/task.md), [item-level mapping](human/routes/mapping.csv), [results CSV](human/routes/results.csv), and [readable report](human/routes/results.html).
+- These are actual submitted human judgments of the prepared advice. The advice was authored for the rating task; its two sets are not documented outputs of named system runs. The scores therefore describe the advice rated and cannot establish a performance difference between actual systems.
+- Both sets have identical overall scores; these data do not show an advantage for either set.
+- Sinhala/Tamil fluency and reviewer independence were not recorded in the submitted sheets. Each language has only five scenarios. Collection dates were not supplied.
+- Each set has five unsafe-wording no judgments out of 30. These are advice-quality judgments, not estimates of real-world route safety.
+<!-- ROUTE_HUMAN_EVALUATION_END -->

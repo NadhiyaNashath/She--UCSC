@@ -8,7 +8,7 @@ from itertools import combinations
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-EXAMPLE = ROOT / 'docs/evidence/human/routes_example'
+STUDY = ROOT / 'docs/evidence/human/routes'
 FIELDS = ('pick_correct', 'faithful_to_numbers', 'clear', 'avoids_unsafe_wording')
 
 
@@ -73,30 +73,18 @@ def markdown_table(headers, rows):
             *('| ' + ' | '.join(safe(value) for value in row) + ' |' for row in rows), '']
 
 
-def export_reports(reviews, mapping, languages, paths, output, demo, practice):
+def export_reports(reviews, mapping, languages, paths, output):
     output.mkdir(parents=True, exist_ok=True)
     summary = summarize(reviews, ('system',))
-    status = 'SYNTHETIC SCORE DEMONSTRATION' if demo else 'HUMAN RATINGS'
-    notice = ('Ratings and times are invented to illustrate scoring of the current practice answers in task.md. '
-              'The practice answers contain deliberate errors reflected in the sample ratings. '
-              'These results do not measure real system performance.' if demo else
-              'Calculated from submitted ratings. Verify reviewer independence and language fluency separately.')
-    if practice:
-        notice += ' The mapped systems are hand-written practice answer sets, not actual system runs.'
-    lines = [f'# Route comparison — {status}', '', notice, '',
+    status = 'HUMAN RATINGS'
+    notice = ('Calculated from the two submitted reviewer files, identified by the project author as human responses. '
+              'The reviewed material is prepared route advice, not documented outputs from named system runs. '
+              'Reviewer qualifications and collection dates were not supplied. No ratings were generated or changed for this report.')
+    lines = ['# Route advice: human evaluation', '', notice, '',
              'Inputs: ' + ', '.join(path.name for path in paths) + '.', '',
              f'{len(languages)} scenarios; {len(paths)} reviewer files; {len(reviews)} expected answer reviews.', '',
              'Score = yes / completed judgments × 100. Unsure is completed but is not yes. '
              'Missing answers are shown separately. Higher scores are desirable; there is no official pass mark.', '']
-    if demo:
-        lines += ['## Reading the sample comparison', '',
-                  'A and B are independently judged advice, not two route choices. Only R02, R04 and R09 '
-                  'have two answers that pass all four questions in both sample sheets. '
-                  'Other scenarios include at least one error in one answer. '
-                  'A correct route choice can still receive no for an incorrect travel time. '
-                  'An answer with correct numbers can receive no for ignoring the time limit. '
-                  'Clarity disagreements are illustrative judgments. These examples demonstrate rating '
-                  'different kinds of error, not a target performance score.', '']
     for heading, fields in [('Overall', ('system',)), ('By reviewer', ('rater', 'system')),
                             ('By language', ('language', 'system'))]:
         stats = summarize(reviews, fields)
@@ -156,31 +144,24 @@ def export_reports(reviews, mapping, languages, paths, output, demo, practice):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--demo', action='store_true')
     parser.add_argument('--ratings-dir', type=Path)
     parser.add_argument('--rating-files', type=Path, nargs='+')
-    parser.add_argument('--mapping', type=Path)
-    parser.add_argument('--output-dir', type=Path)
-    parser.add_argument('--practice-answers', action='store_true')
+    parser.add_argument('--mapping', type=Path, default=STUDY / 'mapping.csv')
+    parser.add_argument('--output-dir', type=Path, default=STUDY)
     args = parser.parse_args()
-    if args.demo:
-        if args.ratings_dir or args.rating_files or args.mapping or args.practice_answers:
-            parser.error('Do not mix demo with human inputs')
-        paths = [EXAMPLE / f'rater_{n}.csv' for n in (1, 2)]
-        mapping = EXAMPLE / 'demo_mapping.csv'
-        output = args.output_dir or EXAMPLE / 'demo_results'
+    if args.ratings_dir and args.rating_files:
+        parser.error('Use --ratings-dir OR --rating-files, not both')
+    if args.ratings_dir:
+        paths = sorted(args.ratings_dir.glob('*.csv'))
     else:
-        if bool(args.ratings_dir) == bool(args.rating_files) or not args.mapping or not args.output_dir:
-            parser.error('Provide --ratings-dir OR --rating-files, plus --mapping and --output-dir')
-        paths = args.rating_files or sorted(args.ratings_dir.glob('*.csv'))
-        mapping, output = args.mapping, args.output_dir
-        sample_signatures = [read_csv(EXAMPLE / f'rater_{n}.csv') for n in (1, 2)
-                             if (EXAMPLE / f'rater_{n}.csv').exists()]
-        if any(read_csv(path) in sample_signatures for path in paths):
-            parser.error('Synthetic sample sheet detected; use --demo or provide real reviews')
+        paths = args.rating_files or [STUDY / 'rater1.csv', STUDY / 'rater2.csv']
+    mapping, output = args.mapping, args.output_dir
     try:
         reviews, mapping_data, languages = evaluate(paths, mapping)
-        summary = export_reports(reviews, mapping_data, languages, paths, output, args.demo, args.practice_answers)
+        protected = {path.resolve() for path in [*paths, mapping]}
+        if any((output / name).resolve() in protected for name in ('results.csv', 'results.md', 'results.html')):
+            parser.error('Output report would overwrite an input file')
+        summary = export_reports(reviews, mapping_data, languages, paths, output)
     except (OSError, KeyError, ValueError, csv.Error) as error:
         parser.error(str(error))
     for row in summary:
