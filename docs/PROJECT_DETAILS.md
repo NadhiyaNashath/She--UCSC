@@ -121,7 +121,28 @@ Agents do not talk to each other freely. They communicate through one shared rec
 
 ### Changes from the proposal
 
-The full table, with reasons and file links, is in the [README](../README.md#changes-from-the-proposal). In short: Photon replaces Nominatim; mobile voice recording, post-submission follow-up questions, cross-language duplicates, SOS dispatch and nearby police are not finished; the Integrity to Incident Analysis handoff is not built; sparse routes are labelled "No reports on it"; officers see reporter contact details only with consent; and trusted contacts are stored in the account, not only on the device. Claim-by-claim pointers are in [CLAIMS.md](CLAIMS.md).
+| Proposal said | What we built | Why | Where |
+| --- | --- | --- | --- |
+| Nominatim and OpenStreetMap data for places | **Photon** for place search and for naming hotspot areas. It uses the same OpenStreetMap data. **Geoapify** is the backup, used only when Photon cannot be reached and `GEOAPIFY_API_KEY` is set. Routing still uses OSRM on OpenStreetMap data, as proposed. | The public Nominatim service does not permit search-as-you-type, which the journey planner needs. Requests go through the backend, so the phone never calls the provider directly and queries are never logged. | [places.py](../project/app/modules/journeys/places.py), [area_names.py](../project/app/modules/hotspots/area_names.py), [journeys and hotspots](../project/docs/journeys-and-hotspots.md#L125) |
+| Voice reporting, with Whisper speech-to-text | The backend transcribes with `whisper-large-v3`. **Voice input in the mobile app is still a placeholder** that records nothing. | Not finished yet. | [reports router](../project/app/modules/reports/router.py), [VoiceInputModal.tsx](../frontend/src/features/reporting/components/VoiceInputModal.tsx) |
+| Follow-up questions when details are missing | The time and street lighting are asked for before submitting. **AI follow-up questions after submission are still a placeholder.** | Not finished yet. | [reportContext.ts](../frontend/src/features/reporting/reportContext.ts), [reports service](../project/app/modules/reports/service.py) |
+| Semantic duplicate detection across languages | Duplicates are flagged when the report text matches after normalisation. Reports in different languages are not matched. | Not finished yet. | [duplicates.py](../project/app/agents/integrity/duplicates.py) |
+| Two-way handoffs between the Integrity and Incident Analysis agents, capped at one round | **Not built.** Report analysis and the integrity checks run as separate background jobs. The one-round exchanges that exist are critic to severity reviser, and Integrity to Route Risk. The unused report graph was removed. | Our own evaluation found little gain from more agents on reports. | [job.py](../project/app/agents/incident_analysis/job.py), [graphs.py](../project/app/agents/orchestrator/graphs.py), [diagnosis](multi-agent-diagnosis.md) |
+| For sparse areas, show "not enough data" | The words "not enough data" are not shown. A route with nothing reported on it is labelled **No reports on it**, the map notes say a blank space does not mean a place is safe, and advice states how many reports it rests on when there are some. | The shorter label states exactly what is known. A route is still never called safe. | [journeys and hotspots](../project/docs/journeys-and-hotspots.md), [rules.py](../project/app/agents/orchestrator/rules.py) |
+| Reviewers see no reporter identity | Officers see a reporter's contact details only while that reporter consents to sharing them, and only in the officer's own regions. | Consent lets an officer follow up a serious case. | [authority API](../project/docs/authority-api.md) |
+| Trusted contacts stored on the traveller's device | Contacts are stored in the traveller's account in Supabase, protected by row-level security. | They follow the account to a new phone. | [006_emergency_contacts.sql](../project/app/db/migrations/006_emergency_contacts.sql) |
+| One tap to call a contact or emergency services; SOS support | One tap calls a saved contact or prepares an SMS with a location link. **SOS alert dispatch, nearby police lookup and a one-tap emergency services call in the SOS screen are not built.** | Not finished yet. | [emergency feature](../frontend/src/features/emergency), [SOS router](../project/app/modules/sos/router.py) |
+
+#### Added beyond the proposal
+
+| What | Notes | Where |
+| --- | --- | --- |
+| Legal information matched to the incident category | Off by default (`REPORT_TOOL_LEGAL_INFO_ENABLED`) | [legal_info](../project/app/modules/legal_info) |
+| Support resources in the traveller's language | Off by default (`REPORT_TOOL_SUPPORT_RESOURCES_ENABLED`) | [support_resources](../project/app/modules/support_resources) |
+| Location sharing from SOS, with a tracking page that expires after 30 minutes | Separate from journey sharing | [SOS service](../project/app/modules/sos/service.py) |
+| Journey sharing with a tracking page for an emergency contact | Only a hash of the link is stored, and only the latest position | [journeys and hotspots](../project/docs/journeys-and-hotspots.md) |
+
+Claim-by-claim pointers are in [CLAIMS.md](CLAIMS.md). The same tables are in the [README](../README.md#changes-from-the-proposal).
 
 ## 4. Technology stack and trade-offs
 

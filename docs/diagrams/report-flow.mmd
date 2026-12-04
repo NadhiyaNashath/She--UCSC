@@ -9,11 +9,13 @@ flowchart TB
   subgraph analysis[Incident analysis job, ordered in code]
     CL[Classifier] --> SA[Severity assessor<br/>extra parallel samples when unsure]
     SA --> CR[Severity critic]
-    CR -- challenge, once --> RV[Severity reviser]
-    RV --> CR2[Critic re-review]
+    CR -- challenge with grounds, once --> RV[Severity reviser]
+    RV --> CHK[Revision check<br/>code]
+    CHK -- accepted --> CR2[Critic re-review]
   end
-  CR -- agrees --> ESC
-  CR2 --> ESC[Escalation rules<br/>code]
+  CR -- agrees, or challenge without grounds --> ESC
+  CHK -- rejected: first severity stays --> ESC
+  CR2 -- revision stays unless challenged with grounds --> ESC[Escalation rules<br/>code]
   ESC -- high severity, serious red flag or failed analysis --> CASE[Officer case]
   IN2 -- flagged --> OFF[Left off the map]
   CASE --> DEC[Officer decision with reason<br/>logged]

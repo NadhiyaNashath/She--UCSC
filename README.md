@@ -43,6 +43,8 @@ More detail: [journeys, hotspots and sharing](project/docs/journeys-and-hotspots
 
 ## Changes from the proposal
 
+Also listed in [project details](docs/PROJECT_DETAILS.md#changes-from-the-proposal).
+
 | Proposal said | What we built | Why | Where |
 | --- | --- | --- | --- |
 | Nominatim and OpenStreetMap data for places | **Photon** for place search and for naming hotspot areas. It uses the same OpenStreetMap data. **Geoapify** is the backup, used only when Photon cannot be reached and `GEOAPIFY_API_KEY` is set. Routing still uses OSRM on OpenStreetMap data, as proposed. | The public Nominatim service does not permit search-as-you-type, which the journey planner needs. Requests go through the backend, so the phone never calls the provider directly and queries are never logged. | [places.py](project/app/modules/journeys/places.py), [area_names.py](project/app/modules/hotspots/area_names.py), [journeys and hotspots](project/docs/journeys-and-hotspots.md#L125) |
