@@ -110,6 +110,17 @@ class Settings(BaseSettings):
             raise RuntimeError("REPORT_OWNER_PEPPER must be distinct from NIC_HASH_PEPPER")
         return value
 
+    def missing_service_keys(self) -> list[str]:
+        """What the app can start without but not work without. Names only, never values."""
+        groups = (
+            (("SUPABASE_URL", "SUPABASE_SECRET_KEY"), (self.supabase_url, self.supabase_secret_key),
+             "sign-up, reports, saved journeys and the live map will answer 503"),
+            (("GROQ_API_KEY",), (self.groq_api_key,),
+             "report preparation, analysis and transcription are unavailable"),
+        )
+        return [f"{' and '.join(n for n, v in zip(names, values, strict=True) if not v)} not set: {effect}"
+                for names, values, effect in groups if not all(values)]
+
     def validate_startup(self) -> None:
         """Only explicit APP_ENV=test may start without the hashing secret."""
         if self.app_env != "test":
