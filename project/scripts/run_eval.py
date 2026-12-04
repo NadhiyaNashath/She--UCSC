@@ -43,6 +43,10 @@ SEVERITY_ORDER = ("low", "medium", "high", "unknown")
 SEVERITY_RANK = {"unknown": 0, "low": 1, "medium": 2, "high": 3}
 
 
+# Set by run_diagnosis_eval.py --strip-tap-details to run the same cases without them.
+STRIP_TAP_DETAILS = False
+
+
 class MemoryAnalysisRepository:
     def __init__(self, case):
         source_text = case["text"]
@@ -52,6 +56,9 @@ class MemoryAnalysisRepository:
             subject="me",
             time_period="unknown",
             language=case["language"],
+            # Cases without tap details behave exactly as before.
+            tap_details=None if STRIP_TAP_DETAILS else case.get("tap_details"),
+            previous=None,
         )
         self.completed = None
         self.failed = False

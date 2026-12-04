@@ -18,6 +18,8 @@ Options:
   --assessor-policy P          human_review (default) | classifier_severity
   --schema-retry               enable the assessor's schema-reminder retry
   --no-brace-repair            validate assessor/reviser JSON strictly (pre-Fix-1 parsing)
+  --strip-tap-details          ignore the cases' tap_details, for the paired comparison
+                               with tests/eval/tap_details_cases.jsonl
   --resume                     keep finished cases of the same label, only when the
                                configuration hash matches (for runs split across days)
 
@@ -84,6 +86,7 @@ def run_config(args, settings, cases_path: Path) -> dict:
         "schema_retry": args.schema_retry,
         "schema_retry_temperature": settings.report_severity_schema_retry_temperature,
         "brace_repair": not args.no_brace_repair,
+        "strip_tap_details": args.strip_tap_details,
         "prompts_sha": {
             "classifier": _sha(provider_tools.INCIDENT_ANALYSIS_SYSTEM_PROMPT),
             "assessor": _sha(severity_assessor.SEVERITY_ASSESSOR_SYSTEM_PROMPT),
@@ -112,6 +115,8 @@ def main():
     parser.add_argument("--assessor-policy", choices=("human_review", "classifier_severity"), default="human_review")
     parser.add_argument("--schema-retry", action="store_true")
     parser.add_argument("--no-brace-repair", action="store_true")
+    parser.add_argument("--strip-tap-details", action="store_true",
+                        help="ignore the cases' tap_details (the without-context half of a paired run)")
     parser.add_argument("--resume", action="store_true")
     args = parser.parse_args()
 
@@ -141,6 +146,7 @@ def main():
         variant = "full_pipeline"
     run_eval.IncidentAnalysisJob = functools.partial(
         IncidentAnalysisJob, assessor_failure_policy=args.assessor_policy)
+    run_eval.STRIP_TAP_DETAILS = args.strip_tap_details
     if args.no_brace_repair:
         def strict(content):
             return severity_assessor.SeverityAssessment.model_validate_json(content)

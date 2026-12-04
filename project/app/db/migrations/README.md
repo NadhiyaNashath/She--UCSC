@@ -234,3 +234,17 @@ When an analysis fails after the classifier has already flagged a serious red
 flag or rated the report high, the `analysis_failed` officer case now opens at
 `high` priority instead of `standard`. Until 016 is applied, the backend falls
 back to the original function, so a standard-priority case is still opened.
+
+## Tap details re-run the incident analysis
+
+Apply `017_tap_details_reanalysis.sql` after 016. When a reporter adds tap
+details (lighting, crowd, setting, transport) after submitting, a trigger
+re-queues the report's analysis (at most twice per report) and the API starts
+the re-run straight away; the 15-minute stale sweep catches it otherwise. The
+previous result stays in the row while the re-run is pending. If the re-run
+fails, `restore_report_analysis` puts it back instead of marking the analysis
+failed. A re-run never lowers severity, drops a red flag or closes a case; an
+escalating re-run can raise an open standard-priority case to high.
+Until 017 is applied there is no re-run: tap details are used only if they
+arrive before the first analysis starts, and the extra job the API queues
+finds the analysis already completed and does nothing.

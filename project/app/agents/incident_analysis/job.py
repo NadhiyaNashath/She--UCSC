@@ -9,7 +9,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.agents.incident_analysis.schemas import IncidentAnalysisOutput
+from app.agents.incident_analysis.schemas import IncidentAnalysisOutput, ReporterContext
 from app.agents.incident_analysis.resource_lookup_mapping import (
     EMERGENCY_RESOURCE_CATEGORIES,
     map_final_analysis,
@@ -142,6 +142,9 @@ class IncidentAnalysisJob:
         # rises to the classifier's own escalation priority once the classifier
         # succeeds, so a later stage failing cannot demote an urgent report.
         failure_priority: Literal["high", "standard"] = "standard"
+        # A tap-details re-run (migration 017) keeps its previous completed
+        # result: restored on failure, and never gone below on success.
+        previous = None
         tools_active = bool(
             self._tool_runner is not None
             and getattr(self._tool_runner, "is_available", True)
@@ -179,12 +182,23 @@ class IncidentAnalysisJob:
                 if tools_active else await read_call
             )
             model_timeout = self._provider_call_timeout_seconds
+            previous = getattr(report, "previous", None)
+            reporter_context = ReporterContext.from_tap_details(getattr(report, "tap_details", None))
+            # Passed only when present, so the prompts are unchanged without it.
+            context_args = {} if reporter_context is None else {"reporter_context": reporter_context}
+            if previous is not None or reporter_context is not None:
+                self._logger.info(
+                    "incident_analysis_context report_id=%s rerun=%s reporter_context_fields=%s",
+                    str(report_id), previous is not None,
+                    ",".join(sorted(reporter_context.as_payload())) if reporter_context else "none",
+                )
             analysis = await bounded(
                 self._classifier.classify(
                     english_text=report.english_text,
                     redacted_source_text=report.redacted_source_text,
                     subject=report.subject,
                     time_period=report.time_period,
+                    **context_args,
                 ),
                 model_timeout,
             )
@@ -210,12 +224,14 @@ class IncidentAnalysisJob:
                 "report_text": report.english_text,
                 "incident_type": classifier_incident_type,
                 "red_flags": [],
+                "reporter_context": reporter_context,
             })
 
             assessment_args = {
                 "report_text": review_context.report_text,
                 "incident_type": review_context.incident_type,
                 "red_flags": review_context.red_flags,
+                **context_args,
             }
             try:
                 initial_assessment = SeverityAssessment.model_validate(
@@ -470,6 +486,8 @@ class IncidentAnalysisJob:
                         (perf_counter() - tool_started) * 1000,
                     )
             final_analysis = apply_garbage_confidence_safeguard(final_analysis)
+            if previous is not None:
+                final_analysis = self._keep_previous_floor(report_id, final_analysis, previous)
             lookup_policy = map_final_analysis(
                 final_analysis,
                 getattr(report, "language", "unknown"),
@@ -597,6 +615,25 @@ class IncidentAnalysisJob:
         except Exception:
             pass
 
+        if generation_token is not None and previous is not None:
+            # A failed re-run must not discard the result officers already have.
+            try:
+                restored = await asyncio.to_thread(
+                    self._repository.restore_report_analysis, report_id, country, region, generation_token,
+                )
+            except ReportRepositoryError as error:
+                if error.code in _QUIET_ERRORS:
+                    return
+                restored = False
+            except Exception:
+                restored = False
+            if restored:
+                self._logger.warning(
+                    "incident_analysis_rerun_failed_restored report_id=%s code=%s",
+                    str(report_id), failure_code,
+                )
+                return
+
         if generation_token is not None:
             try:
                 await asyncio.to_thread(
@@ -667,6 +704,29 @@ class IncidentAnalysisJob:
             critique.reason_code,
             factor_values,
         )
+
+    def _keep_previous_floor(self, report_id: UUID, analysis, previous):
+        """A re-run only adds information: severity and red flags never go down,
+        and the incident type stays put unless it was unknown (the classifier
+        varies between runs, and tap details describe surroundings, not type)."""
+        rank = {"unknown": 0, "low": 1, "medium": 2, "high": 3}
+        severity = max(analysis.severity, previous.severity, key=rank.__getitem__)
+        red_flags = list(dict.fromkeys([*previous.red_flags, *analysis.red_flags]))
+        incident_type = analysis.incident_type if previous.incident_type == "unknown" else previous.incident_type
+        merged = IncidentAnalysisOutput.model_validate({
+            **analysis.model_dump(mode="python"),
+            "severity": severity, "red_flags": red_flags, "incident_type": incident_type,
+        })
+        self._logger.info(
+            "incident_analysis_rerun_merge report_id=%s severity=%s->%s kept_previous=%s",
+            str(report_id), previous.severity, severity,
+            ",".join(name for name, changed in (
+                ("severity", severity != analysis.severity),
+                ("red_flags", red_flags != list(analysis.red_flags)),
+                ("incident_type", incident_type != analysis.incident_type),
+            ) if changed) or "none",
+        )
+        return merged
 
     def _log_severity_gate(self, report_id: UUID, *, stage: str, reason_code: str) -> None:
         """Log a deterministic gate decision; the severity trace allows only

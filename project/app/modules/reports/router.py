@@ -283,7 +283,7 @@ async def update_consent(report_id: str, payload: ConsentChangeRequest,
 
 
 @router.post("/{report_id}/details")
-async def add_tap_details(report_id: str, payload: TapDetailsRequest,
+async def add_tap_details(report_id: str, payload: TapDetailsRequest, background_tasks: BackgroundTasks,
                           idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
                           user: CurrentUser = Depends(require_role("traveller"))):
     try:
@@ -291,6 +291,15 @@ async def add_tap_details(report_id: str, payload: TapDetailsRequest,
         scope = await asyncio.to_thread(repository.get_owned_report_scope, rid)
         result = await asyncio.to_thread(repository.add_report_addition, scope, rid, payload,
                                          idempotency_key=_idempotency_key(idempotency_key))
+        if result["created"]:
+            # Migration 017 re-queued the analysis; run it now rather than at the
+            # next stale sweep. Best effort: the sweep still catches it if lost.
+            try:
+                enqueue_job("report_analysis",
+                            JobPayload(report_id=rid, country=scope.country, region=scope.region),
+                            background_tasks)
+            except Exception:
+                _ANALYSIS_LOG.warning("report_reanalysis_enqueue_failed report_id=%s", str(rid))
         return {"addition_id": result["addition_id"], "created": result["created"], "kind": "tap_details"}
     except PrepareError as error:
         return _prepare_error(error)

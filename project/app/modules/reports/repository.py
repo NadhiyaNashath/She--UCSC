@@ -596,12 +596,24 @@ class AnalysisStartResult(ReportingModel):
     generation_token: Id
 
 
+class PreviousAnalysis(ReportingModel):
+    """The completed result a tap-details re-run must not go below."""
+
+    incident_type: str
+    severity: Literal["low", "medium", "high", "unknown"]
+    red_flags: list[str] = Field(default_factory=list, max_length=7)
+
+
 class ReportAnalysisInput(ReportingModel):
     english_text: str = Field(min_length=1, max_length=2000)
     redacted_source_text: str = Field(min_length=1, max_length=2000)
     subject: Literal["me", "someone_else"]
     time_period: Literal["morning", "afternoon", "evening", "night", "late_night", "unknown"]
     language: Literal["si", "ta", "en", "si_en", "ta_en", "unknown"]
+    # Tap details merged across additions (latest answer per field), informative answers only.
+    tap_details: dict[str, str] | None = None
+    # Set only on a re-run whose previous run completed (migration 017).
+    previous: PreviousAnalysis | None = None
 
 
 class StaleAnalysisReference(ReportingModel):
@@ -681,11 +693,56 @@ class ReportAnalysisRepository:
                 "subject": row["subject"],
                 "time_period": row["time_period"],
                 "language": row["language"],
+                "tap_details": self._optional(self._tap_details, scope, country, region),
+                "previous": self._optional(self._previous_analysis, scope, country, region),
             })
         except ReportRepositoryError:
             raise
         except Exception:
             raise ReportRepositoryError("repository_unavailable") from None
+
+    @staticmethod
+    def _optional(read, *args):
+        # Context for the analysis, never a reason to fail it: before migration
+        # 017 the re-run columns do not exist, and tap details are optional.
+        try:
+            return read(*args)
+        except Exception:
+            return None
+
+    def _tap_details(self, scope: dict, country: str, region: str) -> dict[str, str] | None:
+        rows = self._db().table("report_additions").select("payload,created_at").eq(
+            "report_id", scope["p_report_id"]).eq("country", country).eq("region", region).eq(
+            "kind", "tap_details").order("created_at").limit(20).execute().data
+        merged: dict[str, str] = {}
+        for item in rows or []:
+            payload = item.get("payload") if isinstance(item, dict) else None
+            if isinstance(payload, dict):
+                merged.update({k: v for k, v in payload.items()
+                               if k in ("lighting", "crowd", "setting", "transport") and isinstance(v, str)})
+        return merged or None
+
+    def _previous_analysis(self, scope: dict, country: str, region: str) -> dict | None:
+        rows = self._db().table("report_analyses").select(
+            "analysis_round,previous_state,incident_type,severity,red_flags"
+        ).eq("report_id", scope["p_report_id"]).eq("country", country).eq("region", region).limit(1).execute().data
+        if not rows:
+            return None
+        row = rows[0]
+        if (row.get("analysis_round") or 1) < 2 or row.get("previous_state") != "completed" or not row.get("severity"):
+            return None
+        return {"incident_type": row["incident_type"], "severity": row["severity"],
+                "red_flags": list(row.get("red_flags") or [])}
+
+    def restore_report_analysis(
+        self, report_id: UUID, country: str, region: str, generation_token: UUID,
+    ) -> bool:
+        """Put a re-run's previous completed result back; False when there is none."""
+        result = self._rpc("restore_report_analysis", {
+            **self._scope(report_id, country, region),
+            "p_generation_token": str(generation_token),
+        })
+        return bool(result.get("restored"))
 
     def complete_report_analysis(
         self,
