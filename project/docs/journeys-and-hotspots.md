@@ -159,7 +159,7 @@ Names are in `.env.example`: `OSRM_BASE_URL`, `OSRM_FOOT_PROFILE_AVAILABLE`, `OS
 
 ## 7. Known limits
 
-1. Migrations 012-014 are applied (as 007-009, their numbers before a renumbering), but saving a journey and share through `SupabaseJourneyStore` has not been tested end to end. The `hotspot_eligible_reports` read has been run against it.
+1. Migrations 012-014 are applied (as 007-009, their numbers before a renumbering). Journeys, sharing and route advice were checked end to end through `SupabaseJourneyStore` on 4 December 2026 with `scripts/check_journeys_supabase.py --real-database` (25 checks: plan, start with a real access token, share, tracking page, location updates, stop, expiry, row deletion). It does not cover the arrival prompt, the periodic purge or the mobile app. The `hotspot_eligible_reports` read has also been run against it.
 2. Public OSRM and Photon are demo services (rate-limited, no foot profile). Production needs the self-hosted OSRM in `infra/osrm`, hosted with the backend. No router here knows about traffic, so driving times are optimistic in busy streets.
 3. Anomaly flags are heuristics and nobody reviews them: identical reports can be independent accounts of one event, and a genuine report flagged by mistake stays off the map. Duplicate checks match only the same text.
 4. "Accepted" is not "verified": a report that needed no review has not been checked by a person. Live location is sent only while the app is open.
