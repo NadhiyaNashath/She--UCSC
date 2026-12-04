@@ -38,7 +38,7 @@ export type LogInInput = z.infer<typeof logInInputSchema>;
 export const registrationSchema = z.object({
   name: z.string().trim().refine((value) => Array.from(value).length <= 60).optional()
     .transform((value) => value || undefined),
-  email: z.string().trim().min(3).max(254).regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/),
+  email: z.string().trim().min(3).max(254).regex(/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/),
   password: z.string().refine((value) => {
     const length = Array.from(value).length;
     return length >= 8 && length <= 72 && /[A-Za-z]/.test(value) && /[0-9]/.test(value);

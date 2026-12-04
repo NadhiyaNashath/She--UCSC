@@ -1,0 +1,39 @@
+flowchart TB
+  subgraph clients[Clients]
+    M[Mobile app<br/>Expo and React Native]
+    W[Authority web console<br/>React and Vite]
+    T[Tracking page<br/>emergency contact]
+  end
+  subgraph api[FastAPI modular monolith]
+    J[journeys<br/>places, routes, live journey, sharing]
+    H[hotspots<br/>DBSCAN, 3-report floor]
+    R[reports<br/>redaction, translation, consent]
+    A[authority<br/>cases, actions, map]
+    S[SOS and contacts]
+    C[core<br/>auth, roles, country config, logging]
+  end
+  subgraph jobs[Background work, after the response]
+    IA[Report analysis job]
+    IL[Integrity checks loop]
+    RG[Route advice graph]
+    HJ[Hotspot refresh and purge loops]
+  end
+  DB[(Supabase<br/>Postgres, auth, RLS)]
+  G[Groq<br/>gpt-oss-20b, whisper-large-v3]
+  O[OSRM<br/>own server or public]
+  P[Photon places<br/>Geoapify backup]
+  M --> api
+  W --> api
+  T --> J
+  R --> IA
+  R -. queued in the database .-> IL
+  J --> RG
+  H --- HJ
+  api --> DB
+  jobs --> DB
+  R --> G
+  IA --> G
+  RG -. opt-in .-> G
+  J --> O
+  J --> P
+  H --> P

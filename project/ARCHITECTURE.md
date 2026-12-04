@@ -202,7 +202,7 @@ redacted source + classifier type/red flags -> Severity Assessor
 
 The job payload contains only report ID, country, and region. Model input excludes those references, identity, consent, coordinates, and exact timestamps. The Severity Assessor owns severity; its factor values and fixed stage reason codes are logged without report text. Below the configurable confidence threshold, it runs parallel samples which the critic arbitrates. One challenge can trigger one severity-only revision. Escalation uses only final agent severity and existing serious red flags; reviewer disagreement or uncertainty alone does not escalate or rewrite severity. The support and legal tools are registered but their flags default off; see section 17. Analysis failure creates a human case; withdrawal and superseded work stop quietly. The job is best-effort, not a durable queue.
 
-Only eligible, non-withdrawn reports may join aggregated map data. DBSCAN/hotspot processing remains a stub. The Severity Assessor's final severity is an agent judgment; code deterministically escalates for final high severity or existing serious red flags.
+Only accepted, non-withdrawn reports join the aggregated map data, which DBSCAN clusters with a floor of 3 reports (see [docs/journeys-and-hotspots.md](docs/journeys-and-hotspots.md)). The Severity Assessor's final severity is an agent judgment; code deterministically escalates for final high severity or existing serious red flags.
 
 ### 6.5 Route graph
 
@@ -215,7 +215,7 @@ journey request (from, to, mode, time of day, max extra time)
    |
  Integrity audits the draft
    |
- rejected? -> Route Risk revises once
+ rejected? -> Route Risk revises once (not if the audit itself was unavailable)
    |
  still rejected? -> fixed template built directly from tool output
 ```

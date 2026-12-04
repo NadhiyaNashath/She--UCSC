@@ -499,3 +499,32 @@ def test_unreadable_review_data_never_falls_back_to_unchecked_reports(monkeypatc
     _database(monkeypatch, [_analysis(i) for i in "abc"], broken=table)
     with pytest.raises(repository.MapDataError):
         repository._supabase_reports(_query())
+
+
+@pytest.mark.parametrize("accepted,published", [("ab", 0), ("abc", 1)])
+def test_the_map_publishes_an_area_only_from_three_accepted_reports(monkeypatch, accepted: str,
+                                                                    published: int) -> None:
+    """The privacy floor (claim c14) from the database rows to the published response."""
+    _database(monkeypatch, [_analysis(i) for i in accepted])
+    monkeypatch.setattr(repository, "uses_synthetic_data", lambda: False)
+    monkeypatch.setattr(service, "uses_synthetic_data", lambda: False)
+    monkeypatch.setattr(service, "_snapshot", lambda query: None)
+
+    async def no_names(centres):
+        return [None] * len(centres)
+
+    monkeypatch.setattr(area_names, "area_names", no_names)
+    response = asyncio.run(service.list_hotspots(_query()))
+    assert len(response.hotspots) == published and response.min_reports_per_hotspot == 3
+    assert response.suppressed_area_count == 1 - published
+    for area in response.hotspots:
+        # Only a coarse area goes out: no report, no narrative, nothing finer than the grid.
+        assert area.report_count >= 3 and area.radius_m >= MIN_HOTSPOT_RADIUS_M
+        assert (area.center.lat, area.center.lng) == pytest.approx(cell(), abs=0.001)
+    assert "report_id" not in response.model_dump_json()
+
+
+def test_a_precise_location_is_stored_only_as_its_grid_cell() -> None:
+    near, further = (6.90012, 79.85507), (6.90139, 79.85571)
+    assert coarsen(*near) == coarsen(*further) == BASE
+    assert coarsen(*near) != near

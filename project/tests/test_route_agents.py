@@ -637,6 +637,18 @@ def test_deterministic_revision_drops_to_the_plainest_supported_statement() -> N
     assert output.final_route_advice.startswith("Route 2 has the lowest reported exposure among these options.")
 
 
+def test_an_unavailable_audit_goes_straight_to_the_template() -> None:
+    writer = FakeLLM(_GOOD)
+    case = journey_case().model_copy(update={"route_tools": tools(*ROW_SETS[2], suggested="route-2",
+                                                                 lowest="route-2")})
+    result = build_route_graph(RouteRiskAgent(writer), IntegrityAgent(_Unavailable())).invoke({"case": case})
+    output = result["case"]
+    assert result["route_revisions"] == 0 and len(writer.prompts) == 1
+    assert output.integrity.reasons == ["audit_unavailable"]
+    assert [e.sender for e in output.trace if e.sender != "orchestrator"] == ["integrity", "route_risk", "integrity"]
+    assert output.final_route_advice == template_advice([r.model_dump() for r in output.route_tools], "en")
+
+
 @pytest.mark.parametrize("lang", LANGUAGES)
 def test_fallback_template_is_localised(lang: str) -> None:
     class Unsafe(Agent):

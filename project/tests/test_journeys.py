@@ -892,3 +892,19 @@ def test_the_backup_key_is_never_logged(client, monkeypatch, caplog) -> None:
     with caplog.at_level("DEBUG"):
         assert _search(client, "Colombo").status_code == 200
     assert "fictional-key" not in caplog.text
+
+
+@pytest.mark.parametrize("period", ["all", "evening", "night"])
+def test_routes_weigh_only_reports_from_the_chosen_time_of_day(client, monkeypatch, period: str) -> None:
+    """Claim c19: the traveller's time of day decides which reports the routes are compared against."""
+    monkeypatch.setattr(routing, "transport", osrm_transport([DIRECT, DETOUR]))
+    asked = []
+
+    async def by_period(query):  # noqa: ANN001
+        asked.append(query.time_period)
+        return [MIDDLE_AREA] if query.time_period in ("all", "night") else []
+
+    client.app.state.hotspot_source = by_period
+    body = plan(client, time_period=period)
+    assert asked == [period] and body["time_period"] == period
+    assert body["recommended_route_id"] == (None if period == "evening" else "route-2")

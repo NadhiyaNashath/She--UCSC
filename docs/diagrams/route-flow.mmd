@@ -1,0 +1,13 @@
+flowchart TB
+  REQ[From, to, mode, time of day, extra time] --> TOOLS[OSRM routes and exposure scores<br/>code]
+  REQ --> EV[Integrity: how much evidence is there]
+  TOOLS --> JOIN[Case record]
+  EV --> JOIN
+  JOIN --> D[Route Risk drafts advice<br/>may pick only an allowed route]
+  D --> AU[Integrity audits the draft<br/>rules, then optional model check]
+  AU -- passes --> OK[Show the advice]
+  AU -- rejected --> REV[Route Risk revises once]
+  AU -- audit unavailable --> TPL[Fixed template from tool output]
+  REV --> RA[Integrity audits again]
+  RA -- passes --> OK
+  RA -- rejected --> TPL

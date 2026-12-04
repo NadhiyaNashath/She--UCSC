@@ -1,6 +1,7 @@
 """Owner D: SafeStep app factory, middleware, health, configuration, and routers."""
 
 import asyncio
+import logging
 from contextlib import asynccontextmanager, suppress
 from typing import Literal
 
@@ -27,6 +28,9 @@ from app.modules.sos.router import router as sos_router
 from app.modules.sos.router import location_router
 from app.modules.support_resources.router import router as support_resources_router
 from app.shared.schemas.common import StubResponse
+
+
+logger = logging.getLogger("safestep.startup")
 
 
 class RootResponse(StubResponse):
@@ -61,6 +65,9 @@ def country_config(code: str) -> CountryResponse:
 async def lifespan(application: FastAPI):
     settings = get_settings()
     settings.validate_startup()
+    if settings.app_env != "test":
+        for problem in settings.missing_service_keys():
+            logger.warning("configuration: %s (see project/.env.example)", problem)
     stop = asyncio.Event()
 
     loops = [report_purge_loop, report_analysis_sweep_loop] if settings.report_purge_enabled else []
