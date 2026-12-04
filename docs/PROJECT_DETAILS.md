@@ -295,6 +295,43 @@ Modules talk through shared schemas, so agents, models and tools can be added or
 - **Fewer model calls.** Prompt and completion budgets, bounded rounds and deterministic short paths reduce avoidable calls. Single-route and zero-exposure journeys skip model investigation, and redaction, coarsening, clustering, route scoring and escalation are plain code with no model cost.
 - **Measured usage.** The recorded comparison persisted token counts, so cost can be calculated from real usage.
 
+**Operating cost**
+
+At Groq's list prices, an average report costs about **$0.001**, a journey with model route advice about **$0.0005**, and 1,000 users cost about **$1 a month with the default settings** or **$22 a month with route advice and its audit switched on**. Journeys, not reports, drive the cost: a user makes far more of them.
+
+| Item | Tokens or units | Cost (USD) | Basis |
+|---|---|---:|---|
+| Incident analysis, per report | 3614 in / 631 out, 3.5 calls | $0.00046 | **Measured**: `full_pipeline` run 2026-11-29, 1 run, 36 cases, retries and failures included |
+| Preparation: name redaction + context extraction | ~675 in / ~400 out, 2 calls | $0.00017 | **Estimated** from prompt length; not measured |
+| Preparation: language detection + translation | ~430 in / ~400 out, 2 calls | $0.00015 | **Estimated**; Sinhala and Tamil reports only |
+| Voice transcription | 60 s of audio | $0.00185 | Groq Whisper Large V3 list price; 10 s minimum per request |
+| **English text report** | | **$0.00063** | analysis + preparation |
+| **Sinhala or Tamil text report** | | **$0.00078** | + translation |
+| **Average report** | | **$0.00103** | 20% non-English, 20% voice |
+| Journey, single-agent route advice | 2746 tokens, 1 call | $0.00030 | **Measured**: 1 route scenario, committed 2026-12-03; tokens not split in/out, 15% output assumed |
+| **Journey, route advice + audit (multi-agent)** | 4830 tokens, 2 calls | **$0.00053** | **Measured**: same single scenario |
+| Journey, upper range | 8,000 tokens | $0.00087 | Top of the 5-8K per scenario seen in route runs |
+
+**Per 1,000 users a month**
+
+| Configuration | Reports | Journeys | Total (USD) |
+|---|---:|---:|---:|
+| Defaults (route advice off) | $1.03 | $0.00 | **$1.03** |
+| Route advice on, single agent | $1.03 | $11.95 | **$12.98** |
+| Route advice + audit on | $1.03 | $21.01 | **$22.04** |
+| Route advice + audit, 8K-token journeys | $1.03 | $34.80 | **$35.83** |
+
+Assumptions: `reports_per_user_month` = 1, `journeys_per_user_month` = 40, `share_non_english` = 0.2, `share_voice` = 0.2, `voice_seconds` = 60, `prep_output_tokens_per_call` = 200, `route_output_share` = 0.15, `share_journeys_with_model_advice` = 1.0. Prices: $0.075 / $0.3 per 1M input/output tokens for `openai/gpt-oss-20b`, $0.111 per audio hour for Whisper Large V3 (checked 2026-12-04).
+
+What these figures do and do not include:
+
+- **Measured versus estimated.** The analysis tokens come from one recorded run of 36 short fictional reports, from before the 2026-12-01 to 2026-12-04 fixes; the current pipeline makes a similar number of calls but has not been re-measured. Journey tokens come from a **single** route scenario. Preparation calls (name redaction, context extraction, language detection, translation) were never measured and are estimated from prompt length.
+- **Report length.** The eval reports average 73 characters. A real report of about 1,000 characters adds roughly 250 input tokens to each of the 4-6 calls that read it, about $0.0001 per report, which does not change the totals materially.
+- **Usage assumptions** (1 report and 40 journeys per user a month, 20% Sinhala or Tamil, 20% voice) are placeholders, not measured behaviour. Every journey is assumed to need model advice, an upper bound: single-route and zero-exposure journeys skip the model, and approved advice is reused.
+- **Not included:** hosting, Supabase, map routing, the opt-in report tool analyst (off by default, not measured), and any human review time.
+- **Prices** are list prices for `openai/gpt-oss-20b` from third-party price trackers (latest checked 2026-11-19; Groq's own page was not read directly) and Groq's own page for Whisper Large V3. The free tier (200K tokens a day) covers roughly 35-40 reports a day (about 5,300 tokens each) and none of the journey load above, so these volumes need a paid key.
+- Re-run `python scripts/operating_cost.py` from `project/` after changing a price or assumption.
+
 **Current limits**
 
 - Background jobs are not a durable queue.

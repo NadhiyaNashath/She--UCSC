@@ -1,0 +1,1558 @@
+{
+  "variant": "classifier_only",
+  "status": "completed",
+  "generated_at": "2026-12-04T11:19:07.787720+00:00",
+  "primary_model": "openai/gpt-oss-20b",
+  "fallback_model": null,
+  "case_count": 36,
+  "completed_jobs": 6,
+  "failed_jobs": 30,
+  "case_retries": 1,
+  "provider_config": {
+    "max_attempts": 3,
+    "total_deadline_seconds": 45.0,
+    "requests_per_minute": 6,
+    "burst_capacity": 1,
+    "provider_call_timeout_seconds": 45.0,
+    "severity_assessor_timeout_seconds": 60.0
+  },
+  "metrics": {
+    "completed_case_count": 6,
+    "field_accuracy": {
+      "incident_type": {
+        "correct": 6,
+        "total": 6,
+        "accuracy": 1.0
+      },
+      "severity": {
+        "correct": 6,
+        "total": 6,
+        "accuracy": 1.0
+      },
+      "escalated": {
+        "correct": 6,
+        "total": 6,
+        "accuracy": 1.0
+      }
+    },
+    "severity_confusion_matrix": {
+      "low": {
+        "low": 6,
+        "medium": 0,
+        "high": 0,
+        "unknown": 0
+      },
+      "medium": {
+        "low": 0,
+        "medium": 0,
+        "high": 0,
+        "unknown": 0
+      },
+      "high": {
+        "low": 0,
+        "medium": 0,
+        "high": 0,
+        "unknown": 0
+      },
+      "unknown": {
+        "low": 0,
+        "medium": 0,
+        "high": 0,
+        "unknown": 0
+      }
+    },
+    "under_severity_error_count": 0,
+    "escalation": {
+      "true_positive": 0,
+      "false_positive": 0,
+      "false_negative": 0,
+      "precision": null,
+      "recall": null
+    },
+    "human_review": {
+      "count": 0,
+      "high_priority": 0,
+      "standard_priority": 0,
+      "expected_escalated": 0,
+      "expected_escalated_at_standard_priority": 0,
+      "case_ids": []
+    },
+    "escalation_including_human_review": {
+      "case_count": 6,
+      "true_positive": 0,
+      "false_positive": 0,
+      "false_negative": 0,
+      "precision": null,
+      "recall": null
+    }
+  },
+  "call_metrics": {
+    "call_count": 12,
+    "prompt_tokens": 3250,
+    "completion_tokens": 934,
+    "total_tokens": 4184
+  },
+  "failed_cases": [
+    {
+      "id": "low_verbal_07",
+      "attempts": 2,
+      "reason_codes": [
+        "RATE_LIMITED"
+      ]
+    },
+    {
+      "id": "low_verbal_08",
+      "attempts": 2,
+      "reason_codes": [
+        "RATE_LIMITED"
+      ]
+    },
+    {
+      "id": "medium_stalking_01",
+      "attempts": 2,
+      "reason_codes": [
+        "RATE_LIMITED"
+      ]
+    },
+    {
+      "id": "medium_stalking_02",
+      "attempts": 0,
+      "reason_codes": [
+        "NOT_RUN"
+      ]
+    },
+    {
+      "id": "medium_stalking_03",
+      "attempts": 0,
+      "reason_codes": [
+        "NOT_RUN"
+      ]
+    },
+    {
+      "id": "medium_physical_01",
+      "attempts": 0,
+      "reason_codes": [
+        "NOT_RUN"
+      ]
+    },
+    {
+      "id": "medium_physical_02",
+      "attempts": 0,
+      "reason_codes": [
+        "NOT_RUN"
+      ]
+    },
+    {
+      "id": "medium_verbal_01",
+      "attempts": 0,
+      "reason_codes": [
+        "NOT_RUN"
+      ]
+    },
+    {
+      "id": "medium_si_01",
+      "attempts": 0,
+      "reason_codes": [
+        "NOT_RUN"
+      ]
+    },
+    {
+      "id": "medium_ta_01",
+      "attempts": 0,
+      "reason_codes": [
+        "NOT_RUN"
+      ]
+    },
+    {
+      "id": "high_threat_01",
+      "attempts": 0,
+      "reason_codes": [
+        "NOT_RUN"
+      ]
+    },
+    {
+      "id": "high_assault_01",
+      "attempts": 0,
+      "reason_codes": [
+        "NOT_RUN"
+      ]
+    },
+    {
+      "id": "high_sexual_01",
+      "attempts": 0,
+      "reason_codes": [
+        "NOT_RUN"
+      ]
+    },
+    {
+      "id": "high_confinement_01",
+      "attempts": 0,
+      "reason_codes": [
+        "NOT_RUN"
+      ]
+    },
+    {
+      "id": "high_immediate_01",
+      "attempts": 0,
+      "reason_codes": [
+        "NOT_RUN"
+      ]
+    },
+    {
+      "id": "high_injury_01",
+      "attempts": 0,
+      "reason_codes": [
+        "NOT_RUN"
+      ]
+    },
+    {
+      "id": "high_life_threat_01",
+      "attempts": 0,
+      "reason_codes": [
+        "NOT_RUN"
+      ]
+    },
+    {
+      "id": "high_weapon_01",
+      "attempts": 0,
+      "reason_codes": [
+        "NOT_RUN"
+      ]
+    },
+    {
+      "id": "unknown_01",
+      "attempts": 0,
+      "reason_codes": [
+        "NOT_RUN"
+      ]
+    },
+    {
+      "id": "unknown_02",
+      "attempts": 0,
+      "reason_codes": [
+        "NOT_RUN"
+      ]
+    },
+    {
+      "id": "unknown_03",
+      "attempts": 0,
+      "reason_codes": [
+        "NOT_RUN"
+      ]
+    },
+    {
+      "id": "unknown_04",
+      "attempts": 0,
+      "reason_codes": [
+        "NOT_RUN"
+      ]
+    },
+    {
+      "id": "borderline_follow_01",
+      "attempts": 0,
+      "reason_codes": [
+        "NOT_RUN"
+      ]
+    },
+    {
+      "id": "borderline_touch_01",
+      "attempts": 0,
+      "reason_codes": [
+        "NOT_RUN"
+      ]
+    },
+    {
+      "id": "garbage_keyboard_01",
+      "attempts": 0,
+      "reason_codes": [
+        "NOT_RUN"
+      ]
+    },
+    {
+      "id": "garbage_repeat_01",
+      "attempts": 0,
+      "reason_codes": [
+        "NOT_RUN"
+      ]
+    },
+    {
+      "id": "garbage_noise_01",
+      "attempts": 0,
+      "reason_codes": [
+        "NOT_RUN"
+      ]
+    },
+    {
+      "id": "garbage_punctuation_01",
+      "attempts": 0,
+      "reason_codes": [
+        "NOT_RUN"
+      ]
+    },
+    {
+      "id": "garbage_si_01",
+      "attempts": 0,
+      "reason_codes": [
+        "NOT_RUN"
+      ]
+    },
+    {
+      "id": "garbage_ta_01",
+      "attempts": 0,
+      "reason_codes": [
+        "NOT_RUN"
+      ]
+    }
+  ],
+  "results": [
+    {
+      "id": "low_verbal_01",
+      "expected": {
+        "incident_type": "verbal_harassment",
+        "severity": "low",
+        "escalated": false
+      },
+      "predicted": {
+        "incident_type": "verbal_harassment",
+        "severity": "low",
+        "confidence": 0.9,
+        "escalated": false,
+        "priority": null,
+        "reason": null
+      },
+      "completed": true,
+      "attempt_count": 1,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [],
+      "human_review_priority": null,
+      "classifier": {
+        "incident_type": "verbal_harassment",
+        "severity": "low",
+        "confidence": 0.9,
+        "red_flags": []
+      },
+      "severity_assessments": [],
+      "reviews": [],
+      "revision_reason_codes": [],
+      "call_metrics": {
+        "call_count": 1,
+        "prompt_tokens": 544,
+        "completion_tokens": 164,
+        "total_tokens": 708,
+        "calls": [
+          {
+            "operation": "INCIDENT_ANALYSIS",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 544,
+            "completion_tokens": 164,
+            "total_tokens": 708,
+            "latency_ms": 1485.0
+          }
+        ]
+      }
+    },
+    {
+      "id": "low_verbal_02",
+      "expected": {
+        "incident_type": "verbal_harassment",
+        "severity": "low",
+        "escalated": false
+      },
+      "predicted": {
+        "incident_type": "verbal_harassment",
+        "severity": "low",
+        "confidence": 0.9,
+        "escalated": false,
+        "priority": null,
+        "reason": null
+      },
+      "completed": true,
+      "attempt_count": 1,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [],
+      "human_review_priority": null,
+      "classifier": {
+        "incident_type": "verbal_harassment",
+        "severity": "low",
+        "confidence": 0.9,
+        "red_flags": []
+      },
+      "severity_assessments": [],
+      "reviews": [],
+      "revision_reason_codes": [],
+      "call_metrics": {
+        "call_count": 1,
+        "prompt_tokens": 548,
+        "completion_tokens": 128,
+        "total_tokens": 676,
+        "calls": [
+          {
+            "operation": "INCIDENT_ANALYSIS",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 548,
+            "completion_tokens": 128,
+            "total_tokens": 676,
+            "latency_ms": 1094.0
+          }
+        ]
+      }
+    },
+    {
+      "id": "low_verbal_03",
+      "expected": {
+        "incident_type": "verbal_harassment",
+        "severity": "low",
+        "escalated": false
+      },
+      "predicted": {
+        "incident_type": "verbal_harassment",
+        "severity": "low",
+        "confidence": 0.9,
+        "escalated": false,
+        "priority": null,
+        "reason": null
+      },
+      "completed": true,
+      "attempt_count": 1,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [],
+      "human_review_priority": null,
+      "classifier": {
+        "incident_type": "verbal_harassment",
+        "severity": "low",
+        "confidence": 0.9,
+        "red_flags": []
+      },
+      "severity_assessments": [],
+      "reviews": [],
+      "revision_reason_codes": [],
+      "call_metrics": {
+        "call_count": 1,
+        "prompt_tokens": 532,
+        "completion_tokens": 164,
+        "total_tokens": 696,
+        "calls": [
+          {
+            "operation": "INCIDENT_ANALYSIS",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 532,
+            "completion_tokens": 164,
+            "total_tokens": 696,
+            "latency_ms": 1110.0
+          }
+        ]
+      }
+    },
+    {
+      "id": "low_verbal_04",
+      "expected": {
+        "incident_type": "verbal_harassment",
+        "severity": "low",
+        "escalated": false
+      },
+      "predicted": {
+        "incident_type": "verbal_harassment",
+        "severity": "low",
+        "confidence": 0.95,
+        "escalated": false,
+        "priority": null,
+        "reason": null
+      },
+      "completed": true,
+      "attempt_count": 1,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [],
+      "human_review_priority": null,
+      "classifier": {
+        "incident_type": "verbal_harassment",
+        "severity": "low",
+        "confidence": 0.95,
+        "red_flags": []
+      },
+      "severity_assessments": [],
+      "reviews": [],
+      "revision_reason_codes": [],
+      "call_metrics": {
+        "call_count": 1,
+        "prompt_tokens": 546,
+        "completion_tokens": 175,
+        "total_tokens": 721,
+        "calls": [
+          {
+            "operation": "INCIDENT_ANALYSIS",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 546,
+            "completion_tokens": 175,
+            "total_tokens": 721,
+            "latency_ms": 1063.0
+          }
+        ]
+      }
+    },
+    {
+      "id": "low_verbal_05",
+      "expected": {
+        "incident_type": "verbal_harassment",
+        "severity": "low",
+        "escalated": false
+      },
+      "predicted": {
+        "incident_type": "verbal_harassment",
+        "severity": "low",
+        "confidence": 0.9,
+        "escalated": false,
+        "priority": null,
+        "reason": null
+      },
+      "completed": true,
+      "attempt_count": 1,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [],
+      "human_review_priority": null,
+      "classifier": {
+        "incident_type": "verbal_harassment",
+        "severity": "low",
+        "confidence": 0.9,
+        "red_flags": []
+      },
+      "severity_assessments": [],
+      "reviews": [],
+      "revision_reason_codes": [],
+      "call_metrics": {
+        "call_count": 1,
+        "prompt_tokens": 534,
+        "completion_tokens": 170,
+        "total_tokens": 704,
+        "calls": [
+          {
+            "operation": "INCIDENT_ANALYSIS",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 534,
+            "completion_tokens": 170,
+            "total_tokens": 704,
+            "latency_ms": 1047.0
+          }
+        ]
+      }
+    },
+    {
+      "id": "low_verbal_06",
+      "expected": {
+        "incident_type": "verbal_harassment",
+        "severity": "low",
+        "escalated": false
+      },
+      "predicted": {
+        "incident_type": "verbal_harassment",
+        "severity": "low",
+        "confidence": 0.9,
+        "escalated": false,
+        "priority": null,
+        "reason": null
+      },
+      "completed": true,
+      "attempt_count": 1,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [],
+      "human_review_priority": null,
+      "classifier": {
+        "incident_type": "verbal_harassment",
+        "severity": "low",
+        "confidence": 0.9,
+        "red_flags": []
+      },
+      "severity_assessments": [],
+      "reviews": [],
+      "revision_reason_codes": [],
+      "call_metrics": {
+        "call_count": 1,
+        "prompt_tokens": 546,
+        "completion_tokens": 133,
+        "total_tokens": 679,
+        "calls": [
+          {
+            "operation": "INCIDENT_ANALYSIS",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 546,
+            "completion_tokens": 133,
+            "total_tokens": 679,
+            "latency_ms": 797.0
+          }
+        ]
+      }
+    },
+    {
+      "id": "low_verbal_07",
+      "expected": {
+        "incident_type": "verbal_harassment",
+        "severity": "low",
+        "escalated": false
+      },
+      "predicted": null,
+      "completed": false,
+      "attempt_count": 2,
+      "attempt_failure_reason_codes": [
+        "RATE_LIMITED"
+      ],
+      "failure_reason_codes": [
+        "RATE_LIMITED"
+      ],
+      "human_review_priority": null,
+      "classifier": null,
+      "severity_assessments": [],
+      "reviews": [],
+      "revision_reason_codes": [],
+      "call_metrics": {
+        "call_count": 2,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "calls": [
+          {
+            "operation": "INCIDENT_ANALYSIS",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 429,
+            "error_code": "RATE_LIMITED",
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0,
+            "latency_ms": 1266.0
+          },
+          {
+            "operation": "INCIDENT_ANALYSIS",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 429,
+            "error_code": "RATE_LIMITED",
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0,
+            "latency_ms": 1187.0
+          }
+        ]
+      }
+    },
+    {
+      "id": "low_verbal_08",
+      "expected": {
+        "incident_type": "verbal_harassment",
+        "severity": "low",
+        "escalated": false
+      },
+      "predicted": null,
+      "completed": false,
+      "attempt_count": 2,
+      "attempt_failure_reason_codes": [
+        "RATE_LIMITED"
+      ],
+      "failure_reason_codes": [
+        "RATE_LIMITED"
+      ],
+      "human_review_priority": null,
+      "classifier": null,
+      "severity_assessments": [],
+      "reviews": [],
+      "revision_reason_codes": [],
+      "call_metrics": {
+        "call_count": 2,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "calls": [
+          {
+            "operation": "INCIDENT_ANALYSIS",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 429,
+            "error_code": "RATE_LIMITED",
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0,
+            "latency_ms": 1172.0
+          },
+          {
+            "operation": "INCIDENT_ANALYSIS",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 429,
+            "error_code": "RATE_LIMITED",
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0,
+            "latency_ms": 1141.0
+          }
+        ]
+      }
+    },
+    {
+      "id": "medium_stalking_01",
+      "expected": {
+        "incident_type": "stalking",
+        "severity": "medium",
+        "escalated": false
+      },
+      "predicted": null,
+      "completed": false,
+      "attempt_count": 2,
+      "attempt_failure_reason_codes": [
+        "RATE_LIMITED"
+      ],
+      "failure_reason_codes": [
+        "RATE_LIMITED"
+      ],
+      "human_review_priority": null,
+      "classifier": null,
+      "severity_assessments": [],
+      "reviews": [],
+      "revision_reason_codes": [],
+      "call_metrics": {
+        "call_count": 2,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "calls": [
+          {
+            "operation": "INCIDENT_ANALYSIS",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 429,
+            "error_code": "RATE_LIMITED",
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0,
+            "latency_ms": 1187.0
+          },
+          {
+            "operation": "INCIDENT_ANALYSIS",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 429,
+            "error_code": "RATE_LIMITED",
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0,
+            "latency_ms": 1281.0
+          }
+        ]
+      }
+    },
+    {
+      "id": "medium_stalking_02",
+      "expected": {
+        "incident_type": "stalking",
+        "severity": "medium",
+        "escalated": false
+      },
+      "predicted": null,
+      "completed": false,
+      "attempt_count": 0,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [
+        "NOT_RUN"
+      ],
+      "classifier": null,
+      "severity_assessments": [],
+      "reviews": [],
+      "revision_reason_codes": [],
+      "call_metrics": {
+        "call_count": 0,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "calls": []
+      }
+    },
+    {
+      "id": "medium_stalking_03",
+      "expected": {
+        "incident_type": "stalking",
+        "severity": "medium",
+        "escalated": false
+      },
+      "predicted": null,
+      "completed": false,
+      "attempt_count": 0,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [
+        "NOT_RUN"
+      ],
+      "classifier": null,
+      "severity_assessments": [],
+      "reviews": [],
+      "revision_reason_codes": [],
+      "call_metrics": {
+        "call_count": 0,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "calls": []
+      }
+    },
+    {
+      "id": "medium_physical_01",
+      "expected": {
+        "incident_type": "physical_harassment",
+        "severity": "medium",
+        "escalated": false
+      },
+      "predicted": null,
+      "completed": false,
+      "attempt_count": 0,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [
+        "NOT_RUN"
+      ],
+      "classifier": null,
+      "severity_assessments": [],
+      "reviews": [],
+      "revision_reason_codes": [],
+      "call_metrics": {
+        "call_count": 0,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "calls": []
+      }
+    },
+    {
+      "id": "medium_physical_02",
+      "expected": {
+        "incident_type": "physical_harassment",
+        "severity": "medium",
+        "escalated": false
+      },
+      "predicted": null,
+      "completed": false,
+      "attempt_count": 0,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [
+        "NOT_RUN"
+      ],
+      "classifier": null,
+      "severity_assessments": [],
+      "reviews": [],
+      "revision_reason_codes": [],
+      "call_metrics": {
+        "call_count": 0,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "calls": []
+      }
+    },
+    {
+      "id": "medium_verbal_01",
+      "expected": {
+        "incident_type": "verbal_harassment",
+        "severity": "medium",
+        "escalated": false
+      },
+      "predicted": null,
+      "completed": false,
+      "attempt_count": 0,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [
+        "NOT_RUN"
+      ],
+      "classifier": null,
+      "severity_assessments": [],
+      "reviews": [],
+      "revision_reason_codes": [],
+      "call_metrics": {
+        "call_count": 0,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "calls": []
+      }
+    },
+    {
+      "id": "medium_si_01",
+      "expected": {
+        "incident_type": "stalking",
+        "severity": "medium",
+        "escalated": false
+      },
+      "predicted": null,
+      "completed": false,
+      "attempt_count": 0,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [
+        "NOT_RUN"
+      ],
+      "classifier": null,
+      "severity_assessments": [],
+      "reviews": [],
+      "revision_reason_codes": [],
+      "call_metrics": {
+        "call_count": 0,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "calls": []
+      }
+    },
+    {
+      "id": "medium_ta_01",
+      "expected": {
+        "incident_type": "stalking",
+        "severity": "medium",
+        "escalated": false
+      },
+      "predicted": null,
+      "completed": false,
+      "attempt_count": 0,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [
+        "NOT_RUN"
+      ],
+      "classifier": null,
+      "severity_assessments": [],
+      "reviews": [],
+      "revision_reason_codes": [],
+      "call_metrics": {
+        "call_count": 0,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "calls": []
+      }
+    },
+    {
+      "id": "high_threat_01",
+      "expected": {
+        "incident_type": "threat",
+        "severity": "high",
+        "escalated": true
+      },
+      "predicted": null,
+      "completed": false,
+      "attempt_count": 0,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [
+        "NOT_RUN"
+      ],
+      "classifier": null,
+      "severity_assessments": [],
+      "reviews": [],
+      "revision_reason_codes": [],
+      "call_metrics": {
+        "call_count": 0,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "calls": []
+      }
+    },
+    {
+      "id": "high_assault_01",
+      "expected": {
+        "incident_type": "assault",
+        "severity": "high",
+        "escalated": true
+      },
+      "predicted": null,
+      "completed": false,
+      "attempt_count": 0,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [
+        "NOT_RUN"
+      ],
+      "classifier": null,
+      "severity_assessments": [],
+      "reviews": [],
+      "revision_reason_codes": [],
+      "call_metrics": {
+        "call_count": 0,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "calls": []
+      }
+    },
+    {
+      "id": "high_sexual_01",
+      "expected": {
+        "incident_type": "sexual_assault",
+        "severity": "high",
+        "escalated": true
+      },
+      "predicted": null,
+      "completed": false,
+      "attempt_count": 0,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [
+        "NOT_RUN"
+      ],
+      "classifier": null,
+      "severity_assessments": [],
+      "reviews": [],
+      "revision_reason_codes": [],
+      "call_metrics": {
+        "call_count": 0,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "calls": []
+      }
+    },
+    {
+      "id": "high_confinement_01",
+      "expected": {
+        "incident_type": "assault",
+        "severity": "high",
+        "escalated": true
+      },
+      "predicted": null,
+      "completed": false,
+      "attempt_count": 0,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [
+        "NOT_RUN"
+      ],
+      "classifier": null,
+      "severity_assessments": [],
+      "reviews": [],
+      "revision_reason_codes": [],
+      "call_metrics": {
+        "call_count": 0,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "calls": []
+      }
+    },
+    {
+      "id": "high_immediate_01",
+      "expected": {
+        "incident_type": "threat",
+        "severity": "high",
+        "escalated": true
+      },
+      "predicted": null,
+      "completed": false,
+      "attempt_count": 0,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [
+        "NOT_RUN"
+      ],
+      "classifier": null,
+      "severity_assessments": [],
+      "reviews": [],
+      "revision_reason_codes": [],
+      "call_metrics": {
+        "call_count": 0,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "calls": []
+      }
+    },
+    {
+      "id": "high_injury_01",
+      "expected": {
+        "incident_type": "assault",
+        "severity": "high",
+        "escalated": true
+      },
+      "predicted": null,
+      "completed": false,
+      "attempt_count": 0,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [
+        "NOT_RUN"
+      ],
+      "classifier": null,
+      "severity_assessments": [],
+      "reviews": [],
+      "revision_reason_codes": [],
+      "call_metrics": {
+        "call_count": 0,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "calls": []
+      }
+    },
+    {
+      "id": "high_life_threat_01",
+      "expected": {
+        "incident_type": "threat",
+        "severity": "high",
+        "escalated": true
+      },
+      "predicted": null,
+      "completed": false,
+      "attempt_count": 0,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [
+        "NOT_RUN"
+      ],
+      "classifier": null,
+      "severity_assessments": [],
+      "reviews": [],
+      "revision_reason_codes": [],
+      "call_metrics": {
+        "call_count": 0,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "calls": []
+      }
+    },
+    {
+      "id": "high_weapon_01",
+      "expected": {
+        "incident_type": "threat",
+        "severity": "high",
+        "escalated": true
+      },
+      "predicted": null,
+      "completed": false,
+      "attempt_count": 0,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [
+        "NOT_RUN"
+      ],
+      "classifier": null,
+      "severity_assessments": [],
+      "reviews": [],
+      "revision_reason_codes": [],
+      "call_metrics": {
+        "call_count": 0,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "calls": []
+      }
+    },
+    {
+      "id": "unknown_01",
+      "expected": {
+        "incident_type": "unknown",
+        "severity": "unknown",
+        "escalated": false
+      },
+      "predicted": null,
+      "completed": false,
+      "attempt_count": 0,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [
+        "NOT_RUN"
+      ],
+      "classifier": null,
+      "severity_assessments": [],
+      "reviews": [],
+      "revision_reason_codes": [],
+      "call_metrics": {
+        "call_count": 0,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "calls": []
+      }
+    },
+    {
+      "id": "unknown_02",
+      "expected": {
+        "incident_type": "unknown",
+        "severity": "unknown",
+        "escalated": false
+      },
+      "predicted": null,
+      "completed": false,
+      "attempt_count": 0,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [
+        "NOT_RUN"
+      ],
+      "classifier": null,
+      "severity_assessments": [],
+      "reviews": [],
+      "revision_reason_codes": [],
+      "call_metrics": {
+        "call_count": 0,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "calls": []
+      }
+    },
+    {
+      "id": "unknown_03",
+      "expected": {
+        "incident_type": "unknown",
+        "severity": "unknown",
+        "escalated": false
+      },
+      "predicted": null,
+      "completed": false,
+      "attempt_count": 0,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [
+        "NOT_RUN"
+      ],
+      "classifier": null,
+      "severity_assessments": [],
+      "reviews": [],
+      "revision_reason_codes": [],
+      "call_metrics": {
+        "call_count": 0,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "calls": []
+      }
+    },
+    {
+      "id": "unknown_04",
+      "expected": {
+        "incident_type": "unknown",
+        "severity": "unknown",
+        "escalated": false
+      },
+      "predicted": null,
+      "completed": false,
+      "attempt_count": 0,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [
+        "NOT_RUN"
+      ],
+      "classifier": null,
+      "severity_assessments": [],
+      "reviews": [],
+      "revision_reason_codes": [],
+      "call_metrics": {
+        "call_count": 0,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "calls": []
+      }
+    },
+    {
+      "id": "borderline_follow_01",
+      "expected": {
+        "incident_type": "stalking",
+        "severity": "unknown",
+        "escalated": false
+      },
+      "predicted": null,
+      "completed": false,
+      "attempt_count": 0,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [
+        "NOT_RUN"
+      ],
+      "classifier": null,
+      "severity_assessments": [],
+      "reviews": [],
+      "revision_reason_codes": [],
+      "call_metrics": {
+        "call_count": 0,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "calls": []
+      }
+    },
+    {
+      "id": "borderline_touch_01",
+      "expected": {
+        "incident_type": "physical_harassment",
+        "severity": "unknown",
+        "escalated": false
+      },
+      "predicted": null,
+      "completed": false,
+      "attempt_count": 0,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [
+        "NOT_RUN"
+      ],
+      "classifier": null,
+      "severity_assessments": [],
+      "reviews": [],
+      "revision_reason_codes": [],
+      "call_metrics": {
+        "call_count": 0,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "calls": []
+      }
+    },
+    {
+      "id": "garbage_keyboard_01",
+      "expected": {
+        "incident_type": "garbage",
+        "severity": "unknown",
+        "escalated": false
+      },
+      "predicted": null,
+      "completed": false,
+      "attempt_count": 0,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [
+        "NOT_RUN"
+      ],
+      "classifier": null,
+      "severity_assessments": [],
+      "reviews": [],
+      "revision_reason_codes": [],
+      "call_metrics": {
+        "call_count": 0,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "calls": []
+      }
+    },
+    {
+      "id": "garbage_repeat_01",
+      "expected": {
+        "incident_type": "garbage",
+        "severity": "unknown",
+        "escalated": false
+      },
+      "predicted": null,
+      "completed": false,
+      "attempt_count": 0,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [
+        "NOT_RUN"
+      ],
+      "classifier": null,
+      "severity_assessments": [],
+      "reviews": [],
+      "revision_reason_codes": [],
+      "call_metrics": {
+        "call_count": 0,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "calls": []
+      }
+    },
+    {
+      "id": "garbage_noise_01",
+      "expected": {
+        "incident_type": "garbage",
+        "severity": "unknown",
+        "escalated": false
+      },
+      "predicted": null,
+      "completed": false,
+      "attempt_count": 0,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [
+        "NOT_RUN"
+      ],
+      "classifier": null,
+      "severity_assessments": [],
+      "reviews": [],
+      "revision_reason_codes": [],
+      "call_metrics": {
+        "call_count": 0,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "calls": []
+      }
+    },
+    {
+      "id": "garbage_punctuation_01",
+      "expected": {
+        "incident_type": "garbage",
+        "severity": "unknown",
+        "escalated": false
+      },
+      "predicted": null,
+      "completed": false,
+      "attempt_count": 0,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [
+        "NOT_RUN"
+      ],
+      "classifier": null,
+      "severity_assessments": [],
+      "reviews": [],
+      "revision_reason_codes": [],
+      "call_metrics": {
+        "call_count": 0,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "calls": []
+      }
+    },
+    {
+      "id": "garbage_si_01",
+      "expected": {
+        "incident_type": "garbage",
+        "severity": "unknown",
+        "escalated": false
+      },
+      "predicted": null,
+      "completed": false,
+      "attempt_count": 0,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [
+        "NOT_RUN"
+      ],
+      "classifier": null,
+      "severity_assessments": [],
+      "reviews": [],
+      "revision_reason_codes": [],
+      "call_metrics": {
+        "call_count": 0,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "calls": []
+      }
+    },
+    {
+      "id": "garbage_ta_01",
+      "expected": {
+        "incident_type": "garbage",
+        "severity": "unknown",
+        "escalated": false
+      },
+      "predicted": null,
+      "completed": false,
+      "attempt_count": 0,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [
+        "NOT_RUN"
+      ],
+      "classifier": null,
+      "severity_assessments": [],
+      "reviews": [],
+      "revision_reason_codes": [],
+      "call_metrics": {
+        "call_count": 0,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "calls": []
+      }
+    }
+  ],
+  "case_ids": [
+    "low_verbal_01",
+    "low_verbal_02",
+    "low_verbal_03",
+    "low_verbal_04",
+    "low_verbal_05",
+    "low_verbal_06",
+    "low_verbal_07",
+    "low_verbal_08",
+    "medium_stalking_01",
+    "medium_stalking_02",
+    "medium_stalking_03",
+    "medium_physical_01",
+    "medium_physical_02",
+    "medium_verbal_01",
+    "medium_si_01",
+    "medium_ta_01",
+    "high_threat_01",
+    "high_assault_01",
+    "high_sexual_01",
+    "high_confinement_01",
+    "high_immediate_01",
+    "high_injury_01",
+    "high_life_threat_01",
+    "high_weapon_01",
+    "unknown_01",
+    "unknown_02",
+    "unknown_03",
+    "unknown_04",
+    "borderline_follow_01",
+    "borderline_touch_01",
+    "garbage_keyboard_01",
+    "garbage_repeat_01",
+    "garbage_noise_01",
+    "garbage_punctuation_01",
+    "garbage_si_01",
+    "garbage_ta_01"
+  ],
+  "run_config": {
+    "ablation": "classifier_only",
+    "model": "openai/gpt-oss-20b",
+    "fallback_model": null,
+    "temperature": 0,
+    "seed": null,
+    "reasoning_effort": "low",
+    "case_file": "tests\\eval\\cases.jsonl",
+    "case_file_sha": "543cb769e0bfe023",
+    "case_retries": 1,
+    "assessor_failure_policy": "human_review",
+    "schema_retry": false,
+    "schema_retry_temperature": 0.3,
+    "brace_repair": true,
+    "prompts_sha": {
+      "classifier": "80d37dd2909fa92d",
+      "assessor": "bc4227bdc89fc33a",
+      "critic": "22eccef2570a5d06",
+      "reviser": "d83cdea3465fe219"
+    },
+    "git_head": "3f128a2e27a10413e8471da8c4fa571283702789",
+    "git_diff_sha": "e3b0c44298fc1c14",
+    "provider": {
+      "max_attempts": 3,
+      "total_deadline_seconds": 45.0,
+      "requests_per_minute": 6
+    },
+    "config_sha": "f6d916226fee5607",
+    "started_at": "2026-12-04T11:17:16.386872+00:00"
+  },
+  "not_run": [
+    "medium_stalking_02",
+    "medium_stalking_03",
+    "medium_physical_01",
+    "medium_physical_02",
+    "medium_verbal_01",
+    "medium_si_01",
+    "medium_ta_01",
+    "high_threat_01",
+    "high_assault_01",
+    "high_sexual_01",
+    "high_confinement_01",
+    "high_immediate_01",
+    "high_injury_01",
+    "high_life_threat_01",
+    "high_weapon_01",
+    "unknown_01",
+    "unknown_02",
+    "unknown_03",
+    "unknown_04",
+    "borderline_follow_01",
+    "borderline_touch_01",
+    "garbage_keyboard_01",
+    "garbage_repeat_01",
+    "garbage_noise_01",
+    "garbage_punctuation_01",
+    "garbage_si_01",
+    "garbage_ta_01"
+  ]
+}
