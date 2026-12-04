@@ -15,6 +15,7 @@ const manifestSchema = z.object({ active: partSchema.nullable(), pending: z.arra
 const options = { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY };
 const listeners = new Set<(error: ApiError) => void>();
 let lastError: ApiError | null = null;
+let writes = 0;
 let pending: Promise<unknown> = Promise.resolve();
 
 export function subscribeStorageErrors(listener: (error: ApiError) => void) {
@@ -94,7 +95,9 @@ export const secureStorage = {
       const characters = Array.from(value);
       const count = Math.max(1, Math.ceil(characters.length / CHUNK_SIZE));
       if (count > MAX_CHUNKS) throw new ApiError('configuration', 'The session is too large for secure storage. Please contact support.');
-      const generation = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+      // A name for this write's chunks, not a secret: it only has to differ from earlier ones.
+      writes += 1;
+      const generation = `${Date.now().toString(36)}-${writes.toString(36)}`;
       const next = { generation, count };
       // Journal every generation before writing any token bytes. A later read/removal can clean
       // interrupted writes without enumerating SecureStore or leaving unreachable token chunks.
