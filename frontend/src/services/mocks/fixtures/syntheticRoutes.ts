@@ -110,7 +110,7 @@ export function buildSyntheticComparison(
 
   const drafts = [0, 0.22, -0.3].map((bend, index) =>
     buildRoute(`route-${index + 1}`, origin, destination, bend, hotspots, avoidable, travelMode));
-  const fastest = drafts.reduce((a, b) => (b.durationSeconds < a.durationSeconds ? b : a));
+  const fastest = drafts.reduce((a, b) => (b.durationSeconds < a.durationSeconds ? b : a), drafts[0]!);
   const withExtra = drafts.map((route) => ({
     ...route,
     role: (route.id === fastest.id ? 'fastest' : 'alternative') as RouteRole,

@@ -108,8 +108,12 @@ def build_route_graph(
                     and valid_route_wording(case.route_risk.advice, language(case)))
 
     def audit_path(state: WorkflowState) -> Literal["finish", "revise", "template"]:
-        if accepted(state["case"]):
+        case = state["case"]
+        if accepted(case):
             return "finish"
+        # No verdict on the wording, so a revision has nothing to answer.
+        if case.integrity and "audit_unavailable" in case.integrity.reasons:
+            return "template"
         return "revise" if can_revise(state.get("route_revisions", 0)) else "template"
 
     def revise_node(state: WorkflowState) -> WorkflowState:
