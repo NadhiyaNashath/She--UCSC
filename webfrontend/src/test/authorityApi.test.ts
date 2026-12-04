@@ -134,9 +134,10 @@ describe('authority API source', () => {
 })
 
 describe('console data mode', () => {
-  it('defaults to sample data and refuses a misspelt mode', () => {
-    expect(parseEnvironment({}).dataMode).toBe('mock')
-    expect(parseEnvironment({ VITE_DATA_MODE: 'api' }).dataMode).toBe('api')
+  it('defaults to real data and refuses a misspelt mode', () => {
+    expect(parseEnvironment({}).dataMode).toBe('api')
+    expect(parseEnvironment({ VITE_DATA_MODE: ' ' }).dataMode).toBe('api')
+    expect(parseEnvironment({ VITE_DATA_MODE: 'mock' }).dataMode).toBe('mock')
     expect(() => parseEnvironment({ VITE_DATA_MODE: 'live' })).toThrow(/VITE_DATA_MODE/)
   })
 })

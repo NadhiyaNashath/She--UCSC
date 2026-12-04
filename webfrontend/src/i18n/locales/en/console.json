@@ -282,5 +282,10 @@
     "outsideBadge": "Outside your area",
     "identityOutside": "Contact details are shown only to officers responsible for this area, even when the reporter has agreed to share them.",
     "viewOnly": "This case is in {{region}}, outside your area. You can read it, but only that area's officers can record actions."
+  },
+  "failedAnalysis": {
+    "badge": "Analysis did not finish",
+    "urgent": "The system found a serious warning sign before the analysis stopped. Treat this case as urgently as any other high priority case.",
+    "howToJudge": "Judge this case from its area, time and priority. To learn more, use ‘Request more information’: the reporter’s app then shows that more information is requested."
   }
 }

@@ -89,6 +89,36 @@ describe('case queue', () => {
     const failed = await openCase('SAMPLE-1055')
     expect(await failed.findByText(/automatic analysis did not finish, so there is no summary/)).toBeInTheDocument()
     expect(failed.queryByText(/AI estimate, not a verified fact/)).not.toBeInTheDocument()
+    // Officers never see report text, so the guide says how to judge the case without it.
+    expect(failed.getByText(/Judge this case from its area, time and priority/)).toBeInTheDocument()
+    expect(failed.getByText(/review it before you dismiss it/)).toBeInTheDocument()
+    // Standard priority: no warning sign was found before the analysis stopped.
+    expect(failed.queryByText(/Treat this case as urgently/)).not.toBeInTheDocument()
+  })
+
+  it('marks a failed analysis on the queue card', async () => {
+    mockBackend()
+    renderApp('/console')
+    const list = within(await screen.findByRole('region', { name: 'Cases' }))
+    const card = (await list.findAllByRole('link')).find((link) => link.textContent?.includes('SAMPLE-1055'))!
+    expect(within(card).getByText('Analysis did not finish')).toBeInTheDocument()
+    const finished = list.getAllByRole('link').filter((link) => !link.textContent?.includes('SAMPLE-1055'))
+    finished.forEach((link) => { expect(within(link).queryByText('Analysis did not finish')).not.toBeInTheDocument() })
+  })
+
+  it('tells the officer to treat a high priority failed analysis as urgent', async () => {
+    const failedCase = sampleCases.find((item) => item.id === 'SAMPLE-1055')!
+    const original = failedCase.priority
+    failedCase.priority = 'high'
+    try {
+      mockBackend()
+      renderApp('/console/cases/SAMPLE-1055')
+      const failed = await openCase('SAMPLE-1055')
+      expect(await failed.findByText(/Treat this case as urgently as any other high priority case/)).toBeInTheDocument()
+      expect(failed.getByText('High priority')).toBeInTheDocument()
+    } finally {
+      failedCase.priority = original
+    }
   })
 
   it('shows account details only for a consented case, and never calls unknown severity low', async () => {
