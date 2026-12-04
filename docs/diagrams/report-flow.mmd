@@ -5,6 +5,8 @@ flowchart TB
   TR --> CX[Extract time and street lighting<br/>ask the traveller if missing]
   CX --> SAVE[(Traveller confirms: report saved)]
   SAVE --> CL
+  SAVE -. later .-> TAP[Traveller adds tap details<br/>lighting, crowd, setting, transport]
+  TAP -. "analysis runs again, at most twice" .-> CL
   SAVE --> IN2[Integrity checks<br/>duplicates, spam, missing details]
   subgraph analysis[Incident analysis job, ordered in code]
     CL[Classifier] --> SA[Severity assessor<br/>extra parallel samples when unsure]
