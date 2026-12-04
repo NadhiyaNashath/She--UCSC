@@ -13,7 +13,16 @@ Labels are derived by rule from the tool output, not written by hand:
   model_invoked        whether production would call the route model at all
                        (more than one route and some exposure)
 
-Usage: python scripts/build_route_scenarios.py [--out tests/eval/route_scenarios.jsonl]
+TRIPS are the first set: time_period "all", built on the public router.
+CHOICE_TRIPS were picked because the scorer allows two or more routes, so the
+model has a real choice; several are in the evening or at night, which weighs
+only the reports of that period. They need SafeStep's own OSRM (infra/osrm and
+OSRM_REGIONS), and the script stops if one no longer offers a choice.
+
+Scenarios already in the output file are kept as they are, because recorded
+runs refer to them; --rebuild builds every one again.
+
+Usage: python scripts/build_route_scenarios.py [--out tests/eval/route_scenarios.jsonl] [--rebuild]
 """
 
 import argparse
@@ -44,25 +53,66 @@ TRIPS = [
     ("kotahena", "borella", "walk", "more", "si"), ("fort", "town_hall", "walk", "default", "ta"),
     ("maradana", "bambalapitiya", "walk", "any", "si"), ("dematagoda", "town_hall", "walk", "more", "ta"),
 ]
+# (from, to, mode, extra_time, language, time_period)
+CHOICE_TRIPS = [
+    ("kotahena", "borella", "walk", "default", "en", "all"),
+    ("kotahena", "town_hall", "walk", "default", "si", "evening"),
+    ("kotahena", "town_hall", "drive", "default", "en", "evening"),
+    ("fort", "rajagiriya", "walk", "default", "en", "evening"),
+    ("kotahena", "bambalapitiya", "drive", "default", "ta", "night"),
+    ("borella", "bambalapitiya", "drive", "more", "en", "night"),
+    ("fort", "bambalapitiya", "walk", "default", "si", "night"),
+    ("fort", "wellawatte", "drive", "any", "en", "night"),
+    ("maradana", "bambalapitiya", "drive", "default", "en", "night"),
+    ("town_hall", "wellawatte", "drive", "default", "si", "night"),
+    ("bambalapitiya", "rajagiriya", "drive", "any", "en", "night"),
+    ("bambalapitiya", "dematagoda", "drive", "default", "ta", "night"),
+    ("kotahena", "wellawatte", "drive", "default", "en", "all"),
+    ("borella", "dematagoda", "walk", "default", "en", "all"),
+    ("fort", "dematagoda", "drive", "more", "ta", "all"),
+    ("maradana", "wellawatte", "drive", "default", "en", "all"),
+]
+
+
+def specs() -> list[tuple[str, dict, bool]]:
+    """(scenario id, route request, picked for its choice of routes), in file order."""
+    rows = [(trip, "all", False) for trip in TRIPS] + [(trip[:5], trip[5], True) for trip in CHOICE_TRIPS]
+    out = []
+    for index, ((start, end, mode, extra, language), period, choice) in enumerate(rows, 1):
+        name = f"route_{index:02d}_{start}_{end}_{mode}_{extra}_{language}"
+        request = {"from": dict(zip(("lat", "lng"), PLACES[start])), "to": dict(zip(("lat", "lng"), PLACES[end])),
+                   "mode": mode, "time_period": period, "extra_time": extra, "language": language}
+        out.append((f"{name}_{period}" if choice else name, request, choice))
+    return out
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", type=Path, default=PROJECT / "tests" / "eval" / "route_scenarios.jsonl")
     parser.add_argument("--limit", type=int, default=0)
+    parser.add_argument("--rebuild", action="store_true")
     args = parser.parse_args()
 
     from fastapi.testclient import TestClient
 
+    from app.modules.journeys.config import get_journey_settings
     from app.modules.journeys.reasoning import rules_pick
     from app.modules.journeys.store import memory_store
     from main import create_app
 
+    kept = {}
+    if args.out.exists() and not args.rebuild:
+        kept = {row["id"]: row for row in map(json.loads, args.out.read_text(encoding="utf-8").splitlines())}
+    wanted = specs()[:args.limit or None]
+    if any(choice and name not in kept for name, _, choice in wanted) and not get_journey_settings().osrm_regions:
+        sys.exit("The trips with a choice of routes need SafeStep's own OSRM: see infra/osrm and OSRM_REGIONS.")
+
     api = TestClient(create_app())
     rows = []
-    for index, (start, end, mode, extra, language) in enumerate(TRIPS[:args.limit or None]):
-        request = {"from": dict(zip(("lat", "lng"), PLACES[start])), "to": dict(zip(("lat", "lng"), PLACES[end])),
-                   "mode": mode, "time_period": "all", "extra_time": extra, "language": language}
+    for name, request, choice in wanted:
+        if name in kept:
+            rows.append(kept[name])
+            continue
         planned = api.post("/journeys/routes", json=request)
         planned.raise_for_status()
         body = planned.json()
@@ -70,7 +120,7 @@ def main():
         tools = record.route_tools
         allowed = [r["route_id"] for r in tools if r.get("allowed")]
         scenario = {
-            "id": f"route_{index + 1:02d}_{start}_{end}_{mode}_{extra}_{language}",
+            "id": name,
             "request": request,
             "uses_street_network": body.get("uses_street_network"),
             "route_tools": tools, "route_context": record.context, "corridor": record.corridor,
@@ -83,12 +133,16 @@ def main():
                 "model_invoked": len(tools) > 1 and any(r.get("exposure_count") for r in tools),
             },
         }
+        if choice and (len(allowed) < 2 or not scenario["labels"]["model_invoked"]):
+            sys.exit(f"{name} no longer offers a choice of routes (allowed {allowed}); pick another trip.")
         rows.append(scenario)
         print(scenario["id"], "routes", len(tools), "allowed", allowed, "exposures",
               [r["exposure_count"] for r in tools], "model_invoked", scenario["labels"]["model_invoked"],
               "street", body.get("uses_street_network"), flush=True)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
+    several = sum(len(r["labels"]["allowed_route_ids"]) > 1 for r in rows)
+    print(f"{len(rows)} scenarios, {several} with two or more allowed routes")
 
 
 if __name__ == "__main__":
