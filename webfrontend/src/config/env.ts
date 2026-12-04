@@ -6,13 +6,20 @@ export interface WebEnvironment {
   dataMode: 'mock' | 'api'
 }
 
+// A plain loop instead of a regex, so there is no backtracking on long input.
+function trimTrailingSlashes(value: string): string {
+  let end = value.length
+  while (end > 0 && value[end - 1] === '/') end--
+  return value.slice(0, end)
+}
+
 function cleanOrigin(value: string | undefined, protocols: string[]): string | undefined {
   const trimmed = value?.trim()
   if (!trimmed) return undefined
   try {
     const url = new URL(trimmed)
     const ok = protocols.includes(url.protocol) && !url.username && !url.password && !url.search && !url.hash
-    return ok ? trimmed.replace(/\/+$/, '') : undefined
+    return ok ? trimTrailingSlashes(trimmed) : undefined
   } catch {
     return undefined
   }

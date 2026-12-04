@@ -7,7 +7,7 @@ import { Button } from '../../shared/components/Button'
 import { Field } from '../../shared/components/Field'
 import { useAuth } from './authContext'
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const EMAIL = /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/
 
 // Only same-app paths are accepted as a return target.
 function returnTarget(state: unknown): string {

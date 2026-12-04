@@ -16,6 +16,9 @@ const MIGRATIONS = ['004_reporting_tables.sql', '005_reporting_functions.sql', '
   '007_case_reason_reviewer_disagreement.sql', '015_authority_console.sql'];
 let checks = 0;
 const check = (value, message) => { assert.ok(value, message); checks++; };
+// Decimals from the database are compared with a tolerance, never with ===.
+const near = (actual, expected) => Math.abs(Number(actual) - expected) < 1e-9;
+const byText = (a, b) => a.localeCompare(b);
 async function rejects(query, params, expected) {
   await assert.rejects(db.query(query, params), (error) =>
     (expected.length === 5 && /^[0-9A-Z]{5}$/.test(expected) ? error.code === expected : error.message === expected));
@@ -89,14 +92,14 @@ try {
 
   await rejects('select * from public.authority_list_cases($1, 50)', [outsider], 'no_jurisdiction');
   const rows = await list();
-  check(rows.map((row) => row.id).sort().join() === [caseId, failedCase].sort().join(),
+  check(rows.map((row) => row.id).sort(byText).join() === [caseId, failedCase].sort(byText).join(),
     'only cases in jurisdiction are listed');
   const row = rows.find((r) => r.id === caseId);
   check(row.state === 'open' && row.priority === 'high' && row.reason === 'high_severity', 'case fields come from report_cases');
   check(row.incident_type === 'stalking' && row.summary_en === 'Fictional AI summary.'
-    && row.red_flags.join() === 'in_danger_now' && Number(row.confidence) === 0.82, 'analysis fields come from report_analyses');
+    && row.red_flags.join() === 'in_danger_now' && near(row.confidence, 0.82), 'analysis fields come from report_analyses');
   check(row.reference_code === 'SS-TEST0001' && row.grid_id === 'G-1', 'reference code and coarse cell are shown');
-  check(row.cell_latitude === 6.93 && row.cell_longitude === 79.85, 'a coarse case carries its grid cell centre');
+  check(near(row.cell_latitude, 6.93) && near(row.cell_longitude, 79.85), 'a coarse case carries its grid cell centre');
   check(!('redacted_source_text' in row) && !('english_text' in row) && !('centroid_latitude' in row), 'no report text or position');
   const failedRow = rows.find((r) => r.id === failedCase);
   check(failedRow.reason === 'analysis_failed' && failedRow.analysis_state === 'failed' && failedRow.summary_en === null,

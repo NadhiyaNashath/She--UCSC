@@ -54,7 +54,7 @@ export function ActionLogPage() {
                 return (
                   <tr key={entry.id} role="row" className="block border-t border-line py-2 align-top first:border-t-0 md:table-row md:py-0 md:first:border-t">
                     {columns.map((column) => (
-                      <td key={column} role="cell" className="flex gap-3 px-4 py-1 break-words md:table-cell md:max-w-md md:py-3">
+                      <td key={column} className="flex gap-3 px-4 py-1 break-words md:table-cell md:max-w-md md:py-3">
                         <span className="w-24 shrink-0 text-sm text-ink-muted md:hidden" aria-hidden>{t(`log.columns.${column}`)}</span>
                         <span className="min-w-0">{cells[column]}</span>
                       </td>
