@@ -1,0 +1,21 @@
+flowchart TB
+  IN[Report text and location] --> CO[Coarsen location to about 1 km<br/>code]
+  CO --> RE[Redact identifiers<br/>regex, then name and address model, then recheck]
+  RE --> TR[Detect language and translate]
+  TR --> CX[Extract time and street lighting<br/>ask the traveller if missing]
+  CX --> SAVE[(Traveller confirms: report saved)]
+  SAVE --> CL
+  SAVE --> IN2[Integrity checks<br/>duplicates, spam, missing details]
+  subgraph analysis[Incident analysis job, ordered in code]
+    CL[Classifier] --> SA[Severity assessor<br/>extra parallel samples when unsure]
+    SA --> CR[Severity critic]
+    CR -- challenge, once --> RV[Severity reviser]
+    RV --> CR2[Critic re-review]
+  end
+  CR -- agrees --> ESC
+  CR2 --> ESC[Escalation rules<br/>code]
+  ESC -- high severity, serious red flag or failed analysis --> CASE[Officer case]
+  IN2 -- flagged --> OFF[Left off the map]
+  CASE --> DEC[Officer decision with reason<br/>logged]
+  ESC -- otherwise, if not flagged --> MAP[DBSCAN hotspots<br/>3 reports or more]
+  DEC -- confirmed --> MAP

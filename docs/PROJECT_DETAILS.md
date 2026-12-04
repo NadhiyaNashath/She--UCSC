@@ -119,6 +119,10 @@ Agents do not talk to each other freely. They communicate through one shared rec
 
 **Looking ahead.** We retain the multi-agent design as a foundation for future global expansion and scalability, where task decomposition, parallel processing and role specialization are more likely to offer benefits.
 
+### Changes from the proposal
+
+The full table, with reasons and file links, is in the [README](../README.md#changes-from-the-proposal). In short: Photon replaces Nominatim; mobile voice recording, post-submission follow-up questions, cross-language duplicates, SOS dispatch and nearby police are not finished; the Integrity to Incident Analysis handoff is not built; sparse routes are labelled "No reports on it"; officers see reporter contact details only with consent; and trusted contacts are stored in the account, not only on the device. Claim-by-claim pointers are in [CLAIMS.md](CLAIMS.md).
+
 ## 4. Technology stack and trade-offs
 
 Rationales and trade-offs below are inferred from the integration and documented design where indicated.
