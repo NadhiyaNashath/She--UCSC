@@ -157,7 +157,7 @@ async def test_job_failure_calls_fail_and_logs_only_fixed_diagnostics():
     classifier = FakeClassifier(error=RuntimeError(PRIVATE))
     logger = CapturedLogger()
     await make_job(repository, classifier, logger)(REPORT_ID, SCOPE.country, SCOPE.region)
-    assert any(call[0] == "fail" and call[1] == (REPORT_ID, "lk", "western", TOKEN)
+    assert any(call[0] == "fail" and call[1] == (REPORT_ID, "lk", "western", TOKEN, "standard")
                for call in repository.calls)
     assert "incident_analysis_job_failed" in logger.text
     assert "code=analysis_failed" in logger.text
@@ -292,6 +292,53 @@ def test_repository_uses_migration_rpc_arguments_and_reads_only_analysis_fields(
         declared = set(re.findall(r"\b(p_\w+)\s+", match.group(1)))
         args = next(call[2] for call in database.calls if call[:2] == ("rpc", function))
         assert declared == expected == set(args)
+
+
+class _MissingFunctionDb(RecordingDb):
+    """Rejects the 016 RPC as PostgREST does before the migration is applied."""
+
+    def rpc(self, name, args):
+        if name == "fail_report_analysis_with_priority":
+            from postgrest.exceptions import APIError
+            self.calls.append(("rpc", name, dict(args)))
+            raise APIError({"code": "PGRST202", "message": "function not found"})
+        return super().rpc(name, args)
+
+
+def test_high_priority_failure_uses_the_016_rpc_with_its_declared_arguments():
+    database = RecordingDb([{"escalated": True}])
+    ReportAnalysisRepository(client=database).fail_report_analysis(
+        REPORT_ID, "lk", "western", TOKEN, "high",
+    )
+    sql = (
+        Path(__file__).parents[1]
+        / "app/db/migrations/016_fail_report_analysis_priority.sql"
+    ).read_text()
+    match = re.search(
+        r"function public\.fail_report_analysis_with_priority\((.*?)\)\s*returns", sql, re.S,
+    )
+    assert match
+    declared = set(re.findall(r"\b(p_\w+)\s+", match.group(1)))
+    [(kind, name, args)] = database.calls
+    assert (kind, name) == ("rpc", "fail_report_analysis_with_priority")
+    assert declared == set(args) and args["p_priority"] == "high"
+
+
+def test_high_priority_failure_falls_back_when_016_is_not_applied():
+    database = _MissingFunctionDb([{"escalated": True}])
+    ReportAnalysisRepository(client=database).fail_report_analysis(
+        REPORT_ID, "lk", "western", TOKEN, "high",
+    )
+    assert [call[1] for call in database.calls] == [
+        "fail_report_analysis_with_priority", "fail_report_analysis",
+    ]
+
+
+def test_failure_priority_rejects_unknown_values():
+    with pytest.raises(ReportRepositoryError):
+        ReportAnalysisRepository(client=RecordingDb([])).fail_report_analysis(
+            REPORT_ID, "lk", "western", TOKEN, "urgent",
+        )
 
 
 def test_stale_query_filters_pending_rows_older_than_five_minutes():

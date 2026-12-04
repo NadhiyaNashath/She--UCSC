@@ -66,3 +66,45 @@ def test_eval_metrics_exclude_failed_jobs_and_include_severity_and_escalation_co
     assert metrics["under_severity_error_count"] == 1
     assert metrics["escalation"]["precision"] == 1.0
     assert metrics["escalation"]["recall"] == 0.5
+
+
+def test_eval_metrics_report_human_review_cases_separately():
+    cases = [
+        {"id": "done", "expected": {"incident_type": "assault", "severity": "high", "escalated": True}},
+        {"id": "urgent", "expected": {"incident_type": "threat", "severity": "high", "escalated": True}},
+        {"id": "quiet", "expected": {"incident_type": "stalking", "severity": "medium", "escalated": True}},
+        {"id": "calm", "expected": {"incident_type": "verbal_harassment", "severity": "low", "escalated": False}},
+        {"id": "crashed", "expected": {"incident_type": "other", "severity": "low", "escalated": False}},
+    ]
+    results = [
+        {"id": "done", "completed": True,
+         "predicted": {"incident_type": "assault", "severity": "high", "escalated": True}},
+        {"id": "urgent", "completed": False, "predicted": None, "human_review_priority": "high"},
+        {"id": "quiet", "completed": False, "predicted": None, "human_review_priority": "standard"},
+        {"id": "calm", "completed": False, "predicted": None, "human_review_priority": "standard"},
+        # No officer case (for example, a non-pipeline variant): not human review.
+        {"id": "crashed", "completed": False, "predicted": None},
+    ]
+
+    metrics = _metrics(cases, results)
+    assert metrics["completed_case_count"] == 1
+    assert metrics["field_accuracy"]["severity"]["total"] == 1
+    assert metrics["human_review"] == {
+        "count": 3,
+        "high_priority": 1,
+        "standard_priority": 2,
+        "expected_escalated": 2,
+        "expected_escalated_at_standard_priority": 1,
+        "case_ids": ["urgent", "quiet", "calm"],
+    }
+    with_human = metrics["escalation_including_human_review"]
+    assert with_human["case_count"] == 4
+    assert (with_human["true_positive"], with_human["false_positive"], with_human["false_negative"]) == (3, 1, 0)
+    assert with_human["recall"] == 1.0 and with_human["precision"] == 0.75
+
+
+def test_eval_metrics_handle_no_cases():
+    metrics = _metrics([], [])
+    assert metrics["completed_case_count"] == 0
+    assert metrics["human_review"]["count"] == 0
+    assert metrics["escalation_including_human_review"]["recall"] is None

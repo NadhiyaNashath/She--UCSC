@@ -55,6 +55,7 @@ class MemoryAnalysisRepository:
         )
         self.completed = None
         self.failed = False
+        self.failed_priority = None
 
     def start_report_analysis(self, report_id, country, region):
         return SimpleNamespace(state="pending", generation_token=uuid4())
@@ -71,8 +72,12 @@ class MemoryAnalysisRepository:
         }
         return {"escalated": kwargs["escalate"]}
 
-    def fail_report_analysis(self, *args):
+    def fail_report_analysis(
+        self, report_id, country, region, generation_token, priority="standard",
+    ):
+        # In production this opens an officer case (reason analysis_failed).
         self.failed = True
+        self.failed_priority = priority
 
 
 class RecordingClassifier:
@@ -300,6 +305,10 @@ async def _run_case_once(case, variant, settings):
         "reviews": reviewer.results,
         "revision_reason_codes": reviser.reason_codes,
         "failure_reason_codes": list(dict.fromkeys(failure_codes)),
+        "human_review_priority": (
+            repository.failed_priority
+            if predicted is None and repository.failed else None
+        ),
     }
 
 
@@ -345,6 +354,7 @@ async def _run_case(case, variant, settings, case_retries):
             [] if last_result["predicted"] is not None
             else last_result["failure_reason_codes"]
         ),
+        "human_review_priority": last_result["human_review_priority"],
         "classifier": last_result["classifier"],
         "severity_assessments": last_result["severity_assessments"],
         "reviews": last_result["reviews"],
@@ -398,24 +408,70 @@ def _metrics(cases, results):
         elif expected_escalated:
             false_negative += 1
 
+    # A job that fails after starting opens an officer case (fail closed).
+    # It is reported separately, never as a wrong answer: it counts as
+    # escalated to a human, at the priority the case was opened with.
+    human_review_cases = [
+        (case, by_id[case["id"]])
+        for case in cases
+        if not by_id[case["id"]]["completed"]
+        and by_id[case["id"]].get("human_review_priority") is not None
+    ]
+    human_review = {
+        "count": len(human_review_cases),
+        "high_priority": sum(
+            result["human_review_priority"] == "high"
+            for _, result in human_review_cases
+        ),
+        "standard_priority": sum(
+            result["human_review_priority"] == "standard"
+            for _, result in human_review_cases
+        ),
+        "expected_escalated": sum(
+            case["expected"]["escalated"] for case, _ in human_review_cases
+        ),
+        # Reports that should escalate but sit in the standard queue.
+        "expected_escalated_at_standard_priority": sum(
+            case["expected"]["escalated"]
+            and result["human_review_priority"] == "standard"
+            for case, result in human_review_cases
+        ),
+        "case_ids": [case["id"] for case, _ in human_review_cases],
+    }
+    with_human_tp = true_positive + human_review["expected_escalated"]
+    with_human_fp = false_positive + (
+        human_review["count"] - human_review["expected_escalated"]
+    )
+
     return {
         "completed_case_count": count,
         "field_accuracy": field_metrics,
         "severity_confusion_matrix": confusion,
         "under_severity_error_count": under_severity,
-        "escalation": {
-            "true_positive": true_positive,
-            "false_positive": false_positive,
-            "false_negative": false_negative,
-            "precision": (
-                true_positive / (true_positive + false_positive)
-                if true_positive + false_positive else None
-            ),
-            "recall": (
-                true_positive / (true_positive + false_negative)
-                if true_positive + false_negative else None
-            ),
+        "escalation": _escalation_counts(
+            true_positive, false_positive, false_negative,
+        ),
+        "human_review": human_review,
+        "escalation_including_human_review": {
+            "case_count": count + human_review["count"],
+            **_escalation_counts(with_human_tp, with_human_fp, false_negative),
         },
+    }
+
+
+def _escalation_counts(true_positive, false_positive, false_negative):
+    return {
+        "true_positive": true_positive,
+        "false_positive": false_positive,
+        "false_negative": false_negative,
+        "precision": (
+            true_positive / (true_positive + false_positive)
+            if true_positive + false_positive else None
+        ),
+        "recall": (
+            true_positive / (true_positive + false_negative)
+            if true_positive + false_negative else None
+        ),
     }
 
 
@@ -475,21 +531,25 @@ def _comparison_markdown(payloads):
         "",
         f"Cases per variant: {payloads[0]['case_count']}",
         "",
-        "| Variant | Completed | Failed | Type accuracy | Severity accuracy | Escalation accuracy | Under-severity | Escalation precision | Escalation recall | Calls | Tokens |",
-        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+        "| Variant | Completed | Failed | Human review (high/standard) | Type accuracy | Severity accuracy | Escalation accuracy | Under-severity | Escalation precision | Escalation recall | Recall incl. human review | Calls | Tokens |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for payload in payloads:
         metrics = payload["metrics"]
         escalation = metrics["escalation"]
+        human_review = metrics["human_review"]
         lines.append(
             f"| {payload['variant']} | {payload['completed_jobs']} | "
             f"{payload['failed_jobs']} | "
+            f"{human_review['count']} ({human_review['high_priority']}/"
+            f"{human_review['standard_priority']}) | "
             f"{_format_percent(metrics['field_accuracy']['incident_type']['accuracy'])} | "
             f"{_format_percent(metrics['field_accuracy']['severity']['accuracy'])} | "
             f"{_format_percent(metrics['field_accuracy']['escalated']['accuracy'])} | "
             f"{metrics['under_severity_error_count']} | "
             f"{_format_percent(escalation['precision'])} | "
             f"{_format_percent(escalation['recall'])} | "
+            f"{_format_percent(metrics['escalation_including_human_review']['recall'])} | "
             f"{payload['call_metrics']['call_count']} | "
             f"{payload['call_metrics']['total_tokens']} |"
         )
@@ -594,25 +654,7 @@ def main():
                 "completed_jobs": 0,
                 "failed_jobs": 0,
                 "case_retries": args.case_retries,
-                "metrics": {
-                    "completed_case_count": 0,
-                    "field_accuracy": {
-                        field: {"correct": 0, "total": 0, "accuracy": None}
-                        for field in ("incident_type", "severity", "escalated")
-                    },
-                    "severity_confusion_matrix": {
-                        severity: {item: 0 for item in SEVERITY_ORDER}
-                        for severity in SEVERITY_ORDER
-                    },
-                    "under_severity_error_count": 0,
-                    "escalation": {
-                        "true_positive": 0,
-                        "false_positive": 0,
-                        "false_negative": 0,
-                        "precision": None,
-                        "recall": None,
-                    },
-                },
+                "metrics": _metrics([], []),
                 "call_metrics": {
                     "call_count": 0,
                     "prompt_tokens": 0,

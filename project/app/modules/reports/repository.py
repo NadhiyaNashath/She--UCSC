@@ -741,11 +741,26 @@ class ReportAnalysisRepository:
 
     def fail_report_analysis(
         self, report_id: UUID, country: str, region: str, generation_token: UUID,
+        priority: str = "standard",
     ):
-        return self._rpc("fail_report_analysis", {
+        if priority not in ("high", "standard"):
+            raise ReportRepositoryError("repository_invalid_input")
+        args = {
             **self._scope(report_id, country, region),
             "p_generation_token": str(generation_token),
-        })
+        }
+        if priority == "high":
+            try:
+                return self._rpc(
+                    "fail_report_analysis_with_priority",
+                    {**args, "p_priority": priority},
+                )
+            except ReportRepositoryError as error:
+                # Migration 016 may not be applied yet. A standard-priority
+                # case is still better than no case, so fall back to it.
+                if error.code != "repository_unavailable":
+                    raise
+        return self._rpc("fail_report_analysis", args)
 
     def find_stale_pending_analyses(
         self, *, stale_after_seconds: int = 300, limit: int = 100,

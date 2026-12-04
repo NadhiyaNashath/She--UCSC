@@ -225,3 +225,12 @@ lookup is a separate teammate change and is not included here.
 
 - 012_garbage_incident_type.sql: adds garbage to the 
 eport_analyses.incident_type CHECK constraint. Apply manually; detection is best-effort (model judgment plus confidence threshold).
+
+## Failed-analysis case priority
+
+Apply `016_fail_report_analysis_priority.sql` after `006_incident_analysis.sql`.
+It adds `fail_report_analysis_with_priority`; the original function is unchanged.
+When an analysis fails after the classifier has already flagged a serious red
+flag or rated the report high, the `analysis_failed` officer case now opens at
+`high` priority instead of `standard`. Until 016 is applied, the backend falls
+back to the original function, so a standard-priority case is still opened.

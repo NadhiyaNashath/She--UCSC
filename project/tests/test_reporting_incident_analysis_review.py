@@ -698,8 +698,10 @@ async def test_assessor_failure_policy(policy):
     )(REPORT_ID, "lk", "western")
 
     if policy == "human_review":
-        assert any(call[0] == "fail" for call in repository.calls)
-        assert "code=analysis_failed" in logger.text
+        fails = [call for call in repository.calls if call[0] == "fail"]
+        # The classifier already flagged a weapon: the case keeps high priority.
+        assert len(fails) == 1 and fails[0][1][-1] == "high"
+        assert "code=analysis_failed priority=high" in logger.text
     else:
         saved = completion(repository)
         assert saved[1][4].severity == "medium"
@@ -707,6 +709,42 @@ async def test_assessor_failure_policy(policy):
         assert reviewer.calls == []
         assert "reason_code=assessor_unavailable_classifier_severity" in logger.text
     assert PRIVATE not in logger.text and REDACTED not in logger.text
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("classifier_output", "priority"), [
+    (analysis(severity="medium", red_flags=[]), "standard"),
+    (analysis(severity="high", red_flags=[]), "high"),
+])
+async def test_failed_analysis_case_priority_follows_the_classifier(classifier_output, priority):
+    repository, logger = FakeRepository(), CapturedLogger()
+    await make_job(
+        repository,
+        FakeClassifier(classifier_output),
+        MockSeverityAssessor(failure=True),
+        MockIncidentAnalysisReviewer([critique()]),
+        MockIncidentAnalysisReviser(),
+        logger,
+    )(REPORT_ID, "lk", "western")
+
+    fails = [call for call in repository.calls if call[0] == "fail"]
+    assert len(fails) == 1 and fails[0][1][-1] == priority
+
+
+@pytest.mark.asyncio
+async def test_classifier_failure_opens_a_standard_priority_case():
+    repository, logger = FakeRepository(), CapturedLogger()
+    await make_job(
+        repository,
+        FakeClassifier(failure=True),
+        MockSeverityAssessor(),
+        MockIncidentAnalysisReviewer(),
+        MockIncidentAnalysisReviser(),
+        logger,
+    )(REPORT_ID, "lk", "western")
+
+    fails = [call for call in repository.calls if call[0] == "fail"]
+    assert len(fails) == 1 and fails[0][1][-1] == "standard"
 
 
 def test_assessor_failure_policy_rejects_unknown_values():

@@ -136,6 +136,10 @@ class IncidentAnalysisJob:
         started = perf_counter()
         generation_token = None
         failure_code: Literal["analysis_failed", "analysis_timeout"] = "analysis_failed"
+        # Priority of the human-review case opened if the analysis fails. It
+        # rises to the classifier's own escalation priority once the classifier
+        # succeeds, so a later stage failing cannot demote an urgent report.
+        failure_priority: Literal["high", "standard"] = "standard"
         tools_active = bool(
             self._tool_runner is not None
             and getattr(self._tool_runner, "is_available", True)
@@ -183,6 +187,8 @@ class IncidentAnalysisJob:
                 model_timeout,
             )
             analysis = IncidentAnalysisOutput.model_validate(analysis)
+            if escalation_decision(analysis)[1] == "high":
+                failure_priority = "high"
             classifier_incident_type = analysis.incident_type
             emergency_requested = False
             emergency_state: Literal[
@@ -568,6 +574,7 @@ class IncidentAnalysisJob:
                     country,
                     region,
                     generation_token,
+                    failure_priority,
                 )
             except ReportRepositoryError as error:
                 if error.code in _QUIET_ERRORS:
@@ -576,9 +583,10 @@ class IncidentAnalysisJob:
                 pass
 
         self._logger.warning(
-            "incident_analysis_job_failed report_id=%s code=%s latency_ms=%.3f",
+            "incident_analysis_job_failed report_id=%s code=%s priority=%s latency_ms=%.3f",
             str(report_id),
             failure_code,
+            failure_priority,
             (perf_counter() - started) * 1000,
         )
 
