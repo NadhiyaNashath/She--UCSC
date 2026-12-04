@@ -36,6 +36,8 @@ from app.modules.reports.analysis_review import (
     GroqIncidentAnalysisReviser,
     SeverityReviewContext,
     SeverityReviewTraceEntry,
+    challenge_grounds,
+    revision_acceptable,
 )
 from app.agents.incident_analysis.severity_assessor import (
     GroqSeverityAssessor,
@@ -297,7 +299,18 @@ class IncidentAnalysisJob:
                         stage="critic",
                         critique=first_critique,
                     )
-                    if first_critique.reason_code != "agree":
+                    challenge_grounded = (
+                        first_critique.reason_code != "agree"
+                        and challenge_grounds(initial_assessment, first_critique) is not None
+                    )
+                    if first_critique.reason_code != "agree" and not challenge_grounded:
+                        # The critic disputed no factor and the rubric supports
+                        # the assessor's severity: the challenge has no grounds.
+                        self._log_severity_gate(
+                            report_id, stage="critic", reason_code="challenge_ungrounded",
+                        )
+                    if challenge_grounded:
+                        revised_assessment = None
                         try:
                             revised_assessment = SeverityAssessment.model_validate(
                                 await bounded(
@@ -320,14 +333,23 @@ class IncidentAnalysisJob:
                                 trace=severity_review_trace,
                             )
                         else:
-                            final_assessment = revised_assessment
                             self._log_severity_assessment(
                                 report_id,
                                 stage="reviser",
                                 reason_code=first_critique.reason_code,
-                                assessment=final_assessment,
+                                assessment=revised_assessment,
                                 sample=0,
                             )
+                        if revised_assessment is not None and not revision_acceptable(
+                            initial_assessment, first_critique, revised_assessment,
+                        ):
+                            # Wrong direction, further than the critic's evidence
+                            # supports, or at odds with its own factors.
+                            self._log_severity_gate(
+                                report_id, stage="reviser", reason_code="revision_rejected",
+                            )
+                        elif revised_assessment is not None:
+                            final_assessment = revised_assessment
                             try:
                                 final_critique = IncidentAnalysisReview.model_validate(
                                     await bounded(
@@ -354,6 +376,15 @@ class IncidentAnalysisJob:
                                     stage="critic_after_revision",
                                     critique=final_critique,
                                 )
+                                if challenge_grounds(final_assessment, final_critique) is not None:
+                                    # The critic did not confirm the revision: it
+                                    # raised a grounded challenge against it.
+                                    final_assessment = initial_assessment
+                                    self._log_severity_gate(
+                                        report_id,
+                                        stage="critic_after_revision",
+                                        reason_code="revision_unconfirmed",
+                                    )
 
                 final_severity_value = final_assessment.severity
 
@@ -635,6 +666,16 @@ class IncidentAnalysisJob:
             stage,
             critique.reason_code,
             factor_values,
+        )
+
+    def _log_severity_gate(self, report_id: UUID, *, stage: str, reason_code: str) -> None:
+        """Log a deterministic gate decision; the severity trace allows only
+        critic_unavailable entries, so gate outcomes live in the logs."""
+        self._logger.info(
+            "incident_analysis_severity_stage report_id=%s stage=%s reason_code=%s",
+            str(report_id),
+            stage,
+            reason_code,
         )
 
     def _record_critic_unavailable(

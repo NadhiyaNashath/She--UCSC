@@ -61,6 +61,9 @@ def critique(reason_code="agree", factor_values=None):
     }
 
 
+WEAPON = {"weapon_involved": "yes"}
+
+
 def assessment(severity="medium", confidence=0.9, factor_values=None):
     return severity_result(severity, confidence, factor_values)
 
@@ -415,10 +418,10 @@ async def test_critic_challenge_reviser_and_final_critic_are_limited_to_one_revi
     repository, logger = FakeRepository(), CapturedLogger()
     assessor = MockSeverityAssessor([assessment("low")])
     reviewer = MockIncidentAnalysisReviewer([
-        critique("severity_too_low", {"repetition_or_persistence": "yes"}),
+        critique("severity_too_low", WEAPON),
         critique(),
     ])
-    reviser = MockIncidentAnalysisReviser([assessment("high")])
+    reviser = MockIncidentAnalysisReviser([assessment("high", factor_values=WEAPON)])
     await make_job(
         repository,
         FakeClassifier(analysis()),
@@ -442,14 +445,18 @@ async def test_critic_challenge_reviser_and_final_critic_are_limited_to_one_revi
 async def test_critic_disagreement_does_not_escalate_when_final_severity_does_not():
     repository, logger = FakeRepository(), CapturedLogger()
     reviewer = MockIncidentAnalysisReviewer([
-        critique("severity_too_low", {"physical_contact": "yes"}),
+        critique("severity_too_high", {"repetition_or_persistence": "no", "victim_feels_unsafe": "no"}),
         critique(),
     ])
-    reviser = MockIncidentAnalysisReviser([assessment("low")])
+    reviser = MockIncidentAnalysisReviser([
+        assessment("low", factor_values={"repetition_or_persistence": "no", "victim_feels_unsafe": "no"}),
+    ])
     await make_job(
         repository,
         FakeClassifier(analysis()),
-        MockSeverityAssessor([assessment("medium")]),
+        MockSeverityAssessor([assessment(
+            "medium", factor_values={"repetition_or_persistence": "yes", "victim_feels_unsafe": "yes"},
+        )]),
         reviewer,
         reviser,
         logger,
@@ -568,7 +575,7 @@ async def test_post_revision_critic_invalid_reply_restores_assessor_severity_ins
             self.calls += 1
             if self.calls == 1:
                 return IncidentAnalysisReview.model_validate(
-                    critique("severity_too_low", {"repetition_or_persistence": "yes"}),
+                    critique("severity_too_low", {"weapon_involved": "yes"}),
                 )
             raise AnalysisReviewError()
 
@@ -577,7 +584,7 @@ async def test_post_revision_critic_invalid_reply_restores_assessor_severity_ins
         FakeClassifier(),
         MockSeverityAssessor([assessment("medium")]),
         CriticInvalidAfterRevision(),
-        MockIncidentAnalysisReviser([assessment("high")]),
+        MockIncidentAnalysisReviser([assessment("high", factor_values=WEAPON)]),
         logger,
     )(REPORT_ID, "lk", "western")
 
@@ -675,7 +682,7 @@ async def test_reviser_invalid_reply_keeps_assessor_severity_instead_of_failing(
 
 def test_reviser_prompt_states_the_full_output_contract():
     prompt = INCIDENT_ANALYSIS_REVISION_SYSTEM_PROMPT
-    assert "severity-reviser-v2" in prompt
+    assert "severity-reviser-v3" in prompt
     for required in ("value (yes, no, or unknown)", "evidence_note", "never a string",
                      "Close factors before severity", "exactly one sentence"):
         assert required in prompt
@@ -790,7 +797,7 @@ async def test_reviser_provider_failure_keeps_assessor_severity_and_persists_rea
         FakeClassifier(),
         MockSeverityAssessor([assessment("medium")]),
         MockIncidentAnalysisReviewer([
-            critique("severity_too_low", {"repetition_or_persistence": "yes"}),
+            critique("severity_too_low", WEAPON),
         ]),
         MockIncidentAnalysisReviser(failure=True, provider_failure=True),
         logger,
@@ -817,7 +824,7 @@ async def test_post_revision_critic_provider_failure_restores_assessor_severity(
             self.calls += 1
             if self.calls == 1:
                 return IncidentAnalysisReview.model_validate(
-                    critique("severity_too_low", {"repetition_or_persistence": "yes"}),
+                    critique("severity_too_low", {"weapon_involved": "yes"}),
                 )
             raise AnalysisReviewError(provider_error=True)
 
@@ -826,7 +833,7 @@ async def test_post_revision_critic_provider_failure_restores_assessor_severity(
         FakeClassifier(),
         MockSeverityAssessor([assessment("medium")]),
         CriticFailsAfterRevision(),
-        MockIncidentAnalysisReviser([assessment("high")]),
+        MockIncidentAnalysisReviser([assessment("high", factor_values=WEAPON)]),
         logger,
     )(REPORT_ID, "lk", "western")
 
@@ -841,4 +848,135 @@ async def test_post_revision_critic_provider_failure_restores_assessor_severity(
 
 def test_case_reason_schema_matches_escalation_contract():
     assert TypeAdapter(ReportCaseReason).validate_python("high_severity") == "high_severity"
-    assert INCIDENT_ANALYSIS_REVIEW_PROMPT_VERSION == "severity-critic-v1"
+    assert INCIDENT_ANALYSIS_REVIEW_PROMPT_VERSION == "severity-critic-v2"
+
+
+# --- Deterministic gates on the critic and reviser (critic-v2 / reviser-v3) ---
+
+
+def _gate_job(repository, logger, *, initial, critiques, revisions):
+    reviewer = MockIncidentAnalysisReviewer(critiques)
+    reviser = MockIncidentAnalysisReviser(revisions)
+    job = make_job(
+        repository, FakeClassifier(analysis()), MockSeverityAssessor([initial]),
+        reviewer, reviser, logger,
+    )
+    return job, reviewer, reviser
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("initial", "challenge"), [
+    # unknown_01: every factor unknown, critic disputes nothing.
+    (assessment("unknown"), critique("factors_inconsistent", {
+        name: "unknown" for name in ("physical_contact", "threat_made", "injury")})),
+    # The critic repeats the assessor's facts, and the rubric supports medium.
+    (assessment("medium", factor_values={"victim_feels_unsafe": "yes"}),
+     critique("severity_too_low", {"victim_feels_unsafe": "yes"})),
+    # too_high on a severity the factors require.
+    (assessment("high", factor_values=WEAPON), critique("severity_too_high", WEAPON)),
+])
+async def test_ungrounded_challenge_is_discarded_without_calling_the_reviser(initial, challenge):
+    repository, logger = FakeRepository(), CapturedLogger()
+    job, reviewer, reviser = _gate_job(
+        repository, logger, initial=initial, critiques=[challenge], revisions=[assessment("high")],
+    )
+    await job(REPORT_ID, "lk", "western")
+
+    assert completion(repository)[1][4].severity == initial["severity"]
+    assert reviser.calls == [] and len(reviewer.calls) == 1
+    assert "stage=critic reason_code=challenge_ungrounded" in logger.text
+
+
+@pytest.mark.asyncio
+async def test_grounded_challenge_from_a_missed_factor_still_corrects_severity():
+    repository, logger = FakeRepository(), CapturedLogger()
+    job, reviewer, reviser = _gate_job(
+        repository, logger,
+        initial=assessment("medium", factor_values={"victim_feels_unsafe": "yes"}),
+        critiques=[critique("severity_too_low", {"threat_made": "yes"}), critique()],
+        revisions=[assessment("high", factor_values={"threat_made": "yes", "victim_feels_unsafe": "yes"})],
+    )
+    await job(REPORT_ID, "lk", "western")
+
+    saved = completion(repository)
+    assert saved[1][4].severity == "high" and saved[2]["escalate"] is True
+    assert len(reviser.calls) == 1 and len(reviewer.calls) == 2
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("revision", [
+    # borderline_touch_01: contact supports medium, the reviser jumped to high.
+    assessment("high", factor_values={"physical_contact": "yes"}),
+    # Does not move in the direction the critic asked for.
+    assessment("unknown", factor_values={"physical_contact": "yes"}),
+    # Severity its own factors cannot support.
+    assessment("high"),
+])
+async def test_revision_that_overshoots_or_contradicts_the_challenge_is_rejected(revision):
+    repository, logger = FakeRepository(), CapturedLogger()
+    job, reviewer, reviser = _gate_job(
+        repository, logger,
+        initial=assessment("unknown"),
+        critiques=[critique("severity_too_low", {"physical_contact": "yes"}), critique()],
+        revisions=[revision],
+    )
+    await job(REPORT_ID, "lk", "western")
+
+    assert completion(repository)[1][4].severity == "unknown"
+    assert len(reviewer.calls) == 1  # no confirmation call for a rejected revision
+    assert "stage=reviser reason_code=revision_rejected" in logger.text
+
+
+@pytest.mark.asyncio
+async def test_revision_the_critic_does_not_confirm_is_not_used():
+    repository, logger = FakeRepository(), CapturedLogger()
+    job, reviewer, reviser = _gate_job(
+        repository, logger,
+        initial=assessment("low", factor_values={"physical_contact": "no"}),
+        critiques=[
+            critique("severity_too_low", {"repetition_or_persistence": "yes"}),
+            critique("severity_too_low", {"threat_made": "yes"}),
+        ],
+        revisions=[assessment("medium", factor_values={"repetition_or_persistence": "yes"})],
+    )
+    await job(REPORT_ID, "lk", "western")
+
+    assert completion(repository)[1][4].severity == "low"
+    assert "stage=critic_after_revision reason_code=revision_unconfirmed" in logger.text
+
+
+@pytest.mark.asyncio
+async def test_contact_can_justify_high_when_starting_from_medium():
+    # Rape and groping reports carry only physical_contact; from medium the
+    # critic may still argue assault, which the factors cannot express.
+    repository, logger = FakeRepository(), CapturedLogger()
+    contact = {"physical_contact": "yes"}
+    job, reviewer, reviser = _gate_job(
+        repository, logger,
+        initial=assessment("medium", factor_values=contact),
+        critiques=[critique("severity_too_low", contact), critique()],
+        revisions=[assessment("high", factor_values=contact)],
+    )
+    await job(REPORT_ID, "lk", "western")
+
+    assert completion(repository)[1][4].severity == "high"
+    assert len(reviser.calls) == 1
+
+
+@pytest.mark.asyncio
+async def test_confirmation_quibble_that_cannot_move_severity_does_not_undo_a_fix():
+    repository, logger = FakeRepository(), CapturedLogger()
+    job, reviewer, reviser = _gate_job(
+        repository, logger,
+        initial=assessment("medium", factor_values={"physical_contact": "yes"}),
+        critiques=[
+            critique("severity_too_low", {"injury": "yes"}),
+            critique("factors_inconsistent", {"victim_feels_unsafe": "no"}),
+        ],
+        revisions=[assessment("high", factor_values={"physical_contact": "yes", "injury": "yes",
+                                                     "victim_feels_unsafe": "yes"})],
+    )
+    await job(REPORT_ID, "lk", "western")
+
+    assert completion(repository)[1][4].severity == "high"
+    assert "revision_unconfirmed" not in logger.text

@@ -732,11 +732,11 @@ async def test_revised_final_severity_drives_model_and_deterministic_lookup_poli
 
     analyst.respond = capture_policy
     reviewer = MockIncidentAnalysisReviewer([
-        {"reason_code": "severity_too_low", "factor_values": {"physical_contact": "yes"}},
+        {"reason_code": "severity_too_low", "factor_values": {"weapon_involved": "yes"}},
         {"reason_code": "agree", "factor_values": {"physical_contact": "yes"}},
     ])
     reviser = MockIncidentAnalysisReviser([
-        severity_result("high", factor_values={"physical_contact": "yes"}),
+        severity_result("high", factor_values={"weapon_involved": "yes"}),
     ])
     job, repo, support_repo, legal_repo = _deterministic_job(
         initial,

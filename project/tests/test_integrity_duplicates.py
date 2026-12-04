@@ -1,4 +1,4 @@
-"""Duplicate-only tools: exact normalized text with optional time/coarse area."""
+"""Duplicate-only tools: normalized text (punctuation ignored) with optional time/coarse area."""
 
 from datetime import UTC, date, datetime, timedelta, timezone
 
@@ -6,7 +6,8 @@ import pytest
 from pydantic import ValidationError
 
 from app.agents.integrity.duplicates import (
-    DuplicateContext, DuplicateReport, find_possible_duplicates, normalize_report_text,
+    DuplicateContext, DuplicateReport, duplicate_match_key, find_possible_duplicates,
+    normalize_report_text,
 )
 
 TEXT = "Someone followed me near the fictional bus stop."
@@ -37,9 +38,44 @@ def test_exact_normalized_match_is_only_a_possible_duplicate():
     assert TEXT not in result.model_dump_json()
 
 
-@pytest.mark.parametrize("text", ["Someone did not follow me.", TEXT.replace(".", "!"), "Different incident"])
-def test_meaning_negation_and_punctuation_are_not_removed(text):
+@pytest.mark.parametrize("text", [
+    "Someone did not follow me near the fictional bus stop.",
+    "Someone didn't follow me near the fictional bus stop.",
+    "Different incident",
+])
+def test_meaning_and_negation_are_not_removed(text):
     assert not check(report(), report("previous", text)).possible_duplicate
+
+
+@pytest.mark.parametrize("text", [
+    TEXT.replace(".", "!"),
+    TEXT.replace(".", ""),
+    "Someone followed me, near the fictional bus-stop...",
+    "“Someone followed me near the fictional bus stop.”",
+])
+def test_punctuation_differences_still_match(text):
+    assert check(report(), report("previous", text)).possible_duplicate
+
+
+def test_punctuation_becomes_a_space_so_numbers_do_not_merge():
+    assert duplicate_match_key("It was 1.5 km away") != duplicate_match_key("It was 15 km away")
+    assert duplicate_match_key("at 10:30, near the gate") == duplicate_match_key("at 10 30 near the gate")
+
+
+def test_normalize_report_text_still_preserves_punctuation_for_spam():
+    assert normalize_report_text("Stop!") != normalize_report_text("Stop")
+
+
+@pytest.mark.parametrize("text", [
+    "ශ්‍රී ලංකාව",  # Sinhala, with a ZWJ conjunct
+    "பேருந்து",               # Tamil, with vowel signs and virama
+])
+def test_sinhala_and_tamil_marks_and_joiners_are_kept(text):
+    # Vowel signs, virama and the zero-width joiner are not punctuation.
+    assert duplicate_match_key(text + ".") == normalize_report_text(text)
+    without_joiner = text.replace("‍", "")
+    if without_joiner != text:
+        assert duplicate_match_key(text) != duplicate_match_key(without_joiner)
 
 
 @pytest.mark.parametrize("text", ["", " \n\t ", "...!?", "[PHONE_1] [NAME_2]", "[name_1]"])

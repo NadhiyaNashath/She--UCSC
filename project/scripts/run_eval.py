@@ -154,9 +154,8 @@ class RecordingJobLogger:
         return None
 
     def warning(self, message, *args, **kwargs):
-        if message == (
-            "incident_analysis_job_failed report_id=%s code=%s latency_ms=%.3f"
-        ):
+        # Matched by prefix: the message also carries the case priority.
+        if message.startswith("incident_analysis_job_failed report_id=%s code=%s "):
             self.failure_code = args[1]
 
 

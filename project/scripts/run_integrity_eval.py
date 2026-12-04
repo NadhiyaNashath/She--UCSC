@@ -40,7 +40,8 @@ DUPLICATE_CASES = [
     # (id, current text, previous text, previous kwargs, truth, in documented scope)
     ("dup_exact", BASE, BASE, {}, True, True),
     ("dup_case_space", BASE, "  a MAN followed me from the bus halt to the market and kept   staring at me. ", {}, True, True),
-    ("dup_punctuation", BASE, BASE.replace(" and kept", ", and kept"), {}, True, False),
+    # In scope since #13: matching ignores punctuation.
+    ("dup_punctuation", BASE, BASE.replace(" and kept", ", and kept"), {}, True, True),
     ("dup_one_word", BASE, BASE.replace("bus halt", "bus stop"), {}, True, False),
     ("dup_paraphrase", BASE, "Someone tailed me all the way from the bus halt to the market, staring the whole time.", {},
      True, False),
@@ -50,6 +51,12 @@ DUPLICATE_CASES = [
     ("not_dup_other_grid", BASE, BASE, {"grid": "grid-b"}, False, True),
     ("not_dup_five_days_apart", BASE, BASE, {"incident_hours": -120}, False, True),
     ("not_dup_negation", "A man touched my arm on the bus.", "A man did not touch my arm on the bus.", {}, False, True),
+    # Guards for punctuation-insensitive matching: a number must not merge, and
+    # negation must still separate reports when only punctuation differs.
+    ("not_dup_decimal", "He followed me for 1.5 km from the market.", "He followed me for 15 km from the market.",
+     {}, False, True),
+    ("not_dup_negation_punctuation", "A man touched my arm on the bus.", "A man didn't touch my arm on the bus!",
+     {}, False, True),
     ("not_dup_different_event", BASE, "Two boys shouted at me near the temple.", {}, False, True),
 ]
 

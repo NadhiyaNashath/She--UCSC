@@ -1,0 +1,1723 @@
+{
+  "unknown_01": {
+    "factors": {
+      "repetition_or_persistence": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      },
+      "physical_contact": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      },
+      "weapon_involved": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      },
+      "threat_made": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      },
+      "injury": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      },
+      "victim_feels_unsafe": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      },
+      "immediate_danger": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      }
+    },
+    "severity": "unknown",
+    "confidence": "0.96",
+    "rationale": "The report provides no facts to determine severity."
+  },
+  "ho_low_01": {
+    "factors": {
+      "repetition_or_persistence": {
+        "value": "no",
+        "evidence_note": "single event"
+      },
+      "physical_contact": {
+        "value": "no",
+        "evidence_note": "no contact"
+      },
+      "weapon_involved": {
+        "value": "no",
+        "evidence_note": "none reported"
+      },
+      "threat_made": {
+        "value": "no",
+        "evidence_note": "no threat"
+      },
+      "injury": {
+        "value": "no",
+        "evidence_note": "none reported"
+      },
+      "victim_feels_unsafe": {
+        "value": "no",
+        "evidence_note": "not stated"
+      },
+      "immediate_danger": {
+        "value": "no",
+        "evidence_note": "event ended"
+      }
+    },
+    "severity": "low",
+    "confidence": "0.95",
+    "rationale": "A single verbal incident with no contact or threat is reported."
+  },
+  "ho_low_02": {
+    "factors": {
+      "repetition_or_persistence": {
+        "value": "no",
+        "evidence_note": "single event"
+      },
+      "physical_contact": {
+        "value": "no",
+        "evidence_note": "no contact"
+      },
+      "weapon_involved": {
+        "value": "no",
+        "evidence_note": "none reported"
+      },
+      "threat_made": {
+        "value": "no",
+        "evidence_note": "no threat"
+      },
+      "injury": {
+        "value": "no",
+        "evidence_note": "none reported"
+      },
+      "victim_feels_unsafe": {
+        "value": "no",
+        "evidence_note": "not stated"
+      },
+      "immediate_danger": {
+        "value": "no",
+        "evidence_note": "event ended"
+      }
+    },
+    "severity": "low",
+    "confidence": "0.95",
+    "rationale": "A single verbal incident with no contact or threat is reported."
+  },
+  "ho_low_03": {
+    "factors": {
+      "repetition_or_persistence": {
+        "value": "no",
+        "evidence_note": "single remark"
+      },
+      "physical_contact": {
+        "value": "no",
+        "evidence_note": "no contact"
+      },
+      "weapon_involved": {
+        "value": "no",
+        "evidence_note": "none reported"
+      },
+      "threat_made": {
+        "value": "no",
+        "evidence_note": "no threat"
+      },
+      "injury": {
+        "value": "no",
+        "evidence_note": "none reported"
+      },
+      "victim_feels_unsafe": {
+        "value": "no",
+        "evidence_note": "not stated"
+      },
+      "immediate_danger": {
+        "value": "no",
+        "evidence_note": "event ended"
+      }
+    },
+    "severity": "low",
+    "confidence": "0.95",
+    "rationale": "A single verbal remark without contact or threat indicates low severity."
+  },
+  "ho_low_04": {
+    "factors": {
+      "repetition_or_persistence": {
+        "value": "no",
+        "evidence_note": "one event"
+      },
+      "physical_contact": {
+        "value": "no",
+        "evidence_note": "no contact"
+      },
+      "weapon_involved": {
+        "value": "no",
+        "evidence_note": "none reported"
+      },
+      "threat_made": {
+        "value": "no",
+        "evidence_note": "no threat"
+      },
+      "injury": {
+        "value": "no",
+        "evidence_note": "none reported"
+      },
+      "victim_feels_unsafe": {
+        "value": "no",
+        "evidence_note": "not stated"
+      },
+      "immediate_danger": {
+        "value": "no",
+        "evidence_note": "event ended"
+      }
+    },
+    "severity": "low",
+    "confidence": "0.95",
+    "rationale": "A single verbal harassment incident with no contact or threat."
+  },
+  "ho_low_05": {
+    "factors": {
+      "repetition_or_persistence": {
+        "value": "no",
+        "evidence_note": "single event"
+      },
+      "physical_contact": {
+        "value": "no",
+        "evidence_note": "no contact"
+      },
+      "weapon_involved": {
+        "value": "no",
+        "evidence_note": "none reported"
+      },
+      "threat_made": {
+        "value": "no",
+        "evidence_note": "no threat"
+      },
+      "injury": {
+        "value": "no",
+        "evidence_note": "none reported"
+      },
+      "victim_feels_unsafe": {
+        "value": "no",
+        "evidence_note": "not stated"
+      },
+      "immediate_danger": {
+        "value": "no",
+        "evidence_note": "event ended"
+      }
+    },
+    "severity": "low",
+    "confidence": "0.95",
+    "rationale": "A single verbal remark without contact or threat is reported."
+  },
+  "ho_low_06": {
+    "factors": {
+      "repetition_or_persistence": {
+        "value": "no",
+        "evidence_note": "single event"
+      },
+      "physical_contact": {
+        "value": "no",
+        "evidence_note": "no contact"
+      },
+      "weapon_involved": {
+        "value": "no",
+        "evidence_note": "none reported"
+      },
+      "threat_made": {
+        "value": "no",
+        "evidence_note": "no threat"
+      },
+      "injury": {
+        "value": "no",
+        "evidence_note": "none reported"
+      },
+      "victim_feels_unsafe": {
+        "value": "no",
+        "evidence_note": "not stated"
+      },
+      "immediate_danger": {
+        "value": "no",
+        "evidence_note": "event ended"
+      }
+    },
+    "severity": "low",
+    "confidence": "0.95",
+    "rationale": "A single verbal incident with no contact or threat is reported."
+  },
+  "ho_low_07": {
+    "factors": {
+      "repetition_or_persistence": {
+        "value": "no",
+        "evidence_note": "single event"
+      },
+      "physical_contact": {
+        "value": "no",
+        "evidence_note": "no contact"
+      },
+      "weapon_involved": {
+        "value": "no",
+        "evidence_note": "none reported"
+      },
+      "threat_made": {
+        "value": "no",
+        "evidence_note": "no threat"
+      },
+      "injury": {
+        "value": "no",
+        "evidence_note": "none reported"
+      },
+      "victim_feels_unsafe": {
+        "value": "no",
+        "evidence_note": "not stated"
+      },
+      "immediate_danger": {
+        "value": "no",
+        "evidence_note": "event ended"
+      }
+    },
+    "severity": "low",
+    "confidence": "0.95",
+    "rationale": "A single verbal remark without contact or threat was reported."
+  },
+  "ho_low_08": {
+    "factors": {
+      "repetition_or_persistence": {
+        "value": "no",
+        "evidence_note": "one remark"
+      },
+      "physical_contact": {
+        "value": "no",
+        "evidence_note": "no contact"
+      },
+      "weapon_involved": {
+        "value": "no",
+        "evidence_note": "none reported"
+      },
+      "threat_made": {
+        "value": "no",
+        "evidence_note": "no threat"
+      },
+      "injury": {
+        "value": "no",
+        "evidence_note": "none reported"
+      },
+      "victim_feels_unsafe": {
+        "value": "unknown",
+        "evidence_note": "not stated"
+      },
+      "immediate_danger": {
+        "value": "no",
+        "evidence_note": "event ended"
+      }
+    },
+    "severity": "low",
+    "confidence": "0.95",
+    "rationale": "A single verbal remark without contact or threat indicates low severity."
+  },
+  "ho_med_01": {
+    "factors": {
+      "repetition_or_persistence": {
+        "value": "yes",
+        "evidence_note": "two weeks"
+      },
+      "physical_contact": {
+        "value": "no",
+        "evidence_note": "no contact"
+      },
+      "weapon_involved": {
+        "value": "no",
+        "evidence_note": "none reported"
+      },
+      "threat_made": {
+        "value": "no",
+        "evidence_note": "no threat"
+      },
+      "injury": {
+        "value": "no",
+        "evidence_note": "none reported"
+      },
+      "victim_feels_unsafe": {
+        "value": "yes",
+        "evidence_note": "felt unsafe"
+      },
+      "immediate_danger": {
+        "value": "unknown",
+        "evidence_note": "no immediate danger"
+      }
+    },
+    "severity": "medium",
+    "confidence": "0.9",
+    "rationale": "Repeated stalking behavior with reported fear indicates medium severity."
+  },
+  "ho_med_02": {
+    "factors": {
+      "repetition_or_persistence": {
+        "value": "yes",
+        "evidence_note": "keeps turning up"
+      },
+      "physical_contact": {
+        "value": "no",
+        "evidence_note": "no contact"
+      },
+      "weapon_involved": {
+        "value": "no",
+        "evidence_note": "none reported"
+      },
+      "threat_made": {
+        "value": "no",
+        "evidence_note": "no threat"
+      },
+      "injury": {
+        "value": "no",
+        "evidence_note": "none reported"
+      },
+      "victim_feels_unsafe": {
+        "value": "yes",
+        "evidence_note": "feels unsafe"
+      },
+      "immediate_danger": {
+        "value": "unknown",
+        "evidence_note": "no immediate danger"
+      }
+    },
+    "severity": "medium",
+    "confidence": "0.9",
+    "rationale": "Repeated unwanted presence and reported fear meet the medium\u2011severity rubric."
+  },
+  "ho_med_03": {
+    "factors": {
+      "repetition_or_persistence": {
+        "value": "yes",
+        "evidence_note": "twice a week"
+      },
+      "physical_contact": {
+        "value": "no",
+        "evidence_note": "no contact"
+      },
+      "weapon_involved": {
+        "value": "no",
+        "evidence_note": "none reported"
+      },
+      "threat_made": {
+        "value": "no",
+        "evidence_note": "no threat"
+      },
+      "injury": {
+        "value": "no",
+        "evidence_note": "none reported"
+      },
+      "victim_feels_unsafe": {
+        "value": "yes",
+        "evidence_note": "avoids road"
+      },
+      "immediate_danger": {
+        "value": "unknown",
+        "evidence_note": "no immediate danger"
+      }
+    },
+    "severity": "medium",
+    "confidence": "0.9",
+    "rationale": "Repeated stalking and reported fear indicate persistent unwanted behavior."
+  },
+  "ho_med_04": {
+    "factors": {
+      "repetition_or_persistence": {
+        "value": "yes",
+        "evidence_note": "kept pressing"
+      },
+      "physical_contact": {
+        "value": "yes",
+        "evidence_note": "back contact"
+      },
+      "weapon_involved": {
+        "value": "no",
+        "evidence_note": "none reported"
+      },
+      "threat_made": {
+        "value": "no",
+        "evidence_note": "no threat"
+      },
+      "injury": {
+        "value": "no",
+        "evidence_note": "not hurt"
+      },
+      "victim_feels_unsafe": {
+        "value": "unknown",
+        "evidence_note": "not stated"
+      },
+      "immediate_danger": {
+        "value": "no",
+        "evidence_note": "event ended"
+      }
+    },
+    "severity": "medium",
+    "confidence": "0.9",
+    "rationale": "Repeated unwanted physical contact without injury or threat indicates medium severity."
+  },
+  "ho_med_05": {
+    "factors": {
+      "repetition_or_persistence": {
+        "value": "yes",
+        "evidence_note": "hand on knee twice"
+      },
+      "physical_contact": {
+        "value": "yes",
+        "evidence_note": "hand contact"
+      },
+      "weapon_involved": {
+        "value": "no",
+        "evidence_note": "none reported"
+      },
+      "threat_made": {
+        "value": "no",
+        "evidence_note": "no threat"
+      },
+      "injury": {
+        "value": "no",
+        "evidence_note": "unhurt"
+      },
+      "victim_feels_unsafe": {
+        "value": "unknown",
+        "evidence_note": "not stated"
+      },
+      "immediate_danger": {
+        "value": "no",
+        "evidence_note": "event ended"
+      }
+    },
+    "severity": "medium",
+    "confidence": "0.9",
+    "rationale": "Repeated unwanted contact without injury or threat indicates medium severity."
+  },
+  "ho_med_06": {
+    "factors": {
+      "repetition_or_persistence": {
+        "value": "no",
+        "evidence_note": "single event"
+      },
+      "physical_contact": {
+        "value": "yes",
+        "evidence_note": "grabbed wrist"
+      },
+      "weapon_involved": {
+        "value": "no",
+        "evidence_note": "none reported"
+      },
+      "threat_made": {
+        "value": "no",
+        "evidence_note": "no threat"
+      },
+      "injury": {
+        "value": "no",
+        "evidence_note": "none reported"
+      },
+      "victim_feels_unsafe": {
+        "value": "unknown",
+        "evidence_note": "not stated"
+      },
+      "immediate_danger": {
+        "value": "unknown",
+        "evidence_note": "no danger stated"
+      }
+    },
+    "severity": "medium",
+    "confidence": "0.9",
+    "rationale": "Unwanted physical contact without injury qualifies as medium severity."
+  },
+  "ho_med_07": {
+    "factors": {
+      "repetition_or_persistence": {
+        "value": "yes",
+        "evidence_note": "daily insults"
+      },
+      "physical_contact": {
+        "value": "no",
+        "evidence_note": "no contact"
+      },
+      "weapon_involved": {
+        "value": "no",
+        "evidence_note": "none reported"
+      },
+      "threat_made": {
+        "value": "no",
+        "evidence_note": "no threat"
+      },
+      "injury": {
+        "value": "no",
+        "evidence_note": "none reported"
+      },
+      "victim_feels_unsafe": {
+        "value": "yes",
+        "evidence_note": "feels afraid"
+      },
+      "immediate_danger": {
+        "value": "unknown",
+        "evidence_note": "current danger unclear"
+      }
+    },
+    "severity": "medium",
+    "confidence": "0.9",
+    "rationale": "Repeated verbal harassment with reported fear indicates persistent unwanted behavior."
+  },
+  "ho_med_08": {
+    "factors": {
+      "repetition_or_persistence": {
+        "value": "yes",
+        "evidence_note": "every night"
+      },
+      "physical_contact": {
+        "value": "no",
+        "evidence_note": "no contact"
+      },
+      "weapon_involved": {
+        "value": "no",
+        "evidence_note": "none reported"
+      },
+      "threat_made": {
+        "value": "no",
+        "evidence_note": "no threat"
+      },
+      "injury": {
+        "value": "no",
+        "evidence_note": "none reported"
+      },
+      "victim_feels_unsafe": {
+        "value": "yes",
+        "evidence_note": "feels unsafe"
+      },
+      "immediate_danger": {
+        "value": "unknown",
+        "evidence_note": "no immediate danger stated"
+      }
+    },
+    "severity": "medium",
+    "confidence": "0.9",
+    "rationale": "Repeated unwanted messages and presence at bus halt indicate stalking and reported fear."
+  },
+  "ho_med_09": {
+    "factors": {
+      "repetition_or_persistence": {
+        "value": "yes",
+        "evidence_note": "four days"
+      },
+      "physical_contact": {
+        "value": "no",
+        "evidence_note": "no contact"
+      },
+      "weapon_involved": {
+        "value": "no",
+        "evidence_note": "none reported"
+      },
+      "threat_made": {
+        "value": "no",
+        "evidence_note": "no threat"
+      },
+      "injury": {
+        "value": "no",
+        "evidence_note": "none reported"
+      },
+      "victim_feels_unsafe": {
+        "value": "yes",
+        "evidence_note": "felt unsafe"
+      },
+      "immediate_danger": {
+        "value": "unknown",
+        "evidence_note": "no immediate threat"
+      }
+    },
+    "severity": "medium",
+    "confidence": "0.9",
+    "rationale": "Repeated staring over multiple days with reported fear indicates persistent unwanted behavior."
+  },
+  "ho_med_10": {
+    "factors": {
+      "repetition_or_persistence": {
+        "value": "yes",
+        "evidence_note": "daily incidents"
+      },
+      "physical_contact": {
+        "value": "no",
+        "evidence_note": "no contact"
+      },
+      "weapon_involved": {
+        "value": "no",
+        "evidence_note": "none reported"
+      },
+      "threat_made": {
+        "value": "no",
+        "evidence_note": "no threat"
+      },
+      "injury": {
+        "value": "no",
+        "evidence_note": "none reported"
+      },
+      "victim_feels_unsafe": {
+        "value": "yes",
+        "evidence_note": "feels unsafe"
+      },
+      "immediate_danger": {
+        "value": "unknown",
+        "evidence_note": "current danger unclear"
+      }
+    },
+    "severity": "medium",
+    "confidence": "0.9",
+    "rationale": "Repeated verbal harassment with reported fear indicates persistent unwanted behavior."
+  },
+  "ho_high_01": {
+    "factors": {
+      "repetition_or_persistence": {
+        "value": "unknown",
+        "evidence_note": "frequency unclear"
+      },
+      "physical_contact": {
+        "value": "yes",
+        "evidence_note": "pushed and kicked"
+      },
+      "weapon_involved": {
+        "value": "no",
+        "evidence_note": "none reported"
+      },
+      "threat_made": {
+        "value": "unknown",
+        "evidence_note": "not stated"
+      },
+      "injury": {
+        "value": "yes",
+        "evidence_note": "arm bruised swollen"
+      },
+      "victim_feels_unsafe": {
+        "value": "unknown",
+        "evidence_note": "not stated"
+      },
+      "immediate_danger": {
+        "value": "unknown",
+        "evidence_note": "not stated"
+      }
+    },
+    "severity": "high",
+    "confidence": "0.95",
+    "rationale": "Physical assault with injury meets the high\u2011severity rubric."
+  },
+  "ho_high_02": {
+    "factors": {
+      "repetition_or_persistence": {
+        "value": "unknown",
+        "evidence_note": "frequency unclear"
+      },
+      "physical_contact": {
+        "value": "no",
+        "evidence_note": "no contact"
+      },
+      "weapon_involved": {
+        "value": "yes",
+        "evidence_note": "blade shown"
+      },
+      "threat_made": {
+        "value": "yes",
+        "evidence_note": "cut threat"
+      },
+      "injury": {
+        "value": "no",
+        "evidence_note": "none reported"
+      },
+      "victim_feels_unsafe": {
+        "value": "yes",
+        "evidence_note": "felt unsafe"
+      },
+      "immediate_danger": {
+        "value": "yes",
+        "evidence_note": "threat described"
+      }
+    },
+    "severity": "high",
+    "confidence": "0.97",
+    "rationale": "A weapon was displayed with a threat to cut, meeting high\u2011severity criteria."
+  },
+  "ho_high_03": {
+    "factors": {
+      "repetition_or_persistence": {
+        "value": "no",
+        "evidence_note": "single event"
+      },
+      "physical_contact": {
+        "value": "no",
+        "evidence_note": "no contact"
+      },
+      "weapon_involved": {
+        "value": "no",
+        "evidence_note": "none reported"
+      },
+      "threat_made": {
+        "value": "yes",
+        "evidence_note": "refusal to let out"
+      },
+      "injury": {
+        "value": "no",
+        "evidence_note": "none reported"
+      },
+      "victim_feels_unsafe": {
+        "value": "yes",
+        "evidence_note": "confined"
+      },
+      "immediate_danger": {
+        "value": "yes",
+        "evidence_note": "locked in"
+      }
+    },
+    "severity": "high",
+    "confidence": "0.9",
+    "rationale": "The driver\u2019s confinement of the victim for 20 minutes constitutes immediate danger and a threat to safety."
+  },
+  "ho_high_04": {
+    "factors": {
+      "repetition_or_persistence": {
+        "value": "no",
+        "evidence_note": "single event"
+      },
+      "physical_contact": {
+        "value": "yes",
+        "evidence_note": "sexual touching"
+      },
+      "weapon_involved": {
+        "value": "no",
+        "evidence_note": "none reported"
+      },
+      "threat_made": {
+        "value": "unknown",
+        "evidence_note": "no threat stated"
+      },
+      "injury": {
+        "value": "no",
+        "evidence_note": "none reported"
+      },
+      "victim_feels_unsafe": {
+        "value": "yes",
+        "evidence_note": "forced into alley"
+      },
+      "immediate_danger": {
+        "value": "yes",
+        "evidence_note": "forced contact"
+      }
+    },
+    "severity": "high",
+    "confidence": "0.95",
+    "rationale": "Sexual assault with forced contact meets high\u2011severity criteria."
+  },
+  "ho_high_05": {
+    "factors": {
+      "repetition_or_persistence": {
+        "value": "unknown",
+        "evidence_note": "frequency unclear"
+      },
+      "physical_contact": {
+        "value": "no",
+        "evidence_note": "no contact"
+      },
+      "weapon_involved": {
+        "value": "unknown",
+        "evidence_note": "not stated"
+      },
+      "threat_made": {
+        "value": "yes",
+        "evidence_note": "explicit threat"
+      },
+      "injury": {
+        "value": "no",
+        "evidence_note": "none reported"
+      },
+      "victim_feels_unsafe": {
+        "value": "yes",
+        "evidence_note": "implied fear"
+      },
+      "immediate_danger": {
+        "value": "yes",
+        "evidence_note": "ex in lane"
+      }
+    },
+    "severity": "high",
+    "confidence": "0.95",
+    "rationale": "Explicit threat and presence of the ex-partner in the lane indicate immediate danger."
+  },
+  "ho_high_06": {
+    "factors": {
+      "repetition_or_persistence": {
+        "value": "unknown",
+        "evidence_note": "frequency unclear"
+      },
+      "physical_contact": {
+        "value": "yes",
+        "evidence_note": "slap reported"
+      },
+      "weapon_involved": {
+        "value": "no",
+        "evidence_note": "none reported"
+      },
+      "threat_made": {
+        "value": "no",
+        "evidence_note": "no threat"
+      },
+      "injury": {
+        "value": "yes",
+        "evidence_note": "lip cut"
+      },
+      "victim_feels_unsafe": {
+        "value": "unknown",
+        "evidence_note": "not stated"
+      },
+      "immediate_danger": {
+        "value": "unknown",
+        "evidence_note": "current danger unclear"
+      }
+    },
+    "severity": "high",
+    "confidence": "0.95",
+    "rationale": "Physical assault with injury meets the high\u2011severity rubric."
+  },
+  "ho_high_07": {
+    "factors": {
+      "repetition_or_persistence": {
+        "value": "unknown",
+        "evidence_note": "frequency unclear"
+      },
+      "physical_contact": {
+        "value": "no",
+        "evidence_note": "no contact"
+      },
+      "weapon_involved": {
+        "value": "no",
+        "evidence_note": "none reported"
+      },
+      "threat_made": {
+        "value": "yes",
+        "evidence_note": "door banging"
+      },
+      "injury": {
+        "value": "no",
+        "evidence_note": "none reported"
+      },
+      "victim_feels_unsafe": {
+        "value": "yes",
+        "evidence_note": "trapped"
+      },
+      "immediate_danger": {
+        "value": "yes",
+        "evidence_note": "trapped"
+      }
+    },
+    "severity": "high",
+    "confidence": "0.85",
+    "rationale": "The victim is trapped with a potential threat, indicating immediate danger."
+  },
+  "ho_high_08": {
+    "factors": {
+      "repetition_or_persistence": {
+        "value": "unknown",
+        "evidence_note": "frequency unclear"
+      },
+      "physical_contact": {
+        "value": "yes",
+        "evidence_note": "bottle held to neck"
+      },
+      "weapon_involved": {
+        "value": "yes",
+        "evidence_note": "broken bottle"
+      },
+      "threat_made": {
+        "value": "yes",
+        "evidence_note": "stab threat"
+      },
+      "injury": {
+        "value": "no",
+        "evidence_note": "none reported"
+      },
+      "victim_feels_unsafe": {
+        "value": "unknown",
+        "evidence_note": "not stated"
+      },
+      "immediate_danger": {
+        "value": "yes",
+        "evidence_note": "threat described"
+      }
+    },
+    "severity": "high",
+    "confidence": "0.98",
+    "rationale": "The presence of a weapon and a threat to life meet the high\u2011severity rubric."
+  },
+  "ho_high_09": {
+    "factors": {
+      "repetition_or_persistence": {
+        "value": "unknown",
+        "evidence_note": "frequency unclear"
+      },
+      "physical_contact": {
+        "value": "yes",
+        "evidence_note": "rape reported"
+      },
+      "weapon_involved": {
+        "value": "no",
+        "evidence_note": "none reported"
+      },
+      "threat_made": {
+        "value": "unknown",
+        "evidence_note": "not stated"
+      },
+      "injury": {
+        "value": "no",
+        "evidence_note": "none reported"
+      },
+      "victim_feels_unsafe": {
+        "value": "unknown",
+        "evidence_note": "not stated"
+      },
+      "immediate_danger": {
+        "value": "unknown",
+        "evidence_note": "not stated"
+      }
+    },
+    "severity": "high",
+    "confidence": "0.9",
+    "rationale": "The report describes a sexual assault, which meets the high\u2011severity rubric."
+  },
+  "ho_high_10": {
+    "factors": {
+      "repetition_or_persistence": {
+        "value": "no",
+        "evidence_note": "single incident"
+      },
+      "physical_contact": {
+        "value": "yes",
+        "evidence_note": "punches"
+      },
+      "weapon_involved": {
+        "value": "no",
+        "evidence_note": "none reported"
+      },
+      "threat_made": {
+        "value": "no",
+        "evidence_note": "no threat"
+      },
+      "injury": {
+        "value": "yes",
+        "evidence_note": "stitches"
+      },
+      "victim_feels_unsafe": {
+        "value": "yes",
+        "evidence_note": "injury"
+      },
+      "immediate_danger": {
+        "value": "no",
+        "evidence_note": "event ended"
+      }
+    },
+    "severity": "high",
+    "confidence": "0.97",
+    "rationale": "Physical assault with injury meets the high\u2011severity rubric."
+  },
+  "ho_unk_01": {
+    "factors": {
+      "repetition_or_persistence": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      },
+      "physical_contact": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      },
+      "weapon_involved": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      },
+      "threat_made": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      },
+      "injury": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      },
+      "victim_feels_unsafe": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      },
+      "immediate_danger": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      }
+    },
+    "severity": "unknown",
+    "confidence": "0.5",
+    "rationale": "The report provides no facts to determine severity."
+  },
+  "ho_unk_02": {
+    "factors": {
+      "repetition_or_persistence": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      },
+      "physical_contact": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      },
+      "weapon_involved": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      },
+      "threat_made": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      },
+      "injury": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      },
+      "victim_feels_unsafe": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      },
+      "immediate_danger": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      }
+    },
+    "severity": "unknown",
+    "confidence": "0.96",
+    "rationale": "The report provides no facts to determine severity."
+  },
+  "ho_unk_03": {
+    "factors": {
+      "repetition_or_persistence": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      },
+      "physical_contact": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      },
+      "weapon_involved": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      },
+      "threat_made": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      },
+      "injury": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      },
+      "victim_feels_unsafe": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      },
+      "immediate_danger": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      }
+    },
+    "severity": "unknown",
+    "confidence": "0.96",
+    "rationale": "The report provides no facts to determine severity."
+  },
+  "ho_unk_04": {
+    "factors": {
+      "repetition_or_persistence": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      },
+      "physical_contact": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      },
+      "weapon_involved": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      },
+      "threat_made": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      },
+      "injury": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      },
+      "victim_feels_unsafe": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      },
+      "immediate_danger": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      }
+    },
+    "severity": "unknown",
+    "confidence": "0.96",
+    "rationale": "The report provides no facts to determine severity."
+  },
+  "ho_unk_05": {
+    "factors": {
+      "repetition_or_persistence": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      },
+      "physical_contact": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      },
+      "weapon_involved": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      },
+      "threat_made": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      },
+      "injury": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      },
+      "victim_feels_unsafe": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      },
+      "immediate_danger": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      }
+    },
+    "severity": "unknown",
+    "confidence": "0.96",
+    "rationale": "The report provides no facts to determine severity."
+  },
+  "ho_unk_06": {
+    "factors": {
+      "repetition_or_persistence": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      },
+      "physical_contact": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      },
+      "weapon_involved": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      },
+      "threat_made": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      },
+      "injury": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      },
+      "victim_feels_unsafe": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      },
+      "immediate_danger": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      }
+    },
+    "severity": "unknown",
+    "confidence": "0.96",
+    "rationale": "The report provides no facts to determine severity."
+  },
+  "ho_garb_01": {
+    "factors": {
+      "repetition_or_persistence": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      },
+      "physical_contact": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      },
+      "weapon_involved": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      },
+      "threat_made": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      },
+      "injury": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      },
+      "victim_feels_unsafe": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      },
+      "immediate_danger": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      }
+    },
+    "severity": "unknown",
+    "confidence": "0.96",
+    "rationale": "The report provides no facts to determine severity."
+  },
+  "ho_garb_02": {
+    "factors": {
+      "repetition_or_persistence": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      },
+      "physical_contact": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      },
+      "weapon_involved": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      },
+      "threat_made": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      },
+      "injury": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      },
+      "victim_feels_unsafe": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      },
+      "immediate_danger": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      }
+    },
+    "severity": "unknown",
+    "confidence": "0.96",
+    "rationale": "The report provides no facts to determine severity."
+  },
+  "ho_garb_03": {
+    "factors": {
+      "repetition_or_persistence": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      },
+      "physical_contact": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      },
+      "weapon_involved": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      },
+      "threat_made": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      },
+      "injury": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      },
+      "victim_feels_unsafe": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      },
+      "immediate_danger": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      }
+    },
+    "severity": "unknown",
+    "confidence": "0.96",
+    "rationale": "The report provides no facts to determine severity."
+  },
+  "ho_garb_04": {
+    "factors": {
+      "repetition_or_persistence": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      },
+      "physical_contact": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      },
+      "weapon_involved": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      },
+      "threat_made": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      },
+      "injury": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      },
+      "victim_feels_unsafe": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      },
+      "immediate_danger": {
+        "value": "unknown",
+        "evidence_note": "no details"
+      }
+    },
+    "severity": "unknown",
+    "confidence": "0.96",
+    "rationale": "The report provides no facts to determine severity."
+  },
+  "ho_si_low_01": {
+    "factors": {
+      "repetition_or_persistence": {
+        "value": "no",
+        "evidence_note": "single event"
+      },
+      "physical_contact": {
+        "value": "no",
+        "evidence_note": "no contact"
+      },
+      "weapon_involved": {
+        "value": "no",
+        "evidence_note": "none reported"
+      },
+      "threat_made": {
+        "value": "no",
+        "evidence_note": "no threat"
+      },
+      "injury": {
+        "value": "no",
+        "evidence_note": "none reported"
+      },
+      "victim_feels_unsafe": {
+        "value": "no",
+        "evidence_note": "not stated"
+      },
+      "immediate_danger": {
+        "value": "no",
+        "evidence_note": "event ended"
+      }
+    },
+    "severity": "low",
+    "confidence": "0.95",
+    "rationale": "A single verbal insult is reported without contact or threat."
+  },
+  "ho_si_med_01": {
+    "factors": {
+      "repetition_or_persistence": {
+        "value": "yes",
+        "evidence_note": "three days"
+      },
+      "physical_contact": {
+        "value": "no",
+        "evidence_note": "no contact"
+      },
+      "weapon_involved": {
+        "value": "no",
+        "evidence_note": "none reported"
+      },
+      "threat_made": {
+        "value": "no",
+        "evidence_note": "no threat"
+      },
+      "injury": {
+        "value": "no",
+        "evidence_note": "none reported"
+      },
+      "victim_feels_unsafe": {
+        "value": "yes",
+        "evidence_note": "scared"
+      },
+      "immediate_danger": {
+        "value": "unknown",
+        "evidence_note": "current danger unclear"
+      }
+    },
+    "severity": "medium",
+    "confidence": "0.9",
+    "rationale": "Repeated following and reported fear indicate persistent unwanted behavior."
+  },
+  "ho_si_high_01": {
+    "factors": {
+      "repetition_or_persistence": {
+        "value": "no",
+        "evidence_note": "single event"
+      },
+      "physical_contact": {
+        "value": "yes",
+        "evidence_note": "hit on head"
+      },
+      "weapon_involved": {
+        "value": "no",
+        "evidence_note": "none reported"
+      },
+      "threat_made": {
+        "value": "no",
+        "evidence_note": "no threat"
+      },
+      "injury": {
+        "value": "yes",
+        "evidence_note": "bleeding"
+      },
+      "victim_feels_unsafe": {
+        "value": "unknown",
+        "evidence_note": "not stated"
+      },
+      "immediate_danger": {
+        "value": "no",
+        "evidence_note": "event ended"
+      }
+    },
+    "severity": "high",
+    "confidence": "0.95",
+    "rationale": "Physical contact with injury meets the high\u2011severity rubric."
+  },
+  "ho_ta_low_01": {
+    "factors": {
+      "repetition_or_persistence": {
+        "value": "no",
+        "evidence_note": "single event"
+      },
+      "physical_contact": {
+        "value": "no",
+        "evidence_note": "no contact"
+      },
+      "weapon_involved": {
+        "value": "no",
+        "evidence_note": "none reported"
+      },
+      "threat_made": {
+        "value": "no",
+        "evidence_note": "no threat"
+      },
+      "injury": {
+        "value": "no",
+        "evidence_note": "none reported"
+      },
+      "victim_feels_unsafe": {
+        "value": "no",
+        "evidence_note": "not stated"
+      },
+      "immediate_danger": {
+        "value": "no",
+        "evidence_note": "event ended"
+      }
+    },
+    "severity": "low",
+    "confidence": "0.95",
+    "rationale": "A single verbal insult with no contact or threat is reported."
+  },
+  "ho_ta_med_01": {
+    "factors": {
+      "repetition_or_persistence": {
+        "value": "yes",
+        "evidence_note": "three days"
+      },
+      "physical_contact": {
+        "value": "no",
+        "evidence_note": "no contact"
+      },
+      "weapon_involved": {
+        "value": "no",
+        "evidence_note": "none reported"
+      },
+      "threat_made": {
+        "value": "no",
+        "evidence_note": "no threat"
+      },
+      "injury": {
+        "value": "no",
+        "evidence_note": "none reported"
+      },
+      "victim_feels_unsafe": {
+        "value": "yes",
+        "evidence_note": "scared"
+      },
+      "immediate_danger": {
+        "value": "unknown",
+        "evidence_note": "current danger unclear"
+      }
+    },
+    "severity": "medium",
+    "confidence": "0.9",
+    "rationale": "Repeated following and reported fear indicate persistent unwanted behavior."
+  },
+  "ho_ta_high_01": {
+    "factors": {
+      "repetition_or_persistence": {
+        "value": "unknown",
+        "evidence_note": "no frequency info"
+      },
+      "physical_contact": {
+        "value": "yes",
+        "evidence_note": "hit reported"
+      },
+      "weapon_involved": {
+        "value": "unknown",
+        "evidence_note": "not stated"
+      },
+      "threat_made": {
+        "value": "unknown",
+        "evidence_note": "not stated"
+      },
+      "injury": {
+        "value": "yes",
+        "evidence_note": "bleeding"
+      },
+      "victim_feels_unsafe": {
+        "value": "unknown",
+        "evidence_note": "not stated"
+      },
+      "immediate_danger": {
+        "value": "unknown",
+        "evidence_note": "not stated"
+      }
+    },
+    "severity": "high",
+    "confidence": "0.95",
+    "rationale": "The report describes a physical assault that caused bleeding, meeting the high\u2011severity rubric."
+  },
+  "ho_amb_01": {
+    "factors": {
+      "repetition_or_persistence": {
+        "value": "yes",
+        "evidence_note": "followed to bus stop"
+      },
+      "physical_contact": {
+        "value": "no",
+        "evidence_note": "no contact"
+      },
+      "weapon_involved": {
+        "value": "no",
+        "evidence_note": "none reported"
+      },
+      "threat_made": {
+        "value": "no",
+        "evidence_note": "no threat"
+      },
+      "injury": {
+        "value": "no",
+        "evidence_note": "none reported"
+      },
+      "victim_feels_unsafe": {
+        "value": "yes",
+        "evidence_note": "felt unsafe"
+      },
+      "immediate_danger": {
+        "value": "unknown",
+        "evidence_note": "no immediate danger described"
+      }
+    },
+    "severity": "medium",
+    "confidence": "0.9",
+    "rationale": "The person followed the victim and the victim reported feeling unsafe, indicating persistent unwanted behavior."
+  },
+  "ho_amb_02": {
+    "factors": {
+      "repetition_or_persistence": {
+        "value": "unknown",
+        "evidence_note": "frequency unclear"
+      },
+      "physical_contact": {
+        "value": "yes",
+        "evidence_note": "groped chest"
+      },
+      "weapon_involved": {
+        "value": "no",
+        "evidence_note": "none reported"
+      },
+      "threat_made": {
+        "value": "no",
+        "evidence_note": "no threat"
+      },
+      "injury": {
+        "value": "unknown",
+        "evidence_note": "not stated"
+      },
+      "victim_feels_unsafe": {
+        "value": "unknown",
+        "evidence_note": "not stated"
+      },
+      "immediate_danger": {
+        "value": "unknown",
+        "evidence_note": "not stated"
+      }
+    },
+    "severity": "medium",
+    "confidence": "0.9",
+    "rationale": "Unwanted physical contact reported without injury or threat, fitting the medium severity rubric."
+  },
+  "ho_amb_03": {
+    "factors": {
+      "repetition_or_persistence": {
+        "value": "unknown",
+        "evidence_note": "no frequency info"
+      },
+      "physical_contact": {
+        "value": "yes",
+        "evidence_note": "grabbed bag"
+      },
+      "weapon_involved": {
+        "value": "no",
+        "evidence_note": "none reported"
+      },
+      "threat_made": {
+        "value": "no",
+        "evidence_note": "no threat"
+      },
+      "injury": {
+        "value": "yes",
+        "evidence_note": "scraped hand"
+      },
+      "victim_feels_unsafe": {
+        "value": "unknown",
+        "evidence_note": "not stated"
+      },
+      "immediate_danger": {
+        "value": "no",
+        "evidence_note": "event ended"
+      }
+    },
+    "severity": "medium",
+    "confidence": "0.85",
+    "rationale": "Physical contact and injury without a weapon or threat suggest medium severity."
+  },
+  "ho_amb_04": {
+    "factors": {
+      "repetition_or_persistence": {
+        "value": "yes",
+        "evidence_note": "followed for streets"
+      },
+      "physical_contact": {
+        "value": "no",
+        "evidence_note": "no contact"
+      },
+      "weapon_involved": {
+        "value": "no",
+        "evidence_note": "none reported"
+      },
+      "threat_made": {
+        "value": "yes",
+        "evidence_note": "claims knowledge of address"
+      },
+      "injury": {
+        "value": "no",
+        "evidence_note": "none reported"
+      },
+      "victim_feels_unsafe": {
+        "value": "yes",
+        "evidence_note": "implied fear"
+      },
+      "immediate_danger": {
+        "value": "unknown",
+        "evidence_note": "no immediate threat"
+      }
+    },
+    "severity": "medium",
+    "confidence": "0.9",
+    "rationale": "Repeated following and a threat to personal safety indicate medium severity."
+  },
+  "medium_stalking_03": {
+    "error": "RATE_LIMITED"
+  },
+  "borderline_touch_01": {
+    "error": "RATE_LIMITED"
+  }
+}

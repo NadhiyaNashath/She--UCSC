@@ -66,6 +66,22 @@ def normalize_report_text(text: str) -> str:
     return " ".join(unicodedata.normalize("NFC", text).casefold().split())
 
 
+def duplicate_match_key(text: str) -> str:
+    """The normalized text with punctuation ignored, used only to match duplicates.
+
+    Unicode punctuation (category P) becomes a space rather than being deleted,
+    so "1.5" cannot merge into "15" and "bus-stop" matches "bus stop". Words are
+    never changed, so negation still separates reports. Sinhala and Tamil vowel
+    signs and joiners are marks and format characters, not punctuation, and are
+    kept. normalize_report_text itself still preserves punctuation for spam.
+    """
+    normalized = normalize_report_text(text)
+    return " ".join("".join(
+        " " if unicodedata.category(character).startswith("P") else character
+        for character in normalized
+    ).split())
+
+
 def report_key(report_id: str) -> str:
     try:
         return str(UUID(report_id))
@@ -97,7 +113,7 @@ def _location_comparison(current: DuplicateReport, previous: DuplicateReport):
 def find_possible_duplicates(
     context: DuplicateContext, *, time_window: timedelta = DEFAULT_TIME_WINDOW,
 ) -> DuplicateCheckResult:
-    """Flag normalized exact matches, never reject, remove, or merge a report."""
+    """Flag normalized matches (punctuation ignored); never reject, remove, or merge a report."""
     if not isinstance(time_window, timedelta) or time_window <= timedelta(0):
         raise ValueError("invalid_duplicate_time_window")
     context = DuplicateContext.model_validate(context.model_dump(warnings=False))
@@ -110,6 +126,7 @@ def find_possible_duplicates(
     if not any(character.isalnum() for character in _PLACEHOLDER.sub("", text)):
         return DuplicateCheckResult(status="insufficient_text")
 
+    match_key = duplicate_match_key(current.redacted_text)
     matches = []
     compared = 0
     seen = {report_key(current.id)}
@@ -127,7 +144,7 @@ def find_possible_duplicates(
         if not close_time or not close_location:
             continue
         compared += 1
-        if text == normalize_report_text(previous.redacted_text):
+        if match_key == duplicate_match_key(previous.redacted_text):
             matches.append(DuplicateMatch(report_id=previous.id,
                 time_comparison=time_method, location_comparison=location_method))
     return DuplicateCheckResult(status="checked", matches=tuple(matches), candidates_compared=compared,
