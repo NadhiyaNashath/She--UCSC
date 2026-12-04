@@ -410,11 +410,14 @@ def _metrics(cases, results):
     # A job that fails after starting opens an officer case (fail closed).
     # It is reported separately, never as a wrong answer: it counts as
     # escalated to a human, at the priority the case was opened with.
+    # Provider rate limits are an eval-quota failure, not an analysis outcome,
+    # so those cases are left out here as well as from accuracy.
     human_review_cases = [
         (case, by_id[case["id"]])
         for case in cases
         if not by_id[case["id"]]["completed"]
         and by_id[case["id"]].get("human_review_priority") is not None
+        and "RATE_LIMITED" not in by_id[case["id"]].get("failure_reason_codes", [])
     ]
     human_review = {
         "count": len(human_review_cases),

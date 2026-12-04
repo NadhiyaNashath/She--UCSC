@@ -108,3 +108,13 @@ def test_eval_metrics_handle_no_cases():
     assert metrics["completed_case_count"] == 0
     assert metrics["human_review"]["count"] == 0
     assert metrics["escalation_including_human_review"]["recall"] is None
+
+
+def test_rate_limited_failures_are_not_counted_as_human_review():
+    cases = [{"id": "limited", "expected": {"incident_type": "other", "severity": "high", "escalated": True}}]
+    results = [{"id": "limited", "completed": False, "predicted": None,
+                "human_review_priority": "standard",
+                "failure_reason_codes": ["ANALYSIS_FAILED", "RATE_LIMITED"]}]
+    metrics = _metrics(cases, results)
+    assert metrics["human_review"]["count"] == 0
+    assert metrics["escalation_including_human_review"]["case_count"] == 0

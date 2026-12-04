@@ -36,5 +36,6 @@ From the `project` directory, run:
 This generates `comparison.csv` in this folder and refreshes
 `../benchmark_summary.md` using the saved model results and reviewer files.
 No AI calls are made and reviewer answers are not changed. Accuracy is against
-the benchmark's expected answers, not a majority vote of reviewers. The first
-percentage uses all 36 cases; the percentage in brackets uses completed cases.
+the benchmark's expected answers, not a majority vote of reviewers. Accuracy
+uses all 36 cases, with the count and a Wilson 95% interval in brackets, and
+every row is paired against `classifier_only` with an exact McNemar test.
