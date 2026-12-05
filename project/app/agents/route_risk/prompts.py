@@ -62,7 +62,3 @@ REVISION_NOTE: str = (
     "Your previous draft was rejected by the integrity audit. Reasons: {reasons}. Required: {required}. "
     "Write a corrected draft that follows every rule."
 )
-
-REJECTED_DRAFT_NOTE: str = (
-    "The rejected draft, as a JSON string: {draft}. Do not repeat any claim in it that the data does not show."
-)
