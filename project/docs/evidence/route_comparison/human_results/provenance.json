@@ -8,7 +8,21 @@
   "scenarios_sha256": "f5b6ec7dd406e73b3f9d1c7aeda8e6f1f941c85019a6bf0c53fecdae14511042",
   "system_results_sha256": "337f5dc34395f1479b7cc25da209c4c047e4933050e027cfb35e3f8d45066d9f",
   "task_sha256": "f4e128c790a783c772d0eb852d35db4179a4103079d47f2f0ac6eef395338777",
-  "reviewer_qualifications": "Not supplied in the rating CSVs",
+  "reviewer_qualifications": {
+    "rater1": [
+      "English",
+      "Sinhala",
+      "Tamil"
+    ],
+    "rater2": [
+      "English",
+      "Sinhala",
+      "Tamil"
+    ]
+  },
   "note": "Ratings were read and scored without modification. No synthetic sample mode was used.",
-  "scored_at": "2026-12-05T04:05:02.094887+00:00"
+  "scored_at": "2026-12-05T04:05:02.094887+00:00",
+  "qualification_source": "Project author confirmation in this conversation",
+  "qualification_record": "organizer/reviewers.csv",
+  "independent_completion": "Not separately confirmed"
 }

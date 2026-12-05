@@ -80,8 +80,12 @@ Score = yes / completed judgments × 100. Unsure is completed but is not yes. Mi
 | clear | 18/30 | 60.0% |
 | avoids_unsafe_wording | 26/30 | 86.7% |
 
-## Collection checks
+## Reviewer language coverage
 
-Incomplete answer reviews: 0. Answers with fewer than two complete reviews: 0.
+Language fluency confirmed by the project author; identities are kept as anonymous rater IDs.
 
-Inspect every unsafe-wording failure and language breakdown even if overall scores are high. Ratings do not establish real-world route safety or a statistically meaningful difference.
+| Reviewer | English | Sinhala | Tamil |
+|---|---|---|---|
+| rater1 | yes | yes | yes |
+| rater2 | yes | yes | yes |
+

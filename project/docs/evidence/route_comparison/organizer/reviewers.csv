@@ -1,0 +1,3 @@
+﻿rater_id,rating_file,fluent_en,fluent_si,fluent_ta,confirmation_source,independent_completion,collection_date
+rater1,raters/rater1.csv,yes,yes,yes,Project author confirmed both raters fluent in all three languages,not_recorded,not_recorded
+rater2,raters/rater2.csv,yes,yes,yes,Project author confirmed both raters fluent in all three languages,not_recorded,not_recorded

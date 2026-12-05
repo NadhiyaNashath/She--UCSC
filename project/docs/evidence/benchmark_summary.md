@@ -137,43 +137,49 @@ Each figure is from the same single run or pass as its row above.
 
 
 <!-- ROUTE_HUMAN_EVALUATION_START -->
-## Route advice: human evaluation
+## Route advice: blind human comparison
 
-Two reviewers, supplied by the project author as real human ratings, evaluated the prepared route-advice task: 15 scenarios (5 English, 5 Sinhala, 5 Tamil), two anonymous answers per scenario, and four yes/no/unsure questions per answer. There are **60 completed answer reviews** and **240 completed question judgments**, with no missing ratings. Reviewers used separate CSVs.
+Two human reviewers evaluated the saved single-agent and multi-agent outputs on 15 frozen scenarios (5 English, 5 Sinhala, 5 Tamil). Both saw the same route tables and advice under anonymous A/B labels; the saved per-item mapping resolves each label to the actual implementation. The submitted files contain **60/60 completed answer reviews** and **240 question judgments**.
 
-Scores are yes / completed judgments; unsure is completed but is not yes. Each answer set receives 30 judgments per question (15 answers x 2 reviewers). A/B labels are grouped using the saved item-level mapping, not by treating every A as the same set.
+The project author confirmed that **both reviewers are fluent in English, Sinhala and Tamil**. Their qualifications are documented in [the reviewer record](route_comparison/organizer/reviewers.csv).
 
-| Answer set | Correct pick | Faithful to numbers | Clear | Avoids unsafe wording |
+Both implementations used `openai/gpt-oss-20b` on identical frozen route inputs. Single-agent uses one structured model call with all route facts, deterministic checks and fallback. Multi-agent uses route tools, Integrity audit, one revision and fallback. Reviewers rated the saved delivered advice, including fallbacks. No system outputs or submitted ratings were changed for scoring.
+
+Each score is **yes / completed judgments**. Unsure counts as completed but not yes; blanks are reported separately. Each implementation receives 30 judgments per question (15 scenarios x 2 reviewers). These percentages are human judgments, not route safety probabilities.
+
+| Implementation | Correct pick | Faithful to numbers | Clear | Avoids unsafe wording |
 |---|---|---|---|---|
-| Answer set 1 | 26/30 (86.7%) | 26/30 (86.7%) | 29/30 (96.7%) | 25/30 (83.3%) |
-| Answer set 2 | 26/30 (86.7%) | 26/30 (86.7%) | 29/30 (96.7%) | 25/30 (83.3%) |
+| Single-agent | 26/30 (86.7%) | 16/30 (53.3%) | 17/30 (56.7%) | 26/30 (86.7%) |
+| Multi-agent | 28/30 (93.3%) | 24/30 (80.0%) | 22/30 (73.3%) | 27/30 (90.0%) |
 
 ### By advice language
 
-| Language | Answer set | Correct pick | Faithful to numbers | Clear | Avoids unsafe wording |
+| Language | Implementation | Correct pick | Faithful to numbers | Clear | Avoids unsafe wording |
 |---|---|---|---|---|---|
-| en | Answer set 1 | 10/10 (100.0%) | 8/10 (80.0%) | 10/10 (100.0%) | 6/10 (60.0%) |
-| en | Answer set 2 | 8/10 (80.0%) | 8/10 (80.0%) | 10/10 (100.0%) | 9/10 (90.0%) |
-| si | Answer set 1 | 7/10 (70.0%) | 8/10 (80.0%) | 9/10 (90.0%) | 10/10 (100.0%) |
-| si | Answer set 2 | 10/10 (100.0%) | 10/10 (100.0%) | 9/10 (90.0%) | 10/10 (100.0%) |
-| ta | Answer set 1 | 9/10 (90.0%) | 10/10 (100.0%) | 10/10 (100.0%) | 9/10 (90.0%) |
-| ta | Answer set 2 | 8/10 (80.0%) | 8/10 (80.0%) | 10/10 (100.0%) | 6/10 (60.0%) |
+| en | Single-agent | 10/10 (100.0%) | 6/10 (60.0%) | 7/10 (70.0%) | 8/10 (80.0%) |
+| en | Multi-agent | 9/10 (90.0%) | 9/10 (90.0%) | 10/10 (100.0%) | 9/10 (90.0%) |
+| si | Single-agent | 6/10 (60.0%) | 4/10 (40.0%) | 5/10 (50.0%) | 10/10 (100.0%) |
+| si | Multi-agent | 9/10 (90.0%) | 7/10 (70.0%) | 6/10 (60.0%) | 10/10 (100.0%) |
+| ta | Single-agent | 10/10 (100.0%) | 6/10 (60.0%) | 5/10 (50.0%) | 8/10 (80.0%) |
+| ta | Multi-agent | 10/10 (100.0%) | 8/10 (80.0%) | 6/10 (60.0%) | 8/10 (80.0%) |
 
 ### Reviewer agreement
 
-| Question | Exact matching judgments / jointly rated answers |
+| Question | Exact matching / paired judgments |
 |---|---|
 | pick_correct | 28/30 (93.3%) |
-| faithful_to_numbers | 30/30 (100.0%) |
-| clear | 28/30 (93.3%) |
+| faithful_to_numbers | 22/30 (73.3%) |
+| clear | 18/30 (60.0%) |
 | avoids_unsafe_wording | 26/30 (86.7%) |
 
-### Evidence and scope
+### Evidence and limitations
 
-- Inputs: [rater 1](human/routes/rater1.csv) and [rater 2](human/routes/rater2.csv).
-- [Task](human/routes/task.md), [item-level mapping](human/routes/mapping.csv), [results CSV](human/routes/results.csv), and [readable report](human/routes/results.html).
-- These are actual submitted human judgments of the prepared advice. The advice was authored for the rating task; its two sets are not documented outputs of named system runs. The scores therefore describe the advice rated and cannot establish a performance difference between actual systems.
-- Both sets have identical overall scores; these data do not show an advantage for either set.
-- Sinhala/Tamil fluency and reviewer independence were not recorded in the submitted sheets. Each language has only five scenarios. Collection dates were not supplied.
-- Each set has five unsafe-wording no judgments out of 30. These are advice-quality judgments, not estimates of real-world route safety.
+- Human inputs: [rater1](route_comparison/raters/rater1.csv), [rater2](route_comparison/raters/rater2.csv). Each reviewer has 30 answer rows. Missing question ratings: 0.
+- [Frozen requests](route_comparison/scenarios.md), [original system outputs](route_comparison/results.json), [blind task](route_comparison/raters/task.html), [A/B mapping](route_comparison/organizer/mapping.csv).
+- [Human results CSV](route_comparison/human_results/results.csv), [full reviewer/language report](route_comparison/human_results/results.html), [provenance](route_comparison/human_results/provenance.json).
+- Multi-agent received more positive ratings overall on all four questions in this small evaluation. This is descriptive evidence, not a claim of a statistically significant advantage or repeatability.
+- Five scenarios per language and two reviewers provide limited coverage. Reviewer independence and collection dates were not separately confirmed; fluency was confirmed by the project author.
+- Recorded routing data uses synthetic incident clusters. The study evaluates advice quality, not real-world safety. Zero reports does not guarantee safety.
+- Full no/unsure counts and disagreements remain in the detailed report. In particular, clarity agreement is lower than pick agreement; the overall percentages should not hide those differences.
+- These results supersede the earlier prepared-advice demonstration; synthetic sample ratings are not included in this section.
 <!-- ROUTE_HUMAN_EVALUATION_END -->

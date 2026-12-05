@@ -35,6 +35,25 @@ coverage for those scenarios. Each reviewer fills yes/no/unsure for the four
 questions; seconds is optional. Ask reviewers to return uniquely named files,
 such as reviewer_1.csv and reviewer_2.csv. Do not edit their completed ratings.
 
+## Collected human evaluation
+
+The submitted files are `raters/rater1.csv` and `raters/rater2.csv`. Both reviewers
+are fluent in English, Sinhala and Tamil, as confirmed by the project author
+and recorded in `organizer/reviewers.csv`. Collection dates and independent
+completion were not separately recorded. Both reviewers completed all 30 rows.
+
+From `project`, regenerate the human reports and the route section beside the
+incident results:
+
+```powershell
+.\.venv\Scripts\python.exe scripts/score_route_ratings.py --update-benchmark
+```
+
+Reports are in `human_results/`. The summary is in `../benchmark_summary.md`.
+The command preserves reviewer inputs and the frozen system outputs. Sample
+mode cannot update the human benchmark. The incident benchmark generator also
+preserves the route section when refreshing its own results.
+
 Rebuild the task with `scripts/build_route_rating_task.py` from project. It
 reuses existing assignments, preserves the frozen inputs/outputs, and refuses
 to overwrite a blank sheet containing reviewer entries.
