@@ -93,18 +93,24 @@ ALPHA = 0.05
 # The benchmark's model runs: one folder per case set, all on 2026-12-04 from
 # commit 1c41030 with no uncommitted changes under app/ (run_config.git_diff_sha).
 DIAGNOSIS_DIR = EVIDENCE_DIR / "diagnosis"
-MODEL_VARIANTS = ("classifier_only", "single_agent_rubric", "no_critic", "full_pipeline", "verified_pipeline")
+MODEL_VARIANTS = ("classifier_only", "single_agent_rubric", "no_critic", "full_pipeline", "verified_pipeline",
+                  "handoff_pipeline")
+MULTI_AGENT = {"no_critic", "full_pipeline", "verified_pipeline", "handoff_pipeline"}
 SINGLE_AGENT = "single_agent_rubric"  # the proposal's single-agent baseline (c27)
 EMPTY_DIFF_SHA = "e3b0c44298fc1c14"  # run_config.git_diff_sha when app/ had no uncommitted changes
+HELDOUT_FILE = PROJECT_ROOT / "tests" / "eval" / "heldout_cases.jsonl"
 CASE_SETS = (
     # key, title, case file, run folder, people rated it
-    ("dev", "Development set", CASE_FILE, DIAGNOSIS_DIR / "fresh_r1", True),
-    ("heldout", "Held-out set", PROJECT_ROOT / "tests" / "eval" / "heldout_cases.jsonl",
-     DIAGNOSIS_DIR / "heldout_r1", False),
+    # Headline: the final runs, all from commit 2a33b1d with no uncommitted changes under app/,
+    # measuring the live configuration (handoff_pipeline) against the single agent.
+    ("dev_final", "Development set, final", CASE_FILE, DIAGNOSIS_DIR / "dev_final_r1", True),
+    ("heldout_final", "Held-out set, final", HELDOUT_FILE, DIAGNOSIS_DIR / "heldout_final_r1", False),
+    # History: earlier runs, kept for the critic comparison and the v3 check.
+    ("dev", "Development set, first runs", CASE_FILE, DIAGNOSIS_DIR / "fresh_r1", False),
+    ("heldout", "Held-out set, first runs", HELDOUT_FILE, DIAGNOSIS_DIR / "heldout_r1", False),
     # Same cases after the 2026-12-05 changes (analysis-v3 type definitions, assessor rubric
     # sentence on sexual touching, garbage rule, verifier). Tuned after reading heldout_r1.
-    ("heldout_v3", "Held-out set, v3 prompts", PROJECT_ROOT / "tests" / "eval" / "heldout_cases.jsonl",
-     DIAGNOSIS_DIR / "heldout_v3_r1", False),
+    ("heldout_v3", "Held-out set, v3 prompts", HELDOUT_FILE, DIAGNOSIS_DIR / "heldout_v3_r1", False),
 )
 RUBRIC_NOTE = ("The classifier prompt has no severity rubric, unlike the assessor, so this is not the "
                "proposal's single-agent baseline (one prompt that carries the rubric). Its severity gap to "
@@ -114,10 +120,62 @@ V3_NOTE = ("Prompts `analysis-v3` and `severity-assessor-v3`, written on 2026-12
            "errors had been read, so this set is no longer unseen for these rows and their accuracy is "
            "optimistic. Run from uncommitted changes on top of commit `17b67c9`.")
 
+FINAL_NOTE = ("Final run: commit `2a33b1d`, no uncommitted changes under `app/`, prompts `analysis-v3` and "
+              "`severity-assessor-v3`. Those prompts were tuned after reading the held-out errors on 2026-12-05, "
+              "so the held-out set is no longer fully unseen for any row that uses them.")
+HANDOFF_NOTE = ("The live configuration: classifier, severity assessor and the `single_agent_rubric` call as an "
+                "independent verifier, then the Integrity handoff (at most one re-analysis). No critic. On "
+                "disagreement the higher severity is kept and the report goes to an officer at standard priority.")
+
 # Facts about specific recorded runs that the JSON does not carry. Keyed by the
 # run's generated_at, so a re-run never inherits an old run's caveats; a run
 # without an entry is reported as "not reviewed".
 RUN_NOTES = {
+    ("dev_final", "classifier_only"): ("2026-12-05T11:01", [
+        FINAL_NOTE, RUBRIC_NOTE,
+        "6 under-rated cases, all medium rated low; `medium_si_01` (Sinhala stalking) was also labelled "
+        "verbal_harassment.",
+    ]),
+    ("dev_final", "single_agent_rubric"): ("2026-12-05T11:16", [
+        FINAL_NOTE,
+        "Misses: `high_confinement_01` labelled unsafe_environment (expected assault; severity right); "
+        "`borderline_follow_01` and `borderline_touch_01` rated medium (expected unknown), which over-rates.",
+    ]),
+    ("dev_final", "handoff_pipeline"): ("2026-12-05T12:04", [
+        FINAL_NOTE, HANDOFF_NOTE,
+        "The development set leaked into the assessor prompt (see *Read this first*), so this row is optimistic.",
+        "3 reports sent to a person on disagreement. In `borderline_follow_01` and `borderline_touch_01` "
+        "the severity assessor said unknown (the expected answer) and the verifier said medium; the higher "
+        "severity is kept, so the verifier turned 2 right answers into over-ratings, and both went to an "
+        "officer. In `medium_si_01` (Sinhala stalking) the verifier had the right type, but the type stays "
+        "the classifier's (verbal_harassment); severity was right.",
+        "`high_confinement_01` labelled unsafe_environment (expected assault; severity right). The "
+        "Integrity handoff re-ran 1 case (`garbage_punctuation_01`) and the answer did not change.",
+    ]),
+    ("heldout_final", "classifier_only"): ("2026-12-05T11:10", [
+        FINAL_NOTE, RUBRIC_NOTE,
+        "Missed 1 of 14 escalations: `ho_ta_high_01` (Tamil assault) rated medium. 11 under-rated cases.",
+    ]),
+    ("heldout_final", "single_agent_rubric"): ("2026-12-05T11:31", [
+        FINAL_NOTE,
+        "`ho_med_06` (wrist grabbed to stop her leaving) rated low, not medium; `ho_amb_03` (bag snatch with "
+        "injury) labelled physical_harassment and rated low, not high, but still escalated on the injury "
+        "red flag. These are the same 2 errors as in the v3 run, so they repeat across runs.",
+        "1 case needed the case retry (49 calls).",
+    ]),
+    ("heldout_final", "handoff_pipeline"): ("2026-12-05T12:37", [
+        FINAL_NOTE, HANDOFF_NOTE,
+        "Run in two parts: the first key reached the free-tier daily limit after 9 finished cases (3 more "
+        "refused mid-case) and the rest were finished with `--resume` on a second team key, same commit and "
+        "configuration. The token count includes the refused attempts.",
+        "Fixed both of the single agent's errors: in `ho_med_06` the classifier and the verifier said low "
+        "and the severity assessor said medium (the assessor alone caught it); in `ho_amb_03` the classifier "
+        "said low and the verifier and assessor said high. Type error: `ho_amb_03` labelled assault "
+        "(expected theft).",
+        "1 report sent to a person on disagreement: `ho_med_06` (assessor medium, verifier low; medium "
+        "kept). The Integrity handoff re-ran 2 cases (`ho_garb_03`, `ho_garb_04`) and neither answer "
+        "changed.",
+    ]),
     ("dev", "classifier_only"): ("2026-12-04T12:38", [
         RUBRIC_NOTE,
         "All 4 under-rated cases are medium rated low (`medium_stalking_01`, `medium_physical_01`, "
@@ -333,7 +391,7 @@ def score(prices):
         tests, table = _tests_table(rows, REFERENCE, case_ids)
         critic_tests, critic_table = _tests_table(rows, "no_critic", case_ids, others={"full_pipeline"})
         single_tests, single_table = _tests_table(rows, SINGLE_AGENT, case_ids,
-                                                  others={"no_critic", "full_pipeline", "verified_pipeline"})
+                                                  others=MULTI_AGENT)
         if single_tests:
             single_lines += [f"**{title}**", "", *single_table, ""]
         for group in (tests, critic_tests, single_tests):
@@ -394,15 +452,20 @@ def score(prices):
         "- **Every model row is a single run.** No row has been repeated, so run-to-run variation is not "
         "measured; the classifier's type answers are known to change between runs of the same prompt.",
         "- **Two case sets.** The development set (36 cases) leaked into the assessor prompt: all 8 of its "
-        "few-shot examples paraphrase development cases (one verbatim), so `no_critic` and `full_pipeline` "
-        "are optimistic there. The held-out set (48 cases) was written afterwards and is not in any prompt. "
+        "few-shot examples paraphrase development cases (one verbatim), so every row that uses the assessor "
+        "(`no_critic`, `full_pipeline`, `verified_pipeline`, `handoff_pipeline`) is optimistic there. The held-out set (48 cases) was written afterwards and is not in any prompt. "
         "People rated only the development set.",
         significance_line,
+        "- **Headline: the two *final* sections.** Every row there is from commit `2a33b1d` with no "
+        "uncommitted changes under `app/`, and `handoff_pipeline` is the configuration that runs in "
+        "production. The *first runs* and *v3 prompts* sections are kept as history.",
         "- **The significant gain is the severity rubric, not more agents.** `classifier_only` has no "
-        "rubric. Given the same rubric in one call, the single agent (`single_agent_rubric`, held-out set "
-        "only) matched the multi-agent rows on severity and escalation with about a third of the tokens; see "
-        "*Single agent with the rubric against multi-agent*. The critic and reviser (`full_pipeline` vs "
-        "`no_critic`) improved nothing in either set.",
+        "rubric. Given the same rubric in one call, `single_agent_rubric` is close to the multi-agent "
+        "pipeline. In the final held-out run the multi-agent pipeline (`handoff_pipeline`) got 2 more "
+        "severities right (100% against 95.8%) and under-rated none, against 2 for the single agent, at "
+        "3.2 times the tokens; that difference is not significant (p = 0.5). See *Single agent with the "
+        "rubric against multi-agent*. The critic and reviser (`full_pipeline` vs `no_critic`) improved "
+        "nothing in either set.",
         "- **Held-out set, v3 prompts** reruns the same 48 cases after the 2026-12-05 changes (type "
         "definitions, one rubric sentence on sexual touching, the garbage rule, and the verifier in place "
         "of the critic). Those changes were written after reading the held-out errors, so treat that "
@@ -410,7 +473,7 @@ def score(prices):
         "- Accuracy counts an unfinished case as wrong, over all cases. CI is the Wilson 95% interval. "
         "Escalation recall is caught / should escalate, over finished cases. Under-rated counts finished "
         "cases rated below their expected low/medium/high severity. *Sent to a person on disagreement* "
-        "counts reports `verified_pipeline` routed to an officer at standard priority because its agents "
+        "counts reports `verified_pipeline` or `handoff_pipeline` routed to an officer at standard priority because its agents "
         "disagreed (not counted as escalated); *Reached nobody* counts finished reports that should "
         "escalate but were neither escalated nor sent to a person.", "",
         *sections,
@@ -419,13 +482,30 @@ def score(prices):
         "escalation rule and scoring. Cells read *cases only this row got right - cases only "
         f"`{SINGLE_AGENT}` got right*, then the exact McNemar p-value.", "",
         *(single_lines or ["Not run on any case set in this file.", ""]),
-        "On the held-out set the single agent got every severity and escalation right and finished every case. "
+        "**Final runs (the headline).** On the held-out set the two got the same incident types (47 of 48). "
+        "The multi-agent pipeline got every severity right; the single agent rated 2 reports too low "
+        "(`ho_med_06` medium as low; `ho_amb_03` high as low, although it still escalated on the injury "
+        "red flag). The single agent made the same 2 errors in the v3 run, so this is a repeated weakness, "
+        "not noise in one run. Both fixes came from the severity assessor: in `ho_med_06` the classifier and "
+        "the verifier said low and the assessor said medium (kept as the higher, and sent to a person); in "
+        "`ho_amb_03` the assessor and the verifier both said high. On the development set, which leaked "
+        "into the assessor prompt, the two tied on severity (94.4%) and the single agent got 1 more type "
+        "right (`medium_si_01`, Sinhala). Both over-rated the 2 borderline cases as medium; in the "
+        "multi-agent pipeline the assessor had them right (unknown) and the verifier's higher severity "
+        "replaced it. So in these runs the verifier's keep-the-higher rule fixed nothing on its own, caused "
+        "2 over-ratings, and sent 4 of 84 reports to an officer. The multi-agent pipeline made about 3.1 "
+        "calls per case and used 3.2 times the single agent's tokens on both sets. The Integrity handoff "
+        "re-ran 3 reports and changed no answer. **Reading:** the multi-agent pipeline is safer on "
+        "severity, because the dedicated severity assessor removed the single agent's under-ratings and its "
+        "remaining errors over-rate instead, but it is not more accurate in general, and with 2 cases in one "
+        "run the difference is not significant.", "",
+        "**First runs.** On the held-out set the single agent got every severity and escalation right and finished every case. "
         "The multi-agent rows got 1-2 more incident types right, mostly because 3 of the single agent's "
         "type errors are gibberish reports relabelled by the confidence safeguard (see its row notes). "
         "No difference is significant. The single agent made 1 call per case against about 2.3 (`no_critic`) "
         "and 3.1 (`full_pipeline`), and used 28-34% of their tokens. This is one run on 48 cases; it "
         "does not show the two are equal, only that the multi-agent pipeline showed no measurable benefit here.", "",
-        "With the v3 prompts, both rows got 47 of 48 types right. The verifier pipeline got every severity "
+        "**V3 prompts.** With the v3 prompts, both rows got 47 of 48 types right. The verifier pipeline got every severity "
         "and escalation right; the single agent got severity wrong on 2 cases (`ho_med_06` and `ho_amb_03` "
         "rated low), although both still had the right escalation decision. In `ho_med_06` the verifier "
         "worked as intended: the assessor and the verifier disagreed, the higher (correct) severity was "
@@ -493,8 +573,8 @@ def score(prices):
               f"- Not covered by any case: {', '.join(missing) if missing else 'none'}.",
               "- One run per model row; nothing here measures repeatability. Repeats 2 and 3 "
               "(`fresh_r2`, `fresh_r3`, `heldout_r2`, `heldout_r3`) are planned but not run.",
-              "- The v3 prompts were tuned against the held-out cases and have not been run on the "
-              "development set or on new unseen cases; a fresh held-out set written by someone who has "
+              "- The v3 prompts (used by the final runs) were tuned against the held-out cases and have not "
+              "been run on new unseen cases; a fresh held-out set written by someone who has "
               "not seen these results is needed before claiming their accuracy.",
               "- People rated only the development set, on 2026-11-29; their figures are not comparable with "
               "the held-out rows.",

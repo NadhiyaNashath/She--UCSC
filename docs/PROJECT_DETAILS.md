@@ -306,13 +306,13 @@ At Groq's list prices, an average report costs about **$0.001**, a journey with 
 
 | Item | Tokens or units | Cost (USD) | Basis |
 |---|---|---:|---|
-| Incident analysis, per report | 4237 in / 667 out, 3.0 calls | $0.00052 | **Measured**: `verified_pipeline` run 2026-12-05, 1 run, 48 held-out cases, retries and rate-limited attempts included |
+| Incident analysis, per report | 4442 in / 691 out, 3.2 calls | $0.00054 | **Measured**: `handoff_pipeline` (live configuration) run 2026-12-05, 1 run, 48 held-out cases, retries and rate-limited attempts included |
 | Preparation: name redaction + context extraction | ~675 in / ~400 out, 2 calls | $0.00017 | **Estimated** from prompt length; not measured |
 | Preparation: language detection + translation | ~430 in / ~400 out, 2 calls | $0.00015 | **Estimated**; Sinhala and Tamil reports only |
 | Voice transcription | 60 s of audio | $0.00185 | Groq Whisper Large V3 list price; 10 s minimum per request |
-| **English text report** | | **$0.00069** | analysis + preparation |
-| **Sinhala or Tamil text report** | | **$0.00084** | + translation |
-| **Average report** | | **$0.00109** | 20% non-English, 20% voice |
+| **English text report** | | **$0.00071** | analysis + preparation |
+| **Sinhala or Tamil text report** | | **$0.00086** | + translation |
+| **Average report** | | **$0.00111** | 20% non-English, 20% voice |
 | Journey, single-agent route advice | 2746 tokens, 1 call | $0.00030 | **Measured**: 1 route scenario, committed 2026-12-03; tokens not split in/out, 15% output assumed |
 | **Journey, route advice + audit (multi-agent)** | 4830 tokens, 2 calls | **$0.00053** | **Measured**: same single scenario |
 | Journey, upper range | 8,000 tokens | $0.00087 | Top of the 5-8K per scenario seen in route runs |
@@ -321,16 +321,16 @@ At Groq's list prices, an average report costs about **$0.001**, a journey with 
 
 | Configuration | Reports | Journeys | Total (USD) |
 |---|---:|---:|---:|
-| Defaults (route advice off) | $1.09 | $0.00 | **$1.09** |
-| Route advice on, single agent | $1.09 | $11.95 | **$13.03** |
-| Route advice + audit on | $1.09 | $21.01 | **$22.10** |
-| Route advice + audit, 8K-token journeys | $1.09 | $34.80 | **$35.89** |
+| Defaults (route advice off) | $1.11 | $0.00 | **$1.11** |
+| Route advice on, single agent | $1.11 | $11.95 | **$13.06** |
+| Route advice + audit on | $1.11 | $21.01 | **$22.12** |
+| Route advice + audit, 8K-token journeys | $1.11 | $34.80 | **$35.91** |
 
 Assumptions: `reports_per_user_month` = 1, `journeys_per_user_month` = 40, `share_non_english` = 0.2, `share_voice` = 0.2, `voice_seconds` = 60, `prep_output_tokens_per_call` = 200, `route_output_share` = 0.15, `share_journeys_with_model_advice` = 1.0. Prices: $0.075 / $0.3 per 1M input/output tokens for `openai/gpt-oss-20b`, $0.111 per audio hour for Whisper Large V3 (checked 2026-12-04).
 
 What these figures do and do not include:
 
-- **Measured versus estimated.** The analysis tokens come from one recorded run of the default pipeline (classifier, assessor and verifier) on 48 short fictional held-out reports. That run hit the free-tier daily limit and was finished on a second key, so the count includes the refused attempts and slightly overstates a normal run. Journey tokens come from a **single** route scenario. Preparation calls (name redaction, context extraction, language detection, translation) were never measured and are estimated from prompt length.
+- **Measured versus estimated.** The analysis tokens come from one recorded run of the default pipeline (classifier, assessor, verifier and the Integrity handoff) on 48 short fictional held-out reports. That run hit the free-tier daily limit and was finished on a second key, so the count includes the refused attempts and slightly overstates a normal run. Journey tokens come from a **single** route scenario. Preparation calls (name redaction, context extraction, language detection, translation) were never measured and are estimated from prompt length.
 - **Report length.** The eval reports average 76 characters. A real report of about 1,000 characters adds roughly 250 input tokens to each of the 4-6 calls that read it, about $0.0001 per report, which does not change the totals materially.
 - **Usage assumptions** (1 report and 40 journeys per user a month, 20% Sinhala or Tamil, 20% voice) are placeholders, not measured behaviour. Every journey is assumed to need model advice, an upper bound: single-route and zero-exposure journeys skip the model, and approved advice is reused.
 - **Not included:** hosting, Supabase, map routing, the opt-in report tool analyst (off by default, not measured), and any human review time.
@@ -365,7 +365,7 @@ More traffic needs a paid model tier, an externally managed job queue, a distrib
 
 ### 8.1 Single-agent versus multi-agent comparison
 
-All variants use the same model (`openai/gpt-oss-20b` on Groq, temperature 0), the same cases, the same deterministic escalation rule and the same scoring, through [run_diagnosis_eval.py](../project/scripts/run_diagnosis_eval.py). The single-agent baseline is one call whose prompt carries the multi-agent severity rubric and factor checklist ([second_opinion.py](../project/app/agents/incident_analysis/second_opinion.py)). Both tables use the 48 held-out cases. The full benchmark, with the development set, paired tests, the human raters and per-row limitations, is in [benchmark_summary.md](../project/docs/evidence/benchmark_summary.md).
+All variants use the same model (`openai/gpt-oss-20b` on Groq, temperature 0), the same cases, the same deterministic escalation rule and the same scoring, through [run_diagnosis_eval.py](../project/scripts/run_diagnosis_eval.py). The single-agent baseline is one call whose prompt carries the multi-agent severity rubric and factor checklist ([second_opinion.py](../project/app/agents/incident_analysis/second_opinion.py)). The tables use the 48 held-out cases. The full benchmark, with the development set, paired tests, the human raters and per-row limitations, is in [benchmark_summary.md](../project/docs/evidence/benchmark_summary.md).
 
 Samples: [input and output samples](../project/samples/README.md)
 
@@ -404,7 +404,22 @@ Samples: [input and output samples](../project/samples/README.md)
 - No difference is statistically significant (severity 2-0, p = 0.5), and the multi-agent pipeline used about 3 times the calls and tokens.
 - **These numbers are optimistic.** The changes were written after reading the errors on these same held-out cases, and the v3 prompts have not been run on the development set. A new held-out set written by someone who has not seen these results is needed before claiming this accuracy.
 
-**Observation on multi-agent vs. single-agent performance.** Our evaluation shows that adding agents does not by itself make the analysis better. With the same rubric, one call matched the first multi-agent design, and the critic, which rewrote answers, made things worse rather than better. What helped was clearer instructions to every agent, and using the extra agent as an independent check that sends doubtful reports to a person instead of rewriting them. On that design the multi-agent pipeline got every severity right, where the single agent missed two, at about three times the cost and with no statistically significant difference on 48 cases. We keep the multi-agent design for its independent check, for the separation of roles, and as a foundation for wider coverage. That is where agents with different information, such as reporter history, nearby reports or tap details, are most likely to beat a single call. A larger, unseen evaluation is the next step.
+**Final comparison (live configuration, one clean commit)**
+
+Every row below was run on 2026-12-05 from commit `2a33b1d` with no uncommitted changes, using the v3 prompts. `handoff_pipeline` is the configuration that runs in production: classifier, Severity Assessor and verifier, then the Integrity handoff (at most one re-analysis).
+
+| Who | Completed | Type | Severity | Escalation | Under-rated severity | Escalation recall | Sent to a person on disagreement | Model calls | Tokens |
+|---|---|---|---|---|---|---|---|---|---|
+| Single agent with the rubric (`single_agent_rubric`) | 48/48 | 97.9% | 95.8% | 100.0% | 2 | 14/14 | - | 49 | 77,630 |
+| Multi-agent, live configuration (`handoff_pipeline`) | 48/48 | 97.9% | 100.0% | 100.0% | 0 | 14/14 | 1 of 48 | 152 | 246,364 |
+| Classifier alone, no rubric (`classifier_only`, reference) | 48/48 | 97.9% | 77.1% | 97.9% | 11 | 13/14 | - | 48 | 57,952 |
+
+- The single agent made the same 2 errors as in the second comparison (`ho_med_06` and `ho_amb_03` rated low), so this is a repeated weakness rather than noise in one run. The multi-agent pipeline got both right. Both fixes came from the Severity Assessor: in `ho_med_06` the classifier and the verifier both said low and the assessor said medium.
+- On the 36 development cases, which leaked into the assessor prompt, the two tied on severity (94.4%) and the single agent got one more type right (97.2% against 94.4%). Both over-rated the same 2 borderline reports. In the multi-agent pipeline the assessor had them right and the verifier's higher severity replaced it, so the keep-the-higher rule fixed no case on its own in these runs, caused 2 over-ratings and sent 4 of 84 reports to an officer.
+- The Integrity handoff re-ran 3 reports, all gibberish or missing information, and changed no answer.
+- Severity 2-0 on the held-out set is not statistically significant (p = 0.5). The multi-agent pipeline made about 3.1 calls per case and used 3.2 times the single agent's tokens on both sets. The held-out run reached the free-tier limit and was finished on a second key with the same commit; its tokens include the refused attempts.
+
+**Observation on multi-agent vs. single-agent performance.** Our evaluation shows that adding agents does not by itself make the analysis better. With the same rubric, one call matched the first multi-agent design, and the critic, which rewrote answers, made things worse rather than better. What helped was clearer instructions to every agent, and using the extra agent as an independent check that sends doubtful reports to a person instead of rewriting them. On that design, in two separate runs, the multi-agent pipeline got every held-out severity right, where the single agent under-rated the same two reports both times, at about three times the cost and with no statistically significant difference on 48 cases. The gain came from the dedicated Severity Assessor; the verifier's main effect was to send disagreements to a person, and in the development set it over-rated two borderline reports. The multi-agent design is therefore safer on severity (its errors over-rate rather than under-rate), not more accurate in general. We keep the multi-agent design for its independent check, for the separation of roles, and as a foundation for wider coverage. That is where agents with different information, such as reporter history, nearby reports or tap details, are most likely to beat a single call. A larger, unseen evaluation is the next step.
 
 ### 8.2 Human assessment
 
