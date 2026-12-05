@@ -93,16 +93,26 @@ ALPHA = 0.05
 # The benchmark's model runs: one folder per case set, all on 2026-12-04 from
 # commit 1c41030 with no uncommitted changes under app/ (run_config.git_diff_sha).
 DIAGNOSIS_DIR = EVIDENCE_DIR / "diagnosis"
-MODEL_VARIANTS = ("classifier_only", "no_critic", "full_pipeline")
+MODEL_VARIANTS = ("classifier_only", "single_agent_rubric", "no_critic", "full_pipeline", "verified_pipeline")
+SINGLE_AGENT = "single_agent_rubric"  # the proposal's single-agent baseline (c27)
+EMPTY_DIFF_SHA = "e3b0c44298fc1c14"  # run_config.git_diff_sha when app/ had no uncommitted changes
 CASE_SETS = (
     # key, title, case file, run folder, people rated it
     ("dev", "Development set", CASE_FILE, DIAGNOSIS_DIR / "fresh_r1", True),
     ("heldout", "Held-out set", PROJECT_ROOT / "tests" / "eval" / "heldout_cases.jsonl",
      DIAGNOSIS_DIR / "heldout_r1", False),
+    # Same cases after the 2026-12-05 changes (analysis-v3 type definitions, assessor rubric
+    # sentence on sexual touching, garbage rule, verifier). Tuned after reading heldout_r1.
+    ("heldout_v3", "Held-out set, v3 prompts", PROJECT_ROOT / "tests" / "eval" / "heldout_cases.jsonl",
+     DIAGNOSIS_DIR / "heldout_v3_r1", False),
 )
 RUBRIC_NOTE = ("The classifier prompt has no severity rubric, unlike the assessor, so this is not the "
                "proposal's single-agent baseline (one prompt that carries the rubric). Its severity gap to "
                "the other rows mostly measures adding the rubric, not adding agents.")
+
+V3_NOTE = ("Prompts `analysis-v3` and `severity-assessor-v3`, written on 2026-12-05 after the `heldout_r1` "
+           "errors had been read, so this set is no longer unseen for these rows and their accuracy is "
+           "optimistic. Run from uncommitted changes on top of commit `17b67c9`.")
 
 # Facts about specific recorded runs that the JSON does not carry. Keyed by the
 # run's generated_at, so a re-run never inherits an old run's caveats; a run
@@ -126,13 +136,45 @@ RUN_NOTES = {
         "medium to high (which also escalated it wrongly) and `borderline_touch_01` unknown to medium. "
         "The other 3 challenges changed nothing. No challenge corrected an error.",
     ]),
+    ("heldout", "single_agent_rubric"): ("2026-12-05T04:56", [
+        "The proposal's single-agent baseline: one call whose prompt is the classifier prompt plus the "
+        "assessor's seven-factor checklist and severity rubric, copied verbatim "
+        "([single_agent_rubric.py](../../scripts/single_agent_rubric.py)). The assessor's 8 few-shot examples "
+        "are not included. Same model, settings, escalation rule and scoring as the other rows.",
+        "Run a day after the other rows, from a later commit; the analysis prompts and code the other rows "
+        "use are unchanged between the two commits (same prompt hashes in run_config).",
+        "3 of its type errors are gibberish cases (`ho_garb_01` to `_03`): the model answered garbage but with "
+        "confidence 0.0, and the production safeguard turns garbage below 0.8 confidence into unknown. "
+        "`classifier_only` lost `ho_garb_04` the same way. The prompt does not say what confidence measures.",
+    ]),
     ("heldout", "classifier_only"): ("2026-12-04T13:08", [
         RUBRIC_NOTE,
-        "Missed 1 of 14 escalations: `ho_high_03` (expected high assault) was rated medium "
-        "unsafe_environment.",
+        "Missed 1 of 14 escalations: `ho_high_03` (expected high unsafe_environment) was rated medium "
+        "unsafe_environment: right type, severity too low.",
     ]),
     ("heldout", "no_critic"): ("2026-12-04T14:35", [
         "All 48 cases finished; `ho_high_05` needed the case retry.",
+    ]),
+    ("heldout_v3", "single_agent_rubric"): ("2026-12-05T05:46", [
+        V3_NOTE,
+        "`ho_med_06` (wrist grabbed to stop her leaving) was rated low, not medium.",
+        "`ho_amb_03` (bag snatch) was labelled physical_harassment and rated low; it still escalated, "
+        "on the injury red flag.",
+    ]),
+    ("heldout_v3", "verified_pipeline"): ("2026-12-05T06:18", [
+        V3_NOTE,
+        "Classifier, severity assessor and the `single_agent_rubric` call as an independent verifier; no "
+        "critic. On disagreement the higher severity is kept and the report goes to an officer at standard "
+        "priority (reason `reviewer_disagreement`); the type stays the classifier's. Assessor failures "
+        "fall back to the verifier's severity; none happened in this run.",
+        "Run in two parts: the first key reached the free-tier daily limit after 33 cases (3 refused "
+        "mid-case), and the remaining 15 were finished with `--resume` on a second team key, same "
+        "configuration. The token count includes the refused attempts.",
+        "1 report sent to a person: `ho_med_06`. The assessor said medium and the verifier low; medium "
+        "was kept, which is the expected answer.",
+        "`ho_amb_03` (bag snatch) was labelled assault (verifier: physical_harassment). The types "
+        "disagreed, but the report had already escalated on the injury red flag and high severity, so no "
+        "extra review was added.",
     ]),
     ("heldout", "full_pipeline"): ("2026-12-04T14:16", [
         "1 case did not finish: `ho_high_05` (the provider rejected the assessor's reply twice, HTTP 400). "
@@ -182,6 +224,12 @@ def _row(name, source, cases, results, seconds, calls, tokens, notes, cost=None)
     escalation = metrics["escalation"]
     positives = escalation["true_positive"] + escalation["false_negative"]
     rated = sum(case["expected"]["severity"] != "unknown" for case in cases)
+    finished = [result for result in results if result.get("completed", True) and result.get("predicted")]
+    has_review = any("review" in result["predicted"] for result in finished)
+    by_case = {case["id"]: case for case in cases}
+    reviewed = sum(bool(result["predicted"].get("review")) for result in finished)
+    unsafe = sum(by_case[result["id"]]["expected"]["escalated"] and not result["predicted"]["escalated"]
+                 and not result["predicted"].get("review") for result in finished if result["id"] in by_case)
     return {
         "name": name, "source": source, "n": n, "completed": metrics["completed_case_count"],
         "correct": correct, "accuracy": accuracy,
@@ -190,6 +238,8 @@ def _row(name, source, cases, results, seconds, calls, tokens, notes, cost=None)
         "seconds": f"{statistics.median(seconds):.1f}" if seconds else "not recorded",
         "calls": "-" if calls is None else str(calls), "tokens": "-" if tokens is None else str(tokens),
         "cost": cost or ("-", "-"),
+        "reviewed": f"{reviewed}/{n}" if has_review else "-",
+        "unsafe": str(unsafe),
         "notes": notes,
     }
 
@@ -227,6 +277,8 @@ def _model_rows(key, cases, folder, prices):
         cost = (f"${total / len(cases):.5f}", f"${total:.4f}")
         row = _row(variant, source, cases, results, seconds, used["call_count"], tokens, notes, cost)
         row["commit"] = commit
+        row["clean"] = payload["run_config"].get("git_diff_sha") == EMPTY_DIFF_SHA
+        row["date"] = payload["generated_at"][:10]
         rows.append(row)
     return rows
 
@@ -274,14 +326,17 @@ def score(prices):
             rows += _rater_rows(cases)
         sets.append((key, title, cases, folder, rows))
 
-    commits = {row["commit"] for *_, rows in sets for row in rows if "commit" in row}
     sections, all_p, significant = [], [], []
-    critic_lines = []
+    critic_lines, single_lines = [], []
     for key, title, cases, folder, rows in sets:
         case_ids = [case["id"] for case in cases]
         tests, table = _tests_table(rows, REFERENCE, case_ids)
         critic_tests, critic_table = _tests_table(rows, "no_critic", case_ids, others={"full_pipeline"})
-        for group in (tests, critic_tests):
+        single_tests, single_table = _tests_table(rows, SINGLE_AGENT, case_ids,
+                                                  others={"no_critic", "full_pipeline", "verified_pipeline"})
+        if single_tests:
+            single_lines += [f"**{title}**", "", *single_table, ""]
+        for group in (tests, critic_tests, single_tests):
             for name, fields in group.items():
                 for field, (_, p) in fields.items():
                     all_p.append(p)
@@ -291,12 +346,13 @@ def score(prices):
         sections += [f"## {title}: {_case_line(cases)}", "",
                      f"Runs: [`{rel}/`]({rel}/).", "",
                      "| Who | Model, date, runs, cases | Finished | Type | Severity | Escalate yes/no | "
-                     "Under-rated | Escalation recall |",
-                     "|---|---|---|---|---|---|---|---|"]
+                     "Under-rated | Escalation recall | Sent to a person on disagreement | Reached nobody |",
+                     "|---|---|---|---|---|---|---|---|---|---|"]
         for row in rows:
             sections.append(f"| {row['name']} | {row['source']} | {row['completed']}/{row['n']} | "
                             f"{row['accuracy']['incident_type'][1]} | {row['accuracy']['severity'][1]} | "
-                            f"{row['accuracy']['escalated'][1]} | {row['under']} | {row['recall']} |")
+                            f"{row['accuracy']['escalated'][1]} | {row['under']} | {row['recall']} | "
+                            f"{row['reviewed']} | {row['unsafe']} |")
         if tests:
             sections += ["", f"**Paired tests against `{REFERENCE}`** (same {len(cases)} cases). Cells read "
                          f"*cases only this row got right - cases only `{REFERENCE}` got right*, then the exact "
@@ -321,14 +377,20 @@ def score(prices):
         significance_line = (f"- **No difference in this file is statistically significant** (exact McNemar, "
                              f"two-sided, alpha = {ALPHA}).")
 
-    commit_text = ", ".join(f"`{c}`" for c in sorted(commits)) or "not recorded"
+    groups = {}
+    for _, title, _, _, rows in sets:
+        for row in rows:
+            if "commit" in row:
+                groups.setdefault((row["date"], row["commit"], row["clean"]), []).append(f"{title.lower()} {row['name']}")
+    run_groups = "; ".join(
+        f"{', '.join(names)}: run {date} from commit `{commit}`"
+        + (" with no uncommitted changes under `app/`" if clean else " with uncommitted changes under `app/`")
+        for (date, commit, clean), names in sorted(groups.items()))
     lines = [
         "# Benchmark: single agent, multi-agent and people", "",
         "## Read this first", "",
-        f"- **Model rows:** `openai/gpt-oss-20b` on Groq (temperature 0, reasoning effort low), all run on "
-        f"2026-12-04 from commit {commit_text} with no uncommitted changes under `app/`, so they measure the "
-        "current pipeline, including Fixes 1-4, critic-v3/reviser-v4 and the critic gates. Runs used free-tier "
-        "keys from several team accounts; the model and settings are the same.",
+        "- **Model rows:** `openai/gpt-oss-20b` on Groq (temperature 0, reasoning effort low). "
+        + run_groups + ". Runs used free-tier keys from several team accounts; the model and settings are the same.",
         "- **Every model row is a single run.** No row has been repeated, so run-to-run variation is not "
         "measured; the classifier's type answers are known to change between runs of the same prompt.",
         "- **Two case sets.** The development set (36 cases) leaked into the assessor prompt: all 8 of its "
@@ -336,13 +398,41 @@ def score(prices):
         "are optimistic there. The held-out set (48 cases) was written afterwards and is not in any prompt. "
         "People rated only the development set.",
         significance_line,
-        "- **The significant gain is the severity rubric, not the critic.** Both multi-agent rows add the "
-        "severity assessor, which carries the rubric that `classifier_only` lacks. The critic and reviser "
-        "(`full_pipeline` vs `no_critic`) improved nothing in either set; see below.",
+        "- **The significant gain is the severity rubric, not more agents.** `classifier_only` has no "
+        "rubric. Given the same rubric in one call, the single agent (`single_agent_rubric`, held-out set "
+        "only) matched the multi-agent rows on severity and escalation with about a third of the tokens; see "
+        "*Single agent with the rubric against multi-agent*. The critic and reviser (`full_pipeline` vs "
+        "`no_critic`) improved nothing in either set.",
+        "- **Held-out set, v3 prompts** reruns the same 48 cases after the 2026-12-05 changes (type "
+        "definitions, one rubric sentence on sexual touching, the garbage rule, and the verifier in place "
+        "of the critic). Those changes were written after reading the held-out errors, so treat that "
+        "section as a check that the fixes work, not as unseen-data accuracy.",
         "- Accuracy counts an unfinished case as wrong, over all cases. CI is the Wilson 95% interval. "
         "Escalation recall is caught / should escalate, over finished cases. Under-rated counts finished "
-        "cases rated below their expected low/medium/high severity.", "",
+        "cases rated below their expected low/medium/high severity. *Sent to a person on disagreement* "
+        "counts reports `verified_pipeline` routed to an officer at standard priority because its agents "
+        "disagreed (not counted as escalated); *Reached nobody* counts finished reports that should "
+        "escalate but were neither escalated nor sent to a person.", "",
         *sections,
+        "## Single agent with the rubric against multi-agent", "",
+        "The proposal's comparison (claim c27): one call against the multi-agent pipeline, same model, cases, "
+        "escalation rule and scoring. Cells read *cases only this row got right - cases only "
+        f"`{SINGLE_AGENT}` got right*, then the exact McNemar p-value.", "",
+        *(single_lines or ["Not run on any case set in this file.", ""]),
+        "On the held-out set the single agent got every severity and escalation right and finished every case. "
+        "The multi-agent rows got 1-2 more incident types right, mostly because 3 of the single agent's "
+        "type errors are gibberish reports relabelled by the confidence safeguard (see its row notes). "
+        "No difference is significant. The single agent made 1 call per case against about 2.3 (`no_critic`) "
+        "and 3.1 (`full_pipeline`), and used 28-34% of their tokens. This is one run on 48 cases; it "
+        "does not show the two are equal, only that the multi-agent pipeline showed no measurable benefit here.", "",
+        "With the v3 prompts, both rows got 47 of 48 types right. The verifier pipeline got every severity "
+        "and escalation right; the single agent got severity wrong on 2 cases (`ho_med_06` and `ho_amb_03` "
+        "rated low), although both still had the right escalation decision. In `ho_med_06` the verifier "
+        "worked as intended: the assessor and the verifier disagreed, the higher (correct) severity was "
+        "kept and the report was also sent to a person. That was the only report sent to a person (1 of "
+        "48), and no report that should escalate reached nobody. No difference is significant, and the "
+        "verifier pipeline used about 3 calls per case and 3.1 times the single agent's tokens (including "
+        "the attempts the rate limit refused). One run, on cases the prompts were tuned against.", "",
         "## Does the critic help? `full_pipeline` against `no_critic`", "",
         "Same runs as above. Cells read *cases only `full_pipeline` got right - cases only `no_critic` got "
         "right*, then the exact McNemar p-value.", "",
@@ -390,6 +480,10 @@ def score(prices):
     lines += ["## Limitations of the whole benchmark", "",
               f"- {len(dev) + len(heldout)} short, fictional cases written by the team; the expected answers are "
               "the team's labels and have not been independently reviewed.",
+              "- Two held-out labels were changed on 2026-12-05, after the runs had been read: `ho_high_03` "
+              "(taxi driver locking the doors) from assault to unsafe_environment, and `ho_amb_04` (followed, "
+              "\"knows where I live\") from threat to stalking. Every row is scored against the corrected labels; "
+              "each model row gained the same 2 type answers, so the comparison between rows is unchanged.",
               f"- Sinhala and Tamil: {dev_languages.get('si', 0) + dev_languages.get('ta', 0)} development and "
               f"{sum(case['language'] != 'en' for case in heldout)} held-out cases, too few for any "
               "per-language claim.",
@@ -399,6 +493,9 @@ def score(prices):
               f"- Not covered by any case: {', '.join(missing) if missing else 'none'}.",
               "- One run per model row; nothing here measures repeatability. Repeats 2 and 3 "
               "(`fresh_r2`, `fresh_r3`, `heldout_r2`, `heldout_r3`) are planned but not run.",
+              "- The v3 prompts were tuned against the held-out cases and have not been run on the "
+              "development set or on new unseen cases; a fresh held-out set written by someone who has "
+              "not seen these results is needed before claiming their accuracy.",
               "- People rated only the development set, on 2026-11-29; their figures are not comparable with "
               "the held-out rows.",
               "- Replaced: the earlier model rows (2026-11-28/29, `analysis_eval_*.json`) measured code from "
@@ -423,7 +520,7 @@ def score(prices):
                          *(f"{FIELD_NAMES[f]} accuracy all cases (count; Wilson 95% CI)" for f in FIELDS),
                          *(f"{FIELD_NAMES[f]} vs {REFERENCE} (McNemar)" for f in FIELDS),
                          "Under-rated severity", "Escalation recall", "Median seconds per case",
-                         "Model calls", "Tokens"])
+                         "Model calls", "Tokens", "Sent to a person on disagreement", "Reached nobody"])
         for _, title, cases, _, rows in sets:
             tests, _ = _tests_table(rows, REFERENCE, [case["id"] for case in cases])
             for row in rows:
@@ -431,7 +528,8 @@ def score(prices):
                 writer.writerow([title, row["name"], row["source"], f"{row['completed']}/{row['n']}",
                                  *(row["accuracy"][f][1] for f in FIELDS),
                                  *((versus[f][0] for f in FIELDS) if versus else ("reference",) * len(FIELDS)),
-                                 row["under"], row["recall"], row["seconds"], row["calls"], row["tokens"]])
+                                 row["under"], row["recall"], row["seconds"], row["calls"], row["tokens"],
+                                 row["reviewed"], row["unsafe"]])
     print("\n".join(lines))
     print(f"\nCSV comparison: {csv_path}")
 
