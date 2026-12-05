@@ -55,3 +55,8 @@ async def test_release_after_disconnect(monkeypatch):
  task.cancel()
  with pytest.raises(asyncio.CancelledError): await task
  o=route_module.owner_hash(u.id,route_module.get_settings().get_report_owner_pepper()); assert await l.acquire(o,10,600)
+def test_success_returns_a_fresh_transcription_id_and_no_audio(client):
+ c,_,_=client; first=c.post("/reports/transcribe",content=PCM,headers=hdr()); second=c.post("/reports/transcribe",content=PCM,headers=hdr())
+ assert first.status_code==second.status_code==200
+ ids=[UUID(r.json()["transcription_id"]) for r in (first,second)]; assert ids[0]!=ids[1] and ids[0].version==4
+ assert set(first.json())=={"transcription_id","transcript","segments"} and PCM.decode() not in first.text

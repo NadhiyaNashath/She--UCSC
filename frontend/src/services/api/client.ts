@@ -1,6 +1,7 @@
 import type { z } from 'zod';
 
 import { env } from '../../config/env';
+import { trimTrailingSlashes } from '../../shared/utils/url';
 import { ApiError, httpError, normalizeApiError } from './ApiError';
 
 export type ApiRequestDiagnostic = {
@@ -19,7 +20,7 @@ type RequestOptions = Omit<RequestInit, 'body'> & {
 
 function requestUrl(baseUrl: string, path: string) {
   // Preserve caller paths and deployment base paths; no implicit version prefix.
-  const base = baseUrl.trim().replace(/\/+$/, '');
+  const base = trimTrailingSlashes(baseUrl.trim());
   return `${base}${env.apiPrefix}${path}`;
 }
 

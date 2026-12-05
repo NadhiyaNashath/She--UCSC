@@ -2,7 +2,7 @@
 
 import asyncio
 import logging
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, Request
 from starlette.responses import JSONResponse, Response
@@ -82,7 +82,8 @@ async def transcribe_report(request: Request, sample_rate_hz: str | None = Heade
         if len(audio) > rate * 2 * 55:
             return _prepare_error(PrepareError("AUDIO_TOO_LONG"))
         result = await build_transcriber().transcribe(bytes(audio), rate, voice_language)
-        return {"transcript": result.transcript, "segments": [{"start_seconds": s.start_seconds, "end_seconds": s.end_seconds, "avg_logprob": s.avg_logprob, "no_speech_prob": s.no_speech_prob, "needs_review": s.needs_review} for s in result.segments]}
+        # A fresh id that ties the later voice prepare request to a transcription; nothing is stored.
+        return {"transcription_id": str(uuid4()), "transcript": result.transcript, "segments": [{"start_seconds": s.start_seconds, "end_seconds": s.end_seconds, "avg_logprob": s.avg_logprob, "no_speech_prob": s.no_speech_prob, "needs_review": s.needs_review} for s in result.segments]}
     except ProviderAdapterError as error:
         code = error.code if error.code in {"AUDIO_INVALID", "AUDIO_TOO_LARGE", "AUDIO_TOO_LONG", "AUDIO_FORMAT_UNSUPPORTED", "NO_SPEECH"} else "PROCESSING_UNAVAILABLE" if error.code in {"PROCESSING_TIMEOUT", "PROCESSING_UNAVAILABLE"} else "TRANSCRIPTION_FAILED"
         return _prepare_error(PrepareError(code))

@@ -83,6 +83,7 @@ const DEMO_TEXT = 'DEMO ONLY: no report was sent or saved.';
 const DEMO_REPORT_ID = '00000000-0000-4000-8000-000000000101';
 const DEMO_PREPARATION_ID = '00000000-0000-4000-8000-000000000102';
 const DEMO_OPERATION_ID = '00000000-0000-4000-8000-000000000103';
+const DEMO_TRANSCRIPTION_ID = '00000000-0000-4000-8000-000000000104';
 
 function demoResult<T>(data: T): ReportingServiceResult<T> {
   return { mode: 'demo', label: DEMO_LABEL, data };
@@ -140,8 +141,13 @@ const demoReports: ReportService = {
     };
   },
   async transcribeVoice() {
+    // The recording is ignored: no audio leaves the device in demo mode.
     await wait(mockLatencyMs);
-    return { text: `${DEMO_TEXT} ${sampleTranscript}` };
+    return demoResult({
+      transcription_id: DEMO_TRANSCRIPTION_ID,
+      transcript: sampleTranscript,
+      segments: [{ start_seconds: 0, end_seconds: 6, avg_logprob: -0.2, no_speech_prob: 0.01, needs_review: false }],
+    });
   },
   async prepareReport(request) {
     await wait(mockLatencyMs);

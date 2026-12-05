@@ -48,6 +48,28 @@ jest.mock('expo-location', () => ({
   watchPositionAsync: jest.fn(async () => ({ remove: jest.fn() })),
 }));
 
+// The microphone stream is native. Tests push fictional PCM buffers through
+// `__voiceTest.onBuffer`; the file-recording methods exist only so tests can prove they are never called.
+jest.mock('expo-audio', () => {
+  const voiceTest: { onBuffer?: (buffer: unknown) => void; stream: Record<string, jest.Mock> } = {
+    stream: {
+      start: jest.fn(async () => undefined),
+      stop: jest.fn(),
+      startFileRecordingAsync: jest.fn(async () => ({ uri: 'file://never' })),
+      stopFileRecordingAsync: jest.fn(async () => undefined),
+    },
+  };
+  return {
+    __voiceTest: voiceTest,
+    requestRecordingPermissionsAsync: jest.fn(async () => ({ granted: true, status: 'granted' })),
+    setAudioModeAsync: jest.fn(async () => undefined),
+    useAudioStream: (options: { onBuffer?: (buffer: unknown) => void } = {}) => {
+      voiceTest.onBuffer = options.onBuffer;
+      return { stream: voiceTest.stream, isStreaming: false };
+    },
+  };
+});
+
 jest.mock('expo-keep-awake', () => ({
   activateKeepAwakeAsync: jest.fn(async () => undefined),
   deactivateKeepAwake: jest.fn(async () => undefined),

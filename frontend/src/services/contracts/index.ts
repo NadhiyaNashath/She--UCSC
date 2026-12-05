@@ -30,6 +30,7 @@ export type {
   ReportingServiceResult,
   SeverityLevel,
   VoiceTranscript,
+  VoiceTranscriptionRequest,
 } from './incident';
 export {
   consentChangeRequestSchema,

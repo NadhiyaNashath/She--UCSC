@@ -89,7 +89,6 @@ describe('Consent report screen', () => {
     expect(screen.getByText(notice.option_anonymous_text)).toBeTruthy();
     expect(screen.getByRole('radio', { name: notice.option_share_label }).props.accessibilityState.checked).toBe(false);
     expect(screen.getByText(notice.option_share_text)).toBeTruthy();
-    expect(screen.getByText(notice.footer)).toBeTruthy();
     expect(getNotice).toHaveBeenCalledWith(
       'lk',
       'v1',

@@ -41,7 +41,7 @@ export function ReportGuidanceScreen() {
             if (attempt < MAX_PENDING_ATTEMPTS) {
               attempt += 1;
               setState('pending');
-              timer = setTimeout(fetchOnce, PENDING_RETRY_MS);
+              timer = setTimeout(run, PENDING_RETRY_MS);
             } else {
               setState('error');
             }
@@ -57,7 +57,13 @@ export function ReportGuidanceScreen() {
         if (!cancelled) setState('error');
       }
     };
-    fetchOnce();
+    // fetchOnce catches its own errors; this also covers anything it might rethrow.
+    const run = () => {
+      fetchOnce().catch(() => {
+        if (!cancelled) setState('error');
+      });
+    };
+    run();
     return () => {
       cancelled = true;
       controller.abort();
