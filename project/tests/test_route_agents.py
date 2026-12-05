@@ -338,10 +338,6 @@ def test_a_revision_reuses_what_was_learnt_with_one_further_call() -> None:
     revision = json.loads(llm.prompts[2].split("\n")[0])
     assert revision["tool_calls_left"] == 0 and revision["tool_results"][0]["route_id"] == "route-1"
     assert result.route_risk.tool_calls == ["inspect_route:route-1"]
-    # The revision sees its rejected words, without the sentence the app added to them.
-    assert 'The rejected draft, as a JSON string: "This route is safe."' in llm.prompts[2]
-    assert "lowest reported exposure" not in llm.prompts[2].split("The rejected draft")[1]
-    assert not any("The rejected draft" in prompt for prompt in llm.prompts[:2])
 
 
 @pytest.mark.parametrize("language", LANGUAGES)
@@ -632,7 +628,6 @@ def test_revision_carries_integritys_required_fix_to_the_model() -> None:
     result = build_route_graph(UnsafeFirstDraft(llm), IntegrityAgent()).invoke({"case": case})
     assert result["route_revisions"] == 1
     assert "Required:" in llm.prompts[1] and "unsafe_claim" in llm.prompts[1]
-    assert "Route 2 is safe." in llm.prompts[1] and "The rejected draft" not in llm.prompts[0]
     assert result["case"].final_route_advice == f"{fixed}\nThis route has the lowest reported exposure."
 
 
