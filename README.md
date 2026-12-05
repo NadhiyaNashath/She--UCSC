@@ -145,12 +145,12 @@ Fill in `project/.env`. The example lists every setting with its default value; 
 | --- | --- | --- |
 | `NIC_HASH_PEPPER` | Starting the backend | Random secret, at least 32 characters |
 | `REPORT_OWNER_PEPPER` | Starting the backend | A **different** random secret, at least 32 characters |
-| `APP_ENV` | Local development | `dev`. The default is `production` |
+| `APP_ENV` | Local development | `dev` only without Supabase or with a local one; the backend refuses to start with `dev` and a hosted `SUPABASE_URL`. Otherwise `production`, the default |
 | `SUPABASE_URL`, `SUPABASE_SECRET_KEY` | Signup, contacts, reports, live map data | Secret key stays on the backend |
 | `GROQ_API_KEY` | Report preparation and analysis, AI advice | |
 | `ROUTE_ADVICE_LLM_ENABLED`, `ROUTE_AUDIT_LLM_ENABLED` | AI route advice and its AI audit | `true` to turn on; off by default. Each uses your Groq allowance |
 | `CORS_ORIGINS` | Web console on another address | Default `http://localhost:5173` |
-| `TRACKING_PAGE_BASE_URL` | Journey links with a fixed address | Empty uses the address the app called |
+| `TRACKING_PAGE_BASE_URL` | Journey share links | Required unless `APP_ENV=dev`. On a LAN: `http://<computer-LAN-IP>:8000` |
 | `OSRM_REGIONS` | [Own routing server](#own-routing-server-optional) | Optional |
 
 Generate each pepper with:
@@ -182,7 +182,7 @@ Windows PowerShell:
 | `--host 0.0.0.0` | Lets a phone on the same network reach the backend |
 | `--port 8000` | Must match the address the apps use |
 
-Check it at http://127.0.0.1:8000/health. All endpoints are listed at http://127.0.0.1:8000/docs.
+Check it at http://127.0.0.1:8000/health. With `APP_ENV=dev`, all endpoints are listed at http://127.0.0.1:8000/docs.
 
 Without Supabase and with `APP_ENV=dev`, the map shows labelled **demo** areas and journeys are kept in memory until the backend restarts. Signing in to the apps still needs Supabase.
 

@@ -48,12 +48,20 @@ def plain(value: object) -> object:
 
 
 def client():
+    from uuid import UUID
+
     from fastapi.testclient import TestClient
 
+    from app.core.auth import CurrentUser
+    from app.modules.journeys.router import signed_in_user
     from main import create_app
 
+    # Route advice is written only for a signed-in traveller: a fictional one here.
+    app = create_app()
+    app.dependency_overrides[signed_in_user] = lambda: CurrentUser(
+        id=UUID(int=1), email="sample@example.invalid", role="traveller")
     # Not used as a context manager, so no background loop starts.
-    return TestClient(create_app())
+    return TestClient(app)
 
 
 def hotspots() -> None:

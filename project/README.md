@@ -41,7 +41,7 @@ python3 -m venv .venv
 .venv/bin/python -m uvicorn main:app --reload --host 0.0.0.0 --port 8000
 ```
 
-Open [health](http://127.0.0.1:8000/health), [Swagger docs](http://127.0.0.1:8000/docs), or [Sri Lanka config](http://127.0.0.1:8000/config/country/lk). The existing `/` greeting and `/health` status remain available. Health checks process liveness only and do not test external dependencies.
+Open [health](http://127.0.0.1:8000/health), [Swagger docs](http://127.0.0.1:8000/docs) (`APP_ENV=dev` only), or [Sri Lanka config](http://127.0.0.1:8000/config/country/lk). The existing `/` greeting and `/health` status remain available. Health checks process liveness only and do not test external dependencies.
 
 These links work on the backend computer. A physical phone must use `http://<computer-LAN-IP>:8000` as `EXPO_PUBLIC_API_BASE_URL` in `frontend/.env`, on the same network as the computer. Restart Expo after changing its environment settings. `localhost` on the phone means the phone itself, and `0.0.0.0` is only a listening address. If needed, allow the backend through Windows Firewall on the private network. Keep `EXPO_PUBLIC_API_PREFIX` empty for this backend; routes have no automatic `/api/v1` prefix.
 
@@ -78,7 +78,7 @@ Do not use --reload in production. --no-access-log disables Uvicorn's access log
 
 | Variable | Default / purpose |
 | --- | --- |
-| `APP_ENV` | `production`; header auth requires an explicit `dev` value |
+| `APP_ENV` | `production`; header auth, its CORS header and `/docs` require an explicit `dev` value, which is refused beside a `SUPABASE_URL` that is not local |
 | `APP_NAME` | `SafeStep`; reserved configuration field; API metadata currently retains its original title |
 | `DEFAULT_COUNTRY` | `lk`; reserved default for future callers; stub request defaults currently use `lk` |
 | `DEFAULT_LANGUAGE` | `en`; fallback used by `t(key, lang)` |
@@ -102,7 +102,7 @@ Do not use --reload in production. --no-access-log disables Uvicorn's access log
 | `OSRM_BASE_URL` | `https://router.project-osrm.org`; the shared router, car profile only |
 | `PHOTON_BASE_URL` | `https://photon.komoot.io`; place search |
 | `GEOAPIFY_API_KEY` | Optional backup place search, used only when Photon cannot be reached |
-| `TRACKING_PAGE_BASE_URL` | Empty; public origin for journey links, otherwise the request's origin |
+| `TRACKING_PAGE_BASE_URL` | Empty; public origin for journey links. Required outside `APP_ENV=dev\|test`; in dev, empty uses the request's origin |
 | `ROUTE_ADVICE_LLM_ENABLED`, `ROUTE_AUDIT_LLM_ENABLED` | Both `false`; model-written route advice and the extra model audit, needing `GROQ_API_KEY` |
 | `JOURNEY_STORE`, `HOTSPOT_SOURCE` | `auto`; in `APP_ENV=dev` or `test`, `memory` and `synthetic` keep journeys in memory and show demo areas even with Supabase set |
 
@@ -246,7 +246,7 @@ The console reads what the mobile reporting flow already produces: cases are the
 
 1. Coordinate with B and apply `app/db/migrations/001_profiles.sql`, then `002_nic_registry.sql` in Supabase. They create profiles/RLS, the service-role-only rolling-hour rate limiter and the private keyed-hash registry.
 2. Keep public Supabase signup disabled. Set `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `NIC_HASH_PEPPER` (securely generated, at least 32 characters), and optionally `SIGNUP_RATE_LIMIT_PER_HOUR` in the ignored `.env`. Startup fails without a valid pepper except in explicit `APP_ENV=test`; there is no default pepper. Set `APP_ENV=production` for real-token testing. Use asymmetric JWT signing keys (ES256 or RS256); legacy HS256 is intentionally unsupported pending an explicit setting.
-3. Open `/docs` and call `POST /auth/signup` with fictional test details: email `traveller@example.com`, password/confirmation `Fictional123`, invented NIC `955501234V`, and optionally name `Fictional Traveller`. Success is 201 with id and email only; duplicate email is 409 `email already registered`. Routes have no `/api/v1` prefix.
+3. Call `POST /auth/signup` (from `/docs` in `APP_ENV=dev` with a local Supabase, otherwise with any HTTP client) with fictional test details: email `traveller@example.com`, password/confirmation `Fictional123`, invented NIC `955501234V`, and optionally name `Fictional Traveller`. Success is 201 with id and email only; duplicate email is 409 `email already registered`. Routes have no `/api/v1` prefix.
 4. Log in from the mobile app using Supabase `signInWithPassword` and the publishable key, then authorize Swagger with the returned access token. Call `GET /auth/me` to retrieve id, email, role and country.
 
 NIC format eligibility does not prove identity. Raw/canonical NIC is discarded; retain only verification status/timestamp and an HMAC-SHA256 hex digest in private nic_registry for duplicate prevention. Remove spaces, uppercase, then convert old `YY DDD SSS C + V/X` to `19 + YY + DDD + 0 + SSS + C`; the approved fictional pair `955501234V` and `199555001234` hashes identically with the same pepper. The primary key on nic_hash prevents concurrent duplicates. Duplicate NIC attempts receive generic 409 `We could not create an account with these details. If you already have an account, please log in.`
