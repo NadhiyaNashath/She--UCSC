@@ -122,6 +122,21 @@ INCIDENT_ANALYSIS_SYSTEM_PROMPT = (
     "Never include names, identifying details, email addresses, phone numbers, or other "
     "numbers in summary_en. Do not include markdown, code fences, commentary, or extra fields."
 )
+# Integrity -> Incident Analysis handoff (one round, capped by the orchestrator).
+# Only these fixed codes are accepted; Integrity's free text never reaches a prompt.
+IntegrityFeedback = Literal["ANALYSIS_REQUIRED_FIELDS_EMPTY", "ANALYSIS_OMITTED_MISSING_INFORMATION"]
+INTEGRITY_FEEDBACK_VALUES: frozenset[str] = frozenset(IntegrityFeedback.__args__)
+INTEGRITY_FEEDBACK_RULE_VERSION = "integrity-feedback-v1"
+# Appended to the system prompt only when feedback is present, so ordinary runs are unchanged.
+INTEGRITY_FEEDBACK_RULE = (
+    " Re-analysis (integrity-feedback-v1): integrity_feedback is a fixed code from a separate "
+    "completeness check. ANALYSIS_REQUIRED_FIELDS_EMPTY means the previous analysis had an empty "
+    "summary; write summary_en from the text. ANALYSIS_OMITTED_MISSING_INFORMATION means the check "
+    "found details the report does not give, such as the time or place, while the previous analysis "
+    "listed none; list in missing_details every detail the text does not establish. The code is not "
+    "evidence about the incident: do not change incident_type, severity or red_flags because of it."
+)
+
 INCIDENT_ANALYSIS_TOOLS_SYSTEM_PROMPT_VERSION = "analysis-tools-v4"
 INCIDENT_ANALYSIS_TOOLS_SYSTEM_PROMPT = (
     "Prompt version: analysis-tools-v4. Classify the supplied report using only its "
@@ -217,6 +232,7 @@ class IncidentAnalysisClassifier(Protocol):
         subject: Literal["me", "someone_else"],
         time_period: Literal["morning", "afternoon", "evening", "night", "late_night", "unknown"],
         reporter_context: ReporterContext | None = None,
+        integrity_feedback: IntegrityFeedback | None = None,
     ) -> IncidentAnalysisOutput: ...
 
 
@@ -877,6 +893,7 @@ class MockIncidentAnalysisClassifier:
         subject: Literal["me", "someone_else"],
         time_period: Literal["morning", "afternoon", "evening", "night", "late_night", "unknown"],
         reporter_context: ReporterContext | None = None,
+        integrity_feedback: IntegrityFeedback | None = None,
     ) -> IncidentAnalysisOutput:
         if self._error is not None:
             raise ProviderAdapterError(self._error)
@@ -905,13 +922,18 @@ class GroqIncidentAnalysisClassifier(_GroqTool):
         subject: Literal["me", "someone_else"],
         time_period: Literal["morning", "afternoon", "evening", "night", "late_night", "unknown"],
         reporter_context: ReporterContext | None = None,
+        integrity_feedback: IntegrityFeedback | None = None,
     ) -> IncidentAnalysisOutput:
         english = _text(english_text, "VALIDATION_FAILED")
         source = _text(redacted_source_text, "VALIDATION_FAILED")
         if (len(english) > 2000 or len(source) > 2000
                 or type(subject) is not str or subject not in _ANALYSIS_SUBJECTS
-                or type(time_period) is not str or time_period not in _ANALYSIS_TIME_PERIODS):
+                or type(time_period) is not str or time_period not in _ANALYSIS_TIME_PERIODS
+                or (integrity_feedback is not None and integrity_feedback not in INTEGRITY_FEEDBACK_VALUES)):
             raise ProviderAdapterError("VALIDATION_FAILED")
+        system_prompt = self._system_prompt()
+        if integrity_feedback is not None:
+            system_prompt += INTEGRITY_FEEDBACK_RULE
 
         result = await self._post(
             "chat/completions",
@@ -922,7 +944,7 @@ class GroqIncidentAnalysisClassifier(_GroqTool):
             json={
             "model": self.settings.groq_translation_model,
             "messages": [
-                {"role": "system", "content": self._system_prompt()},
+                {"role": "system", "content": system_prompt},
                 {"role": "user", "content": json.dumps({
                     "english_text": english,
                     "redacted_source_text": source,
@@ -931,6 +953,8 @@ class GroqIncidentAnalysisClassifier(_GroqTool):
                     # Present only when the reporter added informative tap details.
                     **({"reporter_context": ReporterContext.model_validate(reporter_context).as_payload()}
                        if reporter_context is not None else {}),
+                    # Present only on an Integrity-requested re-analysis.
+                    **({"integrity_feedback": integrity_feedback} if integrity_feedback is not None else {}),
                 }, ensure_ascii=True)},
             ],
             "temperature": 0,

@@ -226,6 +226,9 @@ class IncidentAnalysisJob:
                     str(report_id), previous is not None,
                     ",".join(sorted(reporter_context.as_payload())) if reporter_context else "none",
                 )
+            # Set only on an Integrity-requested re-analysis; ordinary calls are unchanged.
+            integrity_feedback = getattr(report, "integrity_feedback", None)
+            feedback_args = {} if integrity_feedback is None else {"integrity_feedback": integrity_feedback}
             analysis = await bounded(
                 self._classifier.classify(
                     english_text=report.english_text,
@@ -233,6 +236,7 @@ class IncidentAnalysisJob:
                     subject=report.subject,
                     time_period=report.time_period,
                     **context_args,
+                    **feedback_args,
                 ),
                 model_timeout,
             )

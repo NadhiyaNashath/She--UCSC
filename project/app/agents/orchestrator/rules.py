@@ -10,6 +10,14 @@ from app.shared.schemas.common import Decision
 Severity = Literal["unknown", "low", "medium", "high"]
 EvidenceQuality = Literal["insufficient", "sufficient"]
 MAX_AGENT_REVISIONS: int = 1
+# Integrity reasons that send a report back to Incident Analysis for one re-run.
+# HIGH_SEVERITY_WITH_MISSING_INFORMATION is deliberately absent: a re-run cannot add
+# facts the report does not contain and must not lower severity, so that case ends
+# with the follow-up flag and the officer case instead.
+REANALYSIS_REASONS: tuple[str, ...] = (
+    "ANALYSIS_REQUIRED_FIELDS_EMPTY",
+    "ANALYSIS_OMITTED_MISSING_INFORMATION",
+)
 DECISION_TABLE: Mapping[str, Decision] = MappingProxyType({
     "high_severity": "escalate",
     "follow_up_needed": "ask_follow_up",

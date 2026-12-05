@@ -1,7 +1,8 @@
-"""Owner C: background-only, stateless LangGraph route-advice workflow.
+"""Owner C: background-only, stateless LangGraph route-advice and report workflows.
 
 The live report-analysis pipeline is code-orchestrated in
-app/agents/incident_analysis/job.py, not a graph.
+app/agents/incident_analysis/job.py. build_report_graph runs that same job as an
+agent node with Integrity's one-round handoff, for evaluation and reference.
 
 Build per job; no checkpointer, database, network calls, or request-handler imports.
 Retry paths are unrolled: the route graph permits one revision and cannot loop indefinitely.
@@ -15,8 +16,10 @@ from langgraph.graph.state import CompiledStateGraph
 
 from app.agents.base import Agent
 from app.agents.integrity.agent import IntegrityAgent
+from app.agents.integrity.decisions import IntegrityDecision
+from app.agents.integrity.node import build_report_integrity_node
 from app.agents.route_risk.agent import RouteRiskAgent
-from app.agents.orchestrator.rules import can_revise, valid_route_wording
+from app.agents.orchestrator.rules import REANALYSIS_REASONS, can_revise, valid_route_wording
 from app.agents.orchestrator.trace import apply_message, run_agent
 from app.modules.journeys.reasoning import template_advice
 from app.modules.journeys.service import score_route_exposure
@@ -158,4 +161,90 @@ def build_route_graph(
     graph.add_conditional_edges("recollect", final_path)
     graph.add_edge("finish", END)
     graph.add_edge("template", END)
+    return graph.compile()
+
+
+class ReportWorkflowState(TypedDict, total=False):
+    """Only CaseRecord is shared with agents; other fields are worker bookkeeping."""
+
+    case: CaseRecord
+    messages: Annotated[list[AgentMessage], add]
+    processed_messages: int
+    analysis_revisions: int
+    reanalysis_reason: str
+    # Read by the Integrity node: the retry count, and its checks reused on re-audit.
+    completed_retries: int
+    report_integrity_decision: IntegrityDecision
+    report_integrity_snapshot: str
+
+
+class _Revision(Agent):
+    """Lets run_agent validate a revision exactly like a first run."""
+
+    name = "incident_analysis"
+
+    def __init__(self, analysis: Agent, reason: str):
+        self._analysis, self._reason = analysis, reason
+
+    def run(self, case_record: CaseRecord) -> AgentMessage:
+        return self._analysis.revise(case_record, self._reason)
+
+
+def build_report_graph(analysis_agent: Agent, integrity_agent: IntegrityAgent | None = None) -> CompiledStateGraph:
+    """analyse -> Integrity check -> re-analyse once on a revisable reason -> check again -> end.
+
+    The analysis agent must provide revise(case, reason). The graph owns the cap
+    (can_revise) and the choice of reason; Integrity only reports disagreement.
+    """
+    if not callable(getattr(analysis_agent, "revise", None)):
+        raise ValueError("The analysis agent must accept Integrity feedback through revise()")
+    integrity_node = build_report_integrity_node(integrity_agent)
+
+    def analyse_node(state: ReportWorkflowState) -> ReportWorkflowState:
+        return {"messages": [run_agent(analysis_agent, state["case"], "incident_analysis")]}
+
+    def check_node(state: ReportWorkflowState) -> ReportWorkflowState:
+        case = _merge_messages(state)
+        update = integrity_node({**state, "case": case})
+        return {**update, "case": case, "processed_messages": len(state.get("messages", []))}
+
+    def collect_node(state: ReportWorkflowState) -> ReportWorkflowState:
+        return {"case": _merge_messages(state), "processed_messages": len(state.get("messages", []))}
+
+    def reason_for(case: CaseRecord) -> str | None:
+        integrity = case.integrity
+        if integrity is None or integrity.passed or not integrity.request_reanalysis:
+            return None
+        return next((reason for reason in integrity.reasons if reason in REANALYSIS_REASONS), None)
+
+    def check_path(state: ReportWorkflowState) -> Literal["revise", "finish"]:
+        reason = reason_for(state["case"])
+        return "revise" if reason is not None and can_revise(state.get("analysis_revisions", 0)) else "finish"
+
+    def revise_node(state: ReportWorkflowState) -> ReportWorkflowState:
+        count = state.get("analysis_revisions", 0)
+        reason = reason_for(state["case"])
+        if reason is None or not can_revise(count):
+            raise ValueError("Analysis revision not allowed")
+        message = run_agent(_Revision(analysis_agent, reason), state["case"], "incident_analysis")
+        return {"messages": [message], "analysis_revisions": count + 1,
+                "completed_retries": count + 1, "reanalysis_reason": reason}
+
+    def finish_node(state: ReportWorkflowState) -> ReportWorkflowState:
+        return {}
+
+    graph = StateGraph(ReportWorkflowState)
+    for name, node in (("analyse", analyse_node), ("check", check_node), ("collect", collect_node),
+                       ("revise", revise_node), ("recheck", check_node), ("recollect", collect_node),
+                       ("finish", finish_node)):
+        graph.add_node(name, node)
+    graph.add_edge(START, "analyse")
+    graph.add_edge("analyse", "check")
+    graph.add_edge("check", "collect")
+    graph.add_conditional_edges("collect", check_path)
+    # Unrolled: after one revision the graph always finishes, whatever Integrity says.
+    graph.add_edge("revise", "recheck")
+    graph.add_edge("recheck", "recollect")
+    graph.add_edge("recollect", "finish")
+    graph.add_edge("finish", END)
     return graph.compile()
