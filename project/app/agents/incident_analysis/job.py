@@ -988,8 +988,13 @@ class IncidentAnalysisJob:
         return legal_info_results, deterministic_resource_ids
 
 
-async def run_incident_analysis_job(report_id: UUID, country: str, region: str) -> None:
-    """Construct privileged adapters inside the worker, never in the request path."""
+def build_incident_analysis_job(repository, country: str) -> IncidentAnalysisJob:
+    """The production job with every adapter, around any analysis repository.
+
+    Shared by the background job and the live report graph, so both run the same
+    classifier, assessor, verifier, tools and escalation rule. Built per run:
+    the lookups hold per-run results.
+    """
     settings = get_settings()
     lookup = SupportResourceLookup(SupportResourceRepository())
     legal_lookup = LegalInfoLookup(
@@ -1026,8 +1031,8 @@ async def run_incident_analysis_job(report_id: UUID, country: str, region: str) 
             max_steps=settings.report_analysis_tool_max_steps,
             deadline_seconds=settings.report_analysis_deadline_seconds,
         )
-    job = IncidentAnalysisJob(
-        ReportAnalysisRepository(),
+    return IncidentAnalysisJob(
+        repository,
         GroqIncidentAnalysisClassifier(settings),
         GroqIncidentAnalysisReviewer(settings),
         GroqIncidentAnalysisReviser(settings),
@@ -1056,6 +1061,11 @@ async def run_incident_analysis_job(report_id: UUID, country: str, region: str) 
             settings.report_analysis_deterministic_lookup_timeout_seconds
         ),
     )
+
+
+async def run_incident_analysis_job(report_id: UUID, country: str, region: str) -> None:
+    """Construct privileged adapters inside the worker, never in the request path."""
+    job = build_incident_analysis_job(ReportAnalysisRepository(), country)
     await job(report_id, country, region)
 
 

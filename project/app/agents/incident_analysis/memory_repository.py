@@ -32,6 +32,7 @@ class MemoryAnalysisRepository:
             integrity_feedback=integrity_feedback,
         )
         self.completed = None
+        self.completed_output = None
         self.failed = False
         self.failed_priority = None
         self.restored = False
@@ -44,6 +45,8 @@ class MemoryAnalysisRepository:
 
     def complete_report_analysis(self, report_id, country, region, generation_token, analysis, **kwargs):
         self.completed = {"analysis": analysis.model_dump(mode="json"), **kwargs}
+        # The typed result itself, so the live report pipeline saves exactly what the job produced.
+        self.completed_output = analysis
         return {"escalated": kwargs["escalate"]}
 
     def fail_report_analysis(self, report_id, country, region, generation_token, priority="standard"):

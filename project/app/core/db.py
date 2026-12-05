@@ -124,9 +124,10 @@ async def _run_report_analysis_job(name: str, payload_json: str) -> None:
     if name != "report_analysis":
         raise ValueError("Unsupported background job")
     try:
-        from app.agents.incident_analysis.job import run_incident_analysis_job
+        # The report graph when REPORT_GRAPH_ENABLED (default), else the analysis job alone.
+        from app.agents.orchestrator.report_pipeline import run_report_analysis
 
-        await run_incident_analysis_job(payload.report_id, payload.country, payload.region)
+        await run_report_analysis(payload.report_id, payload.country, payload.region)
     except Exception:
         # Background failures must not expose diagnostics or affect the response.
         logger.warning("report_analysis_job_dispatch_failed report_id=%s", str(payload.report_id))
