@@ -76,7 +76,7 @@ def main() -> None:
         api = TestClient(create_app())  # no `with`: the purge and report jobs stay off
 
         # --- plan -------------------------------------------------------------------------------
-        planned = api.post("/journeys/routes", json={
+        planned = api.post("/journeys/routes", headers=headers, json={
             "from": point(*START), "to": point(*END), "mode": "walk", "time_period": "night"})
         check(planned.status_code == 200, "routes are planned")
         body = planned.json()

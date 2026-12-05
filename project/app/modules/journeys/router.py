@@ -1,6 +1,7 @@
 """Owner A: journey planner, live journey, location sharing and tracking endpoints.
 
-Planner routes are public (no account is needed to plan). Live journeys and
+Planner routes are public (no account is needed to plan), limited per address;
+route advice is saved and written only for a signed-in traveller. Live journeys and
 share sessions require the signed-in traveller and are owner-only. The tracking
 view is public to whoever holds the unguessable link, and to nobody else.
 """
@@ -8,11 +9,12 @@ view is public to whoever holds the unguessable link, and to nobody else.
 from collections.abc import Callable
 from typing import Annotated, TypeVar
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Path, Query, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Path, Query, Request, status
 from fastapi.responses import HTMLResponse, Response
+from fastapi.security import HTTPAuthorizationCredentials
 
-from app.core.auth import CurrentUser, get_current_user
-from app.modules.journeys import service, tracking_page
+from app.core.auth import CurrentUser, bearer, get_current_user
+from app.modules.journeys import rate_limit, service, tracking_page
 from app.modules.journeys.schemas import (
     ArrivalRequest, JourneyConfigResponse, JourneyResponse, LocationRequest, RouteAdviceResponse, RoutesRequest, RoutesResponse,
     SearchPlacesRequest, SearchPlacesResponse, ShareSessionRequest, ShareSessionResponse, ShareStopResponse,
@@ -51,15 +53,30 @@ def journey_config(country: Annotated[str, Query(pattern=r"^[a-z]{2}$")] = "lk")
     return service.journey_config(country)
 
 
-@router.post("/journeys/search-places", response_model=SearchPlacesResponse)
+def signed_in_user(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
+    x_dev_role: Annotated[str | None, Header()] = None,
+    authorization: Annotated[str | None, Header()] = None,
+) -> CurrentUser | None:
+    """The signed-in user, or None: a missing or expired session still gets routes."""
+    try:
+        return get_current_user(credentials, x_dev_role, authorization)
+    except HTTPException:
+        return None
+
+
+@router.post("/journeys/search-places", response_model=SearchPlacesResponse,
+             dependencies=[Depends(rate_limit.limit("search-places", "place_search_requests_per_minute"))])
 async def search_places(payload: SearchPlacesRequest) -> SearchPlacesResponse:
     return await service.search_places(payload)
 
 
-@router.post("/journeys/routes", response_model=RoutesResponse)
+@router.post("/journeys/routes", response_model=RoutesResponse,
+             dependencies=[Depends(rate_limit.limit("routes", "route_requests_per_minute"))])
 async def routes(payload: RoutesRequest, background_tasks: BackgroundTasks,
-                 source: Annotated[HotspotSource | None, Depends(hotspot_source)]) -> RoutesResponse:
-    return await service.plan_routes(payload, source, background_tasks)
+                 source: Annotated[HotspotSource | None, Depends(hotspot_source)],
+                 user: Annotated[CurrentUser | None, Depends(signed_in_user)]) -> RoutesResponse:
+    return await service.plan_routes(payload, source, background_tasks, signed_in=user is not None)
 
 
 @router.get("/journeys/routes/{case_id}/advice", response_model=RouteAdviceResponse)

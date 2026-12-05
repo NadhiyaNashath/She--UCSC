@@ -717,7 +717,7 @@ def test_routes_endpoint_advice_in_sinhala_with_trace(monkeypatch) -> None:
 
     app.state.hotspot_source = areas
     with TestClient(app) as client:
-        body = client.post("/journeys/routes", json={
+        body = client.post("/journeys/routes", headers={"X-Dev-Role": "traveller"}, json={
             "from": {"lat": 6.88, "lng": 79.85}, "to": {"lat": 6.94, "lng": 79.85}, "mode": "walk",
             "language": "si"}).json()
         advice = client.get(f"/journeys/routes/{body['advice']['case_id']}/advice").json()

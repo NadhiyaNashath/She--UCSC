@@ -15,16 +15,23 @@ def owner_a_offline(monkeypatch):
     """
     from app.core import config
     from app.modules.hotspots import area_names, repository
-    from app.modules.journeys import jobs, places, routing, store
+    from app.modules.journeys import jobs, places, rate_limit, routing, store
     from app.modules.journeys.config import JourneySettings, get_journey_settings
     from app.modules.journeys.store import memory_store
 
     # Nor may anything in the journeys settings come from a developer's .env, such
     # as a real search key.
     monkeypatch.setitem(JourneySettings.model_config, "env_file", None)
+    # Tests run as dev unless they say otherwise, and dev refuses to start beside a
+    # hosted SUPABASE_URL such as the one in a developer's .env.
+    monkeypatch.setenv("APP_ENV", "dev")
+    monkeypatch.setenv("SUPABASE_URL", "http://localhost:54321")
+    # Required to start outside APP_ENV=dev|test; share tests that need it empty remove it.
+    monkeypatch.setenv("TRACKING_PAGE_BASE_URL", "https://api.example.invalid")
     places.reset()
     area_names.reset()
     jobs.reset()
+    rate_limit.reset()
     monkeypatch.setenv("ROUTE_ADVICE_LLM_ENABLED", "false")
     monkeypatch.setenv("ROUTE_AUDIT_LLM_ENABLED", "false")
     offline = httpx.MockTransport(lambda request: httpx.Response(503))

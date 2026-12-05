@@ -93,10 +93,14 @@ def main():
     parser.add_argument("--rebuild", action="store_true")
     args = parser.parse_args()
 
+    from uuid import UUID
+
     from fastapi.testclient import TestClient
 
+    from app.core.auth import CurrentUser
     from app.modules.journeys.config import get_journey_settings
     from app.modules.journeys.reasoning import rules_pick
+    from app.modules.journeys.router import signed_in_user
     from app.modules.journeys.store import memory_store
     from main import create_app
 
@@ -107,7 +111,11 @@ def main():
     if any(choice and name not in kept for name, _, choice in wanted) and not get_journey_settings().osrm_regions:
         sys.exit("The trips with a choice of routes need SafeStep's own OSRM: see infra/osrm and OSRM_REGIONS.")
 
-    api = TestClient(create_app())
+    app = create_app()
+    # Route advice is written only for a signed-in traveller: a fictional one here.
+    app.dependency_overrides[signed_in_user] = lambda: CurrentUser(
+        id=UUID(int=1), email="eval@example.invalid", role="traveller")
+    api = TestClient(app)
     rows = []
     for name, request, choice in wanted:
         if name in kept:

@@ -20,6 +20,7 @@ from app.modules.hotspots.job import hotspot_refresh_loop
 from app.modules.hotspots.router import router as hotspots_router
 from app.modules.hotspots.service import hotspot_areas
 from app.modules.journeys.cleanup import journey_purge_loop
+from app.modules.journeys.config import require_tracking_page_base_url
 from app.modules.journeys.router import router as journeys_router
 from app.modules.reports.router import router as reports_router
 from app.agents.integrity.jobs import report_integrity_loop
@@ -65,6 +66,7 @@ def country_config(code: str) -> CountryResponse:
 async def lifespan(application: FastAPI):
     settings = get_settings()
     settings.validate_startup()
+    require_tracking_page_base_url(settings.app_env)
     if settings.app_env != "test":
         for problem in settings.missing_service_keys():
             logger.warning("configuration: %s (see project/.env.example)", problem)
@@ -92,7 +94,10 @@ def create_app() -> FastAPI:
     """Build one stateless app with no connections or agent execution at startup."""
     settings = get_settings()
     configure_logging(settings.log_level)
-    application = FastAPI(title="SafeStep", description="Backend API for SafeStep", version="0.1.0", lifespan=lifespan)
+    dev = settings.app_env == "dev"
+    application = FastAPI(title="SafeStep", description="Backend API for SafeStep", version="0.1.0", lifespan=lifespan,
+                          docs_url="/docs" if dev else None, redoc_url="/redoc" if dev else None,
+                          openapi_url="/openapi.json" if dev else None)
     application.add_exception_handler(RequestValidationError, request_validation_error_handler)
     application.add_middleware(RequestIdMiddleware)
     # Added last, so it is the outermost middleware: every response, including
@@ -101,7 +106,8 @@ def create_app() -> FastAPI:
                                allow_credentials=False,
                                allow_methods=["GET", "POST", "PATCH", "DELETE"],
                                # Idempotency-Key: the authority console sends one with each recorded action.
-                               allow_headers=["Content-Type", "Authorization", "X-Dev-Role", "Idempotency-Key"],
+                               allow_headers=["Content-Type", "Authorization", "Idempotency-Key",
+                                              *(["X-Dev-Role"] if dev else [])],
                                expose_headers=["X-Request-ID"])
     application.add_api_route("/", root, methods=["GET"], response_model=RootResponse)
     application.add_api_route("/health", health_check, methods=["GET"], response_model=HealthResponse)

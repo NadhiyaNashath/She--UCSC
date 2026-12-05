@@ -136,7 +136,7 @@ def _evidence(areas: list[HotspotArea]) -> EvidenceLevel:
 
 
 async def plan_routes(payload: RoutesRequest, source: HotspotSource | None,
-                      background_tasks: BackgroundTasks) -> RoutesResponse:
+                      background_tasks: BackgroundTasks, *, signed_in: bool) -> RoutesResponse:
     try:
         country = get_country(payload.country)
     except KeyError:
@@ -236,7 +236,7 @@ async def plan_routes(payload: RoutesRequest, source: HotspotSource | None,
         hidden_route=HiddenRouteNotice(extra_minutes=max(1, round(hidden.extra_duration_s / 60)),
                                        extra_time=hidden.extra_time) if hidden else None,
         advice=_schedule_advice(
-            payload, tools, summary, background_tasks,
+            payload, tools, summary, background_tasks, signed_in=signed_in,
             # The traveller's situation and the area report-count lookup for
             # the route agents. Aggregates only: no coordinates, no identity.
             context=RouteContext(
@@ -250,12 +250,15 @@ async def plan_routes(payload: RoutesRequest, source: HotspotSource | None,
 
 
 def _schedule_advice(payload: RoutesRequest, tools: list[RouteToolOutput], summary: str,
-                     background_tasks: BackgroundTasks, *, context: RouteContext,
+                     background_tasks: BackgroundTasks, *, signed_in: bool, context: RouteContext,
                      corridor: list[CorridorArea]) -> AdviceTicket:
     """Queue the Route Risk -> Integrity graph. Never runs inside this request."""
     from app.modules.journeys.jobs import run_route_advice
 
     case_id = str(uuid.uuid4())
+    if not signed_in:
+        # Anyone can plan a route, so nothing is stored and no model is called for them.
+        return AdviceTicket(case_id=case_id, status="unavailable")
     now = _now()
     try:
         get_store().put_advice(AdviceRecord(
