@@ -1,5 +1,19 @@
 {
   "history": {
+    "integrity": {
+      "under_review": {
+        "label": "Under review",
+        "description": "Your report is being checked. No action is needed from you right now."
+      },
+      "needs_more_information": {
+        "label": "Needs more information",
+        "description": "More information is needed to review your report. Check for any requests from the reviewing officer."
+      },
+      "possible_duplicate": {
+        "label": "Possible duplicate",
+        "description": "Your report may describe an incident already reported. This is not a final decision about your report."
+      }
+    },
     "title": "My reports",
     "subtitle": "Your submitted reports, newest first.",
     "back": "Back",
@@ -9,8 +23,8 @@
     "signIn": "Sign in again to see your reports.",
     "signInButton": "Sign in",
     "demo": "Sample report history. These are not your submitted reports.",
-    "viewText": "View text",
-    "hideText": "Hide text",
+    "viewText": "View details",
+    "hideText": "Hide details",
     "more": "Load more",
     "status": {
       "received": "Received",

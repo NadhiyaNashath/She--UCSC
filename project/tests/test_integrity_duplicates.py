@@ -1,4 +1,4 @@
-"""Duplicate-only tools: normalized text (punctuation ignored) with optional time/coarse area."""
+"""Source/translation matches and conservative near-duplicate flags."""
 
 from datetime import UTC, date, datetime, timedelta, timezone
 
@@ -11,6 +11,11 @@ from app.agents.integrity.duplicates import (
 )
 
 TEXT = "Someone followed me near the fictional bus stop."
+SINHALA = "ඊයේ රාත්‍රියේ බස් නැවතුම අසලදී කෙනෙක් මා පසුපස ආවා."
+TAMIL = "நேற்று இரவு பேருந்து நிறுத்தம் அருகில் ஒருவர் என்னைப் பின்தொடர்ந்தார்."
+ENGLISH = "Someone followed me near the bus stop last night."
+NOW = datetime(2026, 12, 5, 10, tzinfo=UTC)
+NEAR_TEXT = "Someone followed me near the bus stop after sunset yesterday"
 
 
 def report(identifier="current", text=TEXT, **fields):
@@ -184,3 +189,109 @@ def test_inputs_are_unchanged_and_private_fields_are_rejected():
 def test_invalid_windows_are_rejected(window):
     with pytest.raises(ValueError, match="invalid_duplicate_time_window"):
         check(report(), time_window=window)
+
+
+@pytest.mark.parametrize("source", [SINHALA, TAMIL])
+@pytest.mark.parametrize("translated_is_current", [True, False])
+def test_cross_language_match_compares_prepared_english_with_either_source(source, translated_is_current):
+    translated = report(text=source, english_text=ENGLISH, incident_at=NOW, grid_id="cell-1")
+    original_english = report("previous", ENGLISH, incident_at=NOW, grid_id="cell-1")
+    if not translated_is_current:
+        translated = translated.model_copy(update={"id": "previous"})
+        original_english = original_english.model_copy(update={"id": "current"})
+        translated, original_english = original_english, translated
+    result = check(translated, original_english)
+    assert result.possible_duplicate
+    assert result.matches[0].match_method == "normalized"
+    assert result.matches[0].location_comparison == "grid"
+    assert ENGLISH not in result.model_dump_json() and source not in result.model_dump_json()
+
+
+def test_sinhala_and_tamil_reports_can_match_via_their_english_translations():
+    assert check(report(text=SINHALA, english_text=ENGLISH),
+                 report("previous", TAMIL, english_text=ENGLISH)).possible_duplicate
+
+
+def test_cross_language_exact_match_respects_known_area_and_time_restrictions():
+    current = report(text=SINHALA, english_text=ENGLISH, grid_id="cell-1", incident_at=NOW)
+    result = check(current,
+        report("other-area", ENGLISH, grid_id="cell-2", incident_at=NOW),
+        report("old", ENGLISH, grid_id="cell-1", incident_at=NOW-timedelta(hours=25)))
+    assert not result.possible_duplicate
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("Someone followed me near the bus stop after", True),  # 8 / 10 tokens
+    ("Someone followed me near the bus stop", False),       # 7 / 10 tokens
+])
+def test_near_duplicate_jaccard_threshold_is_inclusive(text, expected):
+    result = check(report(text=NEAR_TEXT, grid_id="cell-1", incident_at=NOW),
+                   report("previous", text, grid_id="cell-1", incident_at=NOW))
+    assert result.possible_duplicate is expected
+    if expected:
+        assert result.matches[0].match_method == "token_overlap"
+
+
+def test_cross_language_near_duplicate_uses_translation_without_a_new_model_call():
+    result = check(report(text=SINHALA, english_text=NEAR_TEXT, grid_id="cell-1", incident_at=NOW),
+                   report("previous", "Someone followed me near the bus stop after sunset",
+                          grid_id="cell-1", incident_at=NOW))
+    assert result.possible_duplicate and result.matches[0].match_method == "token_overlap"
+
+
+@pytest.mark.parametrize("fields", [
+    {}, {"grid_id": "cell-1"}, {"incident_at": NOW},
+    {"grid_id": "cell-2", "incident_at": NOW},
+    {"grid_id": "cell-1", "incident_at": NOW-timedelta(hours=25)},
+])
+def test_near_matches_require_known_matching_time_and_coarse_area(fields):
+    assert not check(report(text=NEAR_TEXT, grid_id="cell-1", incident_at=NOW),
+                     report("previous", NEAR_TEXT + " again", **fields)).possible_duplicate
+
+
+def test_near_match_supports_known_district_and_date_with_disclosed_precision():
+    result = check(report(text=NEAR_TEXT, district_id="district-1", incident_date=NOW.date()),
+                   report("previous", NEAR_TEXT + " again", district_id="district-1", incident_date=NOW.date()))
+    assert result.possible_duplicate
+    assert result.matches[0].time_comparison == "incident_date"
+    assert result.matches[0].location_comparison == "district"
+
+
+@pytest.mark.parametrize("text", [
+    "Someone not followed me near the bus stop after sunset yesterday",
+    "Someone didn't followed me near the bus stop after sunset yesterday",
+])
+def test_near_overlap_does_not_ignore_changed_negation(text):
+    assert not check(report(text=NEAR_TEXT, grid_id="cell-1", incident_at=NOW),
+                     report("previous", text, grid_id="cell-1", incident_at=NOW)).possible_duplicate
+
+
+def test_near_overlap_does_not_ignore_different_numbers():
+    assert not check(report(text=NEAR_TEXT + " 10", grid_id="cell-1", incident_at=NOW),
+        report("previous", NEAR_TEXT + " 11", grid_id="cell-1", incident_at=NOW)).possible_duplicate
+
+
+def test_four_word_generic_text_does_not_supply_enough_near_match_evidence():
+    assert not check(report(text="Someone followed me yesterday", grid_id="cell-1", incident_at=NOW),
+        report("previous", "Someone followed me yesterday evening", grid_id="cell-1", incident_at=NOW)).possible_duplicate
+
+
+def test_placeholders_do_not_supply_near_match_tokens_for_short_reports():
+    assert not check(report(text="[NAME_1] [PHONE_2] [ADDRESS_3] followed near gate",
+                            grid_id="cell-1", incident_at=NOW),
+        report("previous", "[NAME_1] [PHONE_2] [ADDRESS_3] followed near gate yesterday",
+               grid_id="cell-1", incident_at=NOW)).possible_duplicate
+
+
+def test_placeholder_only_translation_cannot_create_a_cross_language_match():
+    assert not check(report(text=SINHALA, english_text="[NAME_1]"),
+                     report("previous", "[NAME_1]")).possible_duplicate
+    assert check(report(text="[NAME_1]", english_text=ENGLISH),
+                 report("previous", ENGLISH)).status == "insufficient_text"
+
+
+def test_translation_is_optional_bounded_and_not_in_repr():
+    assert report().english_text is None
+    assert ENGLISH not in repr(report(text=SINHALA, english_text=ENGLISH))
+    with pytest.raises(ValidationError):
+        report(english_text="x" * 10_001)

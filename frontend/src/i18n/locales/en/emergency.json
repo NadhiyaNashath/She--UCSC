@@ -1,4 +1,9 @@
 {
+  "police": {
+    "call": "Call Police 119",
+    "dialerNote": "",
+    "failed": "Could not open the dialer. Dial 119 manually."
+  },
   "homeCaption": "Tap for emergency help",
   "homeHint": "Choose Call or Send location. Your phone asks you to confirm the call or send the SMS.",
   "sosLabel": "SOS",

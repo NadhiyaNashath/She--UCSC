@@ -265,6 +265,7 @@ export const reportHistoryResponseSchema = z.strictObject({
     redacted_source_text: reportTextSchema,
     analysis_state: z.enum(['pending', 'completed', 'failed']).nullable(),
     integrity_state: z.enum(['pending', 'processing', 'completed', 'partial', 'blocked', 'failed', 'cancelled']).nullable(),
+    integrity_status: z.enum(['under_review', 'needs_more_information', 'possible_duplicate']).nullable().optional(),
   })).max(50),
   next_cursor: z.string().min(1).max(256).nullable(),
 });

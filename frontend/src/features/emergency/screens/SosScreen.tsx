@@ -2,7 +2,7 @@ import { type NavigationProp, useNavigation } from '@react-navigation/native';
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Icon, Text } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -23,7 +23,16 @@ export function SosScreen() {
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
   const { user } = useAuth();
   const sos = useSosContacts();
+  const [policeCallPending, setPoliceCallPending] = useState(false);
+  const [policeCallFailed, setPoliceCallFailed] = useState(false);
   const close = () => { navigation.goBack(); };
+  const callPolice = async () => {
+    setPoliceCallPending(true);
+    setPoliceCallFailed(false);
+    try { await Linking.openURL('tel:119'); }
+    catch { setPoliceCallFailed(true); }
+    finally { setPoliceCallPending(false); }
+  };
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -70,6 +79,15 @@ export function SosScreen() {
       ) : null}
 
       {sos.state === 'ready' && user ? <SosFlow key={user.id} userId={user.id} primary={sos.primary} contacts={sos.contacts} onClose={close} /> : null}
+      <View style={styles.actions}>
+        <AppButton mode="outlined" icon="phone" textColor={tokens.colors.textOnDark} style={styles.outlined}
+          loading={policeCallPending} disabled={policeCallPending}
+          onPress={() => { void callPolice(); }}>
+          {t('police.call')}
+        </AppButton>
+        <Text variant="bodyMedium" style={styles.onRed}>{t('police.dialerNote')}</Text>
+        {policeCallFailed ? <Text style={styles.onRed} accessibilityRole="alert">{t('police.failed')}</Text> : null}
+      </View>
     </SafeAreaView>
   );
 }

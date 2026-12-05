@@ -1,5 +1,20 @@
-# Integrity and moderation — Person 3
+# Integrity status
 
-This feature owns possible-duplicate notices, automated-pattern flags, moderation status, and explanations. No integrity UI or moderation algorithm is implemented in the foundation.
+`IntegrityStatus`, exported from `index.ts`, displays the owner-facing Integrity
+notice in the expanded report-history detail. It supports **Under review**,
+**Needs more information**, and **Possible duplicate**, with neutral explanations
+in English, Sinhala and Tamil. Sinhala and Tamil copy needs fluent-speaker review.
 
-Add components, query hooks, and tests when this feature begins. Export reusable UI from a public `index.ts` then. Coordinate shared models in `src/services/contracts/`, and provide matching mocks and future API adapters. A flag is not confirmed fraud; do not disclose another reporter's private information.
+The authenticated history API supplies `integrity_status`. Apply backend migration
+`019_report_history_integrity_status.sql` after 018 to update its owner-scoped
+query. Existing `integrity_state` remains a processing field; it is not displayed
+as an accusation. Older API responses without the new field remain readable.
+
+An explicit request or confirmed missing-information finding takes precedence
+over a duplicate notice. Withdrawn, confirmed and dismissed reports hide stale
+notices. Completed checks without a notice display no Integrity status.
+
+The component takes only the neutral status enum. It never receives matching
+report IDs, another reporter's text, identities, or diagnostic findings. A possible
+duplicate is not a final decision about a report. The UI does not implement
+moderation checks or automatically send follow-up questions.

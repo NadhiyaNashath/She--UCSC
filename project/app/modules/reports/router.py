@@ -30,6 +30,7 @@ from app.shared.schemas.reporting import (
 router = APIRouter(prefix="/reports", tags=["reports"])
 MAX_PCM_BYTES = 10_000_000
 _ANALYSIS_LOG = logging.getLogger("safestep.report_analysis")
+_PREPARE_LOG = logging.getLogger("safestep.report_prepare")
 _QUOTA_LOG = logging.getLogger("safestep.report_quota")
 
 
@@ -52,6 +53,11 @@ QUOTA_RETRY_AFTER_SECONDS = 3600
 def _prepare_error(error: PrepareError) -> JSONResponse:
     code = error.code if error.code in ERROR_MESSAGE_KEYS else "INTERNAL_ERROR"
     status = _PREPARE_STATUS.get(code, 500)
+    # Log only the allowlisted contract code. Never attach exception objects,
+    # request text, selected identifying spans, or the provider response.
+    if status >= 500:
+        _PREPARE_LOG.warning("report_processing_failed code=%s", code,
+                             extra={"status_code": status})
     headers = {"Cache-Control": "no-store"}
     if code == "RATE_LIMITED":
         headers["Retry-After"] = str(QUOTA_RETRY_AFTER_SECONDS)

@@ -10,6 +10,7 @@ from app.agents.integrity import history
 from app.agents.integrity.agent import IntegrityAgent
 from app.agents.integrity.duplicates import MAX_CANDIDATES
 from app.shared.schemas.case_record import CaseRecord, ReportRecord
+from app.shared.schemas.reporting import PreparedText
 
 CURRENT = "11111111-1111-4111-8111-111111111111"
 PREVIOUS = "22222222-2222-4222-8222-222222222222"
@@ -51,7 +52,8 @@ def test_loader_is_read_only_and_never_selects_identity_or_raw_location(monkeypa
     selected = set(history_query.select.call_args.args[0].split(","))
     assert selected == set(history._FIELDS.split(","))
     assert not selected.intersection({"user_id", "owner_hash", "nic", "email", "raw_text",
-        "centroid_latitude", "centroid_longitude", "english_text"})
+        "centroid_latitude", "centroid_longitude"})
+    assert "english_text" in selected
     assert call("country", "lk") in current_query.eq.call_args_list
     assert call("region", "western") in history_query.eq.call_args_list
     assert call("status", "received") in history_query.eq.call_args_list
@@ -119,3 +121,24 @@ def test_unknown_timezone_uses_only_known_date(monkeypatch):
 def test_district_reports_are_not_converted_into_grid_points():
     snapshot = history._snapshot(row(location_kind="district", grid_id=None, district_id="fictional-district"))
     assert snapshot.grid_id is None and snapshot.district_id == "fictional-district"
+
+
+def test_loader_uses_saved_prepared_translation_to_flag_a_sinhala_english_twin(monkeypatch):
+    prepared = PreparedText(
+        redacted_source_text="ඊයේ බස් නැවතුම අසලදී කෙනෙක් මා පසුපස ආවා.",
+        english_text=TEXT, language="si", language_source="detected", translation_status="translated")
+    _, _, current_query, previous_query = mock_database(monkeypatch,
+        current=[row(redacted_source_text=prepared.redacted_source_text, english_text=prepared.english_text)],
+        previous=[row(PREVIOUS, english_text=TEXT)])
+    case = CaseRecord(id="case-1", country="lk", region="western", report=ReportRecord(
+        id=CURRENT, country="lk", region="western", redacted_text=prepared.redacted_source_text))
+    before = case.model_dump_json()
+    message = IntegrityAgent().run(case)
+    assert message.content.reason == "POSSIBLE_DUPLICATE"
+    assert not message.content.passed and not message.content.request_reanalysis
+    assert case.model_dump_json() == before
+    assert TEXT not in message.model_dump_json()
+    for query in (current_query, previous_query):
+        assert "english_text" in query.select.call_args.args[0].split(",")
+        query.update.assert_not_called()
+        query.delete.assert_not_called()

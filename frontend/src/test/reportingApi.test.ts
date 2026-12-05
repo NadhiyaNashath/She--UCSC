@@ -176,7 +176,8 @@ describe('reporting API adapters', () => {
   it('fetches owner history with an authenticated POST and a body cursor', async () => {
     const page = { items: [{ report_id: REPORT, reference_code: receipt.reference_code,
       country: 'lk', region: 'lk', received_at: receipt.received_at, status: 'received',
-      redacted_source_text: TEXT, severity: 'high', analysis_state: 'completed', integrity_state: 'pending' }], next_cursor: null };
+      redacted_source_text: TEXT, severity: 'high', analysis_state: 'completed', integrity_state: 'pending',
+      integrity_status: 'under_review' }], next_cursor: null };
     const fetch = jest.spyOn(global, 'fetch').mockResolvedValueOnce(response(page));
     await expect(listReports({ cursor: 'private-cursor', limit: 20 }, undefined, OWNER)).resolves.toEqual(page);
     const [url, options] = fetch.mock.calls[0];

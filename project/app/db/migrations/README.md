@@ -1,5 +1,25 @@
 # Database migrations
 
+## Owner facing mobile Integrity status
+
+Apply `019_report_history_integrity_status.sql` after 018. It updates the
+existing owner-scoped history query to return `integrity_status` as
+`under_review`, `needs_more_information`, `possible_duplicate`, or null.
+Only the neutral status is added; raw flags, duplicate IDs and match text
+remain private. An explicit information request or confirmed missing-information
+finding takes precedence over duplicate flags. Closed and withdrawn reports
+suppress stale notices. Completed checks without a notice return null.
+
+The mobile history detail displays this status after expanding **View details**.
+Older responses without the field remain compatible. Run
+`tests/report_history_integrity_smoke.sql` in a development database to check
+status precedence and owner isolation; the script rolls its fixtures back.
+
+## Editing and removing emergency contacts
+
+Apply `019_manage_emergency_contacts.sql` once, after 006. It adds the owner-checked
+update, remove and make-primary functions and lets two contacts swap slots.
+
 ## Required time and street-light follow-ups
 
 Apply `010_required_report_context.sql` after the reporting migrations, before

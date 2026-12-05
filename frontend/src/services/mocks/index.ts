@@ -213,7 +213,8 @@ const demoReports: ReportService = {
       country: receipt.country, region: receipt.region, received_at: receipt.received_at,
       status: receipt.status, redacted_source_text: receipt.redacted_source_text,
       severity: 'medium' as const,
-      analysis_state: 'completed' as const, integrity_state: 'completed' as const }], next_cursor: null });
+      analysis_state: 'completed' as const, integrity_state: 'completed' as const,
+      integrity_status: null }], next_cursor: null });
   },
   async withdrawReport() {
     await wait(mockLatencyMs);

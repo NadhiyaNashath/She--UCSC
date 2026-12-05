@@ -393,6 +393,7 @@ class ReportHistoryItem(ReportScope):
     redacted_source_text: ReportText = Field(repr=False)
     analysis_state: Literal["pending", "completed", "failed"] | None = None
     integrity_state: Literal["pending", "processing", "completed", "partial", "blocked", "failed", "cancelled"] | None = None
+    integrity_status: Literal["under_review", "needs_more_information", "possible_duplicate"] | None = None
 
 
 class ReportHistoryResponse(ReportingModel):
