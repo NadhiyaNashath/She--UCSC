@@ -48,6 +48,19 @@ def case_row(**changes):
     return row
 
 
+def assert_no_report_text_or_traces(value):
+    """Check the entire serialized response, including nested action history."""
+    forbidden = {"redacted_text", "redacted_source_text", "english_text", "raw_text", "report_text",
+                 "trace", "traces", "agent_messages", "owner_hash", "identity_user_id"}
+    if isinstance(value, dict):
+        assert forbidden.isdisjoint(value)
+        for nested in value.values():
+            assert_no_report_text_or_traces(nested)
+    elif isinstance(value, list):
+        for nested in value:
+            assert_no_report_text_or_traces(nested)
+
+
 def action_row(**changes):
     row = {"id": "00000000-0000-4000-8000-0000000000e1", "case_id": CASE, "reference_code": "SS-FICT0001",
            "country": "lk", "region": "western",
@@ -174,6 +187,7 @@ def test_cases_page_with_next_cursor_and_no_report_content(api, fake):
     assert response.headers["cache-control"] == "no-store"
     body = response.json()
     assert body["stub"] is False and len(body["cases"]) == 1
+    assert_no_report_text_or_traces(body)
     item = body["cases"][0]
     assert item["area"] == {"kind": "coarse_point", "grid_id": "fictional-grid-1",
                             "centre": {"lat": 6.9335, "lng": 79.8505}}
@@ -192,11 +206,17 @@ def test_cases_page_with_next_cursor_and_no_report_content(api, fake):
     assert args["p_after_id"] == CASE and args["p_after_created"].startswith("2026-11-21T10:05:00")
 
 
-def test_unexpected_report_text_from_storage_is_never_passed_on(api, fake):
-    fake.results.append([case_row(english_text="Fictional report words.")])
-    response = api.get("/authority/cases", headers=OFFICER)
+@pytest.mark.parametrize("path", ["/authority/cases", "/authority/all/cases", f"/authority/cases/{CASE}"])
+@pytest.mark.parametrize("private_field", ["redacted_text", "redacted_source_text", "english_text", "trace", "traces"])
+def test_unexpected_report_text_from_storage_is_never_passed_on(api, fake, path, private_field):
+    sentinel = "PRIVATE_REPORT_OR_TRACE_SENTINEL"
+    fake.results.append([case_row(**{private_field: sentinel})])
+    if path.endswith(CASE):
+        fake.results.append([])  # detail reads its own action history
+    response = api.get(path, headers=OFFICER)
     assert response.status_code == 503
-    assert "Fictional report words" not in response.text
+    assert sentinel not in response.text
+    assert_no_report_text_or_traces(response.json())
 
 
 def test_anonymous_case_detail_with_history(api, fake):
@@ -204,6 +224,7 @@ def test_anonymous_case_detail_with_history(api, fake):
     response = api.get(f"/authority/cases/{CASE}", headers=OFFICER)
     assert response.status_code == 200, response.text
     body = response.json()
+    assert_no_report_text_or_traces(body)
     assert body["identity"] == {"state": "anonymous"}
     assert body["actions"][0]["officer"] == "demo@example.invalid"
     assert fake.calls[1] == ("authority_list_actions", {
@@ -215,6 +236,7 @@ def test_consented_identity_is_resolved_at_view_time_and_its_id_never_returned(a
     fake.results += [[case_row(identity_user_id=REPORTER)], []]
     fake.users[REPORTER] = SimpleNamespace(email="reporter@example.invalid", user_metadata={"display_name": " Sample "})
     body = api.get(f"/authority/cases/{CASE}", headers=OFFICER).json()
+    assert_no_report_text_or_traces(body)
     assert body["identity"] == {"state": "shared", "name": "Sample", "email": "reporter@example.invalid"}
     assert REPORTER not in str(body)
 
@@ -320,6 +342,8 @@ def test_record_action_masks_contact_details_and_sends_only_server_scope(api, fa
     name, args = fake.calls[0]
     assert name == "authority_record_action"
     assert args["p_reason"] == "Called [PHONE_1] and wrote to [EMAIL_1]."
+    assert body["reason"] == args["p_reason"]
+    assert "0771234567" not in response.text and "someone@example.com" not in response.text
     assert "0771234567" not in str(args) and "someone@example.com" not in str(args)
     assert args["p_officer_email"] == "demo@example.invalid" and args["p_idempotency_key"] == KEY
     assert re.fullmatch(r"[0-9a-f]{64}", args["p_payload_digest"])
