@@ -39,6 +39,7 @@ from app.modules.reports.analysis_review import (
     challenge_grounds,
     revision_acceptable,
 )
+from app.agents.incident_analysis.second_opinion import GroqSecondOpinionClassifier
 from app.agents.incident_analysis.severity_assessor import (
     GroqSeverityAssessor,
     SeverityAssessment,
@@ -77,9 +78,38 @@ class IncidentAnalysisJobResult(BaseModel):
     legal_info: list[LegalInfoToolResult] = Field(max_length=3)
 
 
-def apply_garbage_confidence_safeguard(analysis: IncidentAnalysisOutput) -> IncidentAnalysisOutput:
-    """Honor garbage only at high confidence; otherwise relabel it as unknown."""
-    if analysis.incident_type == "garbage" and analysis.confidence < 0.8:
+_KEYBOARD_ROWS = ("qwertyuiop", "asdfghjkl", "zxcvbnm")
+_SEVERITY_RANK = {"unknown": 0, "low": 1, "medium": 2, "high": 3}
+# Both mean "nothing an officer can act on", so they never count as a disagreement.
+_NOT_ACTIONABLE = frozenset({"unknown", "garbage"})
+
+
+def _noise_token(token: str) -> bool:
+    if any(char.isalpha() and not char.isascii() for char in token):
+        return False  # Sinhala, Tamil and other scripts are never judged as noise here.
+    letters = [char.lower() for char in token if char.isalpha()]
+    if not letters:
+        return True  # digits and punctuation only
+    if len(letters) >= 3 and len(set(letters)) == 1:
+        return True  # one letter repeated
+    # Keyboard mashing: four or more letters, all from one keyboard row.
+    return len(letters) >= 4 and any(set(letters) <= set(row) for row in _KEYBOARD_ROWS)
+
+
+def looks_like_noise(text: str | None) -> bool:
+    """True only when every word of the text is keyboard noise; deliberately narrow."""
+    if text is None:
+        return False
+    tokens = text.split()
+    return bool(tokens) and all(_noise_token(token) for token in tokens)
+
+
+def apply_garbage_confidence_safeguard(
+    analysis: IncidentAnalysisOutput, text: str | None = None,
+) -> IncidentAnalysisOutput:
+    """Honor garbage at high confidence, or when the text itself is plainly noise;
+    otherwise relabel it as unknown. Without the text, confidence alone decides."""
+    if analysis.incident_type == "garbage" and analysis.confidence < 0.8 and not looks_like_noise(text):
         return analysis.model_copy(update={"incident_type": "unknown"})
     return analysis
 
@@ -100,7 +130,9 @@ class IncidentAnalysisJob:
         severity_self_consistency_threshold: float = 0.65,
         severity_self_consistency_runs: int = 3,
         severity_assessor_timeout_seconds: float = 20,
-        assessor_failure_policy: Literal["human_review", "classifier_severity"] = "human_review",
+        assessor_failure_policy: Literal["human_review", "classifier_severity", "second_opinion"] = "human_review",
+        verifier: IncidentAnalysisClassifier | None = None,
+        critic_enabled: bool = True,
         resource_limit: int = 60,
         provider_call_timeout_seconds: float | None = None,
         tool_deadline_seconds: float = 90,
@@ -119,9 +151,11 @@ class IncidentAnalysisJob:
         self._severity_self_consistency_threshold = severity_self_consistency_threshold
         self._severity_self_consistency_runs = severity_self_consistency_runs
         self._severity_assessor_timeout_seconds = severity_assessor_timeout_seconds
-        if assessor_failure_policy not in ("human_review", "classifier_severity"):
+        if assessor_failure_policy not in ("human_review", "classifier_severity", "second_opinion"):
             raise ValueError("assessor_failure_policy_invalid")
         self._assessor_failure_policy = assessor_failure_policy
+        self._verifier = verifier
+        self._critic_enabled = critic_enabled
         if type(resource_limit) is not int or not 1 <= resource_limit <= 60:
             raise ValueError("report_resource_limit_out_of_bounds")
         self._resource_limit = resource_limit
@@ -233,27 +267,76 @@ class IncidentAnalysisJob:
                 "red_flags": review_context.red_flags,
                 **context_args,
             }
-            try:
-                initial_assessment = SeverityAssessment.model_validate(
+            async def assess() -> SeverityAssessment:
+                return SeverityAssessment.model_validate(
                     await bounded(
                         self._severity_assessor.assess(**assessment_args),
                         self._severity_assessor_timeout_seconds,
                     )
                 )
-            except Exception:
-                if self._assessor_failure_policy != "classifier_severity":
-                    raise
+
+            async def verify() -> IncidentAnalysisOutput | None:
+                # Independent second opinion from the rubric-carrying single-agent
+                # prompt. Optional: a failure only means no cross-check.
+                if self._verifier is None:
+                    return None
+                try:
+                    return IncidentAnalysisOutput.model_validate(await bounded(
+                        self._verifier.classify(
+                            english_text=report.english_text,
+                            redacted_source_text=report.redacted_source_text,
+                            subject=report.subject,
+                            time_period=report.time_period,
+                            **context_args,
+                        ),
+                        model_timeout,
+                    ))
+                except Exception:
+                    self._log_severity_gate(
+                        report_id, stage="verifier", reason_code="verifier_unavailable",
+                    )
+                    return None
+
+            # Run together; both are already bounded by their own timeouts.
+            assessor_outcome, second_opinion = await asyncio.gather(
+                assess(), verify(), return_exceptions=True,
+            )
+            if isinstance(second_opinion, BaseException):
+                second_opinion = None
+            severity_review_trace: list[SeverityReviewTraceEntry] = []
+            final_severity_value = analysis.severity
+            initial_assessment = None
+            if not isinstance(assessor_outcome, BaseException):
+                initial_assessment = assessor_outcome
+            elif self._assessor_failure_policy == "classifier_severity":
                 # Policy fallback: keep the classifier's own severity. Nothing is
                 # left to critique, so the critic and reviser are skipped.
-                initial_assessment = None
                 self._logger.warning(
                     "incident_analysis_severity_stage report_id=%s stage=assessor "
                     "reason_code=assessor_unavailable_classifier_severity",
                     str(report_id),
                 )
-            severity_review_trace: list[SeverityReviewTraceEntry] = []
-            final_severity_value = analysis.severity
-            if initial_assessment is not None:
+            elif self._assessor_failure_policy == "second_opinion" and second_opinion is not None:
+                # The second opinion carries the same rubric as the assessor.
+                final_severity_value = second_opinion.severity
+                self._logger.warning(
+                    "incident_analysis_severity_stage report_id=%s stage=assessor "
+                    "reason_code=assessor_unavailable_second_opinion",
+                    str(report_id),
+                )
+            else:
+                raise assessor_outcome
+            if initial_assessment is not None and not self._critic_enabled:
+                # No critic: its self-consistency samples would only feed it, so skip them too.
+                self._log_severity_assessment(
+                    report_id,
+                    stage="assessor",
+                    reason_code="initial_assessment",
+                    assessment=initial_assessment,
+                    sample=0,
+                )
+                final_severity_value = initial_assessment.severity
+            elif initial_assessment is not None:
                 assessments = [initial_assessment]
                 self._log_severity_assessment(
                     report_id,
@@ -404,10 +487,34 @@ class IncidentAnalysisJob:
 
                 final_severity_value = final_assessment.severity
 
+            verifier_disagrees = False
+            if second_opinion is not None:
+                type_differs = (
+                    second_opinion.incident_type != analysis.incident_type
+                    and not {second_opinion.incident_type, analysis.incident_type} <= _NOT_ACTIONABLE
+                )
+                severity_differs = second_opinion.severity != final_severity_value
+                if severity_differs:
+                    # Never settle a disagreement downwards.
+                    final_severity_value = max(
+                        final_severity_value, second_opinion.severity, key=_SEVERITY_RANK.__getitem__,
+                    )
+                verifier_disagrees = type_differs or severity_differs
+                self._log_severity_gate(
+                    report_id,
+                    stage="verifier",
+                    reason_code=(
+                        "agree" if not verifier_disagrees
+                        else "type_and_severity_differ" if type_differs and severity_differs
+                        else "type_differs" if type_differs
+                        else "severity_differs"
+                    ),
+                )
+
             final_analysis = analysis.model_copy(update={
                 "severity": final_severity_value,
             })
-            final_analysis = apply_garbage_confidence_safeguard(final_analysis)
+            final_analysis = apply_garbage_confidence_safeguard(final_analysis, report.english_text)
             lookup_allowed = should_run_resource_lookups(final_analysis)
             if tools_active and lookup_allowed:
                 lookup_policy = map_final_analysis(
@@ -485,7 +592,7 @@ class IncidentAnalysisJob:
                         "incident_analysis_tool_fallback code=optional_failure latency_ms=%.3f",
                         (perf_counter() - tool_started) * 1000,
                     )
-            final_analysis = apply_garbage_confidence_safeguard(final_analysis)
+            final_analysis = apply_garbage_confidence_safeguard(final_analysis, report.english_text)
             if previous is not None:
                 final_analysis = self._keep_previous_floor(report_id, final_analysis, previous)
             lookup_policy = map_final_analysis(
@@ -493,6 +600,10 @@ class IncidentAnalysisJob:
                 getattr(report, "language", "unknown"),
             )
             escalate, priority, reason, final_severity = escalation_decision(final_analysis)
+            if verifier_disagrees and not escalate:
+                # The agents disagree: a person decides, at standard priority
+                # (an urgent report has already escalated above).
+                escalate, priority, reason = True, "standard", "reviewer_disagreement"
             if tools_active and lookup_allowed:
                 legal_info_results, deterministic_resource_ids = (
                     await self._run_deterministic_lookups(
@@ -929,6 +1040,11 @@ async def run_incident_analysis_job(report_id: UUID, country: str, region: str) 
             settings.report_severity_assessor_timeout_seconds
         ),
         assessor_failure_policy=settings.report_severity_assessor_failure_policy,
+        verifier=(
+            GroqSecondOpinionClassifier(settings)
+            if settings.report_analysis_verifier_enabled else None
+        ),
+        critic_enabled=settings.report_severity_critic_enabled,
         resource_limit=settings.report_guidance_resource_limit,
         provider_call_timeout_seconds=settings.groq_total_deadline_seconds,
         tool_deadline_seconds=settings.report_analysis_deadline_seconds,

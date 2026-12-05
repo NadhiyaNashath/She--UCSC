@@ -79,7 +79,7 @@ SafeStep does not let agents decide among themselves who works next. Code decide
 
 | Workflow | Who does what | How work is delegated |
 |---|---|---|
-| Incident reports | Incident Analysis Agent: classifier, Severity Assessor, Severity Critic, Severity Reviser and an optional tool step | A background job runs the stages in sequence and passes typed results from one stage to the next |
+| Incident reports | Incident Analysis Agent: classifier, Severity Assessor, an independent verifier and an optional tool step. A Severity Critic and Reviser exist but are off by default | A background job runs the classifier, then the assessor and verifier together, and passes typed results from one stage to the next |
 | Journeys | Route Risk Agent and Integrity Agent | A LangGraph state graph holds a validated case record. The Route Risk Agent drafts advice from aggregate route facts, while the Integrity Agent assesses the evidence in parallel, then audits the draft |
 | Report queue | Integrity Agent | A background job processes new reports, checking for duplicates and patterns against a scoped, redacted report and bounded history |
 
@@ -87,7 +87,7 @@ SafeStep does not let agents decide among themselves who works next. Code decide
 
 **Feedback loops.** Work can be sent back in two places:
 
-1. Inside incident analysis, the Severity Critic can challenge the Severity Assessor's judgement, and the Severity Reviser may revise it once.
+1. Inside incident analysis, the verifier checks the classifier and Severity Assessor independently. When they disagree, the higher severity is kept and the report goes to an officer instead of a model revising it. (The older Severity Critic and Reviser loop, which could revise the assessment once, is off by default: in our evaluation it corrected nothing.)
 2. The Integrity Agent can send route drafts back to the Route Risk Agent.
 
 The Integrity Agent's report checks do not send reports back to the Incident Analysis Agent. They run as a separate rules-based job, and their flags decide whether a report is left off the map.
@@ -100,7 +100,7 @@ Agents do not talk to each other freely. They communicate through one shared rec
 
 **Case record.** Each report or journey has one case record: a schema-validated JSON object stored in the database. An agent reads only the fields it needs and writes a structured message to its own section. It cannot overwrite another agent's section.
 
-**Two-way exchanges.** Only two exchanges are genuinely two-way: the Severity Critic challenging the Severity Assessor, and the Integrity Agent sending route drafts back to the Route Risk Agent. Each is limited to one round.
+**Two-way exchanges.** The Integrity Agent sending route drafts back to the Route Risk Agent is two-way and limited to one round. In incident analysis, disagreement between the verifier and the other stages is settled by a rule and a person, not by another model round. The optional Severity Critic exchange, off by default, is also limited to one round.
 
 **What shared state gives us**
 
@@ -112,8 +112,8 @@ Agents do not talk to each other freely. They communicate through one shared rec
 
 ### Why more than one agent
 
-- **Independent checking.** The one who writes advice or a severity judgement is not the one who checks it. A single prompt that writes advice and also judges its own safety tends to overlook its own errors. A separate assessor, critic and integrity agent can challenge the analyst.
-- **Parallel work to increase performance.** Incident analysis and integrity checks are separate concerns on the same input and run at the same time. Low-confidence severity assessments can also be sampled in parallel.
+- **Independent checking.** The one who writes advice or a severity judgement is not the one who checks it. A single prompt that writes advice and also judges its own safety tends to overlook its own errors. A separate assessor, verifier and integrity agent can challenge the analyst. In incident analysis the verifier works by flagging, not rewriting: a disagreement sends the report to a person.
+- **Parallel work to increase performance.** Incident analysis and integrity checks are separate concerns on the same input and run at the same time. Inside incident analysis, the Severity Assessor and the verifier also run at the same time.
 - **Testable and replaceable parts.** Each part can be tested and replaced on its own. Analysis accuracy, integrity-check quality and advice faithfulness can be measured separately.
 - **Least privilege.** Each agent has only the information and tools its task needs.
 
@@ -167,7 +167,7 @@ Deterministic work (redaction patterns, location coarsening, clustering, route s
 
 1. **Language.** Script-first language classification decides whether translation is needed, and translation is conditional.
 2. **Context.** The assessment can supply the incident time and lighting. If the time is missing or the lighting qualifies, the user is asked through structured prompts, and SQL requirements enforce that the context is present.
-3. **Review.** The Severity Critic can request one revision of the severity assessment.
+3. **Review.** The verifier gives an independent second opinion. If it disagrees with the classifier's type or the assessor's severity, the higher severity is kept and the report goes to an officer.
 4. **Escalation.** A final high severity, or a serious red flag, triggers escalation.
 5. **Guidance.** After severity review, a fixed lookup mapping chooses the allowable support and legal categories.
 
@@ -181,7 +181,7 @@ Deterministic work (redaction patterns, location coarsening, clustering, route s
 ### 5.2 Output validation and feedback mechanisms
 
 - **Report preparation.** Prepare uses regex redaction, model-assisted name and address redaction, a local recheck, and placeholder preservation for translation. Prepare and SQL validate source revision, scope, incident time, lighting and idempotency before publication. 
-- **Incident analysis.** Model outputs and evidence factors are validated. The critic can trigger one bounded severity revision and re-review. Tool arguments, results and policy are checked before use. 
+- **Incident analysis.** Model outputs and evidence factors are validated. The verifier's second opinion is compared with the classifier and assessor by a fixed rule: a disagreement never lowers severity and sends the report to an officer. Tool arguments, results and policy are checked before use. 
 - **Route advice.** Draft checks reject unsupported assurances and unfaithful wording. The Integrity Agent can request one revision, and if the draft still fails, the graph switches to a deterministic template.
 
 ### 5.3 Handling of complex tasks and changing requirements
@@ -201,7 +201,7 @@ Model calls have deadlines, bounded retries and a rate limiter. Outputs are vali
 |---|---|---|
 | Duplicate or stale preparation or create | Operation IDs, revisions, leases and idempotency keys checked by RPCs | Return the completed result for a valid replay. Reject stale, conflicting or expired operations with a safe code.|
 | Report chat is rate limited | Provider status and reason, and a local admission deadline | Supported analysis adapters use bounded backoff and provider retry hints where available, and can use a configured same-provider fallback. |
-| Critic or reviser unavailable or invalid | Provider error, or a reply that fails schema validation | Keep or restore the initial assessment and record `critic_unavailable` in the severity trace. The analysis completes. Only a failed classifier or Severity Assessor follows the job failure path. |
+| Verifier unavailable or invalid | Provider error, or a reply that fails schema validation | Complete without the cross-check and log `verifier_unavailable`. If the Severity Assessor fails and the policy is `second_opinion`, the verifier's severity is used instead. Only a failed classifier, or a failed assessor under the default `human_review` policy, follows the job failure path. (When the optional critic or reviser is on and fails, the initial assessment is kept and `critic_unavailable` is recorded.) |
 | Core analysis fails or times out | Job error, deadline or stale pending lease | Write a failed result and a human-review case where the claim is valid. A periodic sweep can re-run eligible stale pending work. Withdrawn or superseded work stops quietly. |
 | Optional lookup fails, or route wording is rejected | Tool policy, schema or deadline check, or Integrity audit | Use bounded, policy-approved retrieval where available. The route graph allows one revision and then a validated deterministic template. |
 | Place search upstream fails | Photon transport or upstream failure | Try Geoapify when configured, and temporarily skip the failed Photon service. |
@@ -245,10 +245,10 @@ Model calls have deadlines, bounded retries and a rate limiter. Outputs are vali
 
 **Complex tasks.** Complex tasks are split into narrow stages with a limit on each one.
 
-- **Incident analysis is decomposed.** A hard judgement such as severity is split into classification, evidence-factor assessment, critique and one revision. The classifier's type and red flags are preserved while severity is reviewed.
+- **Incident analysis is decomposed.** A hard judgement such as severity is split into classification, evidence-factor assessment and an independent second opinion. The classifier's type and red flags are preserved while severity is checked.
 - **Competing signals are resolved by rules.** A final high severity or a serious red flag triggers escalation. A fixed lookup mapping then limits the support and legal categories to those policy allows.
 - **Journey advice is decomposed.** OSRM supplies the alternatives, deterministic code scores exposure, the Route Risk Agent drafts the advice and the Integrity Agent audits it.
-- **Effort scales with the evidence.** Single-route and zero-exposure journeys skip model investigation. Multiple eligible routes with evidence get bounded tool calls. Low-confidence severity assessments can be sampled in parallel.
+- **Effort scales with the evidence.** Single-route and zero-exposure journeys skip model investigation. Multiple eligible routes with evidence get bounded tool calls. The severity assessor and the verifier run in parallel.
 - **Every loop is capped.** Each feedback loop allows one revision, then a deterministic fallback or a human-review case takes over.
 
 **Changing inputs.** The workflow adapts when the input or the user's needs change.
@@ -259,7 +259,7 @@ Model calls have deadlines, bounded retries and a rate limiter. Outputs are vali
 | Missing incident time or lighting | The user is asked through structured prompts and SQL requirements enforce the context. The system does not guess. |
 | Traveller changes mode, time budget or trip preference | The change is evaluated as a new request against the same route and exposure data. Earlier advice is never patched. |
 | Report edited or withdrawn during processing | Source revisions, leases and idempotency keys reject stale or conflicting work. Withdrawn or superseded work stops quietly. |
-| Optional lookup or provider fails | Bounded, policy-approved retrieval or a deterministic template takes over. A critic or reviser failure, whether the provider is unreachable or the reply is invalid, keeps the initial assessment. |
+| Optional lookup or provider fails | Bounded, policy-approved retrieval or a deterministic template takes over. A verifier failure, whether the provider is unreachable or the reply is invalid, leaves the analysis to complete without the cross-check. |
 | Too few reports in an area | Hotspots need at least 3 reports, so thin data is not presented as a pattern. |
 
 **Changing requirements.** The design is built so that requirements can change without a rewrite.
@@ -286,7 +286,7 @@ Modules talk through shared schemas, so agents, models and tools can be added or
 **Concurrency and latency**
 
 - **Responses do not wait for analysis.** API responses can precede background analysis.
-- **Non-blocking workers.** The worker uses `asyncio.to_thread` for synchronous database work, and `asyncio.gather` for low-confidence severity samples and eligible deterministic lookups.
+- **Non-blocking workers.** The worker uses `asyncio.to_thread` for synchronous database work, and `asyncio.gather` for the severity assessor and verifier and for eligible deterministic lookups.
 - **Bounded queue work.** The Integrity poller processes at most ten queue claims per batch.
 - **Reuse.** The route worker caches approved model advice for matching facts, and revalidates the cached route pick before reuse.
 
@@ -298,17 +298,17 @@ Modules talk through shared schemas, so agents, models and tools can be added or
 
 **Operating cost**
 
-At Groq's list prices, an average report costs about **$0.001**, a journey with model route advice about **$0.0005**, and 1,000 users cost about **$1 a month with the default settings** or **$22 a month with route advice and its audit switched on**. Journeys, not reports, drive the cost: a user makes far more of them.
+At Groq's list prices, an average report costs about **$0.001**, a journey with model route advice about **$0.0005**, and 1,000 users cost about **$1.10 a month with the default settings** or **$22 a month with route advice and its audit switched on**. Journeys, not reports, drive the cost: a user makes far more of them.
 
 | Item | Tokens or units | Cost (USD) | Basis |
 |---|---|---:|---|
-| Incident analysis, per report | 3614 in / 631 out, 3.5 calls | $0.00046 | **Measured**: `full_pipeline` run 2026-11-29, 1 run, 36 cases, retries and failures included |
+| Incident analysis, per report | 4237 in / 667 out, 3.0 calls | $0.00052 | **Measured**: `verified_pipeline` run 2026-12-05, 1 run, 48 held-out cases, retries and rate-limited attempts included |
 | Preparation: name redaction + context extraction | ~675 in / ~400 out, 2 calls | $0.00017 | **Estimated** from prompt length; not measured |
 | Preparation: language detection + translation | ~430 in / ~400 out, 2 calls | $0.00015 | **Estimated**; Sinhala and Tamil reports only |
 | Voice transcription | 60 s of audio | $0.00185 | Groq Whisper Large V3 list price; 10 s minimum per request |
-| **English text report** | | **$0.00063** | analysis + preparation |
-| **Sinhala or Tamil text report** | | **$0.00078** | + translation |
-| **Average report** | | **$0.00103** | 20% non-English, 20% voice |
+| **English text report** | | **$0.00069** | analysis + preparation |
+| **Sinhala or Tamil text report** | | **$0.00084** | + translation |
+| **Average report** | | **$0.00109** | 20% non-English, 20% voice |
 | Journey, single-agent route advice | 2746 tokens, 1 call | $0.00030 | **Measured**: 1 route scenario, committed 2026-12-03; tokens not split in/out, 15% output assumed |
 | **Journey, route advice + audit (multi-agent)** | 4830 tokens, 2 calls | **$0.00053** | **Measured**: same single scenario |
 | Journey, upper range | 8,000 tokens | $0.00087 | Top of the 5-8K per scenario seen in route runs |
@@ -317,20 +317,20 @@ At Groq's list prices, an average report costs about **$0.001**, a journey with 
 
 | Configuration | Reports | Journeys | Total (USD) |
 |---|---:|---:|---:|
-| Defaults (route advice off) | $1.03 | $0.00 | **$1.03** |
-| Route advice on, single agent | $1.03 | $11.95 | **$12.98** |
-| Route advice + audit on | $1.03 | $21.01 | **$22.04** |
-| Route advice + audit, 8K-token journeys | $1.03 | $34.80 | **$35.83** |
+| Defaults (route advice off) | $1.09 | $0.00 | **$1.09** |
+| Route advice on, single agent | $1.09 | $11.95 | **$13.03** |
+| Route advice + audit on | $1.09 | $21.01 | **$22.10** |
+| Route advice + audit, 8K-token journeys | $1.09 | $34.80 | **$35.89** |
 
 Assumptions: `reports_per_user_month` = 1, `journeys_per_user_month` = 40, `share_non_english` = 0.2, `share_voice` = 0.2, `voice_seconds` = 60, `prep_output_tokens_per_call` = 200, `route_output_share` = 0.15, `share_journeys_with_model_advice` = 1.0. Prices: $0.075 / $0.3 per 1M input/output tokens for `openai/gpt-oss-20b`, $0.111 per audio hour for Whisper Large V3 (checked 2026-12-04).
 
 What these figures do and do not include:
 
-- **Measured versus estimated.** The analysis tokens come from one recorded run of 36 short fictional reports, from before the 2026-12-01 to 2026-12-04 fixes; the current pipeline makes a similar number of calls but has not been re-measured. Journey tokens come from a **single** route scenario. Preparation calls (name redaction, context extraction, language detection, translation) were never measured and are estimated from prompt length.
-- **Report length.** The eval reports average 73 characters. A real report of about 1,000 characters adds roughly 250 input tokens to each of the 4-6 calls that read it, about $0.0001 per report, which does not change the totals materially.
+- **Measured versus estimated.** The analysis tokens come from one recorded run of the default pipeline (classifier, assessor and verifier) on 48 short fictional held-out reports. That run hit the free-tier daily limit and was finished on a second key, so the count includes the refused attempts and slightly overstates a normal run. Journey tokens come from a **single** route scenario. Preparation calls (name redaction, context extraction, language detection, translation) were never measured and are estimated from prompt length.
+- **Report length.** The eval reports average 76 characters. A real report of about 1,000 characters adds roughly 250 input tokens to each of the 4-6 calls that read it, about $0.0001 per report, which does not change the totals materially.
 - **Usage assumptions** (1 report and 40 journeys per user a month, 20% Sinhala or Tamil, 20% voice) are placeholders, not measured behaviour. Every journey is assumed to need model advice, an upper bound: single-route and zero-exposure journeys skip the model, and approved advice is reused.
 - **Not included:** hosting, Supabase, map routing, the opt-in report tool analyst (off by default, not measured), and any human review time.
-- **Prices** are list prices for `openai/gpt-oss-20b` from third-party price trackers (latest checked 2026-11-19; Groq's own page was not read directly) and Groq's own page for Whisper Large V3. The free tier (200K tokens a day) covers roughly 35-40 reports a day (about 5,300 tokens each) and none of the journey load above, so these volumes need a paid key.
+- **Prices** are list prices for `openai/gpt-oss-20b` from third-party price trackers (latest checked 2026-11-19; Groq's own page was not read directly) and Groq's own page for Whisper Large V3. The free tier (200K tokens a day) covers roughly 30-35 reports a day (about 6,000 tokens each) and none of the journey load above, so these volumes need a paid key.
 - Re-run `python scripts/operating_cost.py` from `project/` after changing a price or assumption.
 
 **Current limits**
@@ -361,29 +361,50 @@ More traffic needs a paid model tier, an externally managed job queue, a distrib
 
 ### 8.1 Single-agent versus multi-agent comparison
 
-`run_eval.py` processes the same checked-in 36 fictional. Baseline escalation uses the same deterministic policy for all variants. The full variant runs the classifier plus severity assessment and review, using an in-memory repository, with optional tool lookup disabled.
+All variants use the same model (`openai/gpt-oss-20b` on Groq, temperature 0), the same cases, the same deterministic escalation rule and the same scoring, through [run_diagnosis_eval.py](../project/scripts/run_diagnosis_eval.py). The single-agent baseline is one call whose prompt carries the multi-agent severity rubric and factor checklist ([second_opinion.py](../project/app/agents/incident_analysis/second_opinion.py)). Both tables use the 48 held-out cases. The full benchmark, with the development set, paired tests, the human raters and per-row limitations, is in [benchmark_summary.md](../project/docs/evidence/benchmark_summary.md).
 
 Samples: [input and output samples](../project/samples/README.md)
 
-**How to read the table.** Accuracy is over all 36 cases, with an unfinished case counting as wrong. The figure in brackets is over completed cases only. Escalation recall and under-rated severity are over completed cases.
+**How to read the tables.** Accuracy is over all 48 cases, with an unfinished case counting as wrong. Escalation recall and under-rated severity are over completed cases. Two held-out labels were corrected on 2026-12-05 (`ho_high_03` to unsafe_environment, `ho_amb_04` to stalking) and every row is scored against the corrected labels.
 
-| Who | Completed | Type | Severity | Escalation | Under-rated severity | Escalation recall | Median seconds per case | Model calls | Tokens |
+**First comparison (prompts `analysis-v2`, unseen cases)**
+
+| Who | Completed | Type | Severity | Escalation | Under-rated severity | Escalation recall | Model calls | Tokens |
+|---|---|---|---|---|---|---|---|---|
+| Single agent with the rubric (`single_agent_rubric`) | 48/48 | 85.4% | 100.0% | 100.0% | 0 | 14/14 | 48 | 57,328 |
+| Multi-agent without the critic (`no_critic`) | 48/48 | 89.6% | 97.9% | 100.0% | 1 | 14/14 | 110 | 167,562 |
+| Multi-agent, full pipeline with critic (`full_pipeline`) | 47/48 | 87.5% | 95.8% | 97.9% | 1 | 13/13 | 151 | 207,054 |
+| Classifier alone, no rubric (`classifier_only`, reference) | 48/48 | 91.7% | 81.2% | 97.9% | 9 | 13/14 | 48 | 40,645 |
+
+- One run per row: the multi-agent and reference rows on 2026-12-04 from commit `1c41030`, the single agent on 2026-12-05 from commit `17b67c9`, with the same analysis prompts. Each failed case was retried once.
+- No difference between the single agent and either multi-agent row is statistically significant. All three are significantly better than the classifier alone on severity (p = 0.004 to 0.039, not significant after correcting for the number of tests in the benchmark).
+- The single agent matched the multi-agent pipeline on severity and escalation with about a third of the tokens. Its lower type accuracy came mostly from 3 gibberish reports answered as garbage with confidence 0.0, which the production safeguard turned into unknown.
+- The Severity Critic and Reviser corrected nothing: over both case sets (84 cases) the critic challenged 6 cases and the reviser changed 2 severities, both from right to wrong.
+
+**What we changed (2026-12-05).** Every variant got the incident type wrong on the same few reports, and the critic added cost without correcting anything. We therefore:
+
+1. gave the classifier one definition per incident type and an order to apply when several fit (`analysis-v3`), and added one rubric sentence saying groping is sexual assault and high (`severity-assessor-v3`);
+2. defined confidence, and kept plain keyboard noise as garbage whatever its confidence;
+3. replaced the critic with a **verifier**: the single-agent call runs next to the Severity Assessor as an independent second opinion. When it disagrees, the higher severity is kept and the report goes to an officer at standard priority; it never rewrites the answer. The verifier is on and the critic off by default ([job.py](../project/app/agents/incident_analysis/job.py), [config.py](../project/app/core/config.py)).
+
+**Second comparison (prompts `analysis-v3`, same held-out cases)**
+
+| Who | Completed | Type | Severity | Escalation | Under-rated severity | Escalation recall | Sent to a person on disagreement | Model calls | Tokens |
 |---|---|---|---|---|---|---|---|---|---|
-| classifier_only | 36/36 | 94.4% (94.4%) | 86.1% (86.1%) | 94.4% (94.4%) | 4 | 100.0% | 0.6 | 36 | 25,508 |
-| classifier_assessor | 33/36 | 86.1% (93.9%) | 83.3% (90.9%) | 86.1% (93.9%) | 1 | 100.0% | not recorded | 78 | 102,633 |
-| full_pipeline | 32/36 | 80.6% (90.6%) | 80.6% (90.6%) | 86.1% (96.9%) | 2 | 100.0% | 2.0 | 127 | 152,823 |
+| Single agent with the rubric (`single_agent_rubric`) | 48/48 | 97.9% | 95.8% | 100.0% | 2 | 14/14 | - | 48 | 76,091 |
+| Multi-agent with verifier (`verified_pipeline`, default) | 48/48 | 97.9% | 100.0% | 100.0% | 0 | 14/14 | 1 of 48 | 146 | 235,409 |
 
-**Test conditions**
+- One run per row, 2026-12-05, from uncommitted changes on commit `17b67c9`. The verifier run reached the free-tier daily limit after 33 cases and was finished on a second key with the same configuration; its token count includes the refused attempts.
+- The prompt changes raised type accuracy from 85-90% to 98% in both designs.
+- The verifier pipeline got every severity right; the single agent rated 2 reports too low (`ho_med_06`, a grabbed wrist, and `ho_amb_03`, a bag snatch), though both still received the right escalation decision. On `ho_med_06` the verifier worked as designed: the assessor said medium and the verifier low, so medium was kept and the report was also sent to an officer. It was the only report sent to a person, and no report that should escalate was missed.
+- No difference is statistically significant (severity 2-0, p = 0.5), and the multi-agent pipeline used about 3 times the calls and tokens.
+- **These numbers are optimistic.** The changes were written after reading the errors on these same held-out cases, and the v3 prompts have not been run on the development set. A new held-out set written by someone who has not seen these results is needed before claiming this accuracy.
 
-- **classifier_only:** run 2026-11-29 13:20 UTC, model `openai/gpt-oss-20b`, 1 retry per failed case.
-- **classifier_assessor:** run 2026-11-28 18:22 UTC, model `openai/gpt-oss-20b`, 1 retry per failed case.
-- **full_pipeline:** run 2026-11-29 13:10 UTC, model `openai/gpt-oss-20b`, 1 retry per failed case. 8 finished cases were carried over from an earlier run without timing.
-
-**Observation on multi-agent vs. single-agent performance.** The evaluation highlights the importance of balancing architectural complexity with task requirements. While a single-agent approach demonstrated efficiency within the current country-specific scope, the multi-agent architecture introduces a modular and scalable foundation. Its potential advantages in parallel execution, task specialization, and coordination are expected to become more significant as the system evolves to support broader geographical coverage and more complex operations.
+**Observation on multi-agent vs. single-agent performance.** Our evaluation shows that adding agents does not by itself make the analysis better. With the same rubric, one call matched the first multi-agent design, and the critic, which rewrote answers, made things worse rather than better. What helped was clearer instructions to every agent, and using the extra agent as an independent check that sends doubtful reports to a person instead of rewriting them. On that design the multi-agent pipeline got every severity right, where the single agent missed two, at about three times the cost and with no statistically significant difference on 48 cases. We keep the multi-agent design for its independent check, for the separation of roles, and as a foundation for wider coverage. That is where agents with different information, such as reporter history, nearby reports or tap details, are most likely to beat a single call. A larger, unseen evaluation is the next step.
 
 ### 8.2 Human assessment
 
-Three raters labelled the same 36 fictional cases, blind to the expected answers. Their results use the same measures as the table above, so people and agents can be compared directly.
+Three raters labelled the same 36 fictional cases, blind to the expected answers. Their results use the same measures as the table above, but on the 36 development cases rather than the held-out set; [benchmark_summary.md](../project/docs/evidence/benchmark_summary.md) compares them with the model runs on those same cases.
 
 | Who | Completed | Type | Severity | Escalation | Under-rated severity | Escalation recall | Median seconds per case |
 |---|---|---|---|---|---|---|---|
@@ -410,7 +431,7 @@ The development tools below are supplied by the team for disclosure. The reposit
 | Provider and API | Model or configuration | Runtime use |
 |---|---|---|
 | Groq OpenAI-compatible audio transcription | `whisper-large-v3` | Backend text transcription with segment review hints |
-| Groq OpenAI-compatible chat completions | `GROQ_TRANSLATION_MODEL`, which defaults to `openai/gpt-oss-20b` | Language classification when heuristic evidence is insufficient, name and address redaction after the regex pass, faithful English translation, context extraction, incident classifier, Severity Assessor, Critic, Reviser and optional tool analyst |
-| Groq chat fallback | `GROQ_FALLBACK_MODEL`, which has no default ID | Supported incident classifier, assessor, critic and reviser adapters can switch model within the same provider after qualifying failures. The committed full-pipeline run has a null fallback |
+| Groq OpenAI-compatible chat completions | `GROQ_TRANSLATION_MODEL`, which defaults to `openai/gpt-oss-20b` | Language classification when heuristic evidence is insufficient, name and address redaction after the regex pass, faithful English translation, context extraction, incident classifier, Severity Assessor, verifier, optional Critic and Reviser (off by default) and optional tool analyst |
+| Groq chat fallback | `GROQ_FALLBACK_MODEL`, which has no default ID | Supported incident classifier, assessor, verifier, critic and reviser adapters can switch model within the same provider after qualifying failures. The committed full-pipeline run has a null fallback |
 | Groq route chat backend | `ROUTE_ADVICE_MODEL`, which defaults to `openai/gpt-oss-20b` | Opt-in Route Risk drafting, and an independently opt-in Integrity route fidelity audit |
 

@@ -115,7 +115,7 @@ async def test_groq_classifier_accepts_fictional_english_sinhala_and_tamil_sourc
     assert body["tool_choice"] == "none"
     assert body["response_format"] == {"type": "json_object"}
     assert body["messages"][0]["content"] == INCIDENT_ANALYSIS_SYSTEM_PROMPT
-    assert "analysis-v2" in body["messages"][0]["content"]
+    assert "analysis-v3" in body["messages"][0]["content"]
     user_data = json.loads(body["messages"][1]["content"])
     assert user_data["redacted_source_text"] == source
     assert set(user_data) == {
