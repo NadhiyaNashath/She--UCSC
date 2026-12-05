@@ -25,6 +25,7 @@ from app.core.config import Settings, get_settings
 from app.core.countries import get_country
 from app.core.db import get_admin_client
 from app.agents.incident_analysis.schemas import ReporterAnswer
+from app.shared.schemas.report_agent_trace import ReportAgentTrace
 from app.shared.schemas.reporting import (
     CoarseLocation, ConsentUpdateRequest, CreateReportRequest, DistrictLocation,
     FollowupAnswersPayload, FollowupQuestion, FollowupSkippedPayload, FollowupState, PreparedText, ReportingModel,
@@ -954,6 +955,18 @@ class ReportAnalysisRepository:
             "p_generation_token": str(generation_token),
         })
         return bool(result.get("marked"))
+
+    def record_report_agent_trace(
+        self, report_id: UUID, country: str, region: str, generation_token: UUID, trace: ReportAgentTrace,
+    ) -> bool:
+        """Store the report graph's handoffs on the saved analysis (023). False when stale or withdrawn."""
+        trace = ReportAgentTrace.model_validate(trace.model_dump())
+        result = self._rpc("record_report_agent_trace", {
+            **self._scope(report_id, country, region),
+            "p_generation_token": str(generation_token),
+            "p_trace": trace.model_dump(mode="json"),
+        })
+        return result.get("recorded") is True
 
     def retry_report_analysis(self, report_id: UUID, country: str, region: str) -> bool:
         """Put a retryable failure back to pending with a new token; False when not allowed."""
