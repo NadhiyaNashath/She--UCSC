@@ -6,7 +6,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { type AuthorityCase, isClosed } from '../../../services/authority/types'
 import { ActionEntry } from '../components/ActionEntry'
 import { ActionForm } from '../components/ActionForm'
-import { OutsideAreaBadge, PriorityBadge, SeverityBadge, StatusBadge } from '../components/Badges'
+import { AnalysisFailedBadge, OutsideAreaBadge, PriorityBadge, SeverityBadge, StatusBadge } from '../components/Badges'
 import { ResourceState } from '../components/Notices'
 import { caseLabel, shortCaseId } from '../caseId'
 import { useConsole } from '../consoleContext'
@@ -80,12 +80,34 @@ function History({ caseId, version }: { caseId: string; version: number }) {
 const confidenceBand = (value: number | undefined) =>
   value === undefined ? 'unknown' : value >= 0.75 ? 'high' : value >= 0.5 ? 'moderate' : 'low'
 
+// The analysis stopped, so there is no summary, type or severity, and the console never shows report text (c13).
+// The officer judges from area, time and priority, and can use "Request more information": the reporter's app then
+// shows that status. High priority here means a serious warning sign was found before the analysis stopped.
+function FailedAnalysisGuide({ item }: { item: AuthorityCase }) {
+  const { t } = useTranslation('console')
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="m-0 text-ink-muted">{t('case.analysisFailed')}</p>
+      {item.priority === 'high' ? (
+        <p className="m-0 flex items-start gap-2 rounded-md border-2 border-warning p-4 font-semibold text-warning">
+          <AlertTriangle className="mt-0.5 size-5 shrink-0" aria-hidden />
+          <span>{t('failedAnalysis.urgent')}</span>
+        </p>
+      ) : null}
+      <ul className="m-0 flex list-disc flex-col gap-1 pl-5">
+        <li>{t('failedAnalysis.howToJudge')}</li>
+        <li>{t('failedAnalysis.noDismiss')}</li>
+        <li>{t('failedAnalysis.many')}</li>
+      </ul>
+    </div>
+  )
+}
+
 function Summary({ item }: { item: AuthorityCase }) {
   const { t, i18n } = useTranslation('console')
   const format = useFormat()
-  if (!item.summary) {
-    return <p className="m-0 text-ink-muted">{t(item.analysis === 'failed' ? 'case.analysisFailed' : 'case.noSummary')}</p>
-  }
+  if (item.analysis === 'failed') return <FailedAnalysisGuide item={item} />
+  if (!item.summary) return <p className="m-0 text-ink-muted">{t('case.noSummary')}</p>
   const text = format.caseText(item)
   // The analysis writes English only. Say so rather than leave a Sinhala or Tamil page silently in English.
   const englishOnly = i18n.language !== 'en' && text.summary === item.summary
@@ -147,6 +169,7 @@ export function CaseDetail({ caseId, onRecorded, embedded = false }: { caseId: s
               <StatusBadge status={item.status} />
               <PriorityBadge priority={item.priority} />
               <SeverityBadge severity={item.severity} />
+              <AnalysisFailedBadge analysis={item.analysis} />
               <OutsideAreaBadge inJurisdiction={item.inJurisdiction} />
             </div>
           </div>

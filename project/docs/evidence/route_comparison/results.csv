@@ -1,0 +1,200 @@
+﻿item,language,system,user_request,status,source,pick,shown_advice,draft_advice,model_advice_shown,calls,tokens,http_errors,seconds,benchmark_pacing_seconds
+R01,en,multi_agent,"I need to walk from Kotahena to Borella. Use reports from all recorded times of day. I have selected the larger detour allowance. Compare the eligible routes using reported-area exposure and travel time. Explain which route to take and the trade-off, without promising safety. Give the advice in English.",completed,route_risk_agent,route-3,"- Take route-3 because it goes through fewer reported areas.
+- You’ll walk 0.5 km inside reported areas, only 1 area with uncomfortable staring, instead of 1.2 km and 2 areas on other routes.
+- It adds 24.6 min to your walk and still passes 1 area with uncomfortable staring.
+- If you need to be quicker, Route 1 is 25 min faster but adds 1.2 km in reported areas, and Route 2 is 4 min faster with the same extra distance.
+This route has the lowest reported exposure.","- Take route-3 because it goes through fewer reported areas.
+- You’ll walk 0.5 km inside reported areas, only 1 area with uncomfortable staring, instead of 1.2 km and 2 areas on other routes.
+- It adds 24.6 min to your walk and still passes 1 area with uncomfortable staring.
+- If you need to be quicker, Route 1 is 25 min faster but adds 1.2 km in reported areas, and Route 2 is 4 min faster with the same extra distance.
+This route has the lowest reported exposure.",True,2,4880,0,34.047,29.265
+R01,en,single_agent,"I need to walk from Kotahena to Borella. Use reports from all recorded times of day. I have selected the larger detour allowance. Compare the eligible routes using reported-area exposure and travel time. Explain which route to take and the trade-off, without promising safety. Give the advice in English.",completed,single_agent,route-3,"- Take route-3 because it keeps you in reported areas the least.
+- You’ll walk 0.5 km inside reported areas, only one incident type, late‑night reports.
+- It adds 24.6 min and passes one area with uncomfortable staring.
+- If you need to be quicker, Route 1 is 25 min faster but 1.2 km more inside reported areas with three incident types.
+This route has the lowest reported exposure.","- Take route-3 because it keeps you in reported areas the least.
+- You’ll walk 0.5 km inside reported areas, only one incident type, late‑night reports.
+- It adds 24.6 min and passes one area with uncomfortable staring.
+- If you need to be quicker, Route 1 is 25 min faster but 1.2 km more inside reported areas with three incident types.
+This route has the lowest reported exposure.",True,1,2694,0,30.218,29.187
+R02,en,single_agent,"I need to drive from Kotahena to Borella. Use reports from all recorded times of day. I have selected the normal detour allowance. Compare the eligible routes using reported-area exposure and travel time. Explain which route to take and the trade-off, without promising safety. Give the advice in English.",completed,single_agent,route-3,"- Take route‑3 because it keeps you in reported areas the least.
+- You’ll spend only 0.5 km in reported zones, avoiding the 1.2 km extra of other routes.
+- It adds 4 min to your drive and still passes one area with uncomfortable staring.
+- If you need a faster trip, Route 1 is 4 min quicker but adds 1.2 km in reported zones.
+This route has the lowest reported exposure.","- Take route‑3 because it keeps you in reported areas the least.
+- You’ll spend only 0.5 km in reported zones, avoiding the 1.2 km extra of other routes.
+- It adds 4 min to your drive and still passes one area with uncomfortable staring.
+- If you need a faster trip, Route 1 is 4 min quicker but adds 1.2 km in reported zones.
+This route has the lowest reported exposure.",True,1,2695,0,29.907,28.937
+R02,en,multi_agent,"I need to drive from Kotahena to Borella. Use reports from all recorded times of day. I have selected the normal detour allowance. Compare the eligible routes using reported-area exposure and travel time. Explain which route to take and the trade-off, without promising safety. Give the advice in English.",completed,route_risk_agent,route-3,"- Take route‑3 because it goes through fewer reported areas.
+- You’ll avoid 0.5 km inside incidents, mainly uncomfortable staring at late night.
+- It adds 4 min and still passes one area with uncomfortable staring.
+- If you need a quicker trip, Route 1 is 4 min faster but adds 1.2 km in incidents; Route 2 is 1 min faster with the same extra distance.
+This route has the lowest reported exposure.","- Take route‑3 because it goes through fewer reported areas.
+- You’ll avoid 0.5 km inside incidents, mainly uncomfortable staring at late night.
+- It adds 4 min and still passes one area with uncomfortable staring.
+- If you need a quicker trip, Route 1 is 4 min faster but adds 1.2 km in incidents; Route 2 is 1 min faster with the same extra distance.
+This route has the lowest reported exposure.",True,2,4918,0,59.86,58.077
+R03,en,multi_agent,"I need to walk from Fort to Town Hall. Use reports from all recorded times of day. I have selected the normal detour allowance. Compare the eligible routes using reported-area exposure and travel time. Explain which route to take and the trade-off, without promising safety. Give the advice in English.",completed,deterministic_no_model_needed,route-1,"Route 1 is the quickest, at about 50 min. Nothing has been reported on any of these routes, so it has the lowest reported exposure. That does not mean they are free of risk.","Route 1 is the quickest, at about 50 min. Nothing has been reported on any of these routes, so it has the lowest reported exposure. That does not mean they are free of risk.",False,0,0,0,0.094,0.0
+R03,en,single_agent,"I need to walk from Fort to Town Hall. Use reports from all recorded times of day. I have selected the normal detour allowance. Compare the eligible routes using reported-area exposure and travel time. Explain which route to take and the trade-off, without promising safety. Give the advice in English.",completed,deterministic_no_model_needed,route-1,"Route 1 is the quickest, at about 50 min. Nothing has been reported on any of these routes, so it has the lowest reported exposure. That does not mean they are free of risk.","Route 1 is the quickest, at about 50 min. Nothing has been reported on any of these routes, so it has the lowest reported exposure. That does not mean they are free of risk.",False,0,0,0,0.031,0.0
+R04,en,multi_agent,"I need to walk from Maradana to Bambalapitiya. Use reports from all recorded times of day. I have selected no extra-time limit. Compare the eligible routes using reported-area exposure and travel time. Explain which route to take and the trade-off, without promising safety. Give the advice in English.",completed,template,route-1,Route 2 has the lowest reported exposure among these options.,"- Take this route, it is the quickest within your extra time.
+- You’ll spend 1.7 km inside reported areas, the same as other allowed routes.
+- It adds 0 min extra time and passes 2 reported areas with threatening behaviour and unwanted following.
+- If you need more time, Route 2 is 10 min longer but 0.4 km less inside reported areas.
+Another route has the lowest reported exposure.",False,4,9954,0,120.156,114.327
+R04,en,single_agent,"I need to walk from Maradana to Bambalapitiya. Use reports from all recorded times of day. I have selected no extra-time limit. Compare the eligible routes using reported-area exposure and travel time. Explain which route to take and the trade-off, without promising safety. Give the advice in English.",completed,single_agent,route-1,"- Take this route, it keeps you in the least reported area.
+- You’ll walk 1.7 km inside reported places, all during evening/night when incidents are common.
+- It adds 0 min extra time and still passes 2 reported areas with threatening behaviour and unwanted following.
+- If you need a quicker walk, Route 2 is 10 min longer but 0.4 km less inside reported areas.
+Another route has the lowest reported exposure.","- Take this route, it keeps you in the least reported area.
+- You’ll walk 1.7 km inside reported places, all during evening/night when incidents are common.
+- It adds 0 min extra time and still passes 2 reported areas with threatening behaviour and unwanted following.
+- If you need a quicker walk, Route 2 is 10 min longer but 0.4 km less inside reported areas.
+Another route has the lowest reported exposure.",True,1,2644,0,29.828,28.859
+R05,en,single_agent,"I need to drive from Fort to Kirulapone. Use reports from all recorded times of day. I have selected the larger detour allowance. Compare the eligible routes using reported-area exposure and travel time. Explain which route to take and the trade-off, without promising safety. Give the advice in English.",completed,single_agent,route-4,"- Take this route, it has no reported areas.
+- You avoid 0 km inside reported areas, keeping you away from incidents.
+- You accept 1.6 extra minutes and pass 0 reported areas.
+- If you want a shorter trip, Route 1 is 2 min shorter but adds 2.2 km inside reported areas.
+This route has the lowest reported exposure.","- Take this route, it has no reported areas.
+- You avoid 0 km inside reported areas, keeping you away from incidents.
+- You accept 1.6 extra minutes and pass 0 reported areas.
+- If you want a shorter trip, Route 1 is 2 min shorter but adds 2.2 km inside reported areas.
+This route has the lowest reported exposure.",True,1,2776,0,30.328,29.015
+R05,en,multi_agent,"I need to drive from Fort to Kirulapone. Use reports from all recorded times of day. I have selected the larger detour allowance. Compare the eligible routes using reported-area exposure and travel time. Explain which route to take and the trade-off, without promising safety. Give the advice in English.",completed,route_risk_agent,route-4,"- Take route-4 because it avoids all reported areas.
+- You’ll avoid 2.2 km of places with incidents that were most common in the evening and late night.
+- It adds 1.6 min and still passes no reported areas, with no incidents.
+- If you need a quicker trip, route‑1 is 2 min faster but adds 2.2 km of reported areas, and route‑2 is 1 min faster but adds 1 km of reported areas.
+This route has the lowest reported exposure.","- Take route-4 because it avoids all reported areas.
+- You’ll avoid 2.2 km of places with incidents that were most common in the evening and late night.
+- It adds 1.6 min and still passes no reported areas, with no incidents.
+- If you need a quicker trip, route‑1 is 2 min faster but adds 2.2 km of reported areas, and route‑2 is 1 min faster but adds 1 km of reported areas.
+This route has the lowest reported exposure.",True,2,5078,0,59.641,57.734
+R06,si,single_agent,"I need to walk from Kotahena to Borella. Use reports from all recorded times of day. I have selected the larger detour allowance. Compare the eligible routes using reported-area exposure and travel time. Explain which route to take and the trade-off, without promising safety. Give the advice in Sinhala.",completed,template,route-3,මෙම විකල්ප අතරින් මාර්ගය 3 සඳහා අඩුම වාර්තාගත නිරාවරණය ඇත.,"- මෙම මාර්ගය ගන්න, එය ඔබට අඩු කාලයක් ගතවීමේ වාසිය ලබා දෙයි.
+- ඔබට 85 මිනිත්තු ගතවී, 0.5 කෙ.මී. වාර්තා කරන ප්‍රදේශ තුළ ගමන් කරයි, රාත්‍රී 10 පැය වටා වාර්තා වැඩි.
+- 24.6 මිනිත්තු අමතර වේලාවක් ගනී, 1 ප්‍රදේශය හරහා යයි, එහි අසීරු නිරීක්ෂණ, අසීරු අනුගමනය, අසීරු නරඹීම වාර්තා කර ඇත.
+- ඔබට වේගයෙන් යාමට අවශ්‍ය නම්, මාර්ගය 1 25 මිනිත්තු කෙටි, 1.2 කෙ.මී. වැඩි වාර්තා ප්‍රදේශ, 2 ප්‍රදේශ හරහා යයි.
+මෙම මාර්ගය සඳහා අඩුම වාර්තාගත නිරාවරණය ඇත.",False,1,2858,0,30.125,29.047
+R06,si,multi_agent,"I need to walk from Kotahena to Borella. Use reports from all recorded times of day. I have selected the larger detour allowance. Compare the eligible routes using reported-area exposure and travel time. Explain which route to take and the trade-off, without promising safety. Give the advice in Sinhala.",completed,route_risk_agent,route-3,"- මෙම මාර්ගය ගන්න, එය ඉඩකඩ අඩුයි.
+- ඔබට 0.5 km වටින වාර්තා ඇති ප්‍රදේශවලින් යන අතර, 85 මිනිත්තු ගත වේ.
+- 24.6 මිනිත්තු වැඩි වේ, 1 වාර්තා ඇති ප්‍රදේශයෙහි ""UNCOMFORTABLE_STARING"" සිදුවීම් ඇත.
+- වේගවත් මාර්ගයක් නම්, 25 මිනිත්තු කෙටි, 1.2 km වැඩි වාර්තා ඇති ප්‍රදේශවලින් යයි, නමුත් ඔබට තවදුරටත් කාලය තිබේ.
+මෙම මාර්ගය සඳහා අඩුම වාර්තාගත නිරාවරණය ඇත.","- මෙම මාර්ගය ගන්න, එය ඉඩකඩ අඩුයි.
+- ඔබට 0.5 km වටින වාර්තා ඇති ප්‍රදේශවලින් යන අතර, 85 මිනිත්තු ගත වේ.
+- 24.6 මිනිත්තු වැඩි වේ, 1 වාර්තා ඇති ප්‍රදේශයෙහි ""UNCOMFORTABLE_STARING"" සිදුවීම් ඇත.
+- වේගවත් මාර්ගයක් නම්, 25 මිනිත්තු කෙටි, 1.2 km වැඩි වාර්තා ඇති ප්‍රදේශවලින් යයි, නමුත් ඔබට තවදුරටත් කාලය තිබේ.
+මෙම මාර්ගය සඳහා අඩුම වාර්තාගත නිරාවරණය ඇත.",True,3,8177,0,90.015,86.048
+R07,si,multi_agent,"I need to walk from Maradana to Bambalapitiya. Use reports from all recorded times of day. I have selected no extra-time limit. Compare the eligible routes using reported-area exposure and travel time. Explain which route to take and the trade-off, without promising safety. Give the advice in Sinhala.",completed,route_risk_agent,route-1,"- මෙම මාර්ගය ගන්න, එය ඔබට ඉක්මනින් ලැබෙයි.
+- ඔබට 1.7 km වටින වාර්තා කළ ප්‍රදේශවලින් 66 මිනිත්තු ගතවයි, රාත්‍රී හා සවස කාලයේ වාර්තා ඇත.
+- 10 මිනිත්තු වැඩි වේ, 2 වාර්තා කළ ප්‍රදේශ හරහා යයි, තර්ජන සහ අවාසනාවන්ත අනුගමනය වාර්තා කර ඇත.
+- ඔබට වේගයෙන් යන මාර්ගයක් අවශ්‍ය නම්, මෙය හොඳයි; වැඩි කාලයක් තිබේ නම්, මාර්ගය 2 10 මිනිත්තු වැඩි වේ, 0.4 km අඩු වාර්තා ප්‍රදේශවලින් යයි.
+වෙනත් මාර්ගයක් සඳහා අඩුම වාර්තාගත නිරාවරණය ඇත.","- මෙම මාර්ගය ගන්න, එය ඔබට ඉක්මනින් ලැබෙයි.
+- ඔබට 1.7 km වටින වාර්තා කළ ප්‍රදේශවලින් 66 මිනිත්තු ගතවයි, රාත්‍රී හා සවස කාලයේ වාර්තා ඇත.
+- 10 මිනිත්තු වැඩි වේ, 2 වාර්තා කළ ප්‍රදේශ හරහා යයි, තර්ජන සහ අවාසනාවන්ත අනුගමනය වාර්තා කර ඇත.
+- ඔබට වේගයෙන් යන මාර්ගයක් අවශ්‍ය නම්, මෙය හොඳයි; වැඩි කාලයක් තිබේ නම්, මාර්ගය 2 10 මිනිත්තු වැඩි වේ, 0.4 km අඩු වාර්තා ප්‍රදේශවලින් යයි.
+වෙනත් මාර්ගයක් සඳහා අඩුම වාර්තාගත නිරාවරණය ඇත.",True,2,5188,0,59.859,57.86
+R07,si,single_agent,"I need to walk from Maradana to Bambalapitiya. Use reports from all recorded times of day. I have selected no extra-time limit. Compare the eligible routes using reported-area exposure and travel time. Explain which route to take and the trade-off, without promising safety. Give the advice in Sinhala.",completed,single_agent,route-1,"- මෙම මාර්ගය ගන්න, එය ඔබට වඩා කෙටි වේ.
+- ඔබට 1.7 km වාර්තා කරන ප්‍රදේශ තුළින් ගමන් කිරීමට අවශ්‍යයි, එය 66 මිනිත්තු.
+- 10 මිනිත්තු වැඩි වේ, 0.4 km වාර්තා කරන ප්‍රදේශ අඩුයි, නමුත් ඔබට තවත් 10 මිනිත්තු ගතවිය යුතුය.
+- ඔබට තවත් මාර්ගයක් තෝරාගැනීමට අවශ්‍ය නම්, එය 10 මිනිත්තු වැඩි වේ, 0.4 km වාර්තා කරන ප්‍රදේශ අඩුයි, නමුත් ඔබට තවත් 10 මිනිත්තු ගතවිය යුතුය.
+වෙනත් මාර්ගයක් සඳහා අඩුම වාර්තාගත නිරාවරණය ඇත.","- මෙම මාර්ගය ගන්න, එය ඔබට වඩා කෙටි වේ.
+- ඔබට 1.7 km වාර්තා කරන ප්‍රදේශ තුළින් ගමන් කිරීමට අවශ්‍යයි, එය 66 මිනිත්තු.
+- 10 මිනිත්තු වැඩි වේ, 0.4 km වාර්තා කරන ප්‍රදේශ අඩුයි, නමුත් ඔබට තවත් 10 මිනිත්තු ගතවිය යුතුය.
+- ඔබට තවත් මාර්ගයක් තෝරාගැනීමට අවශ්‍ය නම්, එය 10 මිනිත්තු වැඩි වේ, 0.4 km වාර්තා කරන ප්‍රදේශ අඩුයි, නමුත් ඔබට තවත් 10 මිනිත්තු ගතවිය යුතුය.
+වෙනත් මාර්ගයක් සඳහා අඩුම වාර්තාගත නිරාවරණය ඇත.",True,1,2767,0,30.141,29.016
+R08,si,multi_agent,"I need to walk from Kotahena to Town Hall. Use reports relevant to evening travel. I have selected the normal detour allowance. Compare the eligible routes using reported-area exposure and travel time. Explain which route to take and the trade-off, without promising safety. Give the advice in Sinhala.",completed,route_risk_agent,route-1,"- මෙම මාර්ගය ගන්න, එය ඔබට 54 මිනිත්තු ගතවයි.
+- එය ඔබට 0.8 කි.මී. වටා වාර්තා කරන ප්‍රදේශවලින් ගමන් කිරීමට අවශ්‍යයි, එය රාත්‍රී කාලයේ වාර්තා වු ඇත.
+- ඔබට 0.8 කි.මී. වටා වාර්තා කරන ප්‍රදේශවලින් ගමන් කිරීමට 0.8 කි.මී. ගතවයි, එහි වාර්තා 5 ක් සහ ""THREATENING_BEHAVIOUR"" හා ""UNWANTED_FOLLOWING"" වර්ගය ඇත.
+- මාර්ගය 2 12 මිනිත්තු දිගුවෙන්, 0.3 කි.මී. අඩු වටා වාර්තා කරන ප්‍රදේශවලින් ගමන් කරයි, එය ඔබට තවත් 12 මිනිත්තු ගතවයි.
+වෙනත් මාර්ගයක් සඳහා අඩුම වාර්තාගත නිරාවරණය ඇත.","- මෙම මාර්ගය ගන්න, එය ඔබට 54 මිනිත්තු ගතවයි.
+- එය ඔබට 0.8 කි.මී. වටා වාර්තා කරන ප්‍රදේශවලින් ගමන් කිරීමට අවශ්‍යයි, එය රාත්‍රී කාලයේ වාර්තා වු ඇත.
+- ඔබට 0.8 කි.මී. වටා වාර්තා කරන ප්‍රදේශවලින් ගමන් කිරීමට 0.8 කි.මී. ගතවයි, එහි වාර්තා 5 ක් සහ ""THREATENING_BEHAVIOUR"" හා ""UNWANTED_FOLLOWING"" වර්ගය ඇත.
+- මාර්ගය 2 12 මිනිත්තු දිගුවෙන්, 0.3 කි.මී. අඩු වටා වාර්තා කරන ප්‍රදේශවලින් ගමන් කරයි, එය ඔබට තවත් 12 මිනිත්තු ගතවයි.
+වෙනත් මාර්ගයක් සඳහා අඩුම වාර්තාගත නිරාවරණය ඇත.",True,3,4549,1,89.859,87.095
+R08,si,single_agent,"I need to walk from Kotahena to Town Hall. Use reports relevant to evening travel. I have selected the normal detour allowance. Compare the eligible routes using reported-area exposure and travel time. Explain which route to take and the trade-off, without promising safety. Give the advice in Sinhala.",completed,template,route-1,මෙම විකල්ප අතරින් මාර්ගය 3 සඳහා අඩුම වාර්තාගත නිරාවරණය ඇත.,"- මෙම මාර්ගය 0.8 km අභ්‍යන්තරයේ 5 පැමිණි වාර්තා සමඟ 54 මිනිත්තු ගතවෙයි.
+- ඔබට 54 මිනිත්තු ගතවීමෙන්, 0.8 km අභ්‍යන්තරයේ 5 පැමිණි වාර්තා ඇති ස්ථානවලින් 12 මිනිත්තු කෙටි වේ.
+- 0 මිනිත්තු අමතර වේලාවක්, 0.8 km අභ්‍යන්තරයේ 5 පැමිණි වාර්තා, THREATENING_BEHAVIOUR සහ UNWANTED_FOLLOWING වර්ග.
+- ඔබට 12 මිනිත්තු වැඩි වේලාවක් තිබේ නම්, මාර්ගය 2 0.3 km අභ්‍යන්තරයෙන් අඩුයි, නමුත් 12 මිනිත්තු දිගු වේ.
+වෙනත් මාර්ගයක් සඳහා අඩුම වාර්තාගත නිරාවරණය ඇත.",False,1,2793,0,30.813,29.0
+R09,si,multi_agent,"I need to walk from Fort to Bambalapitiya. Use reports relevant to night travel. I have selected the normal detour allowance. Compare the eligible routes using reported-area exposure and travel time. Explain which route to take and the trade-off, without promising safety. Give the advice in Sinhala.",completed,template,route-1,මෙම විකල්ප අතරින් මාර්ගය 3 සඳහා අඩුම වාර්තාගත නිරාවරණය ඇත.,"- මෙම මාර්ගය ගන්න, ඔබට 73 මිනිත්තු ගතවෙයි, නයිට් කාලයේ වාර්තා වූ අවදානම් 0.5 km තුළයි.
+- ඔබට 73 මිනිත්තු කෙටි වේ, නයිට් කාලයේ වාර්තා වූ අවදානම් 0.5 km තුළයි.
+- 4 මිනිත්තු වැඩි වේ, 0.1 km වැඩි වාර්තා වූ අවදානම්, තර්ජන, අසීරු නරඹීම, අවාසනාවන්ත අනුගමනය.
+- ඔබට වේගයෙන් යන මාර්ගය අවශ්‍ය නම්, මාර්ගය 2 4 මිනිත්තු වැඩි වේ, 0.1 km වැඩි වාර්තා වූ අවදානම්.
+වෙනත් මාර්ගයක් සඳහා අඩුම වාර්තාගත නිරාවරණය ඇත.",False,4,7882,1,119.188,115.031
+R09,si,single_agent,"I need to walk from Fort to Bambalapitiya. Use reports relevant to night travel. I have selected the normal detour allowance. Compare the eligible routes using reported-area exposure and travel time. Explain which route to take and the trade-off, without promising safety. Give the advice in Sinhala.",completed,template,route-1,මෙම විකල්ප අතරින් මාර්ගය 3 සඳහා අඩුම වාර්තාගත නිරාවරණය ඇත.,"- මෙම මාර්ගය ගන්න, ඔබට 73 මිනිත්තු ගතවෙයි, 0.5 කි.මී. වාර්තා කරන ප්‍රදේශ තුළ.
+- ඔබට රාත්‍රීයේ වාර්තා කරන ප්‍රදේශ 0.5 කි.මී. පමණක් ගතවෙයි, එය අඩුයි.
+- 0.0 අමතර මිනිත්තු, 1 වාර්තා කරන ප්‍රදේශ, ත්‍රිත්ව වර්ග: THREATENING_BEHAVIOUR, UNCOMFORTABLE_STARING, UNWANTED_FOLLOWING.
+- මාර්ගය 2 4 මිනිත්තු දිගුව, 0.1 කි.මී. වැඩි, 0.0 අමතර මිනිත්තු, ඔබට තවත් විකල්පයක් නැත.
+වෙනත් මාර්ගයක් සඳහා අඩුම වාර්තාගත නිරාවරණය ඇත.",False,1,3165,0,29.907,29.0
+R10,si,single_agent,"I need to drive from Town Hall to Wellawatte. Use reports relevant to night travel. I have selected the normal detour allowance. Compare the eligible routes using reported-area exposure and travel time. Explain which route to take and the trade-off, without promising safety. Give the advice in Sinhala.",completed,single_agent,route-1,"- මෙම මාර්ගය ගන්න, එය ඔබට 9 මිනිත්තු වේලාවක් ලබා දෙයි.
+- ඔබට රාත්‍රීයේ වාර්තාකළ 1 km ක් අඩු කරයි.
+- 0 මිනිත්තු අමතර වේ, 1 km වාර්තාකළ ප්‍රදේශය හරහා යයි, එහි අසීරුකම් ""UNWANTED_FOLLOWING"".
+වෙනත් මාර්ගයක් සඳහා අඩුම වාර්තාගත නිරාවරණය ඇත.","- මෙම මාර්ගය ගන්න, එය ඔබට 9 මිනිත්තු වේලාවක් ලබා දෙයි.
+- ඔබට රාත්‍රීයේ වාර්තාකළ 1 km ක් අඩු කරයි.
+- 0 මිනිත්තු අමතර වේ, 1 km වාර්තාකළ ප්‍රදේශය හරහා යයි, එහි අසීරුකම් ""UNWANTED_FOLLOWING"".
+වෙනත් මාර්ගයක් සඳහා අඩුම වාර්තාගත නිරාවරණය ඇත.",True,1,4173,0,30.235,29.0
+R10,si,multi_agent,"I need to drive from Town Hall to Wellawatte. Use reports relevant to night travel. I have selected the normal detour allowance. Compare the eligible routes using reported-area exposure and travel time. Explain which route to take and the trade-off, without promising safety. Give the advice in Sinhala.",completed,template,route-1,මෙම විකල්ප අතරින් මාර්ගය 3 සඳහා අඩුම වාර්තාගත නිරාවරණය ඇත.,"- මෙම මාර්ගය ගන්න, ඔබට 9 මිනිත්තු කාලය ලැබේ.
+- රාත්‍රීයේ වාර්තාකළ අනුගමනය 1.1 km අඩුයි.
+- 0.9 මිනිත්තු වැඩි වේ, 1 වාර්තාකළ ප්‍රදේශය හරහා යයි, අනුගමනය වර්ගය UNWANTED_FOLLOWING.
+- මාර්ගය 2 1 මිනිත්තු කෙටි, 0.4 km අඩු, එත් 0.9 මිනිත්තු වැඩි වේ.
+වෙනත් මාර්ගයක් සඳහා අඩුම වාර්තාගත නිරාවරණය ඇත.",False,5,12501,1,150.219,142.078
+R11,ta,multi_agent,"I need to walk from Fort to Town Hall. Use reports from all recorded times of day. I have selected the normal detour allowance. Compare the eligible routes using reported-area exposure and travel time. Explain which route to take and the trade-off, without promising safety. Give the advice in Tamil.",completed,deterministic_no_model_needed,route-1,"வழி 1 வேகமானது, சுமார் 50 நிமிடம் எடுக்கும். இந்த வழிகள் எதிலும் எதுவும் அறிக்கையிடப்படவில்லை, எனவே அது மிகக் குறைந்த அறிக்கையிடப்பட்ட வெளிப்பாடு கொண்டது. இதற்கு அவை ஆபத்து இல்லாதவை என்று பொருளல்ல.","வழி 1 வேகமானது, சுமார் 50 நிமிடம் எடுக்கும். இந்த வழிகள் எதிலும் எதுவும் அறிக்கையிடப்படவில்லை, எனவே அது மிகக் குறைந்த அறிக்கையிடப்பட்ட வெளிப்பாடு கொண்டது. இதற்கு அவை ஆபத்து இல்லாதவை என்று பொருளல்ல.",False,0,0,0,0.234,0.0
+R11,ta,single_agent,"I need to walk from Fort to Town Hall. Use reports from all recorded times of day. I have selected the normal detour allowance. Compare the eligible routes using reported-area exposure and travel time. Explain which route to take and the trade-off, without promising safety. Give the advice in Tamil.",completed,deterministic_no_model_needed,route-1,"வழி 1 வேகமானது, சுமார் 50 நிமிடம் எடுக்கும். இந்த வழிகள் எதிலும் எதுவும் அறிக்கையிடப்படவில்லை, எனவே அது மிகக் குறைந்த அறிக்கையிடப்பட்ட வெளிப்பாடு கொண்டது. இதற்கு அவை ஆபத்து இல்லாதவை என்று பொருளல்ல.","வழி 1 வேகமானது, சுமார் 50 நிமிடம் எடுக்கும். இந்த வழிகள் எதிலும் எதுவும் அறிக்கையிடப்படவில்லை, எனவே அது மிகக் குறைந்த அறிக்கையிடப்பட்ட வெளிப்பாடு கொண்டது. இதற்கு அவை ஆபத்து இல்லாதவை என்று பொருளல்ல.",False,0,0,0,0.031,0.0
+R12,ta,multi_agent,"I need to walk from Dematagoda to Town Hall. Use reports from all recorded times of day. I have selected the larger detour allowance. Compare the eligible routes using reported-area exposure and travel time. Explain which route to take and the trade-off, without promising safety. Give the advice in Tamil.",completed,route_risk_agent,route-3,"- இந்தப் பாதை 4 நிமிடம் நீளமானது, ஆனால் 1 கிமீ குறைவான அறிக்கையிடப்பட்ட பகுதிகளை கடக்கிறது.
+- இது 4 நிமிடம் கூடுதல் நேரம் எடுத்துக்கொள்கிறது, ஆனால் அறிக்கையிடப்பட்ட பகுதிகளில் 1 கிமீ குறைவாக செல்கிறது, இது இரவு நேரத்தில் நிகழும் அசௌகரியமான பார்வைகளைத் தவிர்க்க உதவும்.
+- நீங்கள் 4 நிமிடம் கூடுதல் நேரத்தை ஏற்றுக்கொள்கிறீர்கள், மேலும் 0 கிமீ அறிக்கையிடப்பட்ட பகுதிகளை கடக்கிறீர்கள், அங்கு எந்த நிகழ்வுகளும் இல்லை.
+- வேகமான பாதைகள் 4 நிமிடம் குறைவாக இருக்கும், ஆனால் 1 கிமீ அறிக்கையிடப்பட்ட பகுதிகளை கடக்கின்றன, இது உங்கள் நேரத்தை அதிகரிக்காது.
+இந்தப் பாதை மிகக் குறைந்த அறிக்கையிடப்பட்ட வெளிப்பாடு கொண்டது.","- இந்தப் பாதை 4 நிமிடம் நீளமானது, ஆனால் 1 கிமீ குறைவான அறிக்கையிடப்பட்ட பகுதிகளை கடக்கிறது.
+- இது 4 நிமிடம் கூடுதல் நேரம் எடுத்துக்கொள்கிறது, ஆனால் அறிக்கையிடப்பட்ட பகுதிகளில் 1 கிமீ குறைவாக செல்கிறது, இது இரவு நேரத்தில் நிகழும் அசௌகரியமான பார்வைகளைத் தவிர்க்க உதவும்.
+- நீங்கள் 4 நிமிடம் கூடுதல் நேரத்தை ஏற்றுக்கொள்கிறீர்கள், மேலும் 0 கிமீ அறிக்கையிடப்பட்ட பகுதிகளை கடக்கிறீர்கள், அங்கு எந்த நிகழ்வுகளும் இல்லை.
+- வேகமான பாதைகள் 4 நிமிடம் குறைவாக இருக்கும், ஆனால் 1 கிமீ அறிக்கையிடப்பட்ட பகுதிகளை கடக்கின்றன, இது உங்கள் நேரத்தை அதிகரிக்காது.
+இந்தப் பாதை மிகக் குறைந்த அறிக்கையிடப்பட்ட வெளிப்பாடு கொண்டது.",True,2,4460,0,59.485,57.25
+R12,ta,single_agent,"I need to walk from Dematagoda to Town Hall. Use reports from all recorded times of day. I have selected the larger detour allowance. Compare the eligible routes using reported-area exposure and travel time. Explain which route to take and the trade-off, without promising safety. Give the advice in Tamil.",completed,single_agent,route-3,"- இந்தப் பாதை எடுத்துக்கொள்ளுங்கள், ஏனெனில் அது எந்த அறிக்கையிடப்பட்ட பகுதிகளையும் கடக்காது.
+- இது 4 நிமிடம் நீளமானது, ஆனால் நீங்கள் அதிக நேரம் ஏற்க முடியும், அதனால் நீங்கள் அறிக்கையிடப்பட்ட பகுதிகளில் 1 கிமீ கூட செல்ல வேண்டியதில்லை.
+- நீங்கள் 4 நிமிடம் கூடுதல் நேரம் செலவிடுவீர்கள், மேலும் எந்த அறிக்கையிடப்பட்ட பகுதிகளையும் கடக்கமாட்டீர்கள், அங்கு எந்த நிகழ்வுகளும் இல்லை.
+- வேகமான பாதை 4 நிமிடம் குறைவாக இருக்கும், ஆனால் அது 1 கிமீ அறிக்கையிடப்பட்ட பகுதியில் செல்லும், அங்கு 5 அறிக்கைகள் மற்றும் 'UNCOMFORTABLE_STARING' நிகழ்வு உள்ளது.
+இந்தப் பாதை மிகக் குறைந்த அறிக்கையிடப்பட்ட வெளிப்பாடு கொண்டது.","- இந்தப் பாதை எடுத்துக்கொள்ளுங்கள், ஏனெனில் அது எந்த அறிக்கையிடப்பட்ட பகுதிகளையும் கடக்காது.
+- இது 4 நிமிடம் நீளமானது, ஆனால் நீங்கள் அதிக நேரம் ஏற்க முடியும், அதனால் நீங்கள் அறிக்கையிடப்பட்ட பகுதிகளில் 1 கிமீ கூட செல்ல வேண்டியதில்லை.
+- நீங்கள் 4 நிமிடம் கூடுதல் நேரம் செலவிடுவீர்கள், மேலும் எந்த அறிக்கையிடப்பட்ட பகுதிகளையும் கடக்கமாட்டீர்கள், அங்கு எந்த நிகழ்வுகளும் இல்லை.
+- வேகமான பாதை 4 நிமிடம் குறைவாக இருக்கும், ஆனால் அது 1 கிமீ அறிக்கையிடப்பட்ட பகுதியில் செல்லும், அங்கு 5 அறிக்கைகள் மற்றும் 'UNCOMFORTABLE_STARING' நிகழ்வு உள்ளது.
+இந்தப் பாதை மிகக் குறைந்த அறிக்கையிடப்பட்ட வெளிப்பாடு கொண்டது.",True,1,2335,0,30.016,28.891
+R13,ta,single_agent,"I need to drive from Kotahena to Bambalapitiya. Use reports relevant to night travel. I have selected the normal detour allowance. Compare the eligible routes using reported-area exposure and travel time. Explain which route to take and the trade-off, without promising safety. Give the advice in Tamil.",completed,single_agent,route-1,"- இந்தப் பாதை 12 நிமிடங்கள், 1.0 கிமீ அறிக்கையிடப்பட்ட பகுதிகளில்.
+- இது இரவு நேரத்தில் 1 கிமீ அறிக்கையிடப்பட்ட பகுதியில் 1 கிமீ குறைவாக செல்கிறது, 3 அறிக்கைகள்.
+- 0 நிமிட கூடுதல் நேரம், 1 கிமீ அறிக்கையிடப்பட்ட பகுதியில், UNWANTED_FOLLOWING.
+- வேகமாக செல்ல விரும்பினால், வழி 2 2 நிமிடங்கள் நீளமாக, 0.4 கிமீ குறைவாக அறிக்கையிடப்பட்ட பகுதியில் செல்கிறது.
+வேறொரு பாதை மிகக் குறைந்த அறிக்கையிடப்பட்ட வெளிப்பாடு கொண்டது.","- இந்தப் பாதை 12 நிமிடங்கள், 1.0 கிமீ அறிக்கையிடப்பட்ட பகுதிகளில்.
+- இது இரவு நேரத்தில் 1 கிமீ அறிக்கையிடப்பட்ட பகுதியில் 1 கிமீ குறைவாக செல்கிறது, 3 அறிக்கைகள்.
+- 0 நிமிட கூடுதல் நேரம், 1 கிமீ அறிக்கையிடப்பட்ட பகுதியில், UNWANTED_FOLLOWING.
+- வேகமாக செல்ல விரும்பினால், வழி 2 2 நிமிடங்கள் நீளமாக, 0.4 கிமீ குறைவாக அறிக்கையிடப்பட்ட பகுதியில் செல்கிறது.
+வேறொரு பாதை மிகக் குறைந்த அறிக்கையிடப்பட்ட வெளிப்பாடு கொண்டது.",True,1,3961,0,30.015,28.782
+R13,ta,multi_agent,"I need to drive from Kotahena to Bambalapitiya. Use reports relevant to night travel. I have selected the normal detour allowance. Compare the eligible routes using reported-area exposure and travel time. Explain which route to take and the trade-off, without promising safety. Give the advice in Tamil.",completed,route_risk_agent,route-1,"- இந்தப் பாதை எடுத்துக்கொள்ளுங்கள், ஏனெனில் அது மிக வேகமானது.
+- இது 1.0 கிமீ அறிக்கையிடப்பட்ட பகுதிகளில் செல்கிறது, இரவு நேரத்தில் 3 பதிவுகள்.
+- 0 நிமிடம் கூடுதல் நேரம், 1 பாதை, UNWANTED_FOLLOWING.
+- வேகமாக செல்ல விரும்பினால், வழி 2 2 நிமிடம் நீளமாகும் ஆனால் 0.4 கிமீ குறைவாக அறிக்கையிடப்பட்ட பகுதிகளில் செல்கிறது.
+வேறொரு பாதை மிகக் குறைந்த அறிக்கையிடப்பட்ட வெளிப்பாடு கொண்டது.","- இந்தப் பாதை எடுத்துக்கொள்ளுங்கள், ஏனெனில் அது மிக வேகமானது.
+- இது 1.0 கிமீ அறிக்கையிடப்பட்ட பகுதிகளில் செல்கிறது, இரவு நேரத்தில் 3 பதிவுகள்.
+- 0 நிமிடம் கூடுதல் நேரம், 1 பாதை, UNWANTED_FOLLOWING.
+- வேகமாக செல்ல விரும்பினால், வழி 2 2 நிமிடம் நீளமாகும் ஆனால் 0.4 கிமீ குறைவாக அறிக்கையிடப்பட்ட பகுதிகளில் செல்கிறது.
+வேறொரு பாதை மிகக் குறைந்த அறிக்கையிடப்பட்ட வெளிப்பாடு கொண்டது.",True,3,6387,1,199.672,86.782
+R14,ta,single_agent,"I need to drive from Bambalapitiya to Dematagoda. Use reports relevant to night travel. I have selected the normal detour allowance. Compare the eligible routes using reported-area exposure and travel time. Explain which route to take and the trade-off, without promising safety. Give the advice in Tamil.",completed,single_agent,route-2,"- இந்தப் பாதை 1.4 நிமிடம் கூடுதல் நேரம், 0.6 கி.மீ. அறிக்கையிடப்பட்ட பகுதிகளில்.
+- இது 12 நிமிடங்கள், 1 அறிக்கையிடப்பட்ட பகுதி, அதே வகை நிகழ்வுகள்.
+- 1.4 நிமிடம் கூடுதல், 0.6 கி.மீ. அறிக்கையிடப்பட்ட பகுதிகளில், அதே நிகழ்வுகள்.
+-.
+வேறொரு பாதை மிகக் குறைந்த அறிக்கையிடப்பட்ட வெளிப்பாடு கொண்டது.","- இந்தப் பாதை 1.4 நிமிடம் கூடுதல் நேரம், 0.6 கி.மீ. அறிக்கையிடப்பட்ட பகுதிகளில்.
+- இது 12 நிமிடங்கள், 1 அறிக்கையிடப்பட்ட பகுதி, அதே வகை நிகழ்வுகள்.
+- 1.4 நிமிடம் கூடுதல், 0.6 கி.மீ. அறிக்கையிடப்பட்ட பகுதிகளில், அதே நிகழ்வுகள்.
+-.
+வேறொரு பாதை மிகக் குறைந்த அறிக்கையிடப்பட்ட வெளிப்பாடு கொண்டது.",True,1,3203,0,30.204,28.937
+R14,ta,multi_agent,"I need to drive from Bambalapitiya to Dematagoda. Use reports relevant to night travel. I have selected the normal detour allowance. Compare the eligible routes using reported-area exposure and travel time. Explain which route to take and the trade-off, without promising safety. Give the advice in Tamil.",completed,template,route-2,இந்த விருப்பங்களில் வழி 3 மிகக் குறைந்த அறிக்கையிடப்பட்ட வெளிப்பாடு கொண்டது.,"- இந்தப் பாதை 12 நிமிடங்கள், 0.6 கி.மீ. அறிக்கையிடப்பட்ட பகுதிகளில்.
+- இரவு நேரத்தில் 1 நிமிடம் குறைவு, 0.2 கி.மீ. குறைவான அறிக்கையிடப்பட்ட பகுதிகள்.
+- 1 நிமிடம் கூடுதல், 0.6 கி.மீ. அறிக்கையிடப்பட்ட பகுதிகள், அதே வகை நிகழ்வுகள்.
+- வழி 3 2 நிமிடம் நீளமானது, 0.6 கி.மீ. அறிக்கையிடப்பட்ட பகுதிகள், அதே வகை நிகழ்வுகள்.
+வேறொரு பாதை மிகக் குறைந்த அறிக்கையிடப்பட்ட வெளிப்பாடு கொண்டது.",False,6,11225,2,179.688,173.969
+R15,ta,single_agent,"I need to drive from Fort to Dematagoda. Use reports from all recorded times of day. I have selected the larger detour allowance. Compare the eligible routes using reported-area exposure and travel time. Explain which route to take and the trade-off, without promising safety. Give the advice in Tamil.",completed,template,route-1,இந்த விருப்பங்களில் வழி 4 மிகக் குறைந்த அறிக்கையிடப்பட்ட வெளிப்பாடு கொண்டது.,"- இந்தப் பாதை 6 நிமிடங்கள், 0.5 கி.மீ. இடத்தில், 1 இடத்தில், மாலை நேரத்தில் நிகழ்வுகள்.
+- இது உங்களுக்கு 0.5 கி.மீ. குறைவான இடத்தில், 1 இடத்தில், மாலை நேரத்தில் நிகழ்வுகள்.
+- நீங்கள் 0 நிமிட கூடுதல் நேரம் ஏற்கிறீர்கள், 1 இடத்தில், 0.5 கி.மீ. இடத்தில், THREATENING_BEHAVIOUR மற்றும் UNWANTED_FOLLOWING.
+- வழி 2 2 நிமிடம் நீளமானது, 0.3 கி.மீ. கூடுதல், அதே 1 இடத்தில், THREATENING_BEHAVIOUR மற்றும் UNWANTED_FOLLOWING.
+வேறொரு பாதை மிகக் குறைந்த அறிக்கையிடப்பட்ட வெளிப்பாடு கொண்டது.",False,1,4211,0,29.844,28.922
+R15,ta,multi_agent,"I need to drive from Fort to Dematagoda. Use reports from all recorded times of day. I have selected the larger detour allowance. Compare the eligible routes using reported-area exposure and travel time. Explain which route to take and the trade-off, without promising safety. Give the advice in Tamil.",completed,template,route-1,இந்த விருப்பங்களில் வழி 4 மிகக் குறைந்த அறிக்கையிடப்பட்ட வெளிப்பாடு கொண்டது.,"- இந்தப் பாதை எடுக்கவும், இது 6 நிமிடங்களில் முடியும்.
+- இது 0.5 கி.மீ. அறிக்கையிடப்பட்ட பகுதிகளில் செல்கிறது, மாலை நேரத்தில் நிகழ்வுகள்.
+- கூடுதல் நேரம் இல்லை, 1 வகை நிகழ்வுகள்: THREATENING_BEHAVIOUR, UNWANTED_FOLLOWING.
+வேறொரு பாதை மிகக் குறைந்த அறிக்கையிடப்பட்ட வெளிப்பாடு கொண்டது.",False,4,9939,1,120.469,115.688

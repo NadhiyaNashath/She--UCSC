@@ -1,7 +1,7 @@
-import { AlertTriangle, CheckCircle2, CircleDashed, CircleHelp, Clock3, Eye, Flag, Globe2, Info, XCircle, type LucideIcon } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, CircleDashed, CircleHelp, CircleOff, Clock3, Eye, Flag, Globe2, Info, XCircle, type LucideIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
-import type { CasePriority, CaseStatus, Severity } from '../../../services/authority/types'
+import type { AnalysisState, CasePriority, CaseStatus, Severity } from '../../../services/authority/types'
 
 // Every badge pairs an icon with words, so nothing relies on colour. Red stays reserved for SOS and errors.
 function Badge({ icon: Icon, className, children }: { icon: LucideIcon; className: string; children: string }) {
@@ -44,6 +44,14 @@ export function PriorityBadge({ priority }: { priority: CasePriority | undefined
   const { t } = useTranslation('console')
   if (priority !== 'high') return null
   return <Badge icon={Flag} className="border-2 border-navy bg-mint-light text-navy">{t('priority.high')}</Badge>
+}
+
+// The analysis stopped before it finished: no summary, type or severity. Shown on the queue card so an officer
+// sees it without opening the case. Priority still comes from the backend (high when a warning sign was found first).
+export function AnalysisFailedBadge({ analysis }: { analysis: AnalysisState | undefined }) {
+  const { t } = useTranslation('console')
+  if (analysis !== 'failed') return null
+  return <Badge icon={CircleOff} className="border-dashed border-unknown bg-surface text-unknown">{t('failedAnalysis.badge')}</Badge>
 }
 
 // A case outside the officer's own regions, seen in the whole-country view: it can be read, not decided.

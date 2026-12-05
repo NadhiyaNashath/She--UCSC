@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router-dom'
 
 import type { AuthorityCase } from '../../../services/authority/types'
-import { OutsideAreaBadge, PriorityBadge, SeverityBadge, StatusBadge } from '../components/Badges'
+import { AnalysisFailedBadge, OutsideAreaBadge, PriorityBadge, SeverityBadge, StatusBadge } from '../components/Badges'
 import { ResourceState, TruncatedNotice } from '../components/Notices'
 import { ScopeSwitch } from '../components/ScopeSwitch'
 import { caseLabel } from '../caseId'
@@ -34,6 +34,7 @@ function QueueItem({ item, selected }: { item: AuthorityCase; selected: boolean 
           <StatusBadge status={item.status} />
           <PriorityBadge priority={item.priority} />
           <SeverityBadge severity={item.severity} />
+          <AnalysisFailedBadge analysis={item.analysis} />
           <OutsideAreaBadge inJurisdiction={item.inJurisdiction} />
         </span>
         <span>
