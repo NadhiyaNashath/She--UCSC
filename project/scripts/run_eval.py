@@ -18,6 +18,7 @@ from app.agents.incident_analysis.job import (  # noqa: E402
     apply_garbage_confidence_safeguard,
 )
 from app.agents.incident_analysis.schemas import IncidentAnalysisOutput  # noqa: E402
+from app.agents.incident_analysis.second_opinion import GroqSecondOpinionClassifier  # noqa: E402
 from app.agents.incident_analysis.severity_assessor import (  # noqa: E402
     GroqSeverityAssessor,
 )
@@ -45,6 +46,9 @@ SEVERITY_RANK = {"unknown": 0, "low": 1, "medium": 2, "high": 3}
 
 # Set by run_diagnosis_eval.py --strip-tap-details to run the same cases without them.
 STRIP_TAP_DETAILS = False
+# Set by run_diagnosis_eval.py --ablation verified_pipeline.
+VERIFIER = False
+CRITIC_ENABLED = True
 
 
 class MemoryAnalysisRepository:
@@ -210,14 +214,15 @@ def _input_arguments(repository):
     }
 
 
-def _prediction(analysis):
-    analysis = apply_garbage_confidence_safeguard(analysis)
+def _prediction(analysis, text=None):
+    analysis = apply_garbage_confidence_safeguard(analysis, text)
     escalated, priority, reason, final_severity = escalation_decision(analysis)
     return {
         "incident_type": analysis.incident_type,
         "severity": final_severity,
         "confidence": float(analysis.confidence),
         "escalated": escalated,
+        "review": False,
         "priority": priority,
         "reason": reason,
     }
@@ -241,6 +246,7 @@ async def _run_case_once(case, variant, settings):
     assessor = RecordingSeverityAssessor(GroqSeverityAssessor(settings))
     reviewer = RecordingReviewer(GroqIncidentAnalysisReviewer(settings))
     reviser = RecordingReviser(GroqIncidentAnalysisReviser(settings))
+    verifier = RecordingClassifier(GroqSecondOpinionClassifier(settings)) if VERIFIER else None
     predicted = None
     failure_codes = []
     job_logger = None
@@ -248,7 +254,7 @@ async def _run_case_once(case, variant, settings):
     try:
         if variant == "classifier_only":
             result = await classifier.classify(**_input_arguments(repository))
-            predicted = _prediction(result)
+            predicted = _prediction(result, repository.report.english_text)
         elif variant == "classifier_assessor":
             result = await classifier.classify(**_input_arguments(repository))
             assessment = await assessor.assess(
@@ -258,7 +264,7 @@ async def _run_case_once(case, variant, settings):
             )
             predicted = _prediction(result.model_copy(update={
                 "severity": assessment.severity,
-            }))
+            }), repository.report.english_text)
         else:
             job_logger = RecordingJobLogger()
             job = IncidentAnalysisJob(
@@ -282,15 +288,22 @@ async def _run_case_once(case, variant, settings):
                     settings.groq_total_deadline_seconds
                 ),
                 logger=job_logger,
+                # Passed only when changed, so older job signatures still run.
+                **({"verifier": verifier} if verifier is not None else {}),
+                **({} if CRITIC_ENABLED else {"critic_enabled": False}),
             )
             await job(uuid4(), "lk", "western")
             if repository.completed is not None:
                 complete = repository.completed
+                # A disagreement sends the report to a person at standard
+                # priority; that is a review, not an urgent escalation.
+                review = complete["reason"] == "reviewer_disagreement"
                 predicted = {
                     "incident_type": complete["analysis"]["incident_type"],
                     "severity": complete["analysis"]["severity"],
                     "confidence": float(complete["analysis"]["confidence"]),
-                    "escalated": complete["escalate"],
+                    "escalated": complete["escalate"] and not review,
+                    "review": review,
                     "priority": complete["priority"],
                     "reason": complete["reason"],
                 }
@@ -307,6 +320,7 @@ async def _run_case_once(case, variant, settings):
     return {
         "predicted": predicted,
         "classifier": _safe_analysis(classifier.result),
+        "verifier": _safe_analysis(verifier.result) if verifier is not None else None,
         "severity_assessments": assessor.results,
         "reviews": reviewer.results,
         "revision_reason_codes": reviser.reason_codes,
@@ -362,6 +376,7 @@ async def _run_case(case, variant, settings, case_retries):
         ),
         "human_review_priority": last_result["human_review_priority"],
         "classifier": last_result["classifier"],
+        "verifier": last_result["verifier"],
         "severity_assessments": last_result["severity_assessments"],
         "reviews": last_result["reviews"],
         "revision_reason_codes": last_result["revision_reason_codes"],
@@ -447,6 +462,19 @@ def _metrics(cases, results):
         ),
         "case_ids": [case["id"] for case, _ in human_review_cases],
     }
+    # Verifier: reports sent to a person because the agents disagreed, and
+    # reports that should escalate but reached nobody (neither escalated nor reviewed).
+    reviewed = [(case, result) for case, result in completed_cases if result["predicted"].get("review")]
+    verifier = {
+        "review_count": len(reviewed),
+        "review_case_ids": [case["id"] for case, _ in reviewed],
+        "unsafe_miss_count": sum(
+            case["expected"]["escalated"]
+            and not result["predicted"]["escalated"]
+            and not result["predicted"].get("review")
+            for case, result in completed_cases
+        ),
+    }
     with_human_tp = true_positive + human_review["expected_escalated"]
     with_human_fp = false_positive + (
         human_review["count"] - human_review["expected_escalated"]
@@ -461,6 +489,7 @@ def _metrics(cases, results):
             true_positive, false_positive, false_negative,
         ),
         "human_review": human_review,
+        "verifier": verifier,
         "escalation_including_human_review": {
             "case_count": count + human_review["count"],
             **_escalation_counts(with_human_tp, with_human_fp, false_negative),

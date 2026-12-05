@@ -21,7 +21,7 @@ from app.modules.reports.provider_tools import ProviderAdapterError, _GroqTool
 INCIDENT_ANALYSIS_REVIEW_PROMPT_VERSION = "severity-critic-v3"
 INCIDENT_ANALYSIS_PIPELINE_PROMPT_VERSION = (
     # Stored in a 64-character column.
-    "analysis-v4+severity-assessor-v2+severity-critic-v3+reviser-v4"
+    "analysis-v5+severity-assessor-v3+severity-critic-v3+reviser-v4"
 )
 
 CriticReason = Literal[

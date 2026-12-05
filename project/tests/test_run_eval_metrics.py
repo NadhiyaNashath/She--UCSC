@@ -118,3 +118,23 @@ def test_rate_limited_failures_are_not_counted_as_human_review():
     metrics = _metrics(cases, results)
     assert metrics["human_review"]["count"] == 0
     assert metrics["escalation_including_human_review"]["case_count"] == 0
+
+
+def test_eval_metrics_count_verifier_reviews_and_reports_that_reached_nobody():
+    def case(case_id, escalated):
+        return {"id": case_id, "expected": {"incident_type": "assault", "severity": "high" if escalated else "low",
+                                            "escalated": escalated}}
+
+    def result(case_id, escalated, review):
+        return {"id": case_id, "completed": True, "predicted": {
+            "incident_type": "assault", "severity": "high" if escalated else "low",
+            "escalated": escalated, "review": review}}
+
+    cases = [case("caught", True), case("reviewed", True), case("missed", True), case("extra_review", False)]
+    results = [result("caught", True, False), result("reviewed", False, True),
+               result("missed", False, False), result("extra_review", False, True)]
+
+    verifier = _metrics(cases, results)["verifier"]
+    assert verifier["review_count"] == 2
+    assert verifier["review_case_ids"] == ["reviewed", "extra_review"]
+    assert verifier["unsafe_miss_count"] == 1

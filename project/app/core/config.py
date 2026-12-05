@@ -66,8 +66,21 @@ class Settings(BaseSettings):
     report_severity_assessor_timeout_seconds: float = Field(default=60, gt=0, le=90, allow_inf_nan=False)
     # When the Severity Assessor fails: "human_review" fails the analysis, which
     # opens an officer case (the existing behaviour); "classifier_severity" keeps
-    # the classifier's own severity and completes without critic or reviser.
-    report_severity_assessor_failure_policy: Literal["human_review", "classifier_severity"] = "human_review"
+    # the classifier's own severity and completes without critic or reviser;
+    # "second_opinion" uses the second opinion's severity (needs the verifier on)
+    # and falls back to human_review without one.
+    report_severity_assessor_failure_policy: Literal[
+        "human_review", "classifier_severity", "second_opinion",
+    ] = "human_review"
+    # Verifier: one extra call with the rubric-carrying single-agent prompt. When it
+    # disagrees with the classifier's type or the assessor's severity, the higher
+    # severity is kept and the report goes to an officer (reason reviewer_disagreement).
+    # On by default since 2026-12-05 (held-out v3 run in docs/evidence/benchmark_summary.md).
+    report_analysis_verifier_enabled: bool = True
+    # The Severity Critic and Reviser (and the assessor's self-consistency samples,
+    # which only feed the critic). Off by default since 2026-12-05: over 84 cases it
+    # corrected nothing and changed 2 severities from right to wrong.
+    report_severity_critic_enabled: bool = False
     # One extra assessor call, with a schema reminder and this temperature, when
     # its reply fails validation. A temperature-0 repeat reproduces the same reply.
     report_severity_schema_retry: bool = False

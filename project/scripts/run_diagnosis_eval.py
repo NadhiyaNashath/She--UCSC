@@ -11,11 +11,19 @@ Ablations:
                        pass-through that always agrees (no model call, no revision)
   classifier_only      the classifier alone ("single agent")
   classifier_assessor  classifier then assessor, no critic
+  single_agent_rubric  the proposal's single-agent baseline: one call whose prompt carries the
+                       assessor's factor checklist and rubric
+                       (app/agents/incident_analysis/second_opinion.py)
+  verified_pipeline    classifier + assessor + that single-agent call as an independent
+                       verifier, no critic: disagreement keeps the higher severity and sends
+                       the report to a person (reason reviewer_disagreement); assessor
+                       failures fall back to the verifier's severity (policy second_opinion)
 
 Options:
   --cases FILE                 another case file (e.g. the held-out split)
   --ids a,b                    a subset of case IDs
-  --assessor-policy P          human_review (default) | classifier_severity
+  --assessor-policy P          human_review | classifier_severity | second_opinion
+                               (default: second_opinion for verified_pipeline, else human_review)
   --schema-retry               enable the assessor's schema-reminder retry
   --no-brace-repair            validate assessor/reviser JSON strictly (pre-Fix-1 parsing)
   --strip-tap-details          ignore the cases' tap_details, for the paired comparison
@@ -24,7 +32,9 @@ Options:
                                configuration hash matches (for runs split across days)
 
 Token cost: about 3.6K tokens per case for full_pipeline, 3.0K for no_critic,
-0.7K for classifier_only (measured on the 2026-11-29 and 2026-12-01 runs).
+0.7K for classifier_only (measured on the 2026-11-29 and 2026-12-01 runs), about 1.2K for
+single_agent_rubric (measured on 2026-12-05), about 4K for verified_pipeline (estimated:
+classifier, assessor and verifier).
 """
 
 import argparse
@@ -42,7 +52,8 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
 sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
 
-ABLATIONS = ("full_pipeline", "no_critic", "classifier_only", "classifier_assessor")
+ABLATIONS = ("full_pipeline", "no_critic", "classifier_only", "classifier_assessor", "single_agent_rubric",
+             "verified_pipeline")
 
 
 class AlwaysAgreeReviewer:
@@ -62,7 +73,7 @@ def _sha(text: str) -> str:
 
 
 def run_config(args, settings, cases_path: Path) -> dict:
-    from app.agents.incident_analysis import severity_assessor
+    from app.agents.incident_analysis import second_opinion, severity_assessor
     from app.modules.reports import analysis_review, provider_tools
 
     def git(*command):
@@ -92,6 +103,7 @@ def run_config(args, settings, cases_path: Path) -> dict:
             "assessor": _sha(severity_assessor.SEVERITY_ASSESSOR_SYSTEM_PROMPT),
             "critic": _sha(analysis_review.INCIDENT_ANALYSIS_REVIEW_SYSTEM_PROMPT),
             "reviser": _sha(analysis_review.INCIDENT_ANALYSIS_REVISION_SYSTEM_PROMPT),
+            "second_opinion": _sha(second_opinion.build_prompt()),
         },
         "git_head": git("rev-parse", "HEAD").strip(),
         "git_diff_sha": _sha(git("diff", "HEAD", "--", "app")),
@@ -112,13 +124,18 @@ def main():
     parser.add_argument("--cases", type=Path, default=None)
     parser.add_argument("--ids", default="", help="Comma-separated case IDs; all cases when omitted.")
     parser.add_argument("--case-retries", type=int, default=1)
-    parser.add_argument("--assessor-policy", choices=("human_review", "classifier_severity"), default="human_review")
+    parser.add_argument("--assessor-policy", choices=("human_review", "classifier_severity", "second_opinion"),
+                        default=None)
     parser.add_argument("--schema-retry", action="store_true")
     parser.add_argument("--no-brace-repair", action="store_true")
     parser.add_argument("--strip-tap-details", action="store_true",
                         help="ignore the cases' tap_details (the without-context half of a paired run)")
     parser.add_argument("--resume", action="store_true")
     args = parser.parse_args()
+    if args.assessor_policy is None:
+        args.assessor_policy = "second_opinion" if args.ablation == "verified_pipeline" else "human_review"
+    if args.assessor_policy == "second_opinion" and args.ablation != "verified_pipeline":
+        parser.error("--assessor-policy second_opinion needs --ablation verified_pipeline")
 
     if args.schema_retry:
         os.environ["REPORT_SEVERITY_SCHEMA_RETRY"] = "true"
@@ -141,6 +158,15 @@ def main():
         cases = [case for case in cases if case["id"] in wanted]
 
     variant = args.ablation
+    if args.ablation == "single_agent_rubric":
+        # Same classifier call, prompt carrying the rubric; factors checked then dropped.
+        from app.agents.incident_analysis.second_opinion import GroqSecondOpinionClassifier
+        run_eval.GroqIncidentAnalysisClassifier = GroqSecondOpinionClassifier
+        variant = "classifier_only"
+    if args.ablation == "verified_pipeline":
+        run_eval.VERIFIER = True
+        run_eval.CRITIC_ENABLED = False
+        variant = "full_pipeline"
     if args.ablation == "no_critic":
         run_eval.GroqIncidentAnalysisReviewer = lambda settings: AlwaysAgreeReviewer()
         variant = "full_pipeline"
@@ -200,6 +226,7 @@ def main():
         "ablation": args.ablation, "label": args.label, "cases": len(cases),
         "completed": payload["completed_jobs"], "failed": payload["failed_cases"], "not_run": payload["not_run"],
         "accuracy": {k: v["accuracy"] for k, v in payload["metrics"]["field_accuracy"].items()},
+        "verifier": payload["metrics"]["verifier"],
         "calls": payload["call_metrics"]["call_count"], "tokens": payload["call_metrics"]["total_tokens"],
         "config_sha": config["config_sha"],
     }, indent=2))

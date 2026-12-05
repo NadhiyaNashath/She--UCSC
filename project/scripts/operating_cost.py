@@ -50,7 +50,8 @@ def usd(prompt, completion):
 
 
 def main():
-    full = json.loads((EVIDENCE / "analysis_eval_full_pipeline.json").read_text(encoding="utf-8"))
+    # The default pipeline since 2026-12-05: classifier, assessor and verifier, no critic.
+    full = json.loads((EVIDENCE / "diagnosis" / "heldout_v3_r1" / "verified_pipeline.json").read_text(encoding="utf-8"))
     used, n = full["call_metrics"], full["case_count"]
     analysis_in, analysis_out = used["prompt_tokens"] / n, used["completion_tokens"] / n
     route = json.loads((EVIDENCE / "diagnosis" / "followup_route_probe" / "route_eval.json").read_text(encoding="utf-8"))
@@ -83,7 +84,7 @@ def main():
 
     print(f"""| Item | Tokens or units | Cost (USD) | Basis |
 |---|---|---:|---|
-| Incident analysis, per report | {analysis_in:.0f} in / {analysis_out:.0f} out, {used['call_count'] / n:.1f} calls | {money(analysis)} | **Measured**: `full_pipeline` run {full['generated_at'][:10]}, 1 run, {n} cases, retries and failures included |
+| Incident analysis, per report | {analysis_in:.0f} in / {analysis_out:.0f} out, {used['call_count'] / n:.1f} calls | {money(analysis)} | **Measured**: `verified_pipeline` run {full['generated_at'][:10]}, 1 run, {n} held-out cases, retries and rate-limited attempts included |
 | Preparation: name redaction + context extraction | ~{PREP_INPUT_TOKENS['NAME_REDACTION'] + PREP_INPUT_TOKENS['INTEGRITY_CONTEXT']} in / ~{2 * out_tokens} out, 2 calls | {money(prep_always)} | **Estimated** from prompt length; not measured |
 | Preparation: language detection + translation | ~{PREP_INPUT_TOKENS['LANGUAGE_CLASSIFICATION'] + PREP_INPUT_TOKENS['TRANSLATION']} in / ~{2 * out_tokens} out, 2 calls | {money(prep_translation)} | **Estimated**; Sinhala and Tamil reports only |
 | Voice transcription | {a['voice_seconds']} s of audio | {money(voice)} | Groq Whisper Large V3 list price; 10 s minimum per request |
