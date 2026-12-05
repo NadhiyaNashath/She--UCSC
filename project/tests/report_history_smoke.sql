@@ -32,8 +32,12 @@ begin
     or next_page->'items'->0->>'report_id' = boundary::text then
     raise exception 'history_cursor_failed';
   end if;
+  -- Since 019 the report insert already created the pending row: upsert either way.
   insert into public.report_analyses(report_id,country,region,state,incident_type,severity,confidence,summary_en)
-  values(a,'lk','western','completed','other','high',0.9,'Fictional summary.');
+  values(a,'lk','western','completed','other','high',0.9,'Fictional summary.')
+  on conflict on constraint report_analyses_pkey do update set state=excluded.state,
+    incident_type=excluded.incident_type,severity=excluded.severity,confidence=excluded.confidence,
+    summary_en=excluded.summary_en;
   insert into public.report_cases(report_id,country,region,priority,reason)
   values(a,'lk','western','high','high_severity');
   page := public.list_owned_reports(owner_a,2);

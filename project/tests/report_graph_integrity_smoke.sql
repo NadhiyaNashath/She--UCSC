@@ -20,8 +20,10 @@ begin
     subject,redacted_source_text,english_text,language,language_source,translation_status)
   values (rid,'GI-'||upper(substr(replace(rid::text,'-',''),1,16)),'lk','western',1,'text',
     'me','Fictional graph fixture.','Fictional graph fixture.','en','detected','not_required');
+  -- Since 019 the report insert already created the pending row: upsert either way.
   insert into public.report_analyses (report_id,country,region,generation_token)
-    values (rid,'lk','western',token);
+    values (rid,'lk','western',token)
+    on conflict on constraint report_analyses_pkey do update set generation_token=excluded.generation_token;
   update public.report_integrity_checks set available_at='-infinity' where report_id=rid;
   job := public.claim_report_integrity_check();
   if job is not null then raise exception 'active_analysis_was_swept'; end if;
