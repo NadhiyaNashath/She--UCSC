@@ -1,8 +1,9 @@
 """Owner C: background-only, stateless LangGraph route-advice and report workflows.
 
-The live report-analysis pipeline is code-orchestrated in
-app/agents/incident_analysis/job.py. build_report_graph runs that same job as an
-agent node with Integrity's one-round handoff, for evaluation and reference.
+build_report_graph runs the report-analysis job (app/agents/incident_analysis/job.py)
+as an agent node with Integrity's one-round handoff. It is the live report pipeline
+through app/agents/orchestrator/report_pipeline.py, which reads and saves the report;
+the graph itself never touches the database.
 
 Build per job; no checkpointer, database, network calls, or request-handler imports.
 Retry paths are unrolled: the route graph permits one revision and cannot loop indefinitely.
@@ -19,7 +20,7 @@ from app.agents.integrity.agent import IntegrityAgent
 from app.agents.integrity.decisions import IntegrityDecision
 from app.agents.integrity.node import build_report_integrity_node
 from app.agents.route_risk.agent import RouteRiskAgent
-from app.agents.orchestrator.rules import REANALYSIS_REASONS, can_revise, valid_route_wording
+from app.agents.orchestrator.rules import REANALYSIS_REASONS, can_revise, decide_report, valid_route_wording
 from app.agents.orchestrator.trace import apply_message, run_agent
 from app.modules.journeys.reasoning import template_advice
 from app.modules.journeys.service import score_route_exposure
@@ -176,6 +177,8 @@ class ReportWorkflowState(TypedDict, total=False):
     completed_retries: int
     report_integrity_decision: IntegrityDecision
     report_integrity_snapshot: str
+    # Set when Integrity asked for a revision that was skipped because the report is urgent.
+    urgent_revision_skipped: bool
 
 
 class _Revision(Agent):
@@ -191,10 +194,13 @@ class _Revision(Agent):
 
 
 def build_report_graph(analysis_agent: Agent, integrity_agent: IntegrityAgent | None = None) -> CompiledStateGraph:
-    """analyse -> Integrity check -> re-analyse once on a revisable reason -> check again -> end.
+    """analyse -> Integrity check -> re-analyse once on a revisable reason -> check again -> decide.
 
     The analysis agent must provide revise(case, reason). The graph owns the cap
     (can_revise) and the choice of reason; Integrity only reports disagreement.
+    An agent that offers escalates_urgently(case_id) is never sent back for a
+    report it has already sent to an officer at high priority: the re-run could
+    not lower that result and would only delay the officer case.
     """
     if not callable(getattr(analysis_agent, "revise", None)):
         raise ValueError("The analysis agent must accept Integrity feedback through revise()")
@@ -217,9 +223,16 @@ def build_report_graph(analysis_agent: Agent, integrity_agent: IntegrityAgent | 
             return None
         return next((reason for reason in integrity.reasons if reason in REANALYSIS_REASONS), None)
 
+    urgent = getattr(analysis_agent, "escalates_urgently", None)
+
+    def skipped_as_urgent(state: ReportWorkflowState) -> bool:
+        return callable(urgent) and bool(urgent(state["case"].id))
+
     def check_path(state: ReportWorkflowState) -> Literal["revise", "finish"]:
         reason = reason_for(state["case"])
-        return "revise" if reason is not None and can_revise(state.get("analysis_revisions", 0)) else "finish"
+        if reason is None or not can_revise(state.get("analysis_revisions", 0)) or skipped_as_urgent(state):
+            return "finish"
+        return "revise"
 
     def revise_node(state: ReportWorkflowState) -> ReportWorkflowState:
         count = state.get("analysis_revisions", 0)
@@ -231,7 +244,25 @@ def build_report_graph(analysis_agent: Agent, integrity_agent: IntegrityAgent | 
                 "completed_retries": count + 1, "reanalysis_reason": reason}
 
     def finish_node(state: ReportWorkflowState) -> ReportWorkflowState:
-        return {}
+        """Copy Integrity's evidence quality into the case and apply the fixed decision rule.
+
+        The decision is recorded, not acted on: the officer case comes from the analysis
+        job's own escalation rule, unchanged. decide_report accepts only sufficient or
+        insufficient, so Integrity's "limited" counts as insufficient there.
+        """
+        case = state["case"]
+        analysis, integrity = case.incident_analysis, case.integrity
+        quality = integrity.evidence_quality if integrity and integrity.evidence_quality else "insufficient"
+        decision = decide_report(
+            severity=analysis.severity if analysis else "unknown",
+            evidence_quality="sufficient" if quality == "sufficient" else "insufficient",
+            integrity_passed=bool(integrity and integrity.passed),
+            needs_follow_up=bool(analysis and analysis.needs_follow_up),
+        )
+        skipped = (state.get("analysis_revisions", 0) == 0 and reason_for(case) is not None
+                   and skipped_as_urgent(state))
+        return {"case": _replace(case, evidence_quality=quality, decision=decision),
+                "urgent_revision_skipped": skipped}
 
     graph = StateGraph(ReportWorkflowState)
     for name, node in (("analyse", analyse_node), ("check", check_node), ("collect", collect_node),

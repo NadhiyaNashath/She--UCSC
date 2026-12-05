@@ -181,6 +181,26 @@ describe('live journey', () => {
     queryClient.clear();
   });
 
+  it('with no emergency contact, opens the share sheet and says nobody was sent it', async () => {
+    jest.spyOn(testServices.contacts, 'list').mockResolvedValue([]);
+    jest.spyOn(testServices.journeys, 'share').mockResolvedValue(share);
+    const sms = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    const shareSheet = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'dismissedAction', activityType: undefined });
+    const { queryClient } = await planAndStart();
+    sms.mockClear();
+
+    expect(screen.queryByLabelText('Share another way')).toBeNull();
+    await fireEvent.press(await screen.findByText('Share my journey link'));
+    await screen.findByTestId('sharing-on');
+    await waitFor(() => { expect(shareSheet).toHaveBeenCalledTimes(1); });
+    expect(shareSheet.mock.calls[0][0].message).toContain(share.trackingUrl);
+    expect(sms).not.toHaveBeenCalled();
+    // Dismissed or not, the app cannot know the link went, so it keeps saying so.
+    expect(screen.getByText(/no emergency contact to send this to/)).toBeTruthy();
+    expect(screen.getByText('Share link')).toBeTruthy();
+    queryClient.clear();
+  });
+
   it('can start sharing straight into another app', async () => {
     const create = jest.spyOn(testServices.journeys, 'share').mockResolvedValue(share);
     const sms = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);

@@ -10,12 +10,14 @@ From project/:
     python scripts/show_trace.py journey <case_id>
     python scripts/show_trace.py journey --file samples/route-walk/agent-trace.json   # offline
 
-    # A report: Integrity checks, Incident Analysis stages, the decision and officer actions
+    # A report: the report graph (analysis, Integrity's check, at most one revision, decision),
+    # the analysis stages, the officer case and officer actions
     python scripts/show_trace.py report --latest
     python scripts/show_trace.py report SS-ABCD1234 --log backend.log
 
-Reports keep only their final result in the database. The stage-by-stage steps (assessor,
-critic, reviser) are written to the backend's log, so save that output while you demo:
+Reports keep only their final result in the database. The handoffs between the agents and the
+stage-by-stage steps (assessor, critic, reviser) are written to the backend's log, so save that
+output while you demo:
 
     .venv/bin/python -m uvicorn main:app --port 8000 2>&1 | tee backend.log
 
@@ -140,6 +142,43 @@ REASONS = {
     "assessor_unavailable_classifier_severity": "assessor unavailable, classifier's severity kept",
 }
 FIELD = re.compile(r"(\w+)=(\S+)")
+GRAPH_REASONS = {
+    "ANALYSIS_OMITTED_MISSING_INFORMATION": "the analysis left out information the report does not give",
+    "ANALYSIS_REQUIRED_FIELDS_EMPTY": "the analysis left required fields empty",
+    "HIGH_SEVERITY_WITH_MISSING_INFORMATION": "high severity, with information missing (kept for the officer)",
+    "CHECK_FLAGS_PRESENT": "spam, duplicate or privacy flags",
+}
+
+
+def _graph_step(fields: dict) -> str:
+    def listed(value: str) -> str:
+        return "none" if value in ("", "none") else value.replace(",", ", ")
+
+    if fields.get("agent") == "incident_analysis":
+        verb = "revised the analysis" if fields.get("kind") == "revise" else "analysed the report"
+        follow = ", follow-up needed" if fields.get("needs_follow_up") == "True" else ""
+        return (f"   - Incident Analysis {verb}: severity {fields.get('severity')}, type {fields.get('incident_type')},"
+                f" missing details: {listed(fields.get('missing', ''))}{follow}")
+    verdict = "PASSED" if fields.get("passed") == "True" else "did not pass"
+    if fields.get("request_reanalysis") == "True":
+        verdict = "DISAGREED and asked for a revision"
+    reasons = [GRAPH_REASONS.get(code, code) for code in fields.get("reasons", "none").split(",") if code != "none"]
+    again = " again" if fields.get("kind") == "recheck" else ""
+    return (f"   - Integrity checked the analysis{again}: {verdict}, evidence {fields.get('evidence_quality')}"
+            + (f" ({'; '.join(reasons)})" if reasons else ""))
+
+
+def _graph_done(fields: dict) -> list[str]:
+    revisions = fields.get("revisions", "0")
+    out = [f"   - Graph finished: {revisions} revision(s) (the limit is 1), decision {fields.get('decision')},"
+           f" evidence {fields.get('evidence_quality')}, result {fields.get('outcome')}"]
+    if fields.get("urgent_revision_skipped") == "True":
+        out.append("     Urgent report: sent to an officer without a revision, so it was not delayed.")
+    if fields.get("escalate") == "True":
+        out.append(f"     Officer case opened: priority {fields.get('priority')}, reason {fields.get('case_reason')}")
+    out.append("     Integrity result recorded for the backup worker: "
+               + ("yes" if fields.get("integrity_recorded") == "True" else "no (the backup worker checks it)"))
+    return out
 
 
 def report_steps_from_log(lines: list[str], report_id: str) -> list[str]:
@@ -148,11 +187,17 @@ def report_steps_from_log(lines: list[str], report_id: str) -> list[str]:
     for raw in lines:
         record = _json(raw.strip())
         message = record.get("message", "") if record else raw.strip()
-        if f"report_id={report_id}" not in message or not message.startswith("incident_analysis_"):
+        if f"report_id={report_id}" not in message or not message.startswith(("incident_analysis_", "report_graph_")):
             continue
         event = message.split(" ", 1)[0]
         fields = dict(FIELD.findall(message))
-        if event == "incident_analysis_severity_stage":
+        if event == "report_graph_step":
+            out.append(_graph_step(fields))
+        elif event == "report_graph_completed":
+            out.extend(_graph_done(fields))
+        elif event == "report_graph_fallback_to_job":
+            out.append("   - The graph failed before any analysis finished; the plain analysis job ran instead")
+        elif event == "incident_analysis_severity_stage":
             stage = STAGES.get(fields.get("stage", ""), fields.get("stage", "stage"))
             reason = REASONS.get(fields.get("reason_code", ""), fields.get("reason_code", ""))
             detail = []
@@ -186,7 +231,7 @@ def describe_report(report: dict, integrity: dict | None, analysis: dict | None,
     else:
         lines.append("      No integrity check stored.")
     lines.append("")
-    lines.append("2. Incident Analysis: classifier, then severity assessor, critic and at most one revision")
+    lines.append("2. Report graph: Incident Analysis, Integrity's check of it, at most one revision, decision")
     if analysis:
         lines.append(f"      State: {analysis['state']}" + (f", model {analysis['model_id']}" if analysis.get("model_id") else ""))
         if analysis["state"] == "completed":
@@ -202,7 +247,7 @@ def describe_report(report: dict, integrity: dict | None, analysis: dict | None,
     if log_steps is None:
         lines.append("      (Add --log backend.log to see each stage.)")
     elif log_steps:
-        lines.append("      Stages, from the backend log:")
+        lines.append("      Steps, from the backend log:")
         lines.extend(log_steps)
     else:
         lines.append("      No stages for this report in the log (was it saved while the report ran?).")

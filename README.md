@@ -51,8 +51,8 @@ Also listed in [project details](docs/PROJECT_DETAILS.md#changes-from-the-propos
 | Voice reports in Singlish | Voice reports are recorded in Sinhala, Tamil or English, chosen before recording. A Singlish speaker picks English or Sinhala; typed Singlish is detected automatically. | Whisper accepts only one language code per recording, and has none for Singlish. | [VoiceInputModal.tsx](frontend/src/features/reporting/components/VoiceInputModal.tsx), [useVoiceCapture.ts](frontend/src/features/reporting/hooks/useVoiceCapture.ts) |
 | Follow-up questions when details are missing | The time and street lighting are asked for before submitting. **AI follow-up questions after submission are still a placeholder.** | Not finished yet. | [reportContext.ts](frontend/src/features/reporting/reportContext.ts), [reports service](project/app/modules/reports/service.py) |
 | Semantic duplicate detection across languages | Duplicates are flagged when the report text matches after normalisation. Reports in different languages are not matched. | Not finished yet. | [duplicates.py](project/app/agents/integrity/duplicates.py) |
-| Each report or journey stored as a case record, with agent handoffs appended to a trace log | **Journeys only.** A journey is stored as a validated case record with its trace. A report is stored as database rows for the report, its analysis and its integrity result, not as a single case record. The analysis row's severity trace records only that the critic or reviser was unavailable; the severity stages themselves are written to the server log. | The unused report graph was removed, and report analysis runs as ordinary background jobs. | [013_route_advice_case_record.sql](project/app/db/migrations/013_route_advice_case_record.sql), [015_incident_analysis_severity_trace.sql](project/app/db/migrations/015_incident_analysis_severity_trace.sql), [job.py](project/app/agents/incident_analysis/job.py) |
-| Two-way handoffs between the Integrity and Incident Analysis agents, capped at one round | **Built as a graph, not yet in the live job.** In the report graph, Integrity can send an analysis back to Incident Analysis once, when it finds missing information or empty required fields that the analysis did not report; the re-run receives only a fixed reason code. The live report job still runs analysis and the integrity checks as separate background jobs. The other one-round exchange is Integrity to Route Risk; the critic to severity reviser exchange exists but is off by default. | Integrity's report findings are about completeness, so the handoff improves the follow-up flag and the missing details, not type or severity; our evaluation found no accuracy gain from more agents re-checking the same text. | [graphs.py](project/app/agents/orchestrator/graphs.py), [node.py](project/app/agents/incident_analysis/node.py), [job.py](project/app/agents/incident_analysis/job.py), [diagnosis](docs/multi-agent-diagnosis.md) |
+| Each report or journey stored as a case record, with agent handoffs appended to a trace log | **Journeys fully; reports in part.** A journey is stored as a validated case record with its trace. A report runs through the report graph as a validated case record, and each handoff is appended to its trace, but only the results are stored: the report, its final analysis (with a trace of the severity stages), its Integrity result and any officer case. The handoffs are written to the server log as fixed fields with no report text; `scripts/show_trace.py` prints them. | A stored report trace would be more report-derived data that has to be deleted with the report; the log keeps the handoffs without the text. | [report_pipeline.py](project/app/agents/orchestrator/report_pipeline.py), [graphs.py](project/app/agents/orchestrator/graphs.py), [013_route_advice_case_record.sql](project/app/db/migrations/013_route_advice_case_record.sql), [015_incident_analysis_severity_trace.sql](project/app/db/migrations/015_incident_analysis_severity_trace.sql), [show_trace.py](project/scripts/show_trace.py) |
+| Two-way handoffs between the Integrity and Incident Analysis agents, capped at one round | **Built and live for reports.** Every new report and every tap-details re-run goes through the report graph: Incident Analysis, then Integrity checks the analysis, then at most one re-run when Integrity finds missing information or empty required fields that the analysis did not report. The re-run receives only a fixed reason code and never lowers severity or drops a red flag. A report already sent to an officer at high priority is not sent back, so a re-run never delays an urgent case. Only the final analysis is saved. Analysis and Integrity run one after the other, not in parallel. The other one-round exchange is Integrity to Route Risk; the critic to severity reviser exchange exists but is off by default. | Integrity's report findings are about completeness, so the handoff improves the follow-up flag and the missing details, not type or severity; our evaluation found no accuracy gain from more agents re-checking the same text. Integrity compares the finished analysis, so it runs after it. | [report_pipeline.py](project/app/agents/orchestrator/report_pipeline.py), [graphs.py](project/app/agents/orchestrator/graphs.py), [node.py](project/app/agents/incident_analysis/node.py), [job.py](project/app/agents/incident_analysis/job.py), [diagnosis](docs/multi-agent-diagnosis.md) |
 | For sparse areas, show "not enough data" | The words "not enough data" are not shown. A route with nothing reported on it is labelled **No reports on it**, the map notes say a blank space does not mean a place is safe, and advice states how many reports it rests on when there are some. | The shorter label states exactly what is known. A route is still never called safe. | [journeys and hotspots](project/docs/journeys-and-hotspots.md), [rules.py](project/app/agents/orchestrator/rules.py) |
 | Reviewers see no reporter identity | Officers see a reporter's contact details only while that reporter consents to sharing them, and only in the officer's own regions. | Consent lets an officer follow up a serious case. | [authority API](project/docs/authority-api.md) |
 | Trusted contacts stored on the traveller's device | Contacts are stored in the traveller's account in Supabase, protected by row-level security. | They follow the account to a new phone. | [006_emergency_contacts.sql](project/app/db/migrations/006_emergency_contacts.sql) |
@@ -145,12 +145,12 @@ Fill in `project/.env`. The example lists every setting with its default value; 
 | --- | --- | --- |
 | `NIC_HASH_PEPPER` | Starting the backend | Random secret, at least 32 characters |
 | `REPORT_OWNER_PEPPER` | Starting the backend | A **different** random secret, at least 32 characters |
-| `APP_ENV` | Local development | `dev`. The default is `production` |
+| `APP_ENV` | Local development | `dev` only without Supabase or with a local one; the backend refuses to start with `dev` and a hosted `SUPABASE_URL`. Otherwise `production`, the default |
 | `SUPABASE_URL`, `SUPABASE_SECRET_KEY` | Signup, contacts, reports, live map data | Secret key stays on the backend |
 | `GROQ_API_KEY` | Report preparation and analysis, AI advice | |
 | `ROUTE_ADVICE_LLM_ENABLED`, `ROUTE_AUDIT_LLM_ENABLED` | AI route advice and its AI audit | `true` to turn on; off by default. Each uses your Groq allowance |
 | `CORS_ORIGINS` | Web console on another address | Default `http://localhost:5173` |
-| `TRACKING_PAGE_BASE_URL` | Journey links with a fixed address | Empty uses the address the app called |
+| `TRACKING_PAGE_BASE_URL` | Journey share links | Required unless `APP_ENV=dev`. On a LAN: `http://<computer-LAN-IP>:8000` |
 | `OSRM_REGIONS` | [Own routing server](#own-routing-server-optional) | Optional |
 
 Generate each pepper with:
@@ -182,7 +182,7 @@ Windows PowerShell:
 | `--host 0.0.0.0` | Lets a phone on the same network reach the backend |
 | `--port 8000` | Must match the address the apps use |
 
-Check it at http://127.0.0.1:8000/health. All endpoints are listed at http://127.0.0.1:8000/docs.
+Check it at http://127.0.0.1:8000/health. With `APP_ENV=dev`, all endpoints are listed at http://127.0.0.1:8000/docs.
 
 Without Supabase and with `APP_ENV=dev`, the map shows labelled **demo** areas and journeys are kept in memory until the backend restarts. Signing in to the apps still needs Supabase.
 
@@ -221,6 +221,31 @@ Scan the QR code with Expo Go.
 - Restart Expo after changing `.env`.
 - Every `EXPO_PUBLIC_` value is visible inside the app. Never put secret keys or peppers there.
 - A standalone Android build also needs `GOOGLE_MAPS_ANDROID_API_KEY`.
+
+### When your network changes
+
+The phone and the share link reach the backend by your computer's address, which can change when you join another network. If it is the same as in your `.env` files, just start the backend and the app.
+
+| Setting | File | Used for |
+| --- | --- | --- |
+| `EXPO_PUBLIC_API_BASE_URL` | `frontend/.env` | Where the app sends its requests |
+| `TRACKING_PAGE_BASE_URL` | `project/.env` | The start of journey share links |
+
+On macOS (Wi-Fi), from the repository root:
+
+```sh
+IP=$(ipconfig getifaddr en0); echo $IP
+sed -i '' "s|^TRACKING_PAGE_BASE_URL=.*|TRACKING_PAGE_BASE_URL=http://$(echo $IP | tr . -).nip.io:8000|" project/.env
+sed -i '' "s|^EXPO_PUBLIC_API_BASE_URL=.*|EXPO_PUBLIC_API_BASE_URL=http://$IP:8000|" frontend/.env
+```
+
+Then restart both: stop the backend with Ctrl+C and start it again, and start the app with `npm start -- --clear`.
+
+- The `sed` lines only change lines that already exist in the two files. No output means they ran.
+- [nip.io](https://nip.io) is a public name service: `192-168-1-20.nip.io` resolves to `192.168.1.20`. If the link does not open on your network, use `http://<IP>:8000` instead.
+- On Windows, find the address with `ipconfig` and edit the two lines by hand.
+- Check from the phone's browser: `http://<IP>:8000/health` should show healthy. If it does not, some public networks block devices from reaching each other; use a phone hotspot and run the steps again.
+- A share link with a local address opens only on the same network.
 
 ### 4. Web console
 

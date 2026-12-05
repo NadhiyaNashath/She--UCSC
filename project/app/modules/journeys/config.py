@@ -32,6 +32,10 @@ class JourneySettings(BaseSettings):
     # Public origin the emergency contact opens, e.g. https://api.example.lk.
     # Empty means "the origin this request came in on" (fine for a LAN demo).
     tracking_page_base_url: str = ""
+    # Requests one address may make in a minute to the endpoints open without an
+    # account. Place search is typed into, so it is allowed more.
+    route_requests_per_minute: int = Field(default=20, ge=1, le=600)
+    place_search_requests_per_minute: int = Field(default=60, ge=1, le=600)
     # "memory" keeps journeys, shares and route advice in-process even when
     # Supabase is configured, so the rest of the app (signup, contacts) can use
     # Supabase before the journeys tables exist. Honoured only in APP_ENV=dev|test.
@@ -54,6 +58,13 @@ class JourneySettings(BaseSettings):
     # Integrity adds a model faithfulness check after its deterministic route
     # audit only when explicitly enabled. It can reject, never approve.
     route_audit_llm_enabled: bool = False
+
+
+def require_tracking_page_base_url(app_env: str) -> None:
+    """Outside dev the share link's address must be set: a request's own Host
+    header must not decide where an emergency contact is sent."""
+    if app_env not in ("dev", "test") and not get_journey_settings().tracking_page_base_url.strip():
+        raise RuntimeError("TRACKING_PAGE_BASE_URL must be set outside APP_ENV=dev")
 
 
 @lru_cache

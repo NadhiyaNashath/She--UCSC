@@ -1,0 +1,255 @@
+"""Owner C: the live report pipeline. Reads one report, runs the report graph, saves the result.
+
+For each new report and each tap-details re-run:
+
+1. Claim the analysis generation and read the report once (ReportAnalysisRepository).
+2. Run build_report_graph: Incident Analysis (the production analysis job, its results held
+   in memory) -> Integrity -> at most one revision -> Integrity again -> decision.
+   Nothing is saved inside the graph.
+3. Save only the final analysis, through the same database functions as the analysis job,
+   so the officer case (escalation rule, priority, failed-analysis case) is the job's own.
+4. After that save succeeds, record Integrity's graph result so the backup Integrity
+   worker skips the report (migration 018). Without 018 this fails quietly and the
+   worker checks the report as before.
+5. Log each handoff as fixed fields only: never report text, summaries or identity.
+
+If the graph itself breaks before any analysis finished, the plain analysis job runs on
+the same claim, so a report is never lost to an orchestration error.
+"""
+
+import asyncio
+import logging
+from collections.abc import Callable
+from uuid import UUID
+
+from app.agents.incident_analysis.job import build_incident_analysis_job, run_incident_analysis_job
+from app.agents.incident_analysis.memory_repository import MemoryAnalysisRepository
+from app.agents.incident_analysis.node import AnalysisInput, IncidentAnalysisNode
+from app.agents.incident_analysis.schemas import IncidentAnalysisOutput as FullAnalysis
+from app.agents.integrity.agent import IntegrityAgent
+from app.agents.integrity.jobs import record_graph_check
+from app.agents.orchestrator.graphs import build_report_graph
+from app.core.config import get_settings
+from app.modules.reports.repository import ReportAnalysisRepository, ReportRepositoryError
+from app.shared.schemas.case_record import CaseRecord, ReportRecord
+
+_LOG = logging.getLogger("safestep.report_graph")
+# Someone else's newer run or a withdrawal: nothing to save, nothing to report.
+_QUIET = frozenset({"report_withdrawn", "analysis_superseded"})
+_SAVED_FIELDS = ("escalate", "priority", "reason", "prompt_version", "model_id", "severity_review_trace")
+
+
+class _ClaimedRepository:
+    """The real repository, with the claim this pipeline already took (fallback path)."""
+
+    def __init__(self, repository, claim):
+        self._repository, self._claim = repository, claim
+
+    def start_report_analysis(self, report_id, country, region):
+        return self._claim
+
+    def __getattr__(self, name):
+        return getattr(self._repository, name)
+
+
+async def run_report_analysis(report_id: UUID, country: str, region: str) -> None:
+    """Entry point for new reports, tap-details re-runs and the stale-analysis sweep."""
+    if get_settings().report_graph_enabled:
+        await run_report_graph(report_id, country, region)
+    else:
+        await run_incident_analysis_job(report_id, country, region)
+
+
+async def run_report_graph(
+    report_id: UUID,
+    country: str,
+    region: str,
+    *,
+    repository: ReportAnalysisRepository | None = None,
+    job_factory: Callable = build_incident_analysis_job,
+    integrity_agent_factory: Callable[[], IntegrityAgent] = IntegrityAgent,
+    record_check: Callable = record_graph_check,
+    logger=None,
+) -> str:
+    """Run one report through the graph. Returns a fixed outcome code, for logs and tests."""
+    log = logger if logger is not None else _LOG
+    repo = repository if repository is not None else ReportAnalysisRepository()
+    rid = str(report_id)
+
+    try:
+        claim = await asyncio.to_thread(repo.start_report_analysis, report_id, country, region)
+    except Exception as error:
+        log.warning("report_graph_not_started report_id=%s code=%s", rid, _code(error))
+        return "not_started"
+    if claim.state != "pending":
+        return "already_done"
+    token = claim.generation_token
+
+    try:
+        report = await asyncio.to_thread(repo.get_report_analysis_input, report_id, country, region)
+    except Exception as error:
+        if _code(error) in _QUIET:
+            return "withdrawn"
+        return await _fail(repo, log, report_id, country, region, token, "standard", "read_failed")
+
+    runs: list[MemoryAnalysisRepository] = []
+
+    def build_job(memory_repository: MemoryAnalysisRepository):
+        runs.append(memory_repository)
+        return job_factory(memory_repository, country)
+
+    inputs = AnalysisInput(
+        english_text=report.english_text,
+        redacted_source_text=report.redacted_source_text,
+        subject=report.subject,
+        time_period=report.time_period,
+        language=report.language,
+        tap_details=report.tap_details,
+        previous=None if report.previous is None else report.previous.model_dump(mode="json"),
+    )
+    node = IncidentAnalysisNode(build_job, input_for=lambda _case: inputs)
+    # Integrity reads the same redacted text its backup worker reads, so duplicate history lines up.
+    case = CaseRecord(id=rid, country=country, region=region, report=ReportRecord(
+        id=rid, country=country, region=region, redacted_text=report.redacted_source_text))
+
+    state = None
+    try:
+        graph = build_report_graph(node, integrity_agent_factory())
+        state = await asyncio.to_thread(graph.invoke, {"case": case})
+    except Exception:
+        log.warning("report_graph_failed report_id=%s analysis_runs=%d", rid, len(runs))
+
+    completed = next((run for run in reversed(runs) if run.completed is not None), None)
+    if completed is None and state is None and not any(run.failed or run.restored for run in runs):
+        # The graph broke before any analysis finished: run the plain job on this claim.
+        log.warning("report_graph_fallback_to_job report_id=%s", rid)
+        await job_factory(_ClaimedRepository(repo, claim), country)(report_id, country, region)
+        return "fallback_job"
+
+    if state is not None:
+        _log_handoffs(log, rid, state)
+
+    if completed is not None:
+        outcome = await _save(repo, log, report_id, country, region, token, completed,
+                              restorable=report.previous is not None)
+    elif any(run.restored for run in runs):
+        outcome = await _restore_or_fail(repo, log, report_id, country, region, token, "standard")
+    else:
+        priority = "high" if any(run.failed_priority == "high" for run in runs) else "standard"
+        outcome = await _fail(repo, log, report_id, country, region, token, priority, "analysis_failed")
+
+    recorded = False
+    if outcome == "saved" and state is not None:
+        recorded = await _record_integrity(record_check, log, rid, state, token)
+
+    final = state["case"] if state is not None else None
+    saved = completed.completed if completed is not None else {}
+    log.info(
+        "report_graph_completed report_id=%s outcome=%s revisions=%d reanalysis_reason=%s "
+        "urgent_revision_skipped=%s evidence_quality=%s decision=%s escalate=%s priority=%s "
+        "case_reason=%s integrity_recorded=%s",
+        rid, outcome,
+        state.get("analysis_revisions", 0) if state else 0,
+        (state or {}).get("reanalysis_reason") or "none",
+        bool(state and state.get("urgent_revision_skipped")),
+        final.evidence_quality if final else "none",
+        final.decision if final else "none",
+        bool(saved.get("escalate")), saved.get("priority") or "none", saved.get("reason") or "none",
+        recorded,
+    )
+    return outcome
+
+
+async def _save(repo, log, report_id, country, region, token, run: MemoryAnalysisRepository, *,
+                restorable: bool) -> str:
+    """Save the final run exactly as the analysis job would have saved it."""
+    analysis = FullAnalysis.model_validate(run.completed_output)
+    saved = {field: run.completed[field] for field in _SAVED_FIELDS}
+    try:
+        await asyncio.to_thread(
+            repo.complete_report_analysis, report_id, country, region, token, analysis, **saved)
+    except Exception as error:
+        if _code(error) in _QUIET:
+            return "withdrawn"
+        # As in the job: keep an earlier result, otherwise open the failed-analysis case.
+        priority = "high" if saved["priority"] == "high" else "standard"
+        if restorable:
+            return await _restore_or_fail(repo, log, report_id, country, region, token, priority)
+        return await _fail(repo, log, report_id, country, region, token, priority, "save_failed")
+    if analysis.referral_categories or analysis.referral_resource_ids or analysis.legal_source_ids:
+        try:
+            await asyncio.to_thread(
+                repo.save_report_analysis_references, report_id, country, region, token,
+                referral_categories=analysis.referral_categories,
+                referral_resource_ids=analysis.referral_resource_ids,
+                legal_source_ids=analysis.legal_source_ids,
+            )
+        except Exception:
+            log.warning("report_graph_referral_save_failed report_id=%s", str(report_id))
+    return "saved"
+
+
+async def _restore_or_fail(repo, log, report_id, country, region, token, priority) -> str:
+    try:
+        if await asyncio.to_thread(repo.restore_report_analysis, report_id, country, region, token):
+            return "restored"
+    except Exception as error:
+        if _code(error) in _QUIET:
+            return "withdrawn"
+    return await _fail(repo, log, report_id, country, region, token, priority, "restore_failed")
+
+
+async def _fail(repo, log, report_id, country, region, token, priority, code) -> str:
+    """Open the failed-analysis officer case, as the analysis job does."""
+    try:
+        await asyncio.to_thread(repo.fail_report_analysis, report_id, country, region, token, priority)
+    except Exception as error:
+        if _code(error) in _QUIET:
+            return "withdrawn"
+        log.warning("report_graph_fail_save_failed report_id=%s", str(report_id))
+    log.warning("report_graph_analysis_failed report_id=%s code=%s priority=%s", str(report_id), code, priority)
+    return "failed"
+
+
+async def _record_integrity(record_check, log, rid: str, state: dict, token) -> bool:
+    checks = [message for message in state.get("messages", []) if message.sender == "integrity"]
+    decision = state.get("report_integrity_decision")
+    if not checks or decision is None:
+        return False
+    try:
+        return bool(await asyncio.to_thread(record_check, checks[-1], decision, token))
+    except Exception:
+        # Before migration 018, or a database error: the backup worker checks the report.
+        log.warning("report_graph_integrity_not_recorded report_id=%s", rid)
+        return False
+
+
+def _log_handoffs(log, rid: str, state: dict) -> None:
+    """One fixed-field line per agent message, in order. No summary or report text."""
+    seen = {"incident_analysis": 0, "integrity": 0}
+    names = {"incident_analysis": ("analyse", "revise"), "integrity": ("check", "recheck")}
+    for step, message in enumerate(state.get("messages", []), 1):
+        sender = message.sender
+        if sender not in seen:
+            continue
+        kind = names[sender][min(seen[sender], 1)]
+        seen[sender] += 1
+        out = message.content
+        if sender == "incident_analysis":
+            log.info(
+                "report_graph_step report_id=%s step=%d kind=%s agent=incident_analysis severity=%s "
+                "incident_type=%s needs_follow_up=%s missing=%s latency_ms=%.3f",
+                rid, step, kind, out.severity, out.incident_type or "none", out.needs_follow_up,
+                ",".join(out.missing_details) or "none", message.latency_ms,
+            )
+        else:
+            log.info(
+                "report_graph_step report_id=%s step=%d kind=%s agent=integrity passed=%s "
+                "evidence_quality=%s request_reanalysis=%s reasons=%s latency_ms=%.3f",
+                rid, step, kind, out.passed, out.evidence_quality or "none", out.request_reanalysis,
+                ",".join(out.reasons) or "none", message.latency_ms,
+            )
+
+
+def _code(error: Exception) -> str:
+    return error.code if isinstance(error, ReportRepositoryError) else "repository_unavailable"

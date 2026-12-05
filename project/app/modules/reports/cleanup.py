@@ -4,12 +4,18 @@ import asyncio
 import logging
 from collections.abc import Awaitable, Callable
 
-from app.agents.incident_analysis.job import run_incident_analysis_job
 from app.modules.reports.repository import purge_expired_report_data
 from app.modules.reports.repository import ReportAnalysisRepository
 
 PURGE_INTERVAL_SECONDS = 15 * 60
 ANALYSIS_SWEEP_INTERVAL_SECONDS = 15 * 60
+
+
+async def run_report_analysis(report_id, country: str, region: str) -> None:
+    """Retry through the same pipeline as a new report (the report graph, unless switched off)."""
+    from app.agents.orchestrator.report_pipeline import run_report_analysis as run
+
+    await run(report_id, country, region)
 
 
 async def run_report_purge(purge: Callable[[], object] = purge_expired_report_data, *, logger=None) -> None:
@@ -24,7 +30,7 @@ async def run_report_purge(purge: Callable[[], object] = purge_expired_report_da
 async def run_stale_analysis_sweep(
     *,
     repository: ReportAnalysisRepository | None = None,
-    job_runner: Callable[[object, str, str], Awaitable[object]] = run_incident_analysis_job,
+    job_runner: Callable[[object, str, str], Awaitable[object]] = run_report_analysis,
     logger=None,
 ) -> None:
     """Re-run only pending analyses that have exceeded their five-minute lease window."""
@@ -48,7 +54,7 @@ async def report_analysis_sweep_loop(
     interval_seconds: int = ANALYSIS_SWEEP_INTERVAL_SECONDS,
     sleep: Callable[[float], Awaitable[object]] = asyncio.sleep,
     repository: ReportAnalysisRepository | None = None,
-    job_runner: Callable[[object, str, str], Awaitable[object]] = run_incident_analysis_job,
+    job_runner: Callable[[object, str, str], Awaitable[object]] = run_report_analysis,
 ) -> None:
     """Sweep on startup and every fifteen minutes until lifespan shutdown."""
     await run_stale_analysis_sweep(repository=repository, job_runner=job_runner)
