@@ -215,9 +215,70 @@ def test_invalid_storage_configuration_fails_closed(contacts_api, url):
     assert calls == []
 
 
-def test_only_add_and_list_are_implemented(contacts_api):
+ITEM = f"{PATH}/{CONTACT}"
+CHANGES = [("PATCH", ITEM), ("DELETE", ITEM), ("POST", f"{ITEM}/primary")]
+
+
+def test_update_replaces_details_for_the_session_owner(contacts_api):
     api, calls, _, _ = contacts_api
-    assert api.patch(f"{PATH}/{CONTACT}", json=INPUT).status_code == 404
-    assert api.delete(f"{PATH}/{CONTACT}").status_code == 404
-    assert api.post(f"{PATH}/{CONTACT}/primary").status_code == 404
+    response = api.patch(ITEM, json={**INPUT, "name": " Test contact "})
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    assert response.json() == {"id": CONTACT, "slot": 0, **INPUT}
+    assert calls[0].url.path == "/rest/v1/rpc/update_emergency_contact"
+    assert json.loads(calls[0].content) == {
+        "p_id": CONTACT, **{f"p_{key}": value for key, value in INPUT.items()}}
+
+
+@pytest.mark.parametrize("method,path,function", [
+    ("DELETE", ITEM, "remove_emergency_contact"),
+    ("POST", f"{ITEM}/primary", "make_primary_emergency_contact"),
+])
+def test_remove_and_make_primary_return_no_body(contacts_api, method, path, function):
+    api, calls, _, _ = contacts_api
+    response = api.request(method, path)
+    assert response.status_code == 204
+    assert response.content == b""
+    assert response.headers["cache-control"] == "no-store"
+    assert calls[0].url.path == f"/rest/v1/rpc/{function}"
+    assert json.loads(calls[0].content) == {"p_id": CONTACT}
+
+
+@pytest.mark.parametrize("method,path", CHANGES)
+def test_changing_a_missing_or_unowned_contact_is_not_found(contacts_api, method, path):
+    api, _, state, _ = contacts_api
+    state["rows"] = []
+    response = api.request(method, path, json=INPUT if method == "PATCH" else None)
+    assert response.status_code == 404
+    assert response.headers["cache-control"] == "no-store"
+
+
+@pytest.mark.parametrize("method,path", CHANGES)
+@pytest.mark.parametrize("status", [404, 409, 500])
+def test_change_failure_is_sanitized_without_retry(contacts_api, method, path, status):
+    # 404 from the Data API means migration 019 has not been applied.
+    api, calls, state, _ = contacts_api
+    state.update(status=status, rows={"message": "private SQL"})
+    response = api.request(method, path, json=INPUT if method == "PATCH" else None)
+    assert response.status_code == 503
+    assert "private SQL" not in response.text
+    assert len(calls) == 1
+
+
+@pytest.mark.parametrize("changes", [{"user_id": OTHER}, {"id": OTHER}])
+def test_change_must_return_the_requested_owned_contact(contacts_api, changes):
+    api, _, state, _ = contacts_api
+    state["rows"][0].update(changes)
+    assert api.delete(ITEM).status_code == 503
+
+
+def test_changes_reject_bad_input_and_missing_auth(contacts_api):
+    api, calls, _, _ = contacts_api
+    assert api.patch(ITEM, json={**INPUT, "slot": 0}).status_code == 422
+    assert api.delete(f"{PATH}/not-a-uuid").status_code == 422
+    del api.app.dependency_overrides[get_current_user]
+    api.headers.pop("Authorization")
+    for method, path in CHANGES:
+        body = INPUT if method == "PATCH" else None
+        assert api.request(method, path, json=body).status_code == 401
     assert calls == []

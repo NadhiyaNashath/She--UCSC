@@ -1,6 +1,7 @@
-"""Authenticated add/list endpoints for the existing contact form."""
+"""Authenticated contact endpoints for the account screen."""
 
 from typing import Annotated
+from uuid import UUID
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -55,3 +56,18 @@ async def list_contacts(service: Service):
 @router.post("", status_code=201, response_model=EmergencyContact, response_model_exclude_none=True)
 async def add_contact(request: ContactInput, service: Service):
     return await service.add(request)
+
+
+@router.patch("/{contact_id}", response_model=EmergencyContact, response_model_exclude_none=True)
+async def update_contact(contact_id: UUID, request: ContactInput, service: Service):
+    return await service.update(contact_id, request)
+
+
+@router.delete("/{contact_id}", status_code=204)
+async def remove_contact(contact_id: UUID, service: Service):
+    await service.remove(contact_id)
+
+
+@router.post("/{contact_id}/primary", status_code=204)
+async def make_primary_contact(contact_id: UUID, service: Service):
+    await service.make_primary(contact_id)
