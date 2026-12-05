@@ -222,6 +222,31 @@ Scan the QR code with Expo Go.
 - Every `EXPO_PUBLIC_` value is visible inside the app. Never put secret keys or peppers there.
 - A standalone Android build also needs `GOOGLE_MAPS_ANDROID_API_KEY`.
 
+### When your network changes
+
+The phone and the share link reach the backend by your computer's address, which can change when you join another network. If it is the same as in your `.env` files, just start the backend and the app.
+
+| Setting | File | Used for |
+| --- | --- | --- |
+| `EXPO_PUBLIC_API_BASE_URL` | `frontend/.env` | Where the app sends its requests |
+| `TRACKING_PAGE_BASE_URL` | `project/.env` | The start of journey share links |
+
+On macOS (Wi-Fi), from the repository root:
+
+```sh
+IP=$(ipconfig getifaddr en0); echo $IP
+sed -i '' "s|^TRACKING_PAGE_BASE_URL=.*|TRACKING_PAGE_BASE_URL=http://$(echo $IP | tr . -).nip.io:8000|" project/.env
+sed -i '' "s|^EXPO_PUBLIC_API_BASE_URL=.*|EXPO_PUBLIC_API_BASE_URL=http://$IP:8000|" frontend/.env
+```
+
+Then restart both: stop the backend with Ctrl+C and start it again, and start the app with `npm start -- --clear`.
+
+- The `sed` lines only change lines that already exist in the two files. No output means they ran.
+- [nip.io](https://nip.io) is a public name service: `192-168-1-20.nip.io` resolves to `192.168.1.20`. If the link does not open on your network, use `http://<IP>:8000` instead.
+- On Windows, find the address with `ipconfig` and edit the two lines by hand.
+- Check from the phone's browser: `http://<IP>:8000/health` should show healthy. If it does not, some public networks block devices from reaching each other; use a phone hotspot and run the steps again.
+- A share link with a local address opens only on the same network.
+
 ### 4. Web console
 
 ```sh
