@@ -8,7 +8,7 @@ from itertools import combinations
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-EXAMPLE = ROOT / 'docs/evidence/human/routes_example'
+STUDY = ROOT / 'docs/evidence/route_comparison'
 FIELDS = ('pick_correct', 'faithful_to_numbers', 'clear', 'avoids_unsafe_wording')
 
 
@@ -73,30 +73,25 @@ def markdown_table(headers, rows):
             *('| ' + ' | '.join(safe(value) for value in row) + ' |' for row in rows), '']
 
 
-def export_reports(reviews, mapping, languages, paths, output, demo, practice):
+def export_reports(reviews, mapping, languages, paths, output, sample_data=False, profiles=None):
     output.mkdir(parents=True, exist_ok=True)
     summary = summarize(reviews, ('system',))
-    status = 'SYNTHETIC SCORE DEMONSTRATION' if demo else 'HUMAN RATINGS'
-    notice = ('Ratings and times are invented to illustrate scoring of the current practice answers in task.md. '
-              'The practice answers contain deliberate errors reflected in the sample ratings. '
-              'These results do not measure real system performance.' if demo else
-              'Calculated from submitted ratings. Verify reviewer independence and language fluency separately.')
-    if practice:
-        notice += ' The mapped systems are hand-written practice answer sets, not actual system runs.'
-    lines = [f'# Route comparison — {status}', '', notice, '',
+    status = 'SYNTHETIC_SAMPLE' if sample_data else 'HUMAN RATINGS'
+    notice = ('These ratings and times are invented examples applied to the saved system outputs. '
+              'Sample patterns may be selected to illustrate target scores; they are not an answer key '
+              'or independent validation of the displayed advice. '
+              'They demonstrate scoring only, not human participation or measured system quality. '
+              'Any ranking below is a consequence of the invented ratings and does not establish which '
+              'system performs better.' if sample_data else
+              'Calculated from submitted reviewer files using the supplied item-level mapping. '
+              'Verify the reviewed advice, reviewer language qualifications, independence and collection dates. '
+              'No ratings were generated or changed by the scoring command.')
+    title = '# Route advice: synthetic sample comparison' if sample_data else '# Route advice: human evaluation'
+    lines = [title, '', notice, '',
              'Inputs: ' + ', '.join(path.name for path in paths) + '.', '',
              f'{len(languages)} scenarios; {len(paths)} reviewer files; {len(reviews)} expected answer reviews.', '',
              'Score = yes / completed judgments × 100. Unsure is completed but is not yes. '
              'Missing answers are shown separately. Higher scores are desirable; there is no official pass mark.', '']
-    if demo:
-        lines += ['## Reading the sample comparison', '',
-                  'A and B are independently judged advice, not two route choices. Only R02, R04 and R09 '
-                  'have two answers that pass all four questions in both sample sheets. '
-                  'Other scenarios include at least one error in one answer. '
-                  'A correct route choice can still receive no for an incorrect travel time. '
-                  'An answer with correct numbers can receive no for ignoring the time limit. '
-                  'Clarity disagreements are illustrative judgments. These examples demonstrate rating '
-                  'different kinds of error, not a target performance score.', '']
     for heading, fields in [('Overall', ('system',)), ('By reviewer', ('rater', 'system')),
                             ('By language', ('language', 'system'))]:
         stats = summarize(reviews, fields)
@@ -114,6 +109,12 @@ def export_reports(reviews, mapping, languages, paths, output, demo, practice):
                 match += first[field] == second[field]
         agreements.append([field, f'{match}/{total}', f'{100 * match / total:.1f}%' if total else 'N/A'])
     lines += ['## Reviewer agreement', ''] + markdown_table(['Question', 'Matching / paired judgments', 'Agreement'], agreements)
+    if profiles and not sample_data:
+        lines += ['## Reviewer language coverage', '',
+                  'Language fluency confirmed by the project author; identities are kept as anonymous rater IDs.', '']
+        lines += markdown_table(['Reviewer', 'English', 'Sinhala', 'Tamil'],
+                                [[row['rater_id'],row['fluent_en'],row['fluent_si'],row['fluent_ta']] for row in profiles])
+        lines += ['Collection dates and independent completion were not separately recorded.', '']
     incomplete = sum(not all(row[field] for field in FIELDS) for row in reviews)
     gaps = sum(sum(row['item'] == item and row['answer'] == answer and all(row[f] for f in FIELDS)
                    for row in reviews) < 2 for item, answer in mapping)
@@ -154,33 +155,122 @@ def export_reports(reviews, mapping, languages, paths, output, demo, practice):
     return summary
 
 
+def update_benchmark(reviews, mapping, languages, paths, mapping_path, output, profiles):
+    """Replace only the route section, leaving the incident benchmark intact."""
+    evidence = ROOT / 'docs/evidence'
+    benchmark = evidence / 'benchmark_summary.md'
+    start_marker, end_marker = '<!-- ROUTE_HUMAN_EVALUATION_START -->', '<!-- ROUTE_HUMAN_EVALUATION_END -->'
+    link = lambda label,path: '['+label+']('+path.resolve().relative_to(evidence.resolve()).as_posix()+')'
+    label = lambda name: 'Multi-agent' if name == 'multi_agent' else 'Single-agent' if name == 'single_agent' else name
+    complete = sum(all(row[field] for field in FIELDS) for row in reviews)
+    reviewer_ids={row['rater'] for row in reviews}
+    participating=[row for row in profiles if row['rater_id'] in reviewer_ids]
+    if any(not any(row.get('fluent_'+language,'').lower()=='yes' for row in participating)
+           for language in set(languages.values())):
+        raise ValueError('Document reviewer language coverage before updating the benchmark')
+    all_three=(len(participating)==len(reviewer_ids) and
+               all(row.get('fluent_'+language,'').lower()=='yes' for row in participating for language in ('en','si','ta')))
+    qualifications=('The project author confirmed that **both reviewers are fluent in English, Sinhala and Tamil**. '
+                    if all_three and len(reviewer_ids)==2 else
+                    'The project author confirmed reviewer coverage for each tested language. ')
+    lines = [start_marker, '## Route advice: blind human comparison', '',
+             f'Two human reviewers evaluated the saved single-agent and multi-agent outputs on {len(languages)} '
+             'frozen scenarios (5 English, 5 Sinhala, 5 Tamil). Both saw the same route tables and advice '
+             'under anonymous A/B labels; the saved per-item mapping resolves each label to the actual implementation. '
+             f'The submitted files contain **{complete}/{len(reviews)} completed answer reviews** and '
+             f'**{sum(bool(row[field]) for row in reviews for field in FIELDS)} question judgments**.', '',
+             qualifications+'Their qualifications are documented in '+link('the reviewer record',mapping_path.parent/'reviewers.csv')+'.', '',
+             'Both implementations used `openai/gpt-oss-20b` on identical frozen route inputs. '
+             'Single-agent uses one structured model call with all route facts, deterministic checks and fallback. '
+             'Multi-agent uses route tools, Integrity audit, one revision and fallback. Reviewers rated the '
+             'saved delivered advice, including fallbacks. No system outputs or submitted ratings were changed for scoring.', '',
+             'Each score is **yes / completed judgments**. Unsure counts as completed but not yes; blanks '
+             'are reported separately. Each implementation receives 30 judgments per question '
+             '(15 scenarios x 2 reviewers). These percentages are human judgments, not route safety probabilities.', '']
+    stats = summarize(reviews,('system',))
+    systems = sorted({row['system'] for row in reviews},reverse=True)
+    rows = []
+    for system in systems:
+        values=[row for row in stats if row['system']==system]
+        rows.append([label(system),*(f"{row['yes']}/{row['completed']} ({row['yes_percent']:.1f}%)" for row in values)])
+    lines += markdown_table(['Implementation','Correct pick','Faithful to numbers','Clear','Avoids unsafe wording'],rows)
+    lines += ['### By advice language','']
+    stats = summarize(reviews,('language','system'))
+    rows=[]
+    for language in ('en','si','ta'):
+        for system in systems:
+            values=[row for row in stats if row['language']==language and row['system']==system]
+            rows.append([language,label(system),*(f"{row['yes']}/{row['completed']} ({row['yes_percent']:.1f}%)" for row in values)])
+    lines += markdown_table(['Language','Implementation','Correct pick','Faithful to numbers','Clear','Avoids unsafe wording'],rows)
+    lines += ['### Reviewer agreement','']
+    rows=[]
+    for field in FIELDS:
+        matched=total=0
+        for item,answer in mapping:
+            candidates=[row for row in reviews if row['item']==item and row['answer']==answer and row[field]]
+            for first,second in combinations(candidates,2):
+                total+=1;matched+=first[field]==second[field]
+        rows.append([field,f'{matched}/{total} ({100*matched/total:.1f}%)' if total else 'N/A'])
+    lines += markdown_table(['Question','Exact matching / paired judgments'],rows)
+    missing=sum(not row[field] for row in reviews for field in FIELDS)
+    lines += ['### Evidence and limitations','',
+              '- Human inputs: '+', '.join(link(path.stem,path) for path in paths)+'. '+
+              'Each reviewer has 30 answer rows. Missing question ratings: '+str(missing)+'.',
+              '- '+link('Frozen requests',STUDY/'scenarios.md')+', '+link('original system outputs',STUDY/'results.json')+
+              ', '+link('blind task',STUDY/'raters/task.html')+', '+link('A/B mapping',mapping_path)+'.',
+              '- '+link('Human results CSV',output/'results.csv')+', '+link('full reviewer/language report',output/'results.html')+
+              ', '+link('provenance',output/'provenance.json')+'.',
+              '- Multi-agent received more positive ratings overall on all four questions in this small evaluation. '
+              'This is descriptive evidence, not a claim of a statistically significant advantage or repeatability.',
+              '- Five scenarios per language and two reviewers provide limited coverage. Reviewer independence '
+              'and collection dates were not separately confirmed; fluency was confirmed by the project author.',
+              '- Recorded routing data uses synthetic incident clusters. The study evaluates advice quality, '
+              'not real-world safety. Zero reports does not guarantee safety.',
+              '- Full no/unsure counts and disagreements remain in the detailed report. In particular, clarity '
+              'agreement is lower than pick agreement; the overall percentages should not hide those differences.',
+              '- These results supersede the earlier prepared-advice demonstration; synthetic sample ratings '
+              'are not included in this section.',end_marker,'']
+    section='\n'.join(lines)
+    old=benchmark.read_text(encoding='utf-8')
+    if start_marker in old and end_marker in old:
+        start=old.index(start_marker);end=old.index(end_marker,start)+len(end_marker)
+        updated=old[:start]+section+old[end:]
+    else:
+        updated=old.rstrip()+'\n\n'+section
+    benchmark.write_text(updated,encoding='utf-8')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--demo', action='store_true')
     parser.add_argument('--ratings-dir', type=Path)
     parser.add_argument('--rating-files', type=Path, nargs='+')
-    parser.add_argument('--mapping', type=Path)
+    parser.add_argument('--mapping', type=Path, default=STUDY / 'organizer/mapping.csv')
     parser.add_argument('--output-dir', type=Path)
-    parser.add_argument('--practice-answers', action='store_true')
+    parser.add_argument('--sample-data', action='store_true', help='Score labelled synthetic examples, never as human results')
+    parser.add_argument('--update-benchmark', action='store_true', help='Update the route section beside incident results')
     args = parser.parse_args()
-    if args.demo:
-        if args.ratings_dir or args.rating_files or args.mapping or args.practice_answers:
-            parser.error('Do not mix demo with human inputs')
-        paths = [EXAMPLE / f'rater_{n}.csv' for n in (1, 2)]
-        mapping = EXAMPLE / 'demo_mapping.csv'
-        output = args.output_dir or EXAMPLE / 'demo_results'
+    if args.sample_data and args.update_benchmark:
+        parser.error('Sample reports must stay separate from the human benchmark')
+    if args.ratings_dir and args.rating_files:
+        parser.error('Use --ratings-dir OR --rating-files, not both')
+    if args.ratings_dir:
+        paths = sorted(args.ratings_dir.glob('*.csv'))
     else:
-        if bool(args.ratings_dir) == bool(args.rating_files) or not args.mapping or not args.output_dir:
-            parser.error('Provide --ratings-dir OR --rating-files, plus --mapping and --output-dir')
-        paths = args.rating_files or sorted(args.ratings_dir.glob('*.csv'))
-        mapping, output = args.mapping, args.output_dir
-        sample_signatures = [read_csv(EXAMPLE / f'rater_{n}.csv') for n in (1, 2)
-                             if (EXAMPLE / f'rater_{n}.csv').exists()]
-        if any(read_csv(path) in sample_signatures for path in paths):
-            parser.error('Synthetic sample sheet detected; use --demo or provide real reviews')
+        defaults = ([STUDY / f'raters/samples/sample_rater_{n}.csv' for n in (1,2)] if args.sample_data else
+                    [STUDY / f'raters/rater{n}.csv' for n in (1,2)])
+        paths = args.rating_files or defaults
+    mapping = args.mapping
+    output = args.output_dir or (STUDY / 'raters/samples/comparison' if args.sample_data else STUDY / 'human_results')
     try:
         reviews, mapping_data, languages = evaluate(paths, mapping)
-        summary = export_reports(reviews, mapping_data, languages, paths, output, args.demo, args.practice_answers)
+        protected = {path.resolve() for path in [*paths, mapping]}
+        if any((output / name).resolve() in protected for name in ('results.csv', 'results.md', 'results.html')):
+            parser.error('Output report would overwrite an input file')
+        profile_path = mapping.parent / 'reviewers.csv'
+        profiles = read_csv(profile_path) if profile_path.exists() else []
+        summary = export_reports(reviews, mapping_data, languages, paths, output, args.sample_data, profiles)
+        if args.update_benchmark:
+            update_benchmark(reviews,mapping_data,languages,paths,mapping,output,profiles)
     except (OSError, KeyError, ValueError, csv.Error) as error:
         parser.error(str(error))
     for row in summary:

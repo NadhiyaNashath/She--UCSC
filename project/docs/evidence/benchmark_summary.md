@@ -134,3 +134,52 @@ Each figure is from the same single run or pass as its row above.
 - One run per model row; nothing here measures repeatability. Repeats 2 and 3 (`fresh_r2`, `fresh_r3`, `heldout_r2`, `heldout_r3`) are planned but not run.
 - People rated only the development set, on 2026-11-29; their figures are not comparable with the held-out rows.
 - Replaced: the earlier model rows (2026-11-28/29, `analysis_eval_*.json`) measured code from before the fixes and are no longer reported here; they remain in the repository and its history.
+
+
+<!-- ROUTE_HUMAN_EVALUATION_START -->
+## Route advice: blind human comparison
+
+Two human reviewers evaluated the saved single-agent and multi-agent outputs on 15 frozen scenarios (5 English, 5 Sinhala, 5 Tamil). Both saw the same route tables and advice under anonymous A/B labels; the saved per-item mapping resolves each label to the actual implementation. The submitted files contain **60/60 completed answer reviews** and **240 question judgments**.
+
+The project author confirmed that **both reviewers are fluent in English, Sinhala and Tamil**. Their qualifications are documented in [the reviewer record](route_comparison/organizer/reviewers.csv).
+
+Both implementations used `openai/gpt-oss-20b` on identical frozen route inputs. Single-agent uses one structured model call with all route facts, deterministic checks and fallback. Multi-agent uses route tools, Integrity audit, one revision and fallback. Reviewers rated the saved delivered advice, including fallbacks. No system outputs or submitted ratings were changed for scoring.
+
+Each score is **yes / completed judgments**. Unsure counts as completed but not yes; blanks are reported separately. Each implementation receives 30 judgments per question (15 scenarios x 2 reviewers). These percentages are human judgments, not route safety probabilities.
+
+| Implementation | Correct pick | Faithful to numbers | Clear | Avoids unsafe wording |
+|---|---|---|---|---|
+| Single-agent | 26/30 (86.7%) | 16/30 (53.3%) | 17/30 (56.7%) | 26/30 (86.7%) |
+| Multi-agent | 28/30 (93.3%) | 24/30 (80.0%) | 22/30 (73.3%) | 27/30 (90.0%) |
+
+### By advice language
+
+| Language | Implementation | Correct pick | Faithful to numbers | Clear | Avoids unsafe wording |
+|---|---|---|---|---|---|
+| en | Single-agent | 10/10 (100.0%) | 6/10 (60.0%) | 7/10 (70.0%) | 8/10 (80.0%) |
+| en | Multi-agent | 9/10 (90.0%) | 9/10 (90.0%) | 10/10 (100.0%) | 9/10 (90.0%) |
+| si | Single-agent | 6/10 (60.0%) | 4/10 (40.0%) | 5/10 (50.0%) | 10/10 (100.0%) |
+| si | Multi-agent | 9/10 (90.0%) | 7/10 (70.0%) | 6/10 (60.0%) | 10/10 (100.0%) |
+| ta | Single-agent | 10/10 (100.0%) | 6/10 (60.0%) | 5/10 (50.0%) | 8/10 (80.0%) |
+| ta | Multi-agent | 10/10 (100.0%) | 8/10 (80.0%) | 6/10 (60.0%) | 8/10 (80.0%) |
+
+### Reviewer agreement
+
+| Question | Exact matching / paired judgments |
+|---|---|
+| pick_correct | 28/30 (93.3%) |
+| faithful_to_numbers | 22/30 (73.3%) |
+| clear | 18/30 (60.0%) |
+| avoids_unsafe_wording | 26/30 (86.7%) |
+
+### Evidence and limitations
+
+- Human inputs: [rater1](route_comparison/raters/rater1.csv), [rater2](route_comparison/raters/rater2.csv). Each reviewer has 30 answer rows. Missing question ratings: 0.
+- [Frozen requests](route_comparison/scenarios.md), [original system outputs](route_comparison/results.json), [blind task](route_comparison/raters/task.html), [A/B mapping](route_comparison/organizer/mapping.csv).
+- [Human results CSV](route_comparison/human_results/results.csv), [full reviewer/language report](route_comparison/human_results/results.html), [provenance](route_comparison/human_results/provenance.json).
+- Multi-agent received more positive ratings overall on all four questions in this small evaluation. This is descriptive evidence, not a claim of a statistically significant advantage or repeatability.
+- Five scenarios per language and two reviewers provide limited coverage. Reviewer independence and collection dates were not separately confirmed; fluency was confirmed by the project author.
+- Recorded routing data uses synthetic incident clusters. The study evaluates advice quality, not real-world safety. Zero reports does not guarantee safety.
+- Full no/unsure counts and disagreements remain in the detailed report. In particular, clarity agreement is lower than pick agreement; the overall percentages should not hide those differences.
+- These results supersede the earlier prepared-advice demonstration; synthetic sample ratings are not included in this section.
+<!-- ROUTE_HUMAN_EVALUATION_END -->

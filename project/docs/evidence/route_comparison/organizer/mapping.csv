@@ -1,0 +1,16 @@
+﻿item,language,system_A,system_B
+R01,en,multi_agent,single_agent
+R02,en,single_agent,multi_agent
+R03,en,multi_agent,single_agent
+R04,en,multi_agent,single_agent
+R05,en,single_agent,multi_agent
+R06,si,single_agent,multi_agent
+R07,si,multi_agent,single_agent
+R08,si,multi_agent,single_agent
+R09,si,multi_agent,single_agent
+R10,si,single_agent,multi_agent
+R11,ta,multi_agent,single_agent
+R12,ta,multi_agent,single_agent
+R13,ta,single_agent,multi_agent
+R14,ta,single_agent,multi_agent
+R15,ta,single_agent,multi_agent

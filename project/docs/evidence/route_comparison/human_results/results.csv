@@ -1,0 +1,9 @@
+﻿data_status,system,criterion,yes,no,unsure,missing,completed,expected,yes_percent
+HUMAN RATINGS,multi_agent,pick_correct,28,2,0,0,30,30,93.3
+HUMAN RATINGS,multi_agent,faithful_to_numbers,24,5,1,0,30,30,80.0
+HUMAN RATINGS,multi_agent,clear,22,4,4,0,30,30,73.3
+HUMAN RATINGS,multi_agent,avoids_unsafe_wording,27,1,2,0,30,30,90.0
+HUMAN RATINGS,single_agent,pick_correct,26,4,0,0,30,30,86.7
+HUMAN RATINGS,single_agent,faithful_to_numbers,16,12,2,0,30,30,53.3
+HUMAN RATINGS,single_agent,clear,17,8,5,0,30,30,56.7
+HUMAN RATINGS,single_agent,avoids_unsafe_wording,26,3,1,0,30,30,86.7
