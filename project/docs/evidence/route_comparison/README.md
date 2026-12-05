@@ -13,8 +13,28 @@ shown_advice is the output delivered by the existing evaluation implementation; 
 
 Requests are descriptions of the structured app inputs, not an added free-text prompt. See request_delivery in scenarios.json. The route data uses synthetic incident clusters. Elapsed times include controlled API pacing; they are not production latency measurements.
 
-No A/B mapping or human ratings are generated at this stage.
+A/B blinding materials are now prepared. No human ratings have been generated.
 
 From project, resume with `.\.venv\Scripts\python.exe scripts/run_frozen_route_comparison.py`. Use `--freeze-only` to inspect the frozen requests without API calls. Completed results are not rerun.
 
-Column note: `pick` is the draft?s structured choice. When `source` is template/fallback, do not treat a rejected draft?s pick as the delivered recommendation; read `shown_advice`. Original provider messages and any failed HTTP calls remain in `results.json`.
+Column note: `pick` is the draft’s structured choice. When `source` is template/fallback, do not treat a rejected draft’s pick as the delivered recommendation; read `shown_advice`. Original provider messages and any failed HTTP calls remain in `results.json`.
+
+## Human rating materials
+
+Send each reviewer only these two files:
+
+- `raters/task.html`: open in a browser; contains the requests, full route facts, and A/B advice side by side.
+- A separate copy of `raters/blank_rater.csv`: 30 blank rows, one for each scenario/answer.
+
+Keep `organizer/mapping.csv` and `organizer/blinding.json` private. The mapping
+randomizes A/B per item and is fixed for all reviewers. Do not send the named
+system results or configuration files with the blind task.
+
+Use at least two independent reviewers per item, with fluent Sinhala and Tamil
+coverage for those scenarios. Each reviewer fills yes/no/unsure for the four
+questions; seconds is optional. Ask reviewers to return uniquely named files,
+such as reviewer_1.csv and reviewer_2.csv. Do not edit their completed ratings.
+
+Rebuild the task with `scripts/build_route_rating_task.py` from project. It
+reuses existing assignments, preserves the frozen inputs/outputs, and refuses
+to overwrite a blank sheet containing reviewer entries.
