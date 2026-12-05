@@ -228,6 +228,12 @@ def describe_report(report: dict, integrity: dict | None, analysis: dict | None,
         lines.append(f"      State: {integrity['state']}"
                      + (f"; flags: {', '.join(integrity['flags'])}" if integrity.get("flags") else "; no flags")
                      + (f"; result: {result.get('status')}" if result.get("status") else ""))
+        graph = integrity.get("graph_result")
+        if graph:
+            lines.append(f"      Checked inside the report graph: {'passed' if graph.get('passed') else 'did not pass'},"
+                         f" evidence {graph.get('evidence_quality')}, reasons: {', '.join(graph.get('reasons') or []) or 'none'}")
+        elif "graph_result" in integrity:
+            lines.append("      Checked by the backup Integrity worker, not inside the report graph.")
     else:
         lines.append("      No integrity check stored.")
     lines.append("")
@@ -286,7 +292,10 @@ def report_from_db(db, ref: str | None, log_path: Path | None) -> list[str]:
         found = db.table(table).select(select).eq("report_id", report["id"]).limit(1).execute().data
         return found[0] if found else None
 
-    integrity = one("report_integrity_checks", "state,flags,result")
+    try:  # graph_result needs migration 018; older databases fall back to the basic columns.
+        integrity = one("report_integrity_checks", "state,flags,result,graph_result")
+    except Exception:
+        integrity = one("report_integrity_checks", "state,flags,result")
     analysis = one("report_analyses", "state,incident_type,severity,confidence,red_flags,missing_details,"
                                       "model_id,severity_review_trace")
     case = one("report_cases", "id,priority,reason,state")
