@@ -413,4 +413,4 @@ Official Groq documentation was checked for transcription/chat endpoints, parame
 The preceding redaction update also allows pure digit/repeat fragments across full stops/commas/question marks only if joined length is exactly 9/10 digits, and masks uninterrupted 12-digit spoken NIC shapes as ID_n. Spoken old NICs with V/X pronounced remain a gap (the numeric part may be phone-masked). Sinhala/Tamil number words remain unsupported. Routes, frontend, migrations and persistence are unchanged.
 
 ## Garbage incident type
-garbage reports are auditable but do not create officer cases unless a red flag is present; detection is best-effort and confidence-gated.
+garbage reports are auditable but do not create officer cases unless a red flag is present. The model's garbage label is honored only when the reporter's own text is plain noise, in any script (`looks_like_noise` in `app/agents/incident_analysis/job.py`; the translation is not used); otherwise the report is relabelled unknown and opens a standard-priority officer case (reason `reviewer_disagreement`), so report text cannot talk the model into dropping a report.

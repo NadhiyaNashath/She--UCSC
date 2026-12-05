@@ -34,12 +34,17 @@ def receipt():
 
 
 class FakeRepository:
-    def __init__(self, created=True, error=None): self.created, self.error, self.calls = created, error, []
+    def __init__(self, created=True, error=None, receipt_error=None):
+        self.created, self.error, self.receipt_error, self.calls = created, error, receipt_error, []
     def create_report_from_preparation(self, request, *, idempotency_key):
         self.calls.append((request, idempotency_key))
         if self.error: raise self.error
         return {"report_id": REPORT, "reference_code": "SS-FICTIONAL", "created": self.created}
-    def get_report_receipt(self, scope, report_id): return receipt()
+    def get_report_receipt(self, scope, report_id):
+        if self.receipt_error:
+            error, self.receipt_error = self.receipt_error, None
+            raise error
+        return receipt()
 
 
 def test_create_and_replay_are_owner_authenticated(monkeypatch):
@@ -58,8 +63,27 @@ def test_create_and_replay_are_owner_authenticated(monkeypatch):
         repository.created = False
         replay = client.post("/reports", json=body(), headers={"X-Dev-Role": "traveller", "Idempotency-Key": KEY})
         assert replay.status_code == 200
-        assert len(enqueued) == 1
+        # A replay enqueues again, so a job lost after the first attempt still runs;
+        # the job itself skips an analysis that is no longer pending.
+        assert len(enqueued) == 2
+        assert str(enqueued[1][1].report_id) == REPORT
         assert client.post("/reports", json=body(), headers={"Idempotency-Key": KEY}).status_code == 401
+
+
+def test_a_retry_after_a_failed_receipt_read_still_starts_the_analysis(monkeypatch):
+    # The report is created, but reading the receipt fails, so the client sees 503
+    # and retries with the same key. The retry is a replay and must enqueue the job.
+    repository = FakeRepository(receipt_error=ReportRepositoryError("repository_unavailable"))
+    enqueued = []
+    monkeypatch.setattr(router_module, "build_report_repository", lambda user: repository)
+    monkeypatch.setattr(router_module, "enqueue_job", lambda *args: enqueued.append(args))
+    headers = {"X-Dev-Role": "traveller", "Idempotency-Key": KEY}
+    with TestClient(create_app()) as client:
+        assert client.post("/reports", json=body(), headers=headers).status_code == 503
+        assert enqueued == []
+        repository.created = False
+        assert client.post("/reports", json=body(), headers=headers).status_code == 200
+    assert len(enqueued) == 1 and str(enqueued[0][1].report_id) == REPORT
 
 
 def test_enqueue_failure_does_not_change_success_or_log_diagnostics(monkeypatch):

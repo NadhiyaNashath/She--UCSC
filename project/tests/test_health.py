@@ -29,7 +29,6 @@ ENDPOINTS: list[tuple[str, str, dict[str, object] | None]] = [
     ("GET", "/", None), ("GET", "/health", None), ("GET", "/config/country/lk", None),
     ("POST", "/sos/trigger", {**SCOPE, "location": POINT}),
     ("GET", "/sos/nearby-police", None), ("GET", "/sos/emergency-numbers", None),
-    ("POST", "/reports/stub-id/followup", {**SCOPE, "text": "STUB follow-up"}),
     ("POST", "/reports/stub-id/consent", {**SCOPE, "consent": True}),
 ]
 @pytest.mark.parametrize("method,path,payload", ENDPOINTS)
@@ -40,6 +39,14 @@ def test_all_stub_endpoints(
     assert response.status_code == 200, response.text
     assert response.json()["stub"] is True
     assert response.headers["x-request-id"]
+
+
+def test_followup_requires_sign_in_and_is_not_available_yet(client: TestClient) -> None:
+    body = {**SCOPE, "text": "Fictional follow-up."}
+    assert client.post("/reports/stub-id/followup", json=body).status_code == 401
+    assert client.post("/reports/stub-id/followup", json=body, headers={"X-Dev-Role": "officer"}).status_code == 403
+    response = client.post("/reports/stub-id/followup", json=body, headers={"X-Dev-Role": "traveller"})
+    assert response.status_code == 501 and "stub" not in response.json()
 
 
 def test_preserved_health_root_and_docs(client: TestClient) -> None:
@@ -60,7 +67,9 @@ def test_preserved_health_root_and_docs(client: TestClient) -> None:
     assert set(specification["paths"]["/emergency-location-shares/{share_id}"]) == {"get", "patch", "delete"}
     # Includes the intentional support-resource health, report-guidance and whole-country authority GETs.
     assert {"/authority/all/cases", "/authority/all/hotspots"} <= specification["paths"].keys()
-    assert sum(len(operations) for operations in specification["paths"].values()) == 50
+    assert set(specification["paths"]["/reports/{report_id}/followups"]) == {"get"}
+    assert set(specification["paths"]["/reports/{report_id}/followups/answers"]) == {"post"}
+    assert sum(len(operations) for operations in specification["paths"].values()) == 49
     route_input = specification["components"]["schemas"]["RoutesRequest"]["properties"]
     assert {"from", "to", "mode"} <= route_input.keys()
 

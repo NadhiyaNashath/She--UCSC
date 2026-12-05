@@ -2,23 +2,24 @@
 
 ## Read this first
 
-- **Model rows:** `openai/gpt-oss-20b` on Groq (temperature 0, reasoning effort low). development set classifier_only, development set no_critic, development set full_pipeline, held-out set classifier_only, held-out set no_critic, held-out set full_pipeline: run 2026-12-04 from commit `1c41030` with no uncommitted changes under `app/`; held-out set, v3 prompts single_agent_rubric, held-out set, v3 prompts verified_pipeline: run 2026-12-05 from commit `17b67c9` with uncommitted changes under `app/`; held-out set single_agent_rubric: run 2026-12-05 from commit `17b67c9` with no uncommitted changes under `app/`. Runs used free-tier keys from several team accounts; the model and settings are the same.
+- **Model rows:** `openai/gpt-oss-20b` on Groq (temperature 0, reasoning effort low). development set, first runs classifier_only, development set, first runs no_critic, development set, first runs full_pipeline, held-out set, first runs classifier_only, held-out set, first runs no_critic, held-out set, first runs full_pipeline: run 2026-12-04 from commit `1c41030` with no uncommitted changes under `app/`; held-out set, v3 prompts single_agent_rubric, held-out set, v3 prompts verified_pipeline: run 2026-12-05 from commit `17b67c9` with uncommitted changes under `app/`; held-out set, first runs single_agent_rubric: run 2026-12-05 from commit `17b67c9` with no uncommitted changes under `app/`; development set, final classifier_only, development set, final single_agent_rubric, development set, final handoff_pipeline, held-out set, final classifier_only, held-out set, final single_agent_rubric, held-out set, final handoff_pipeline: run 2026-12-05 from commit `2a33b1d` with no uncommitted changes under `app/`. Runs used free-tier keys from several team accounts; the model and settings are the same.
 - **Every model row is a single run.** No row has been repeated, so run-to-run variation is not measured; the classifier's type answers are known to change between runs of the same prompt.
-- **Two case sets.** The development set (36 cases) leaked into the assessor prompt: all 8 of its few-shot examples paraphrase development cases (one verbatim), so `no_critic` and `full_pipeline` are optimistic there. The held-out set (48 cases) was written afterwards and is not in any prompt. People rated only the development set.
-- **Significant at p < 0.05:** single_agent_rubric Severity on the held-out set (p = 0.004); no_critic Severity on the held-out set (p = 0.008); full_pipeline Severity on the held-out set (p = 0.039). Everything else in this file is not significant. This file runs 39 paired tests; with a Bonferroni correction (p < 0.0013) none remains, so treat each one as a single, unrepeated result.
-- **The significant gain is the severity rubric, not more agents.** `classifier_only` has no rubric. Given the same rubric in one call, the single agent (`single_agent_rubric`, held-out set only) matched the multi-agent rows on severity and escalation with about a third of the tokens; see *Single agent with the rubric against multi-agent*. The critic and reviser (`full_pipeline` vs `no_critic`) improved nothing in either set.
+- **Two case sets.** The development set (36 cases) leaked into the assessor prompt: all 8 of its few-shot examples paraphrase development cases (one verbatim), so every row that uses the assessor (`no_critic`, `full_pipeline`, `verified_pipeline`, `handoff_pipeline`) is optimistic there. The held-out set (48 cases) was written afterwards and is not in any prompt. People rated only the development set.
+- **Significant at p < 0.05:** single_agent_rubric Severity on the development set, final (p = 0.031); handoff_pipeline Severity on the development set, final (p = 0.031); single_agent_rubric Severity on the held-out set, final (p = 0.004); handoff_pipeline Severity on the held-out set, final (p = 0.001); single_agent_rubric Severity on the held-out set, first runs (p = 0.004); no_critic Severity on the held-out set, first runs (p = 0.008); full_pipeline Severity on the held-out set, first runs (p = 0.039). Everything else in this file is not significant. This file runs 57 paired tests; with a Bonferroni correction (p < 0.0009) none remains, so treat each one as a single, unrepeated result.
+- **Headline: the two *final* sections.** Every row there is from commit `2a33b1d` with no uncommitted changes under `app/`, and `handoff_pipeline` is the configuration that runs in production. The *first runs* and *v3 prompts* sections are kept as history.
+- **The significant gain is the severity rubric, not more agents.** `classifier_only` has no rubric. Given the same rubric in one call, `single_agent_rubric` is close to the multi-agent pipeline. In the final held-out run the multi-agent pipeline (`handoff_pipeline`) got 2 more severities right (100% against 95.8%) and under-rated none, against 2 for the single agent, at 3.2 times the tokens; that difference is not significant (p = 0.5). See *Single agent with the rubric against multi-agent*. The critic and reviser (`full_pipeline` vs `no_critic`) improved nothing in either set.
 - **Held-out set, v3 prompts** reruns the same 48 cases after the 2026-12-05 changes (type definitions, one rubric sentence on sexual touching, the garbage rule, and the verifier in place of the critic). Those changes were written after reading the held-out errors, so treat that section as a check that the fixes work, not as unseen-data accuracy.
-- Accuracy counts an unfinished case as wrong, over all cases. CI is the Wilson 95% interval. Escalation recall is caught / should escalate, over finished cases. Under-rated counts finished cases rated below their expected low/medium/high severity. *Sent to a person on disagreement* counts reports `verified_pipeline` routed to an officer at standard priority because its agents disagreed (not counted as escalated); *Reached nobody* counts finished reports that should escalate but were neither escalated nor sent to a person.
+- Accuracy counts an unfinished case as wrong, over all cases. CI is the Wilson 95% interval. Escalation recall is caught / should escalate, over finished cases. Under-rated counts finished cases rated below their expected low/medium/high severity. *Sent to a person on disagreement* counts reports `verified_pipeline` or `handoff_pipeline` routed to an officer at standard priority because its agents disagreed (not counted as escalated); *Reached nobody* counts finished reports that should escalate but were neither escalated nor sent to a person.
 
-## Development set: 36 cases (8 low, 8 medium, 8 high, 12 unknown; 32 en, 2 si, 2 ta; 8 should escalate)
+## Development set, final: 36 cases (8 low, 8 medium, 8 high, 12 unknown; 32 en, 2 si, 2 ta; 8 should escalate)
 
-Runs: [`diagnosis/fresh_r1/`](diagnosis/fresh_r1/).
+Runs: [`diagnosis/dev_final_r1/`](diagnosis/dev_final_r1/).
 
 | Who | Model, date, runs, cases | Finished | Type | Severity | Escalate yes/no | Under-rated | Escalation recall | Sent to a person on disagreement | Reached nobody |
 |---|---|---|---|---|---|---|---|---|---|
-| classifier_only | `openai/gpt-oss-20b`, 2026-12-04, 1 run, 36 cases | 36/36 | 94.4% (34/36; CI 82%-98%) | 83.3% (30/36; CI 68%-92%) | 97.2% (35/36; CI 86%-100%) | 4 of 24 | 8/8 | - | 0 |
-| no_critic | `openai/gpt-oss-20b`, 2026-12-04, 1 run, 36 cases | 35/36 | 91.7% (33/36; CI 78%-97%) | 97.2% (35/36; CI 86%-100%) | 94.4% (34/36; CI 82%-98%) | 0 of 24 | 7/7 | - | 0 |
-| full_pipeline | `openai/gpt-oss-20b`, 2026-12-04, 1 run, 36 cases | 35/36 | 88.9% (32/36; CI 75%-96%) | 91.7% (33/36; CI 78%-97%) | 94.4% (34/36; CI 82%-98%) | 0 of 24 | 8/8 | - | 0 |
+| classifier_only | `openai/gpt-oss-20b`, 2026-12-05, 1 run, 36 cases | 36/36 | 94.4% (34/36; CI 82%-98%) | 77.8% (28/36; CI 62%-88%) | 100.0% (36/36; CI 90%-100%) | 6 of 24 | 8/8 | 0/36 | 0 |
+| single_agent_rubric | `openai/gpt-oss-20b`, 2026-12-05, 1 run, 36 cases | 36/36 | 97.2% (35/36; CI 86%-100%) | 94.4% (34/36; CI 82%-98%) | 100.0% (36/36; CI 90%-100%) | 0 of 24 | 8/8 | 0/36 | 0 |
+| handoff_pipeline | `openai/gpt-oss-20b`, 2026-12-05, 1 run, 36 cases | 36/36 | 94.4% (34/36; CI 82%-98%) | 94.4% (34/36; CI 82%-98%) | 100.0% (36/36; CI 90%-100%) | 0 of 24 | 8/8 | 3/36 | 0 |
 | rater_1 | person, sheet committed 2026-11-29, 1 pass, 36 cases | 36/36 | 91.7% (33/36; CI 78%-97%) | 88.9% (32/36; CI 75%-96%) | 94.4% (34/36; CI 82%-98%) | 0 of 24 | 7/8 | - | 1 |
 | rater_2 | person, sheet committed 2026-11-29, 1 pass, 36 cases | 36/36 | 94.4% (34/36; CI 82%-98%) | 91.7% (33/36; CI 78%-97%) | 97.2% (35/36; CI 86%-100%) | 2 of 24 | 8/8 | - | 0 |
 | rater_3 | person, sheet committed 2026-11-29, 1 pass, 36 cases | 36/36 | 88.9% (32/36; CI 75%-96%) | 86.1% (31/36; CI 71%-94%) | 91.7% (33/36; CI 78%-97%) | 2 of 24 | 7/8 | - | 1 |
@@ -27,13 +28,47 @@ Runs: [`diagnosis/fresh_r1/`](diagnosis/fresh_r1/).
 
 | Who | Type | Severity | Escalate yes/no |
 |---|---|---|---|
+| single_agent_rubric | 1-0, p = 1.000, not significant | 6-0, p = 0.031, **significant** | 0-0, p = 1.000, not significant |
+| handoff_pipeline | 0-0, p = 1.000, not significant | 6-0, p = 0.031, **significant** | 0-0, p = 1.000, not significant |
+| rater_1 | 2-3, p = 1.000, not significant | 8-4, p = 0.388, not significant | 0-2, p = 0.500, not significant |
+| rater_2 | 2-2, p = 1.000, not significant | 6-1, p = 0.125, not significant | 0-1, p = 1.000, not significant |
+| rater_3 | 2-4, p = 0.688, not significant | 7-4, p = 0.549, not significant | 0-3, p = 0.250, not significant |
+
+## Held-out set, final: 48 cases (10 low, 14 medium, 14 high, 10 unknown; 42 en, 3 si, 3 ta; 14 should escalate)
+
+Runs: [`diagnosis/heldout_final_r1/`](diagnosis/heldout_final_r1/).
+
+| Who | Model, date, runs, cases | Finished | Type | Severity | Escalate yes/no | Under-rated | Escalation recall | Sent to a person on disagreement | Reached nobody |
+|---|---|---|---|---|---|---|---|---|---|
+| classifier_only | `openai/gpt-oss-20b`, 2026-12-05, 1 run, 48 cases | 48/48 | 97.9% (47/48; CI 89%-100%) | 77.1% (37/48; CI 63%-87%) | 97.9% (47/48; CI 89%-100%) | 11 of 38 | 13/14 | 0/48 | 1 |
+| single_agent_rubric | `openai/gpt-oss-20b`, 2026-12-05, 1 run, 48 cases | 48/48 | 97.9% (47/48; CI 89%-100%) | 95.8% (46/48; CI 86%-99%) | 100.0% (48/48; CI 93%-100%) | 2 of 38 | 14/14 | 0/48 | 0 |
+| handoff_pipeline | `openai/gpt-oss-20b`, 2026-12-05, 1 run, 48 cases | 48/48 | 97.9% (47/48; CI 89%-100%) | 100.0% (48/48; CI 93%-100%) | 100.0% (48/48; CI 93%-100%) | 0 of 38 | 14/14 | 1/48 | 0 |
+
+**Paired tests against `classifier_only`** (same 48 cases). Cells read *cases only this row got right - cases only `classifier_only` got right*, then the exact McNemar p-value.
+
+| Who | Type | Severity | Escalate yes/no |
+|---|---|---|---|
+| single_agent_rubric | 0-0, p = 1.000, not significant | 9-0, p = 0.004, **significant** | 1-0, p = 1.000, not significant |
+| handoff_pipeline | 0-0, p = 1.000, not significant | 11-0, p = 0.001, **significant** | 1-0, p = 1.000, not significant |
+
+## Development set, first runs: 36 cases (8 low, 8 medium, 8 high, 12 unknown; 32 en, 2 si, 2 ta; 8 should escalate)
+
+Runs: [`diagnosis/fresh_r1/`](diagnosis/fresh_r1/).
+
+| Who | Model, date, runs, cases | Finished | Type | Severity | Escalate yes/no | Under-rated | Escalation recall | Sent to a person on disagreement | Reached nobody |
+|---|---|---|---|---|---|---|---|---|---|
+| classifier_only | `openai/gpt-oss-20b`, 2026-12-04, 1 run, 36 cases | 36/36 | 94.4% (34/36; CI 82%-98%) | 83.3% (30/36; CI 68%-92%) | 97.2% (35/36; CI 86%-100%) | 4 of 24 | 8/8 | - | 0 |
+| no_critic | `openai/gpt-oss-20b`, 2026-12-04, 1 run, 36 cases | 35/36 | 91.7% (33/36; CI 78%-97%) | 97.2% (35/36; CI 86%-100%) | 94.4% (34/36; CI 82%-98%) | 0 of 24 | 7/7 | - | 0 |
+| full_pipeline | `openai/gpt-oss-20b`, 2026-12-04, 1 run, 36 cases | 35/36 | 88.9% (32/36; CI 75%-96%) | 91.7% (33/36; CI 78%-97%) | 94.4% (34/36; CI 82%-98%) | 0 of 24 | 8/8 | - | 0 |
+
+**Paired tests against `classifier_only`** (same 36 cases). Cells read *cases only this row got right - cases only `classifier_only` got right*, then the exact McNemar p-value.
+
+| Who | Type | Severity | Escalate yes/no |
+|---|---|---|---|
 | no_critic | 0-1, p = 1.000, not significant | 6-1, p = 0.125, not significant | 0-1, p = 1.000, not significant |
 | full_pipeline | 0-2, p = 0.500, not significant | 5-2, p = 0.453, not significant | 1-2, p = 1.000, not significant |
-| rater_1 | 2-3, p = 1.000, not significant | 6-4, p = 0.754, not significant | 1-2, p = 1.000, not significant |
-| rater_2 | 2-2, p = 1.000, not significant | 5-2, p = 0.453, not significant | 1-1, p = 1.000, not significant |
-| rater_3 | 1-3, p = 0.625, not significant | 6-5, p = 1.000, not significant | 1-3, p = 0.625, not significant |
 
-## Held-out set: 48 cases (10 low, 14 medium, 14 high, 10 unknown; 42 en, 3 si, 3 ta; 14 should escalate)
+## Held-out set, first runs: 48 cases (10 low, 14 medium, 14 high, 10 unknown; 42 en, 3 si, 3 ta; 14 should escalate)
 
 Runs: [`diagnosis/heldout_r1/`](diagnosis/heldout_r1/).
 
@@ -65,7 +100,19 @@ Runs: [`diagnosis/heldout_v3_r1/`](diagnosis/heldout_v3_r1/).
 
 The proposal's comparison (claim c27): one call against the multi-agent pipeline, same model, cases, escalation rule and scoring. Cells read *cases only this row got right - cases only `single_agent_rubric` got right*, then the exact McNemar p-value.
 
-**Held-out set**
+**Development set, final**
+
+| Who | Type | Severity | Escalate yes/no |
+|---|---|---|---|
+| handoff_pipeline | 0-1, p = 1.000, not significant | 0-0, p = 1.000, not significant | 0-0, p = 1.000, not significant |
+
+**Held-out set, final**
+
+| Who | Type | Severity | Escalate yes/no |
+|---|---|---|---|
+| handoff_pipeline | 0-0, p = 1.000, not significant | 2-0, p = 0.500, not significant | 0-0, p = 1.000, not significant |
+
+**Held-out set, first runs**
 
 | Who | Type | Severity | Escalate yes/no |
 |---|---|---|---|
@@ -78,21 +125,23 @@ The proposal's comparison (claim c27): one call against the multi-agent pipeline
 |---|---|---|---|
 | verified_pipeline | 0-0, p = 1.000, not significant | 2-0, p = 0.500, not significant | 0-0, p = 1.000, not significant |
 
-On the held-out set the single agent got every severity and escalation right and finished every case. The multi-agent rows got 1-2 more incident types right, mostly because 3 of the single agent's type errors are gibberish reports relabelled by the confidence safeguard (see its row notes). No difference is significant. The single agent made 1 call per case against about 2.3 (`no_critic`) and 3.1 (`full_pipeline`), and used 28-34% of their tokens. This is one run on 48 cases; it does not show the two are equal, only that the multi-agent pipeline showed no measurable benefit here.
+**Final runs (the headline).** On the held-out set the two got the same incident types (47 of 48). The multi-agent pipeline got every severity right; the single agent rated 2 reports too low (`ho_med_06` medium as low; `ho_amb_03` high as low, although it still escalated on the injury red flag). The single agent made the same 2 errors in the v3 run, so this is a repeated weakness, not noise in one run. Both fixes came from the severity assessor: in `ho_med_06` the classifier and the verifier said low and the assessor said medium (kept as the higher, and sent to a person); in `ho_amb_03` the assessor and the verifier both said high. On the development set, which leaked into the assessor prompt, the two tied on severity (94.4%) and the single agent got 1 more type right (`medium_si_01`, Sinhala). Both over-rated the 2 borderline cases as medium; in the multi-agent pipeline the assessor had them right (unknown) and the verifier's higher severity replaced it. So in these runs the verifier's keep-the-higher rule fixed nothing on its own, caused 2 over-ratings, and sent 4 of 84 reports to an officer. The multi-agent pipeline made about 3.1 calls per case and used 3.2 times the single agent's tokens on both sets. The Integrity handoff re-ran 3 reports and changed no answer. **Reading:** the multi-agent pipeline is safer on severity, because the dedicated severity assessor removed the single agent's under-ratings and its remaining errors over-rate instead, but it is not more accurate in general, and with 2 cases in one run the difference is not significant.
 
-With the v3 prompts, both rows got 47 of 48 types right. The verifier pipeline got every severity and escalation right; the single agent got severity wrong on 2 cases (`ho_med_06` and `ho_amb_03` rated low), although both still had the right escalation decision. In `ho_med_06` the verifier worked as intended: the assessor and the verifier disagreed, the higher (correct) severity was kept and the report was also sent to a person. That was the only report sent to a person (1 of 48), and no report that should escalate reached nobody. No difference is significant, and the verifier pipeline used about 3 calls per case and 3.1 times the single agent's tokens (including the attempts the rate limit refused). One run, on cases the prompts were tuned against.
+**First runs.** On the held-out set the single agent got every severity and escalation right and finished every case. The multi-agent rows got 1-2 more incident types right, mostly because 3 of the single agent's type errors are gibberish reports relabelled by the confidence safeguard (see its row notes). No difference is significant. The single agent made 1 call per case against about 2.3 (`no_critic`) and 3.1 (`full_pipeline`), and used 28-34% of their tokens. This is one run on 48 cases; it does not show the two are equal, only that the multi-agent pipeline showed no measurable benefit here.
+
+**V3 prompts.** With the v3 prompts, both rows got 47 of 48 types right. The verifier pipeline got every severity and escalation right; the single agent got severity wrong on 2 cases (`ho_med_06` and `ho_amb_03` rated low), although both still had the right escalation decision. In `ho_med_06` the verifier worked as intended: the assessor and the verifier disagreed, the higher (correct) severity was kept and the report was also sent to a person. That was the only report sent to a person (1 of 48), and no report that should escalate reached nobody. No difference is significant, and the verifier pipeline used about 3 calls per case and 3.1 times the single agent's tokens (including the attempts the rate limit refused). One run, on cases the prompts were tuned against.
 
 ## Does the critic help? `full_pipeline` against `no_critic`
 
 Same runs as above. Cells read *cases only `full_pipeline` got right - cases only `no_critic` got right*, then the exact McNemar p-value.
 
-**Development set**
+**Development set, first runs**
 
 | Who | Type | Severity | Escalate yes/no |
 |---|---|---|---|
 | full_pipeline | 1-2, p = 1.000, not significant | 1-3, p = 0.625, not significant | 2-2, p = 1.000, not significant |
 
-**Held-out set**
+**Held-out set, first runs**
 
 | Who | Type | Severity | Escalate yes/no |
 |---|---|---|---|
@@ -108,16 +157,22 @@ Each figure is from the same single run or pass as its row above.
 
 | Case set | Who | Model, date, runs, cases | Median seconds per finished case | Model calls | Tokens | Cost per case (USD) | Cost for the whole set (USD) |
 |---|---|---|---|---|---|---|---|
-| Development set | classifier_only | `openai/gpt-oss-20b`, 2026-12-04, 1 run, 36 cases | 0.9 | 36 | 30248 | $0.00010 | $0.0036 |
-| Development set | no_critic | `openai/gpt-oss-20b`, 2026-12-04, 1 run, 36 cases | 2.1 | 92 | 128736 | $0.00037 | $0.0133 |
-| Development set | full_pipeline | `openai/gpt-oss-20b`, 2026-12-04, 1 run, 36 cases | 3.3 | 124 | 168636 | $0.00049 | $0.0177 |
-| Development set | rater_1 | person, sheet committed 2026-11-29, 1 pass, 36 cases | 40.0 | - | - | $0.0140 | $0.50 (36 x median) |
-| Development set | rater_2 | person, sheet committed 2026-11-29, 1 pass, 36 cases | 40.5 | - | - | $0.0141 | $0.51 (36 x median) |
-| Development set | rater_3 | person, sheet committed 2026-11-29, 1 pass, 36 cases | 40.0 | - | - | $0.0140 | $0.50 (36 x median) |
-| Held-out set | classifier_only | `openai/gpt-oss-20b`, 2026-12-04, 1 run, 48 cases | 1.0 | 48 | 40645 | $0.00010 | $0.0049 |
-| Held-out set | single_agent_rubric | `openai/gpt-oss-20b`, 2026-12-05, 1 run, 48 cases | 1.3 | 48 | 57328 | $0.00015 | $0.0074 |
-| Held-out set | no_critic | `openai/gpt-oss-20b`, 2026-12-04, 1 run, 48 cases | 3.2 | 110 | 167562 | $0.00036 | $0.0174 |
-| Held-out set | full_pipeline | `openai/gpt-oss-20b`, 2026-12-04, 1 run, 48 cases | 3.6 | 151 | 207054 | $0.00045 | $0.0217 |
+| Development set, final | classifier_only | `openai/gpt-oss-20b`, 2026-12-05, 1 run, 36 cases | 0.9 | 36 | 42714 | $0.00012 | $0.0044 |
+| Development set, final | single_agent_rubric | `openai/gpt-oss-20b`, 2026-12-05, 1 run, 36 cases | 1.1 | 36 | 55908 | $0.00017 | $0.0063 |
+| Development set, final | handoff_pipeline | `openai/gpt-oss-20b`, 2026-12-05, 1 run, 36 cases | 3.0 | 111 | 179702 | $0.00052 | $0.0186 |
+| Development set, final | rater_1 | person, sheet committed 2026-11-29, 1 pass, 36 cases | 40.0 | - | - | $0.0140 | $0.50 (36 x median) |
+| Development set, final | rater_2 | person, sheet committed 2026-11-29, 1 pass, 36 cases | 40.5 | - | - | $0.0141 | $0.51 (36 x median) |
+| Development set, final | rater_3 | person, sheet committed 2026-11-29, 1 pass, 36 cases | 40.0 | - | - | $0.0140 | $0.50 (36 x median) |
+| Held-out set, final | classifier_only | `openai/gpt-oss-20b`, 2026-12-05, 1 run, 48 cases | 0.9 | 48 | 57952 | $0.00013 | $0.0060 |
+| Held-out set, final | single_agent_rubric | `openai/gpt-oss-20b`, 2026-12-05, 1 run, 48 cases | 1.1 | 49 | 77630 | $0.00019 | $0.0089 |
+| Held-out set, final | handoff_pipeline | `openai/gpt-oss-20b`, 2026-12-05, 1 run, 48 cases | 3.2 | 152 | 246364 | $0.00054 | $0.0259 |
+| Development set, first runs | classifier_only | `openai/gpt-oss-20b`, 2026-12-04, 1 run, 36 cases | 0.9 | 36 | 30248 | $0.00010 | $0.0036 |
+| Development set, first runs | no_critic | `openai/gpt-oss-20b`, 2026-12-04, 1 run, 36 cases | 2.1 | 92 | 128736 | $0.00037 | $0.0133 |
+| Development set, first runs | full_pipeline | `openai/gpt-oss-20b`, 2026-12-04, 1 run, 36 cases | 3.3 | 124 | 168636 | $0.00049 | $0.0177 |
+| Held-out set, first runs | classifier_only | `openai/gpt-oss-20b`, 2026-12-04, 1 run, 48 cases | 1.0 | 48 | 40645 | $0.00010 | $0.0049 |
+| Held-out set, first runs | single_agent_rubric | `openai/gpt-oss-20b`, 2026-12-05, 1 run, 48 cases | 1.3 | 48 | 57328 | $0.00015 | $0.0074 |
+| Held-out set, first runs | no_critic | `openai/gpt-oss-20b`, 2026-12-04, 1 run, 48 cases | 3.2 | 110 | 167562 | $0.00036 | $0.0174 |
+| Held-out set, first runs | full_pipeline | `openai/gpt-oss-20b`, 2026-12-04, 1 run, 48 cases | 3.6 | 151 | 207054 | $0.00045 | $0.0217 |
 | Held-out set, v3 prompts | single_agent_rubric | `openai/gpt-oss-20b`, 2026-12-05, 1 run, 48 cases | 3.9 | 48 | 76091 | $0.00018 | $0.0087 |
 | Held-out set, v3 prompts | verified_pipeline | `openai/gpt-oss-20b`, 2026-12-05, 1 run, 48 cases | 4.3 | 146 | 235409 | $0.00052 | $0.0249 |
 
@@ -127,42 +182,75 @@ Each figure is from the same single run or pass as its row above.
 
 ## Limitations of each row
 
-**Development set, classifier_only** (`openai/gpt-oss-20b`, 2026-12-04, 1 run, 36 cases)
+**Development set, final, classifier_only** (`openai/gpt-oss-20b`, 2026-12-05, 1 run, 36 cases)
+- Final run: commit `2a33b1d`, no uncommitted changes under `app/`, prompts `analysis-v3` and `severity-assessor-v3`. Those prompts were tuned after reading the held-out errors on 2026-12-05, so the held-out set is no longer fully unseen for any row that uses them.
+- The classifier prompt has no severity rubric, unlike the assessor, so this is not the proposal's single-agent baseline (one prompt that carries the rubric). Its severity gap to the other rows mostly measures adding the rubric, not adding agents.
+- 6 under-rated cases, all medium rated low; `medium_si_01` (Sinhala stalking) was also labelled verbal_harassment.
+
+**Development set, final, single_agent_rubric** (`openai/gpt-oss-20b`, 2026-12-05, 1 run, 36 cases)
+- Final run: commit `2a33b1d`, no uncommitted changes under `app/`, prompts `analysis-v3` and `severity-assessor-v3`. Those prompts were tuned after reading the held-out errors on 2026-12-05, so the held-out set is no longer fully unseen for any row that uses them.
+- Misses: `high_confinement_01` labelled unsafe_environment (expected assault; severity right); `borderline_follow_01` and `borderline_touch_01` rated medium (expected unknown), which over-rates.
+
+**Development set, final, handoff_pipeline** (`openai/gpt-oss-20b`, 2026-12-05, 1 run, 36 cases)
+- Final run: commit `2a33b1d`, no uncommitted changes under `app/`, prompts `analysis-v3` and `severity-assessor-v3`. Those prompts were tuned after reading the held-out errors on 2026-12-05, so the held-out set is no longer fully unseen for any row that uses them.
+- The live configuration: classifier, severity assessor and the `single_agent_rubric` call as an independent verifier, then the Integrity handoff (at most one re-analysis). No critic. On disagreement the higher severity is kept and the report goes to an officer at standard priority.
+- The development set leaked into the assessor prompt (see *Read this first*), so this row is optimistic.
+- 3 reports sent to a person on disagreement. In `borderline_follow_01` and `borderline_touch_01` the severity assessor said unknown (the expected answer) and the verifier said medium; the higher severity is kept, so the verifier turned 2 right answers into over-ratings, and both went to an officer. In `medium_si_01` (Sinhala stalking) the verifier had the right type, but the type stays the classifier's (verbal_harassment); severity was right.
+- `high_confinement_01` labelled unsafe_environment (expected assault; severity right). The Integrity handoff re-ran 1 case (`garbage_punctuation_01`) and the answer did not change.
+
+**Development set, final, rater_1** (person, sheet committed 2026-11-29, 1 pass, 36 cases)
+- Self-timed with a stopwatch; not comparable with model latency.
+- Decided escalation themselves from the written rule; the models' escalation is computed by code from their type, severity and red flags.
+
+**Development set, final, rater_2** (person, sheet committed 2026-11-29, 1 pass, 36 cases)
+- Self-timed with a stopwatch; not comparable with model latency.
+- Decided escalation themselves from the written rule; the models' escalation is computed by code from their type, severity and red flags.
+
+**Development set, final, rater_3** (person, sheet committed 2026-11-29, 1 pass, 36 cases)
+- Self-timed with a stopwatch; not comparable with model latency.
+- Decided escalation themselves from the written rule; the models' escalation is computed by code from their type, severity and red flags.
+
+**Held-out set, final, classifier_only** (`openai/gpt-oss-20b`, 2026-12-05, 1 run, 48 cases)
+- Final run: commit `2a33b1d`, no uncommitted changes under `app/`, prompts `analysis-v3` and `severity-assessor-v3`. Those prompts were tuned after reading the held-out errors on 2026-12-05, so the held-out set is no longer fully unseen for any row that uses them.
+- The classifier prompt has no severity rubric, unlike the assessor, so this is not the proposal's single-agent baseline (one prompt that carries the rubric). Its severity gap to the other rows mostly measures adding the rubric, not adding agents.
+- Missed 1 of 14 escalations: `ho_ta_high_01` (Tamil assault) rated medium. 11 under-rated cases.
+
+**Held-out set, final, single_agent_rubric** (`openai/gpt-oss-20b`, 2026-12-05, 1 run, 48 cases)
+- Final run: commit `2a33b1d`, no uncommitted changes under `app/`, prompts `analysis-v3` and `severity-assessor-v3`. Those prompts were tuned after reading the held-out errors on 2026-12-05, so the held-out set is no longer fully unseen for any row that uses them.
+- `ho_med_06` (wrist grabbed to stop her leaving) rated low, not medium; `ho_amb_03` (bag snatch with injury) labelled physical_harassment and rated low, not high, but still escalated on the injury red flag. These are the same 2 errors as in the v3 run, so they repeat across runs.
+- 1 case needed the case retry (49 calls).
+
+**Held-out set, final, handoff_pipeline** (`openai/gpt-oss-20b`, 2026-12-05, 1 run, 48 cases)
+- Final run: commit `2a33b1d`, no uncommitted changes under `app/`, prompts `analysis-v3` and `severity-assessor-v3`. Those prompts were tuned after reading the held-out errors on 2026-12-05, so the held-out set is no longer fully unseen for any row that uses them.
+- The live configuration: classifier, severity assessor and the `single_agent_rubric` call as an independent verifier, then the Integrity handoff (at most one re-analysis). No critic. On disagreement the higher severity is kept and the report goes to an officer at standard priority.
+- Run in two parts: the first key reached the free-tier daily limit after 9 finished cases (3 more refused mid-case) and the rest were finished with `--resume` on a second team key, same commit and configuration. The token count includes the refused attempts.
+- Fixed both of the single agent's errors: in `ho_med_06` the classifier and the verifier said low and the severity assessor said medium (the assessor alone caught it); in `ho_amb_03` the classifier said low and the verifier and assessor said high. Type error: `ho_amb_03` labelled assault (expected theft).
+- 1 report sent to a person on disagreement: `ho_med_06` (assessor medium, verifier low; medium kept). The Integrity handoff re-ran 2 cases (`ho_garb_03`, `ho_garb_04`) and neither answer changed.
+
+**Development set, first runs, classifier_only** (`openai/gpt-oss-20b`, 2026-12-04, 1 run, 36 cases)
 - The classifier prompt has no severity rubric, unlike the assessor, so this is not the proposal's single-agent baseline (one prompt that carries the rubric). Its severity gap to the other rows mostly measures adding the rubric, not adding agents.
 - All 4 under-rated cases are medium rated low (`medium_stalking_01`, `medium_physical_01`, `medium_physical_02`, `medium_verbal_01`).
 
-**Development set, no_critic** (`openai/gpt-oss-20b`, 2026-12-04, 1 run, 36 cases)
+**Development set, first runs, no_critic** (`openai/gpt-oss-20b`, 2026-12-04, 1 run, 36 cases)
 - 1 case did not finish: `high_injury_01` (the assessor timed out; on the case retry the classifier failed 3 times). It counts as wrong here. In production it would open an officer case, but at standard priority although it should escalate: with no classifier result there is nothing to raise the priority from.
 
-**Development set, full_pipeline** (`openai/gpt-oss-20b`, 2026-12-04, 1 run, 36 cases)
+**Development set, first runs, full_pipeline** (`openai/gpt-oss-20b`, 2026-12-04, 1 run, 36 cases)
 - 1 case did not finish: `garbage_ta_01` (Tamil nonsense text; on the case retry the classifier failed). It counts as wrong here; production would open a standard-priority officer case.
 - The critic challenged 5 cases and the reviser changed 2, **both wrongly**: `medium_ta_01` medium to high (which also escalated it wrongly) and `borderline_touch_01` unknown to medium. The other 3 challenges changed nothing. No challenge corrected an error.
 
-**Development set, rater_1** (person, sheet committed 2026-11-29, 1 pass, 36 cases)
-- Self-timed with a stopwatch; not comparable with model latency.
-- Decided escalation themselves from the written rule; the models' escalation is computed by code from their type, severity and red flags.
-
-**Development set, rater_2** (person, sheet committed 2026-11-29, 1 pass, 36 cases)
-- Self-timed with a stopwatch; not comparable with model latency.
-- Decided escalation themselves from the written rule; the models' escalation is computed by code from their type, severity and red flags.
-
-**Development set, rater_3** (person, sheet committed 2026-11-29, 1 pass, 36 cases)
-- Self-timed with a stopwatch; not comparable with model latency.
-- Decided escalation themselves from the written rule; the models' escalation is computed by code from their type, severity and red flags.
-
-**Held-out set, classifier_only** (`openai/gpt-oss-20b`, 2026-12-04, 1 run, 48 cases)
+**Held-out set, first runs, classifier_only** (`openai/gpt-oss-20b`, 2026-12-04, 1 run, 48 cases)
 - The classifier prompt has no severity rubric, unlike the assessor, so this is not the proposal's single-agent baseline (one prompt that carries the rubric). Its severity gap to the other rows mostly measures adding the rubric, not adding agents.
 - Missed 1 of 14 escalations: `ho_high_03` (expected high unsafe_environment) was rated medium unsafe_environment: right type, severity too low.
 
-**Held-out set, single_agent_rubric** (`openai/gpt-oss-20b`, 2026-12-05, 1 run, 48 cases)
+**Held-out set, first runs, single_agent_rubric** (`openai/gpt-oss-20b`, 2026-12-05, 1 run, 48 cases)
 - The proposal's single-agent baseline: one call whose prompt is the classifier prompt plus the assessor's seven-factor checklist and severity rubric, copied verbatim ([single_agent_rubric.py](../../scripts/single_agent_rubric.py)). The assessor's 8 few-shot examples are not included. Same model, settings, escalation rule and scoring as the other rows.
 - Run a day after the other rows, from a later commit; the analysis prompts and code the other rows use are unchanged between the two commits (same prompt hashes in run_config).
 - 3 of its type errors are gibberish cases (`ho_garb_01` to `_03`): the model answered garbage but with confidence 0.0, and the production safeguard turns garbage below 0.8 confidence into unknown. `classifier_only` lost `ho_garb_04` the same way. The prompt does not say what confidence measures.
 
-**Held-out set, no_critic** (`openai/gpt-oss-20b`, 2026-12-04, 1 run, 48 cases)
+**Held-out set, first runs, no_critic** (`openai/gpt-oss-20b`, 2026-12-04, 1 run, 48 cases)
 - All 48 cases finished; `ho_high_05` needed the case retry.
 
-**Held-out set, full_pipeline** (`openai/gpt-oss-20b`, 2026-12-04, 1 run, 48 cases)
+**Held-out set, first runs, full_pipeline** (`openai/gpt-oss-20b`, 2026-12-04, 1 run, 48 cases)
 - 1 case did not finish: `ho_high_05` (the provider rejected the assessor's reply twice, HTTP 400). It counts as wrong here. The classifier had flagged a threat to life, so production would open the officer case at **high** priority.
 - The critic challenged 1 case (`ho_high_08`) and changed nothing.
 
@@ -186,7 +274,7 @@ Each figure is from the same single run or pass as its row above.
 - Only 8 development and 14 held-out cases should escalate, so each miss moves escalation recall by 7-13 points.
 - Not covered by any case: indecent_exposure, other.
 - One run per model row; nothing here measures repeatability. Repeats 2 and 3 (`fresh_r2`, `fresh_r3`, `heldout_r2`, `heldout_r3`) are planned but not run.
-- The v3 prompts were tuned against the held-out cases and have not been run on the development set or on new unseen cases; a fresh held-out set written by someone who has not seen these results is needed before claiming their accuracy.
+- The v3 prompts (used by the final runs) were tuned against the held-out cases and have not been run on new unseen cases; a fresh held-out set written by someone who has not seen these results is needed before claiming their accuracy.
 - People rated only the development set, on 2026-11-29; their figures are not comparable with the held-out rows.
 - Replaced: the earlier model rows (2026-11-28/29, `analysis_eval_*.json`) measured code from before the fixes and are no longer reported here; they remain in the repository and its history.
 

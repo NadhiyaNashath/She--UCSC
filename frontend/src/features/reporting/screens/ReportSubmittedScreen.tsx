@@ -317,6 +317,13 @@ export function ReportSubmittedScreen({ navigation, route }: Props) {
             {t('submitted.openSos')}
           </AppButton>
 
+          {!isWithdrawn ? (
+            <AppButton mode="outlined" icon="comment-question-outline"
+              onPress={() => { rootNavigation.navigate('ReportFollowups', { reportId: receipt.reportId }); }}>
+              {t('submitted.followups')}
+            </AppButton>
+          ) : null}
+
           <View style={styles.section}>
             <Text variant="titleMedium" style={styles.sectionTitle}>{t('submitted.identitySharing')}</Text>
             {currentConsentLabel ? <Text variant="bodyLarge">{currentConsentLabel}</Text> : null}

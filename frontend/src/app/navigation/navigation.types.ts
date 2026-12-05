@@ -25,4 +25,6 @@ export type RootStackParamList = {
   MainTabs: NavigatorScreenParams<MainTabParamList> | undefined;
   Sos: undefined;
   ReportHistory: undefined;
+  // Only the report ID: the questions and answers stay in the screen's memory.
+  ReportFollowups: { reportId: string };
 };

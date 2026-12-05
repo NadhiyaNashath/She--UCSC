@@ -193,7 +193,11 @@ def test_report_success_status_and_stub_behavior_unchanged(private_client, route
     else:
         payload["consent"] = False
     response = client.post(PATHS[route_index], json=payload)
-    _check(response.status_code == 200 and response.json()["stub"] is True)
+    if route_index == 0:
+        # Follow-up answers are not accepted until the feature is finished.
+        _check(response.status_code == 501 and "stub" not in response.json())
+    else:
+        _check(response.status_code == 200 and response.json()["stub"] is True)
 
 
 def test_unknown_extra_key_is_fixed_request_field(private_client, caplog):

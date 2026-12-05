@@ -248,6 +248,7 @@ def test_repository_uses_migration_rpc_arguments_and_reads_only_analysis_fields(
         # Tap details, oldest first: the later answer for a field wins.
         [{"payload": {"lighting": "dark", "crowd": "alone"}}, {"payload": {"lighting": "dim"}}],
         [{"analysis_round": 1, "previous_state": None, "incident_type": None, "severity": None, "red_flags": []}],
+        [],  # no follow-up answers
         {"escalated": True},
         {"escalated": True},
     ])
@@ -267,6 +268,8 @@ def test_repository_uses_migration_rpc_arguments_and_reads_only_analysis_fields(
         ("select", ("status,english_text,redacted_source_text,subject,time_period,language",), {}),
         ("select", ("payload,created_at",), {}),
         ("select", ("analysis_round,previous_state,incident_type,severity,red_flags",), {}),
+        # Follow-up answers (migration 022): none queued here, so the read yields nothing.
+        ("select", ("question_set_id,payload",), {}),
     ]
     assert report.subject == "me" and report.time_period == "morning"
     assert report.tap_details == {"lighting": "dim", "crowd": "alone"}
@@ -354,3 +357,14 @@ def test_stale_query_filters_pending_rows_older_than_five_minutes():
     assert cutoff_call[1][0] == "created_at"
     assert cutoff_call[1][1]
     assert ("limit", (100,), {}) in database.calls
+
+
+def test_stale_query_skips_withdrawn_reports_and_returns_plain_references():
+    row = {"report_id": str(REPORT_ID), "country": "lk", "region": "western", "reports": {"status": "received"}}
+    database = RecordingDb([[row]])
+    stale = ReportAnalysisRepository(client=database).find_stale_pending_analyses()
+    select_call = next(call for call in database.calls if call[0] == "select")
+    assert "reports!inner(status)" in select_call[1][0]
+    assert ("eq", ("reports.status", "received"), {}) in database.calls
+    assert [str(item.report_id) for item in stale] == [str(REPORT_ID)]
+    assert stale[0].country == "lk" and stale[0].region == "western"

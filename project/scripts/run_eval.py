@@ -193,8 +193,8 @@ def _input_arguments(repository):
     }
 
 
-def _prediction(analysis, text=None):
-    analysis = apply_garbage_confidence_safeguard(analysis, text)
+def _prediction(analysis, text=None, source_text=None):
+    analysis = apply_garbage_confidence_safeguard(analysis, text, source_text)
     escalated, priority, reason, final_severity = escalation_decision(analysis)
     return {
         "incident_type": analysis.incident_type,
@@ -265,7 +265,8 @@ async def _run_case_once(case, variant, settings):
     try:
         if variant == "classifier_only":
             result = await classifier.classify(**_input_arguments(repository))
-            predicted = _prediction(result, repository.report.english_text)
+            predicted = _prediction(result, repository.report.english_text,
+                                    repository.report.redacted_source_text)
         elif variant == "classifier_assessor":
             result = await classifier.classify(**_input_arguments(repository))
             assessment = await assessor.assess(
@@ -275,7 +276,7 @@ async def _run_case_once(case, variant, settings):
             )
             predicted = _prediction(result.model_copy(update={
                 "severity": assessment.severity,
-            }), repository.report.english_text)
+            }), repository.report.english_text, repository.report.redacted_source_text)
         else:
             job_logger = RecordingJobLogger()
 

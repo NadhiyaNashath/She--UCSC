@@ -19,6 +19,7 @@ class MemoryAnalysisRepository:
         tap_details: dict | None = None,
         previous=None,
         integrity_feedback: str | None = None,
+        reporter_answers: tuple = (),
     ):
         self.report = SimpleNamespace(
             english_text=english_text,
@@ -30,12 +31,15 @@ class MemoryAnalysisRepository:
             # A re-run's earlier result: the job never goes below it.
             previous=previous,
             integrity_feedback=integrity_feedback,
+            reporter_answers=tuple(reporter_answers),
         )
         self.completed = None
         self.completed_output = None
         self.failed = False
         self.failed_priority = None
         self.restored = False
+        # The job marked the failure retryable: its cause was temporary (rate limit or timeout).
+        self.retryable = False
 
     def start_report_analysis(self, report_id, country, region):
         return SimpleNamespace(state="pending", generation_token=uuid4())
@@ -53,6 +57,10 @@ class MemoryAnalysisRepository:
         # In production this opens an officer case (reason analysis_failed).
         self.failed = True
         self.failed_priority = priority
+
+    def mark_report_analysis_retryable(self, report_id, country, region, generation_token):
+        self.retryable = self.failed
+        return self.retryable
 
     def restore_report_analysis(self, report_id, country, region, generation_token):
         # A failed re-run keeps the earlier result, as in production.

@@ -40,6 +40,8 @@ class AnalysisInput:
     # A tap-details re-run's earlier saved result (incident_type, severity, red_flags):
     # the first run of this graph never goes below it.
     previous: dict | None = None
+    # The reporter's answers to follow-up questions (ReporterAnswer), once given.
+    reporter_answers: tuple = ()
 
 
 def input_from_case(case: CaseRecord) -> AnalysisInput:
@@ -124,6 +126,7 @@ class IncidentAnalysisNode(Agent):
                 incident_type=previous["incident_type"],
             ),
             integrity_feedback=feedback,
+            reporter_answers=inputs.reporter_answers,
         )
         job = self._job_factory(repository)
         _run_coroutine(lambda: job(_job_id(case), case.country, case.region))

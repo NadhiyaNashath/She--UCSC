@@ -13,7 +13,8 @@ from pydantic import (
 )
 
 from app.agents.incident_analysis.schemas import (
-    REPORTER_CONTEXT_RULE, Confidence, IncidentType, RedFlag, ReporterContext, Severity,
+    REPORTER_ANSWERS_RULE, REPORTER_CONTEXT_RULE, Confidence, IncidentType, RedFlag, ReporterAnswer,
+    ReporterContext, Severity,
 )
 from app.core.config import Settings
 from app.modules.reports.provider_tools import _GroqTool, ProviderAdapterError
@@ -222,6 +223,7 @@ class SeverityAssessmentContext(BaseModel):
     incident_type: IncidentType
     red_flags: list[RedFlag] = Field(max_length=7)
     reporter_context: ReporterContext | None = None
+    reporter_answers: list[ReporterAnswer] | None = Field(default=None, max_length=5)
 
 
 class SeverityAssessor(Protocol):
@@ -232,6 +234,7 @@ class SeverityAssessor(Protocol):
         incident_type: IncidentType,
         red_flags: list[RedFlag],
         reporter_context: ReporterContext | None = None,
+        reporter_answers: tuple[ReporterAnswer, ...] | None = None,
     ) -> SeverityAssessment: ...
 
 
@@ -269,6 +272,7 @@ class GroqSeverityAssessor(_GroqTool):
         incident_type: IncidentType,
         red_flags: list[RedFlag],
         reporter_context: ReporterContext | None = None,
+        reporter_answers: tuple[ReporterAnswer, ...] | None = None,
     ) -> SeverityAssessment:
         try:
             context = SeverityAssessmentContext.model_validate({
@@ -276,12 +280,15 @@ class GroqSeverityAssessor(_GroqTool):
                 "incident_type": incident_type,
                 "red_flags": red_flags,
                 "reporter_context": reporter_context,
+                "reporter_answers": [ReporterAnswer.model_validate(answer) for answer in reporter_answers]
+                if reporter_answers else None,
             })
         except Exception:
             raise ProviderAdapterError("VALIDATION_FAILED") from None
 
         messages = [
-            {"role": "system", "content": SEVERITY_ASSESSOR_SYSTEM_PROMPT},
+            {"role": "system", "content": SEVERITY_ASSESSOR_SYSTEM_PROMPT
+             + (REPORTER_ANSWERS_RULE if context.reporter_answers else "")},
             {"role": "user", "content": json.dumps(
                 # Without tap details the payload is unchanged from v1.
                 context.model_dump(mode="json", exclude_none=True), ensure_ascii=True,

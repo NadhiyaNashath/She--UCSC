@@ -13,7 +13,7 @@ begin
   end if;
   insert into public.reports (id,reference_code,country,region,source_revision,input_method,
     subject,redacted_source_text,english_text,language,language_source,translation_status,received_at)
-  select id,'HT-'||substr(replace(id::text,'-',''),1,16),'lk','western',1,'text',
+  select id,'HT-'||upper(substr(replace(id::text,'-',''),1,16)),'lk','western',1,'text',
     'me','Fictional report.','Fictional report.','en','detected','not_required','2026-11-28T10:00:00Z'::timestamptz
   from unnest(array[a,b,c]) as fixture(id);
   insert into public.report_owners(report_id,owner_hash,country,region)
@@ -32,8 +32,12 @@ begin
     or next_page->'items'->0->>'report_id' = boundary::text then
     raise exception 'history_cursor_failed';
   end if;
+  -- Since 019 the report insert already created the pending row: upsert either way.
   insert into public.report_analyses(report_id,country,region,state,incident_type,severity,confidence,summary_en)
-  values(a,'lk','western','completed','other','high',0.9,'Fictional summary.');
+  values(a,'lk','western','completed','other','high',0.9,'Fictional summary.')
+  on conflict on constraint report_analyses_pkey do update set state=excluded.state,
+    incident_type=excluded.incident_type,severity=excluded.severity,confidence=excluded.confidence,
+    summary_en=excluded.summary_en;
   insert into public.report_cases(report_id,country,region,priority,reason)
   values(a,'lk','western','high','high_severity');
   page := public.list_owned_reports(owner_a,2);

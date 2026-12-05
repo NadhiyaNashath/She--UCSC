@@ -29,7 +29,7 @@ import httpx
 
 from app.core.config import Settings, get_settings
 from app.agents.incident_analysis.schemas import (
-    REPORTER_CONTEXT_RULE, IncidentAnalysisOutput, ReporterContext,
+    REPORTER_ANSWERS_RULE, REPORTER_CONTEXT_RULE, IncidentAnalysisOutput, ReporterAnswer, ReporterContext,
 )
 from app.agents.incident_analysis.tool_framework import (
     AnalysisToolInput,
@@ -253,6 +253,7 @@ class IncidentAnalysisClassifier(Protocol):
         time_period: Literal["morning", "afternoon", "evening", "night", "late_night", "unknown"],
         reporter_context: ReporterContext | None = None,
         integrity_feedback: IntegrityFeedback | None = None,
+        reporter_answers: tuple[ReporterAnswer, ...] | None = None,
     ) -> IncidentAnalysisOutput: ...
 
 
@@ -925,6 +926,7 @@ class MockIncidentAnalysisClassifier:
         time_period: Literal["morning", "afternoon", "evening", "night", "late_night", "unknown"],
         reporter_context: ReporterContext | None = None,
         integrity_feedback: IntegrityFeedback | None = None,
+        reporter_answers: tuple[ReporterAnswer, ...] | None = None,
     ) -> IncidentAnalysisOutput:
         if self._error is not None:
             raise ProviderAdapterError(self._error)
@@ -954,6 +956,7 @@ class GroqIncidentAnalysisClassifier(_GroqTool):
         time_period: Literal["morning", "afternoon", "evening", "night", "late_night", "unknown"],
         reporter_context: ReporterContext | None = None,
         integrity_feedback: IntegrityFeedback | None = None,
+        reporter_answers: tuple[ReporterAnswer, ...] | None = None,
     ) -> IncidentAnalysisOutput:
         english = _text(english_text, "VALIDATION_FAILED")
         source = _text(redacted_source_text, "VALIDATION_FAILED")
@@ -962,9 +965,16 @@ class GroqIncidentAnalysisClassifier(_GroqTool):
                 or type(time_period) is not str or time_period not in _ANALYSIS_TIME_PERIODS
                 or (integrity_feedback is not None and integrity_feedback not in INTEGRITY_FEEDBACK_VALUES)):
             raise ProviderAdapterError("VALIDATION_FAILED")
+        try:
+            answers = [ReporterAnswer.model_validate(answer).model_dump(mode="json")
+                       for answer in (reporter_answers or ())][:5]
+        except Exception:
+            raise ProviderAdapterError("VALIDATION_FAILED") from None
         system_prompt = self._system_prompt()
         if integrity_feedback is not None:
             system_prompt += INTEGRITY_FEEDBACK_RULE
+        if answers:
+            system_prompt += REPORTER_ANSWERS_RULE
 
         result = await self._post(
             "chat/completions",
@@ -986,6 +996,8 @@ class GroqIncidentAnalysisClassifier(_GroqTool):
                        if reporter_context is not None else {}),
                     # Present only on an Integrity-requested re-analysis.
                     **({"integrity_feedback": integrity_feedback} if integrity_feedback is not None else {}),
+                    # Present only once the reporter has answered follow-up questions.
+                    **({"reporter_answers": answers} if answers else {}),
                 }, ensure_ascii=True)},
             ],
             "temperature": 0,

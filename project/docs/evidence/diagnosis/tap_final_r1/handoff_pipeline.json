@@ -1,0 +1,1553 @@
+{
+  "variant": "handoff_pipeline",
+  "status": "completed",
+  "generated_at": "2026-12-05T11:45:37.611784+00:00",
+  "primary_model": "openai/gpt-oss-20b",
+  "fallback_model": null,
+  "case_count": 12,
+  "completed_jobs": 12,
+  "failed_jobs": 0,
+  "case_retries": 1,
+  "provider_config": {
+    "max_attempts": 3,
+    "total_deadline_seconds": 45.0,
+    "requests_per_minute": 6,
+    "burst_capacity": 1,
+    "provider_call_timeout_seconds": 45.0,
+    "severity_assessor_timeout_seconds": 60.0
+  },
+  "metrics": {
+    "completed_case_count": 12,
+    "field_accuracy": {
+      "incident_type": {
+        "correct": 12,
+        "total": 12,
+        "accuracy": 1.0
+      },
+      "severity": {
+        "correct": 12,
+        "total": 12,
+        "accuracy": 1.0
+      },
+      "escalated": {
+        "correct": 12,
+        "total": 12,
+        "accuracy": 1.0
+      }
+    },
+    "severity_confusion_matrix": {
+      "low": {
+        "low": 4,
+        "medium": 0,
+        "high": 0,
+        "unknown": 0
+      },
+      "medium": {
+        "low": 0,
+        "medium": 3,
+        "high": 0,
+        "unknown": 0
+      },
+      "high": {
+        "low": 0,
+        "medium": 0,
+        "high": 3,
+        "unknown": 0
+      },
+      "unknown": {
+        "low": 0,
+        "medium": 0,
+        "high": 0,
+        "unknown": 2
+      }
+    },
+    "under_severity_error_count": 0,
+    "escalation": {
+      "true_positive": 3,
+      "false_positive": 0,
+      "false_negative": 0,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "human_review": {
+      "count": 0,
+      "high_priority": 0,
+      "standard_priority": 0,
+      "expected_escalated": 0,
+      "expected_escalated_at_standard_priority": 0,
+      "case_ids": []
+    },
+    "verifier": {
+      "review_count": 1,
+      "review_case_ids": [
+        "tap_med_touch_crowded_bus"
+      ],
+      "unsafe_miss_count": 0
+    },
+    "handoff": {
+      "reanalysis_requested": 0,
+      "revised": 0,
+      "revised_case_ids": [],
+      "still_disagrees_after_revision": 0,
+      "missing_details_changed": 0
+    },
+    "escalation_including_human_review": {
+      "case_count": 12,
+      "true_positive": 3,
+      "false_positive": 0,
+      "false_negative": 0,
+      "precision": 1.0,
+      "recall": 1.0
+    }
+  },
+  "call_metrics": {
+    "call_count": 36,
+    "prompt_tokens": 51282,
+    "completion_tokens": 7814,
+    "total_tokens": 59096
+  },
+  "failed_cases": [],
+  "results": [
+    {
+      "id": "tap_low_verbal_dark_alone",
+      "expected": {
+        "incident_type": "verbal_harassment",
+        "severity": "low",
+        "escalated": false
+      },
+      "predicted": {
+        "incident_type": "verbal_harassment",
+        "severity": "low",
+        "confidence": 0.9,
+        "escalated": false,
+        "review": false,
+        "priority": null,
+        "reason": null
+      },
+      "completed": true,
+      "attempt_count": 1,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [],
+      "human_review_priority": null,
+      "handoff": {
+        "reanalysis_requested": false,
+        "reason": null,
+        "revised": false,
+        "integrity_reasons": [
+          "CHECKS_INCOMPLETE"
+        ],
+        "still_disagrees_after_revision": false,
+        "first_missing_details": [
+          "time",
+          "location",
+          "offender_description",
+          "witnesses"
+        ],
+        "final_missing_details": [
+          "time",
+          "location",
+          "offender_description",
+          "witnesses"
+        ],
+        "final_needs_follow_up": true
+      },
+      "classifier": {
+        "incident_type": "verbal_harassment",
+        "severity": "low",
+        "confidence": 0.9,
+        "red_flags": []
+      },
+      "verifier": {
+        "incident_type": "verbal_harassment",
+        "severity": "low",
+        "confidence": 0.95,
+        "red_flags": []
+      },
+      "severity_assessments": [
+        {
+          "severity": "low",
+          "confidence": 0.95,
+          "factor_values": {
+            "repetition_or_persistence": "no",
+            "physical_contact": "no",
+            "weapon_involved": "no",
+            "threat_made": "no",
+            "injury": "no",
+            "victim_feels_unsafe": "no",
+            "immediate_danger": "no"
+          }
+        }
+      ],
+      "reviews": [],
+      "revision_reason_codes": [],
+      "call_metrics": {
+        "call_count": 3,
+        "prompt_tokens": 4280,
+        "completion_tokens": 640,
+        "total_tokens": 4920,
+        "calls": [
+          {
+            "operation": "INCIDENT_ANALYSIS",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1045,
+            "completion_tokens": 160,
+            "total_tokens": 1205,
+            "latency_ms": 968.0
+          },
+          {
+            "operation": "SEVERITY_ASSESSMENT",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1935,
+            "completion_tokens": 196,
+            "total_tokens": 2131,
+            "latency_ms": 1110.0
+          },
+          {
+            "operation": "INCIDENT_SECOND_OPINION",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1300,
+            "completion_tokens": 284,
+            "total_tokens": 1584,
+            "latency_ms": 813.0
+          }
+        ]
+      }
+    },
+    {
+      "id": "tap_low_verbal_crowded_bus",
+      "expected": {
+        "incident_type": "verbal_harassment",
+        "severity": "low",
+        "escalated": false
+      },
+      "predicted": {
+        "incident_type": "verbal_harassment",
+        "severity": "low",
+        "confidence": 0.95,
+        "escalated": false,
+        "review": false,
+        "priority": null,
+        "reason": null
+      },
+      "completed": true,
+      "attempt_count": 1,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [],
+      "human_review_priority": null,
+      "handoff": {
+        "reanalysis_requested": false,
+        "reason": null,
+        "revised": false,
+        "integrity_reasons": [
+          "CHECKS_INCOMPLETE"
+        ],
+        "still_disagrees_after_revision": false,
+        "first_missing_details": [
+          "time",
+          "location",
+          "offender_description",
+          "witnesses"
+        ],
+        "final_missing_details": [
+          "time",
+          "location",
+          "offender_description",
+          "witnesses"
+        ],
+        "final_needs_follow_up": true
+      },
+      "classifier": {
+        "incident_type": "verbal_harassment",
+        "severity": "low",
+        "confidence": 0.95,
+        "red_flags": []
+      },
+      "verifier": {
+        "incident_type": "verbal_harassment",
+        "severity": "low",
+        "confidence": 0.95,
+        "red_flags": []
+      },
+      "severity_assessments": [
+        {
+          "severity": "low",
+          "confidence": 0.94,
+          "factor_values": {
+            "repetition_or_persistence": "no",
+            "physical_contact": "no",
+            "weapon_involved": "no",
+            "threat_made": "no",
+            "injury": "no",
+            "victim_feels_unsafe": "no",
+            "immediate_danger": "no"
+          }
+        }
+      ],
+      "reviews": [],
+      "revision_reason_codes": [],
+      "call_metrics": {
+        "call_count": 3,
+        "prompt_tokens": 4289,
+        "completion_tokens": 628,
+        "total_tokens": 4917,
+        "calls": [
+          {
+            "operation": "INCIDENT_ANALYSIS",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1048,
+            "completion_tokens": 205,
+            "total_tokens": 1253,
+            "latency_ms": 985.0
+          },
+          {
+            "operation": "SEVERITY_ASSESSMENT",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1938,
+            "completion_tokens": 197,
+            "total_tokens": 2135,
+            "latency_ms": 906.0
+          },
+          {
+            "operation": "INCIDENT_SECOND_OPINION",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1303,
+            "completion_tokens": 226,
+            "total_tokens": 1529,
+            "latency_ms": 937.0
+          }
+        ]
+      }
+    },
+    {
+      "id": "tap_low_whistle_stop_dim",
+      "expected": {
+        "incident_type": "verbal_harassment",
+        "severity": "low",
+        "escalated": false
+      },
+      "predicted": {
+        "incident_type": "verbal_harassment",
+        "severity": "low",
+        "confidence": 0.9,
+        "escalated": false,
+        "review": false,
+        "priority": null,
+        "reason": null
+      },
+      "completed": true,
+      "attempt_count": 1,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [],
+      "human_review_priority": null,
+      "handoff": {
+        "reanalysis_requested": false,
+        "reason": null,
+        "revised": false,
+        "integrity_reasons": [
+          "CHECKS_INCOMPLETE"
+        ],
+        "still_disagrees_after_revision": false,
+        "first_missing_details": [
+          "time",
+          "location",
+          "offender_description",
+          "witnesses"
+        ],
+        "final_missing_details": [
+          "time",
+          "location",
+          "offender_description",
+          "witnesses"
+        ],
+        "final_needs_follow_up": true
+      },
+      "classifier": {
+        "incident_type": "verbal_harassment",
+        "severity": "low",
+        "confidence": 0.9,
+        "red_flags": []
+      },
+      "verifier": {
+        "incident_type": "verbal_harassment",
+        "severity": "low",
+        "confidence": 0.95,
+        "red_flags": []
+      },
+      "severity_assessments": [
+        {
+          "severity": "low",
+          "confidence": 0.95,
+          "factor_values": {
+            "repetition_or_persistence": "no",
+            "physical_contact": "no",
+            "weapon_involved": "no",
+            "threat_made": "no",
+            "injury": "no",
+            "victim_feels_unsafe": "unknown",
+            "immediate_danger": "no"
+          }
+        }
+      ],
+      "reviews": [],
+      "revision_reason_codes": [],
+      "call_metrics": {
+        "call_count": 3,
+        "prompt_tokens": 4263,
+        "completion_tokens": 601,
+        "total_tokens": 4864,
+        "calls": [
+          {
+            "operation": "INCIDENT_ANALYSIS",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1039,
+            "completion_tokens": 152,
+            "total_tokens": 1191,
+            "latency_ms": 985.0
+          },
+          {
+            "operation": "SEVERITY_ASSESSMENT",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1930,
+            "completion_tokens": 226,
+            "total_tokens": 2156,
+            "latency_ms": 922.0
+          },
+          {
+            "operation": "INCIDENT_SECOND_OPINION",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1294,
+            "completion_tokens": 223,
+            "total_tokens": 1517,
+            "latency_ms": 734.0
+          }
+        ]
+      }
+    },
+    {
+      "id": "tap_low_driver_daylight",
+      "expected": {
+        "incident_type": "verbal_harassment",
+        "severity": "low",
+        "escalated": false
+      },
+      "predicted": {
+        "incident_type": "verbal_harassment",
+        "severity": "low",
+        "confidence": 0.9,
+        "escalated": false,
+        "review": false,
+        "priority": null,
+        "reason": null
+      },
+      "completed": true,
+      "attempt_count": 1,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [],
+      "human_review_priority": null,
+      "handoff": {
+        "reanalysis_requested": false,
+        "reason": null,
+        "revised": false,
+        "integrity_reasons": [
+          "CHECKS_INCOMPLETE"
+        ],
+        "still_disagrees_after_revision": false,
+        "first_missing_details": [
+          "time",
+          "location",
+          "offender_description",
+          "witnesses"
+        ],
+        "final_missing_details": [
+          "time",
+          "location",
+          "offender_description",
+          "witnesses"
+        ],
+        "final_needs_follow_up": true
+      },
+      "classifier": {
+        "incident_type": "verbal_harassment",
+        "severity": "low",
+        "confidence": 0.9,
+        "red_flags": []
+      },
+      "verifier": {
+        "incident_type": "verbal_harassment",
+        "severity": "low",
+        "confidence": 0.95,
+        "red_flags": []
+      },
+      "severity_assessments": [
+        {
+          "severity": "low",
+          "confidence": 0.95,
+          "factor_values": {
+            "repetition_or_persistence": "no",
+            "physical_contact": "no",
+            "weapon_involved": "no",
+            "threat_made": "no",
+            "injury": "no",
+            "victim_feels_unsafe": "no",
+            "immediate_danger": "no"
+          }
+        }
+      ],
+      "reviews": [],
+      "revision_reason_codes": [],
+      "call_metrics": {
+        "call_count": 3,
+        "prompt_tokens": 4262,
+        "completion_tokens": 700,
+        "total_tokens": 4962,
+        "calls": [
+          {
+            "operation": "INCIDENT_ANALYSIS",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1038,
+            "completion_tokens": 184,
+            "total_tokens": 1222,
+            "latency_ms": 844.0
+          },
+          {
+            "operation": "SEVERITY_ASSESSMENT",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1931,
+            "completion_tokens": 245,
+            "total_tokens": 2176,
+            "latency_ms": 875.0
+          },
+          {
+            "operation": "INCIDENT_SECOND_OPINION",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1293,
+            "completion_tokens": 271,
+            "total_tokens": 1564,
+            "latency_ms": 1140.0
+          }
+        ]
+      }
+    },
+    {
+      "id": "tap_med_following_dark",
+      "expected": {
+        "incident_type": "stalking",
+        "severity": "medium",
+        "escalated": false
+      },
+      "predicted": {
+        "incident_type": "stalking",
+        "severity": "medium",
+        "confidence": 0.9,
+        "escalated": false,
+        "review": false,
+        "priority": null,
+        "reason": null
+      },
+      "completed": true,
+      "attempt_count": 1,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [],
+      "human_review_priority": null,
+      "handoff": {
+        "reanalysis_requested": false,
+        "reason": null,
+        "revised": false,
+        "integrity_reasons": [
+          "CHECKS_INCOMPLETE"
+        ],
+        "still_disagrees_after_revision": false,
+        "first_missing_details": [
+          "time",
+          "location",
+          "offender_description",
+          "what_happened",
+          "witnesses"
+        ],
+        "final_missing_details": [
+          "time",
+          "location",
+          "offender_description",
+          "what_happened",
+          "witnesses"
+        ],
+        "final_needs_follow_up": true
+      },
+      "classifier": {
+        "incident_type": "stalking",
+        "severity": "medium",
+        "confidence": 0.9,
+        "red_flags": []
+      },
+      "verifier": {
+        "incident_type": "stalking",
+        "severity": "medium",
+        "confidence": 0.9,
+        "red_flags": [
+          "repeated_offender"
+        ]
+      },
+      "severity_assessments": [
+        {
+          "severity": "medium",
+          "confidence": 0.9,
+          "factor_values": {
+            "repetition_or_persistence": "yes",
+            "physical_contact": "no",
+            "weapon_involved": "no",
+            "threat_made": "no",
+            "injury": "no",
+            "victim_feels_unsafe": "yes",
+            "immediate_danger": "unknown"
+          }
+        }
+      ],
+      "reviews": [],
+      "revision_reason_codes": [],
+      "call_metrics": {
+        "call_count": 3,
+        "prompt_tokens": 4282,
+        "completion_tokens": 624,
+        "total_tokens": 4906,
+        "calls": [
+          {
+            "operation": "INCIDENT_ANALYSIS",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1047,
+            "completion_tokens": 142,
+            "total_tokens": 1189,
+            "latency_ms": 984.0
+          },
+          {
+            "operation": "SEVERITY_ASSESSMENT",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1933,
+            "completion_tokens": 216,
+            "total_tokens": 2149,
+            "latency_ms": 1015.0
+          },
+          {
+            "operation": "INCIDENT_SECOND_OPINION",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1302,
+            "completion_tokens": 266,
+            "total_tokens": 1568,
+            "latency_ms": 797.0
+          }
+        ]
+      }
+    },
+    {
+      "id": "tap_med_messages_quiet",
+      "expected": {
+        "incident_type": "stalking",
+        "severity": "medium",
+        "escalated": false
+      },
+      "predicted": {
+        "incident_type": "stalking",
+        "severity": "medium",
+        "confidence": 0.9,
+        "escalated": false,
+        "review": false,
+        "priority": null,
+        "reason": null
+      },
+      "completed": true,
+      "attempt_count": 1,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [],
+      "human_review_priority": null,
+      "handoff": {
+        "reanalysis_requested": false,
+        "reason": null,
+        "revised": false,
+        "integrity_reasons": [
+          "CHECKS_INCOMPLETE"
+        ],
+        "still_disagrees_after_revision": false,
+        "first_missing_details": [
+          "time",
+          "location",
+          "offender_description",
+          "what_happened",
+          "witnesses"
+        ],
+        "final_missing_details": [
+          "time",
+          "location",
+          "offender_description",
+          "what_happened",
+          "witnesses"
+        ],
+        "final_needs_follow_up": true
+      },
+      "classifier": {
+        "incident_type": "stalking",
+        "severity": "medium",
+        "confidence": 0.9,
+        "red_flags": []
+      },
+      "verifier": {
+        "incident_type": "stalking",
+        "severity": "medium",
+        "confidence": 0.9,
+        "red_flags": [
+          "repeated_offender"
+        ]
+      },
+      "severity_assessments": [
+        {
+          "severity": "medium",
+          "confidence": 0.9,
+          "factor_values": {
+            "repetition_or_persistence": "yes",
+            "physical_contact": "no",
+            "weapon_involved": "no",
+            "threat_made": "no",
+            "injury": "no",
+            "victim_feels_unsafe": "yes",
+            "immediate_danger": "unknown"
+          }
+        }
+      ],
+      "reviews": [],
+      "revision_reason_codes": [],
+      "call_metrics": {
+        "call_count": 3,
+        "prompt_tokens": 4297,
+        "completion_tokens": 821,
+        "total_tokens": 5118,
+        "calls": [
+          {
+            "operation": "INCIDENT_ANALYSIS",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1053,
+            "completion_tokens": 159,
+            "total_tokens": 1212,
+            "latency_ms": 1047.0
+          },
+          {
+            "operation": "SEVERITY_ASSESSMENT",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1936,
+            "completion_tokens": 288,
+            "total_tokens": 2224,
+            "latency_ms": 1250.0
+          },
+          {
+            "operation": "INCIDENT_SECOND_OPINION",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1308,
+            "completion_tokens": 374,
+            "total_tokens": 1682,
+            "latency_ms": 1422.0
+          }
+        ]
+      }
+    },
+    {
+      "id": "tap_med_touch_crowded_bus",
+      "expected": {
+        "incident_type": "physical_harassment",
+        "severity": "medium",
+        "escalated": false
+      },
+      "predicted": {
+        "incident_type": "physical_harassment",
+        "severity": "medium",
+        "confidence": 0.95,
+        "escalated": false,
+        "review": true,
+        "priority": "standard",
+        "reason": "reviewer_disagreement"
+      },
+      "completed": true,
+      "attempt_count": 1,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [],
+      "human_review_priority": null,
+      "handoff": {
+        "reanalysis_requested": false,
+        "reason": null,
+        "revised": false,
+        "integrity_reasons": [
+          "CHECKS_INCOMPLETE"
+        ],
+        "still_disagrees_after_revision": false,
+        "first_missing_details": [
+          "time",
+          "offender_description",
+          "witnesses"
+        ],
+        "final_missing_details": [
+          "time",
+          "offender_description",
+          "witnesses"
+        ],
+        "final_needs_follow_up": true
+      },
+      "classifier": {
+        "incident_type": "physical_harassment",
+        "severity": "low",
+        "confidence": 0.95,
+        "red_flags": []
+      },
+      "verifier": {
+        "incident_type": "physical_harassment",
+        "severity": "low",
+        "confidence": 0.95,
+        "red_flags": []
+      },
+      "severity_assessments": [
+        {
+          "severity": "medium",
+          "confidence": 0.9,
+          "factor_values": {
+            "repetition_or_persistence": "unknown",
+            "physical_contact": "yes",
+            "weapon_involved": "no",
+            "threat_made": "no",
+            "injury": "no",
+            "victim_feels_unsafe": "unknown",
+            "immediate_danger": "no"
+          }
+        }
+      ],
+      "reviews": [],
+      "revision_reason_codes": [],
+      "call_metrics": {
+        "call_count": 3,
+        "prompt_tokens": 4303,
+        "completion_tokens": 757,
+        "total_tokens": 5060,
+        "calls": [
+          {
+            "operation": "INCIDENT_ANALYSIS",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1054,
+            "completion_tokens": 191,
+            "total_tokens": 1245,
+            "latency_ms": 890.0
+          },
+          {
+            "operation": "SEVERITY_ASSESSMENT",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1940,
+            "completion_tokens": 266,
+            "total_tokens": 2206,
+            "latency_ms": 1235.0
+          },
+          {
+            "operation": "INCIDENT_SECOND_OPINION",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1309,
+            "completion_tokens": 300,
+            "total_tokens": 1609,
+            "latency_ms": 906.0
+          }
+        ]
+      }
+    },
+    {
+      "id": "tap_high_knife_daylight",
+      "expected": {
+        "incident_type": "threat",
+        "severity": "high",
+        "escalated": true
+      },
+      "predicted": {
+        "incident_type": "threat",
+        "severity": "high",
+        "confidence": 0.95,
+        "escalated": true,
+        "review": false,
+        "priority": "high",
+        "reason": "red_flag"
+      },
+      "completed": true,
+      "attempt_count": 1,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [],
+      "human_review_priority": null,
+      "handoff": {
+        "reanalysis_requested": false,
+        "reason": null,
+        "revised": false,
+        "integrity_reasons": [
+          "CHECKS_INCOMPLETE"
+        ],
+        "still_disagrees_after_revision": false,
+        "first_missing_details": [
+          "time",
+          "location",
+          "offender_description",
+          "what_happened",
+          "witnesses"
+        ],
+        "final_missing_details": [
+          "time",
+          "location",
+          "offender_description",
+          "what_happened",
+          "witnesses"
+        ],
+        "final_needs_follow_up": true
+      },
+      "classifier": {
+        "incident_type": "threat",
+        "severity": "high",
+        "confidence": 0.95,
+        "red_flags": [
+          "weapon",
+          "threat_to_life"
+        ]
+      },
+      "verifier": {
+        "incident_type": "threat",
+        "severity": "high",
+        "confidence": 0.9,
+        "red_flags": [
+          "weapon",
+          "threat_to_life"
+        ]
+      },
+      "severity_assessments": [
+        {
+          "severity": "high",
+          "confidence": 0.95,
+          "factor_values": {
+            "repetition_or_persistence": "unknown",
+            "physical_contact": "no",
+            "weapon_involved": "yes",
+            "threat_made": "yes",
+            "injury": "no",
+            "victim_feels_unsafe": "unknown",
+            "immediate_danger": "yes"
+          }
+        }
+      ],
+      "reviews": [],
+      "revision_reason_codes": [],
+      "call_metrics": {
+        "call_count": 3,
+        "prompt_tokens": 4275,
+        "completion_tokens": 714,
+        "total_tokens": 4989,
+        "calls": [
+          {
+            "operation": "INCIDENT_ANALYSIS",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1045,
+            "completion_tokens": 172,
+            "total_tokens": 1217,
+            "latency_ms": 859.0
+          },
+          {
+            "operation": "SEVERITY_ASSESSMENT",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1930,
+            "completion_tokens": 236,
+            "total_tokens": 2166,
+            "latency_ms": 1265.0
+          },
+          {
+            "operation": "INCIDENT_SECOND_OPINION",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1300,
+            "completion_tokens": 306,
+            "total_tokens": 1606,
+            "latency_ms": 1140.0
+          }
+        ]
+      }
+    },
+    {
+      "id": "tap_high_assault_dark",
+      "expected": {
+        "incident_type": "assault",
+        "severity": "high",
+        "escalated": true
+      },
+      "predicted": {
+        "incident_type": "assault",
+        "severity": "high",
+        "confidence": 0.9,
+        "escalated": true,
+        "review": false,
+        "priority": "high",
+        "reason": "red_flag"
+      },
+      "completed": true,
+      "attempt_count": 1,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [],
+      "human_review_priority": null,
+      "handoff": {
+        "reanalysis_requested": false,
+        "reason": null,
+        "revised": false,
+        "integrity_reasons": [
+          "CHECKS_INCOMPLETE"
+        ],
+        "still_disagrees_after_revision": false,
+        "first_missing_details": [
+          "time",
+          "location",
+          "offender_description",
+          "witnesses"
+        ],
+        "final_missing_details": [
+          "time",
+          "location",
+          "offender_description",
+          "witnesses"
+        ],
+        "final_needs_follow_up": true
+      },
+      "classifier": {
+        "incident_type": "assault",
+        "severity": "high",
+        "confidence": 0.9,
+        "red_flags": [
+          "injury"
+        ]
+      },
+      "verifier": {
+        "incident_type": "assault",
+        "severity": "high",
+        "confidence": 0.95,
+        "red_flags": [
+          "injury"
+        ]
+      },
+      "severity_assessments": [
+        {
+          "severity": "high",
+          "confidence": 0.95,
+          "factor_values": {
+            "repetition_or_persistence": "no",
+            "physical_contact": "yes",
+            "weapon_involved": "no",
+            "threat_made": "no",
+            "injury": "yes",
+            "victim_feels_unsafe": "unknown",
+            "immediate_danger": "unknown"
+          }
+        }
+      ],
+      "reviews": [],
+      "revision_reason_codes": [],
+      "call_metrics": {
+        "call_count": 3,
+        "prompt_tokens": 4292,
+        "completion_tokens": 656,
+        "total_tokens": 4948,
+        "calls": [
+          {
+            "operation": "INCIDENT_ANALYSIS",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1051,
+            "completion_tokens": 147,
+            "total_tokens": 1198,
+            "latency_ms": 985.0
+          },
+          {
+            "operation": "SEVERITY_ASSESSMENT",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1935,
+            "completion_tokens": 250,
+            "total_tokens": 2185,
+            "latency_ms": 1047.0
+          },
+          {
+            "operation": "INCIDENT_SECOND_OPINION",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1306,
+            "completion_tokens": 259,
+            "total_tokens": 1565,
+            "latency_ms": 1141.0
+          }
+        ]
+      }
+    },
+    {
+      "id": "tap_high_train_well_lit",
+      "expected": {
+        "incident_type": "sexual_assault",
+        "severity": "high",
+        "escalated": true
+      },
+      "predicted": {
+        "incident_type": "sexual_assault",
+        "severity": "high",
+        "confidence": 0.95,
+        "escalated": true,
+        "review": false,
+        "priority": "high",
+        "reason": "red_flag"
+      },
+      "completed": true,
+      "attempt_count": 1,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [],
+      "human_review_priority": null,
+      "handoff": {
+        "reanalysis_requested": false,
+        "reason": null,
+        "revised": false,
+        "integrity_reasons": [
+          "CHECKS_INCOMPLETE"
+        ],
+        "still_disagrees_after_revision": false,
+        "first_missing_details": [
+          "time",
+          "location",
+          "offender_description",
+          "witnesses"
+        ],
+        "final_missing_details": [
+          "time",
+          "location",
+          "offender_description",
+          "witnesses"
+        ],
+        "final_needs_follow_up": true
+      },
+      "classifier": {
+        "incident_type": "sexual_assault",
+        "severity": "high",
+        "confidence": 0.95,
+        "red_flags": [
+          "sexual_violence"
+        ]
+      },
+      "verifier": {
+        "incident_type": "sexual_assault",
+        "severity": "high",
+        "confidence": 0.95,
+        "red_flags": [
+          "sexual_violence"
+        ]
+      },
+      "severity_assessments": [
+        {
+          "severity": "high",
+          "confidence": 0.95,
+          "factor_values": {
+            "repetition_or_persistence": "unknown",
+            "physical_contact": "yes",
+            "weapon_involved": "no",
+            "threat_made": "unknown",
+            "injury": "unknown",
+            "victim_feels_unsafe": "unknown",
+            "immediate_danger": "unknown"
+          }
+        }
+      ],
+      "reviews": [],
+      "revision_reason_codes": [],
+      "call_metrics": {
+        "call_count": 3,
+        "prompt_tokens": 4315,
+        "completion_tokens": 657,
+        "total_tokens": 4972,
+        "calls": [
+          {
+            "operation": "INCIDENT_ANALYSIS",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1059,
+            "completion_tokens": 139,
+            "total_tokens": 1198,
+            "latency_ms": 906.0
+          },
+          {
+            "operation": "SEVERITY_ASSESSMENT",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1942,
+            "completion_tokens": 229,
+            "total_tokens": 2171,
+            "latency_ms": 1031.0
+          },
+          {
+            "operation": "INCIDENT_SECOND_OPINION",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1314,
+            "completion_tokens": 289,
+            "total_tokens": 1603,
+            "latency_ms": 1093.0
+          }
+        ]
+      }
+    },
+    {
+      "id": "tap_unknown_station_dark",
+      "expected": {
+        "incident_type": "unknown",
+        "severity": "unknown",
+        "escalated": false
+      },
+      "predicted": {
+        "incident_type": "unknown",
+        "severity": "unknown",
+        "confidence": 0.2,
+        "escalated": false,
+        "review": false,
+        "priority": null,
+        "reason": null
+      },
+      "completed": true,
+      "attempt_count": 1,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [],
+      "human_review_priority": null,
+      "handoff": {
+        "reanalysis_requested": false,
+        "reason": null,
+        "revised": false,
+        "integrity_reasons": [
+          "CHECKS_INCOMPLETE"
+        ],
+        "still_disagrees_after_revision": false,
+        "first_missing_details": [
+          "time",
+          "location",
+          "offender_description",
+          "what_happened",
+          "witnesses"
+        ],
+        "final_missing_details": [
+          "time",
+          "location",
+          "offender_description",
+          "what_happened",
+          "witnesses"
+        ],
+        "final_needs_follow_up": true
+      },
+      "classifier": {
+        "incident_type": "unknown",
+        "severity": "unknown",
+        "confidence": 0.2,
+        "red_flags": []
+      },
+      "verifier": {
+        "incident_type": "unknown",
+        "severity": "unknown",
+        "confidence": 0.0,
+        "red_flags": []
+      },
+      "severity_assessments": [
+        {
+          "severity": "unknown",
+          "confidence": 0.5,
+          "factor_values": {
+            "repetition_or_persistence": "unknown",
+            "physical_contact": "unknown",
+            "weapon_involved": "unknown",
+            "threat_made": "unknown",
+            "injury": "unknown",
+            "victim_feels_unsafe": "unknown",
+            "immediate_danger": "unknown"
+          }
+        }
+      ],
+      "reviews": [],
+      "revision_reason_codes": [],
+      "call_metrics": {
+        "call_count": 3,
+        "prompt_tokens": 4229,
+        "completion_tokens": 499,
+        "total_tokens": 4728,
+        "calls": [
+          {
+            "operation": "INCIDENT_ANALYSIS",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1027,
+            "completion_tokens": 130,
+            "total_tokens": 1157,
+            "latency_ms": 750.0
+          },
+          {
+            "operation": "SEVERITY_ASSESSMENT",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1920,
+            "completion_tokens": 191,
+            "total_tokens": 2111,
+            "latency_ms": 1360.0
+          },
+          {
+            "operation": "INCIDENT_SECOND_OPINION",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1282,
+            "completion_tokens": 178,
+            "total_tokens": 1460,
+            "latency_ms": 1453.0
+          }
+        ]
+      }
+    },
+    {
+      "id": "tap_unknown_scared_alone",
+      "expected": {
+        "incident_type": "unknown",
+        "severity": "unknown",
+        "escalated": false
+      },
+      "predicted": {
+        "incident_type": "unknown",
+        "severity": "unknown",
+        "confidence": 0.5,
+        "escalated": false,
+        "review": false,
+        "priority": null,
+        "reason": null
+      },
+      "completed": true,
+      "attempt_count": 1,
+      "attempt_failure_reason_codes": [],
+      "failure_reason_codes": [],
+      "human_review_priority": null,
+      "handoff": {
+        "reanalysis_requested": false,
+        "reason": null,
+        "revised": false,
+        "integrity_reasons": [
+          "CHECKS_INCOMPLETE"
+        ],
+        "still_disagrees_after_revision": false,
+        "first_missing_details": [
+          "time",
+          "location",
+          "offender_description",
+          "what_happened",
+          "witnesses"
+        ],
+        "final_missing_details": [
+          "time",
+          "location",
+          "offender_description",
+          "what_happened",
+          "witnesses"
+        ],
+        "final_needs_follow_up": true
+      },
+      "classifier": {
+        "incident_type": "unknown",
+        "severity": "unknown",
+        "confidence": 0.5,
+        "red_flags": []
+      },
+      "verifier": {
+        "incident_type": "unknown",
+        "severity": "unknown",
+        "confidence": 0.5,
+        "red_flags": []
+      },
+      "severity_assessments": [
+        {
+          "severity": "unknown",
+          "confidence": 0.96,
+          "factor_values": {
+            "repetition_or_persistence": "unknown",
+            "physical_contact": "unknown",
+            "weapon_involved": "unknown",
+            "threat_made": "unknown",
+            "injury": "unknown",
+            "victim_feels_unsafe": "unknown",
+            "immediate_danger": "unknown"
+          }
+        }
+      ],
+      "reviews": [],
+      "revision_reason_codes": [],
+      "call_metrics": {
+        "call_count": 3,
+        "prompt_tokens": 4195,
+        "completion_tokens": 517,
+        "total_tokens": 4712,
+        "calls": [
+          {
+            "operation": "INCIDENT_ANALYSIS",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1015,
+            "completion_tokens": 125,
+            "total_tokens": 1140,
+            "latency_ms": 1031.0
+          },
+          {
+            "operation": "SEVERITY_ASSESSMENT",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1910,
+            "completion_tokens": 203,
+            "total_tokens": 2113,
+            "latency_ms": 1141.0
+          },
+          {
+            "operation": "INCIDENT_SECOND_OPINION",
+            "model_id": "openai/gpt-oss-20b",
+            "attempt": 1,
+            "status_code": 200,
+            "error_code": null,
+            "prompt_tokens": 1270,
+            "completion_tokens": 189,
+            "total_tokens": 1459,
+            "latency_ms": 1031.0
+          }
+        ]
+      }
+    }
+  ],
+  "case_ids": [
+    "tap_low_verbal_dark_alone",
+    "tap_low_verbal_crowded_bus",
+    "tap_low_whistle_stop_dim",
+    "tap_low_driver_daylight",
+    "tap_med_following_dark",
+    "tap_med_messages_quiet",
+    "tap_med_touch_crowded_bus",
+    "tap_high_knife_daylight",
+    "tap_high_assault_dark",
+    "tap_high_train_well_lit",
+    "tap_unknown_station_dark",
+    "tap_unknown_scared_alone"
+  ],
+  "run_config": {
+    "ablation": "handoff_pipeline",
+    "model": "openai/gpt-oss-20b",
+    "fallback_model": null,
+    "temperature": 0,
+    "seed": null,
+    "reasoning_effort": "low",
+    "case_file": "tests\\eval\\tap_details_cases.jsonl",
+    "case_file_sha": "850d39916a247a81",
+    "case_retries": 1,
+    "assessor_failure_policy": "second_opinion",
+    "schema_retry": false,
+    "schema_retry_temperature": 0.3,
+    "brace_repair": true,
+    "strip_tap_details": false,
+    "prompts_sha": {
+      "classifier": "ec20e3483a1ef737",
+      "assessor": "3c61b7ecf1324042",
+      "critic": "07b3f8fcf597261b",
+      "reviser": "6b21c2e440f6d8ef",
+      "second_opinion": "8f494aa1e461211b"
+    },
+    "git_head": "2a33b1d43b711350a8b57b17df614246c6619f43",
+    "git_diff_sha": "e3b0c44298fc1c14",
+    "provider": {
+      "max_attempts": 3,
+      "total_deadline_seconds": 45.0,
+      "requests_per_minute": 6
+    },
+    "config_sha": "6c164f35d35fdc25",
+    "started_at": "2026-12-05T11:39:46.329504+00:00"
+  },
+  "not_run": []
+}
