@@ -78,6 +78,26 @@ def test_history_returns_saved_status_and_severity(setup, status):
     assert result.items[0].severity == "high"
 
 
+@pytest.mark.parametrize("status", ["under_review", "needs_more_information", "possible_duplicate", None])
+def test_history_returns_only_the_owner_facing_integrity_status(setup, status):
+    repository, client = setup
+    client.results = [{"items": [item(integrity_status=status)]}]
+    result = repository.list_owned_reports(ReportHistoryRequest())
+    assert result.items[0].integrity_status == status
+    assert "flags" not in result.items[0].model_dump()
+
+
+@pytest.mark.parametrize("extra", [
+    {"integrity_status": "fraud"}, {"duplicate_report_id": str(UUID(int=99))},
+    {"duplicate_report_text": "Someone else's private report"}, {"flags": ["possible_duplicate"]},
+])
+def test_history_rejects_accusatory_status_and_private_duplicate_findings(setup, extra):
+    repository, client = setup
+    client.results = [{"items": [item(**extra)]}]
+    with pytest.raises(ReportRepositoryError):
+        repository.list_owned_reports(ReportHistoryRequest())
+
+
 def test_owner_history_route_auth_validation_and_no_store(monkeypatch):
     calls = []
 

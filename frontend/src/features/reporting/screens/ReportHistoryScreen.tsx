@@ -15,6 +15,7 @@ import { AppButton } from '../../../shared/components/AppButton';
 import { InfoNote } from '../../../shared/components/InfoNote';
 import { tokens } from '../../../shared/theme/tokens';
 import { useAuth } from '../../account/authContext';
+import { IntegrityStatus } from '../../integrity';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ReportHistory'>;
 
@@ -80,6 +81,9 @@ export function ReportHistoryScreen({ navigation }: Props) {
                 <Text>{t('history.severity', { severity: t(`history.severityLevels.${item.severity}`) })}</Text>
               ) : null}
               <Text selectable numberOfLines={expanded === item.report_id ? undefined : 2}>{item.redacted_source_text}</Text>
+              {expanded === item.report_id && !['withdrawn', 'confirmed', 'dismissed'].includes(item.status) ? (
+                <IntegrityStatus status={item.integrity_status} />
+              ) : null}
               <AppButton mode="text" onPress={() => { setExpanded(expanded === item.report_id ? undefined : item.report_id); }}>
                 {t(expanded === item.report_id ? 'history.hideText' : 'history.viewText')}
               </AppButton>

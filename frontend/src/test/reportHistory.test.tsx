@@ -58,8 +58,8 @@ it('shows stored states, prepared text, and fetches another page with its cursor
   expect(screen.getByText('Severity: High')).toBeTruthy();
   expect(screen.queryByText('Analysis: Completed')).toBeNull();
   expect(screen.queryByText('Integrity checks: Partially completed')).toBeNull();
-  await fireEvent.press(screen.getByText('View text'));
-  expect(screen.getByText('Hide text')).toBeTruthy();
+  await fireEvent.press(screen.getByText('View details'));
+  expect(screen.getByText('Hide details')).toBeTruthy();
   expect(screen.getByText(row.redacted_source_text).props.numberOfLines).toBeUndefined();
   await fireEvent.press(screen.getByText('Load more'));
   expect(await screen.findByText('SS-WITHDRAWN')).toBeTruthy();
@@ -131,4 +131,39 @@ it('clearly labels sample data', async () => {
   list.mockResolvedValue({ mode: 'demo', data: { items: [row], next_cursor: null } });
   await render(content());
   await waitFor(() => expect(screen.getByText('Sample report history. These are not your submitted reports.')).toBeTruthy());
+});
+
+it.each([
+  ['under_review', 'Under review'],
+  ['needs_more_information', 'Needs more information'],
+  ['possible_duplicate', 'Possible duplicate'],
+] as const)('shows the neutral %s notice only inside report details', async (integrity_status, label) => {
+  list.mockResolvedValue({ mode: 'api', data: { items: [{ ...row, integrity_status }], next_cursor: null } });
+  await render(content());
+  expect(await screen.findByText('SS-FICTIONAL')).toBeTruthy();
+  expect(screen.queryByText(label)).toBeNull();
+  await fireEvent.press(screen.getByText('View details'));
+  expect(screen.getByText(label)).toBeTruthy();
+  expect(screen.queryByText(/fraud|fraudulent/i)).toBeNull();
+  await fireEvent.press(screen.getByText('Hide details'));
+  expect(screen.queryByText(label)).toBeNull();
+});
+
+it.each(['withdrawn', 'confirmed', 'dismissed'] as const)('hides stale duplicate notices on %s reports', async (status) => {
+  list.mockResolvedValue({ mode: 'api', data: { items: [{ ...row, status,
+    integrity_status: 'possible_duplicate' }], next_cursor: null } });
+  await render(content());
+  await screen.findByText('SS-FICTIONAL');
+  await fireEvent.press(screen.getByText('View details'));
+  expect(screen.queryByText('Possible duplicate')).toBeNull();
+});
+
+it('shows no notice for an older history response without integrity_status', async () => {
+  list.mockResolvedValue({ mode: 'api', data: { items: [row], next_cursor: null } });
+  await render(content());
+  await screen.findByText('SS-FICTIONAL');
+  await fireEvent.press(screen.getByText('View details'));
+  expect(screen.queryByText('Possible duplicate')).toBeNull();
+  expect(screen.queryByText('Needs more information')).toBeNull();
+  expect(screen.queryByText('Under review')).toBeNull();
 });
