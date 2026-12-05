@@ -16,7 +16,7 @@ Multi-agent route graph against a single structured call, on the 28 scenarios in
 | Tokens | 89,724 | 202,846 (2.3 times) |
 | Median seconds per scenario, rate-limit waits left out | 1.2 | 3.8 |
 
-**The multi-agent system did not get more advice approved, and it cost more.** The approval counts are not a like-for-like measure of quality: multi-agent advice has to pass a model audit as well as the rules, and single-agent advice does not. Which advice is more accurate needs the side-by-side human rating of `shown_advice`, which has not been done yet. The per-language groups are too small to compare.
+**The multi-agent system did not get more advice approved, and it cost more.** The approval counts are not a like-for-like measure of quality: multi-agent advice has to pass a model audit as well as the rules, and single-agent advice does not. Which advice is better needs human rating; the advice from this run has not been rated. A separate blind comparison on 15 other frozen scenarios was rated by two people: see [benchmark_summary.md](../../benchmark_summary.md). The per-language groups are too small to compare.
 
 ## What the model audit caught (diagnosis item 12)
 
