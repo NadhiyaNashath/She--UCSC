@@ -14,7 +14,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from types import SimpleNamespace
 from typing import ClassVar
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from app.agents.base import Agent
 from app.agents.incident_analysis.memory_repository import MemoryAnalysisRepository
@@ -24,6 +24,7 @@ from app.shared.schemas.case_record import CaseRecord
 from app.shared.schemas.common import AgentName
 
 FAILED_SUMMARY = "Analysis unavailable; the report was sent to an officer."
+RESTORED_SUMMARY = "Re-run failed; the earlier analysis was kept."
 
 
 @dataclass(frozen=True)
@@ -36,11 +37,22 @@ class AnalysisInput:
     time_period: str = "unknown"
     language: str = "unknown"
     tap_details: dict | None = None
+    # A tap-details re-run's earlier saved result (incident_type, severity, red_flags):
+    # the first run of this graph never goes below it.
+    previous: dict | None = None
 
 
 def input_from_case(case: CaseRecord) -> AnalysisInput:
     text = case.report.redacted_text
     return AnalysisInput(english_text=text, redacted_source_text=text)
+
+
+def _job_id(case: CaseRecord):
+    """The real report id when the case carries one, so the job's logs line up with the report."""
+    try:
+        return UUID(case.id)
+    except ValueError:
+        return uuid4()
 
 
 def _run_coroutine(factory):
@@ -75,6 +87,19 @@ class IncidentAnalysisNode(Agent):
     def run(self, case_record: CaseRecord) -> AgentMessage:
         return self._analyse(case_record, None)
 
+    def escalates_urgently(self, case_id: str) -> bool:
+        """True when the last run sends the report to an officer at high priority.
+
+        The report graph then skips Integrity's revision: a re-run cannot lower an
+        urgent result, so it would only delay the officer case.
+        """
+        repository = self.last_run.get(case_id)
+        if repository is None:
+            return False
+        if repository.completed is not None:
+            return bool(repository.completed.get("escalate")) and repository.completed.get("priority") == "high"
+        return repository.failed and repository.failed_priority == "high"
+
     def revise(self, case_record: CaseRecord, reason: str) -> AgentMessage:
         """Re-run once with Integrity's reason. Only the fixed codes are accepted."""
         if reason not in REANALYSIS_REASONS:
@@ -85,7 +110,8 @@ class IncidentAnalysisNode(Agent):
         if case.report is None:
             raise ValueError("incident_analysis_needs_a_report")
         inputs = self._input_for(case)
-        previous = self._previous.get(case.id) if feedback is not None else None
+        # A revision's floor is this graph's earlier run; a first run's is the saved result, if any.
+        previous = self._previous.get(case.id) if feedback is not None else inputs.previous
         repository = MemoryAnalysisRepository(
             english_text=inputs.english_text,
             redacted_source_text=inputs.redacted_source_text,
@@ -100,15 +126,16 @@ class IncidentAnalysisNode(Agent):
             integrity_feedback=feedback,
         )
         job = self._job_factory(repository)
-        _run_coroutine(lambda: job(uuid4(), case.country, case.region))
+        _run_coroutine(lambda: job(_job_id(case), case.country, case.region))
         self.last_run[case.id] = repository
 
         if repository.completed is not None:
             analysis = repository.completed["analysis"]
             self._previous[case.id] = analysis
         elif repository.restored and previous is not None:
-            # The revision failed; the earlier result stands.
-            analysis = previous
+            # The run failed; the earlier result stands. A saved result from before
+            # this graph has no summary or missing details.
+            analysis = {"summary_en": RESTORED_SUMMARY, "missing_details": [], **previous}
         else:
             # The job failed and opened an officer case; follow-up is needed.
             return self._message(case, IncidentAnalysisOutput(

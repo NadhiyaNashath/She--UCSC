@@ -65,6 +65,9 @@ class Settings(BaseSettings):
     # Enabled by default in running deployments; tests disable it explicitly.
     report_purge_enabled: bool = True
     report_integrity_enabled: bool = True
+    # Live report pipeline: the report graph (analysis, Integrity's one-round handoff,
+    # decision). False runs the analysis job alone, as before the graph was live.
+    report_graph_enabled: bool = True
     report_analysis_tools_enabled: bool = False
     report_tool_similar_cases_enabled: bool = False
     report_tool_legal_info_enabled: bool = False
