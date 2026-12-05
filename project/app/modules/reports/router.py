@@ -27,6 +27,7 @@ from app.shared.schemas.reporting import ConsentChangeRequest, ConsentUpdateRequ
 router = APIRouter(prefix="/reports", tags=["reports"])
 MAX_PCM_BYTES = 10_000_000
 _ANALYSIS_LOG = logging.getLogger("safestep.report_analysis")
+_PREPARE_LOG = logging.getLogger("safestep.report_prepare")
 
 
 _PREPARE_STATUS = {
@@ -46,6 +47,11 @@ _PREPARE_STATUS = {
 def _prepare_error(error: PrepareError) -> JSONResponse:
     code = error.code if error.code in ERROR_MESSAGE_KEYS else "INTERNAL_ERROR"
     status = _PREPARE_STATUS.get(code, 500)
+    # Log only the allowlisted contract code. Never attach exception objects,
+    # request text, selected identifying spans, or the provider response.
+    if status >= 500:
+        _PREPARE_LOG.warning("report_processing_failed code=%s", code,
+                             extra={"status_code": status})
     return JSONResponse(status_code=status, content={"error": {
         "code": code, "message_key": ERROR_MESSAGE_KEYS[code],
         "retryable": code in {"PREPARE_TIMEOUT", "PROCESSING_UNAVAILABLE", "STORAGE_UNAVAILABLE"},
