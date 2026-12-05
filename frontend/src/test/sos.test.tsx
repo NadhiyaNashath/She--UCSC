@@ -273,12 +273,46 @@ describe('SOS flow', () => {
     queryClient.clear();
   });
 
-  it('no longer mentions police or ambulance numbers on Home or in SOS', async () => {
+  it('offers the police dialer in SOS without changing the Home contact hint', async () => {
     const { queryClient } = await renderWithProviders(<RootNavigator />);
     expect(screen.getByText('Choose Call or Send location. Your phone asks you to confirm the call or send the SMS.')).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('SOS. Emergency help'));
     await screen.findByText('How would you like to get help?');
-    expect(screen.queryByText(/\b119\b|\b1990\b|police|ambulance/i)).toBeNull();
+    expect(screen.getByText('Call Police 119')).toBeTruthy();
+    expect(screen.queryByText(/\b1990\b|ambulance/i)).toBeNull();
+    expect(openURL).not.toHaveBeenCalled();
+    queryClient.clear();
+  });
+
+  it('opens tel:119 only on a police-button press without asking for location', async () => {
+    const { queryClient } = await renderWithProviders(<RootNavigator />);
+    await fireEvent.press(screen.getByLabelText('SOS. Emergency help'));
+    const button = await screen.findByText('Call Police 119');
+    expect(openURL).not.toHaveBeenCalled();
+    await fireEvent.press(button);
+    await waitFor(() => { expect(openURL).toHaveBeenCalledWith('tel:119'); });
+    expect(openURL).toHaveBeenCalledTimes(1);
+    expect(Location.requestForegroundPermissionsAsync).not.toHaveBeenCalled();
+    expect(jest.requireMock('../services/api/sos').getSosCallTarget).not.toHaveBeenCalled();
+    queryClient.clear();
+  });
+
+  it('offers the police dialer even when no emergency contacts are saved', async () => {
+    const { queryClient } = await renderWithProviders(<RootNavigator />, { contacts: [] });
+    await fireEvent.press(screen.getByLabelText('SOS. Emergency help'));
+    await screen.findByText('Add an emergency contact first');
+    await fireEvent.press(screen.getByText('Call Police 119'));
+    await waitFor(() => { expect(openURL).toHaveBeenCalledWith('tel:119'); });
+    queryClient.clear();
+  });
+
+  it('gives a manual dialing fallback when the police dialer cannot open', async () => {
+    openURL.mockRejectedValueOnce(new Error('Dialer unavailable'));
+    const { queryClient } = await renderWithProviders(<RootNavigator />);
+    await fireEvent.press(screen.getByLabelText('SOS. Emergency help'));
+    await fireEvent.press(await screen.findByText('Call Police 119'));
+    expect(await screen.findByText('Could not open the dialer. Dial 119 manually.')).toBeTruthy();
+    expect(openURL).toHaveBeenCalledTimes(1);
     queryClient.clear();
   });
 });

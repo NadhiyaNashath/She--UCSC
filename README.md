@@ -13,7 +13,7 @@ SafeStep helps women and girls who travel alone make better-informed journey dec
 | Feature | What works today |
 | --- | --- |
 | Accounts | Traveller signup and login (Supabase), up to 5 emergency contacts |
-| SOS | Call a saved contact, or prepare an SMS with a 30-minute location link |
+| SOS | Open the dialer for Police 119 or call a saved contact, or prepare an SMS with a 30-minute location link |
 | Reporting | Text or voice report (voice in Sinhala, Tamil or English, transcribed by Whisper and checked by the reporter) → personal details redacted → review → submit, report history, support and legal guidance when enabled |
 | Report analysis | Background AI analysis, duplicate and spam checks, serious or uncertain reports sent to an officer |
 | Safety Map | Approximate reported areas (never individual reports), time-of-day filter |
@@ -56,7 +56,7 @@ Also listed in [project details](docs/PROJECT_DETAILS.md#changes-from-the-propos
 | For sparse areas, show "not enough data" | The words "not enough data" are not shown. A route with nothing reported on it is labelled **No reports on it**, the map notes say a blank space does not mean a place is safe, and advice states how many reports it rests on when there are some. | The shorter label states exactly what is known. A route is still never called safe. | [journeys and hotspots](project/docs/journeys-and-hotspots.md), [rules.py](project/app/agents/orchestrator/rules.py) |
 | Reviewers see no reporter identity | Officers see a reporter's contact details only while that reporter consents to sharing them, and only in the officer's own regions. | Consent lets an officer follow up a serious case. | [authority API](project/docs/authority-api.md) |
 | Trusted contacts stored on the traveller's device | Contacts are stored in the traveller's account in Supabase, protected by row-level security. | They follow the account to a new phone. | [006_emergency_contacts.sql](project/app/db/migrations/006_emergency_contacts.sql) |
-| One tap to call a contact or emergency services; SOS support | One tap calls a saved contact or prepares an SMS with a location link. **SOS alert dispatch, nearby police lookup and a one-tap emergency services call in the SOS screen are not built.** | Not finished yet. | [emergency feature](frontend/src/features/emergency), [SOS router](project/app/modules/sos/router.py) |
+| One tap to call a contact or emergency services; SOS support | The SOS screen opens the dialer for Police 119, calls a saved contact or prepares an SMS with a location link. **SOS alert dispatch and nearby police lookup are not built.** | Dispatch and nearby-police lookup are not finished yet. | [emergency feature](frontend/src/features/emergency), [SOS router](project/app/modules/sos/router.py) |
 
 ### Added beyond the proposal
 
