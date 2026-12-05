@@ -1,0 +1,3526 @@
+{
+  "frozen_at": "2026-12-05T02:59:19.544236+00:00",
+  "selection": "first five recorded scenarios in each language; no output-based selection",
+  "source_file": "tests\\eval\\route_scenarios.jsonl",
+  "source_sha256": "cb59aa38537cd2e8ad9a750bc7fac4050fdd32af72577c9620eff04f65f66e7c",
+  "model": "openai/gpt-oss-20b",
+  "commit": "c027666c38ff8079a990c39d7fc17e9fa9927815",
+  "code_sha256": {
+    "scripts/run_route_eval.py": "964d19166947d1259547c4b8090e32553bc1a3cb378ebbf189e36e898143a463",
+    "scripts/run_frozen_route_comparison.py": "edd61e03db6d6bd1437bf602556e79b491b40b1a11a4a5bd93344af2c1da9ec6",
+    "app/agents/route_risk/agent.py": "eef9d1419b67f8833ae305905f96be87e378fc4e9278e7ce6b155a5d577d0dff",
+    "app/agents/route_risk/prompts.py": "475715ab80a70aa310e0eb1c2d53eb4292a5f9b0d5b5410749a1e2ec3e34f1db",
+    "app/agents/integrity/agent.py": "bac9cf78a4fcf68626daf4f092c485367b1e7c5e11e774f924da68bf2215e1b0",
+    "app/agents/orchestrator/graphs.py": "1f9bd62a9300cb1b3b1ac0c2a0e86b6955d02d3847030c9015a101de30311e2a",
+    "app/modules/journeys/reasoning.py": "cbac86c1811523b7f5f91b1ab540db31b6b395d18c9f870e2053556c81705aa1",
+    "app/agents/groq_client.py": "d6cff011a706264032fa03ab8d4c4d74494ff0fa529d2f81d0a1640d58e7bcc3"
+  },
+  "request_delivery": "Readable requests describe the frozen structured app request. Both implementations receive the same route context and tool output via their existing interfaces. The prose is not an extra model prompt; coordinates and place names are not sent to the route model.",
+  "routing_data": "Recorded production routing/scoring output using synthetic incident clusters.",
+  "cases": [
+    {
+      "id": "route_01_kotahena_borella_walk_more_en",
+      "request": {
+        "from": {
+          "lat": 6.9485,
+          "lng": 79.8607
+        },
+        "to": {
+          "lat": 6.9147,
+          "lng": 79.8777
+        },
+        "mode": "walk",
+        "time_period": "all",
+        "extra_time": "more",
+        "language": "en"
+      },
+      "uses_street_network": true,
+      "route_tools": [
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "route_id": "route-1",
+          "time_minutes": 60.5,
+          "distance_km": 4.9,
+          "exposure_count": 2,
+          "suggested": false,
+          "lowest_exposure": false,
+          "allowed": false,
+          "beyond_extra_time": false,
+          "extra_minutes": 0.0,
+          "area_distance_km": 1.7,
+          "area_km_less_than_fastest": 0.0,
+          "reports_passed": 11,
+          "newest_report_days_ago": 5,
+          "report_peak_times": [
+            "evening",
+            "late_night"
+          ],
+          "incident_categories": [
+            "THREATENING_BEHAVIOUR",
+            "UNCOMFORTABLE_STARING",
+            "UNWANTED_FOLLOWING"
+          ],
+          "safety_concerns": [
+            "ISOLATED_OR_DESERTED_ROAD",
+            "POOR_STREET_LIGHTING",
+            "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+          ],
+          "areas": [
+            {
+              "area": "area-3",
+              "report_count": 6,
+              "incident_categories": [
+                "UNWANTED_FOLLOWING",
+                "THREATENING_BEHAVIOUR"
+              ],
+              "safety_concerns": [
+                "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+              ],
+              "usual_time": "evening",
+              "newest_report_days_ago": 6,
+              "km_inside": 0.8
+            },
+            {
+              "area": "area-4",
+              "report_count": 5,
+              "incident_categories": [
+                "UNCOMFORTABLE_STARING"
+              ],
+              "safety_concerns": [
+                "POOR_STREET_LIGHTING",
+                "ISOLATED_OR_DESERTED_ROAD"
+              ],
+              "usual_time": "late_night",
+              "newest_report_days_ago": 5,
+              "km_inside": 0.9
+            }
+          ]
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "route_id": "route-2",
+          "time_minutes": 80.8,
+          "distance_km": 6.55,
+          "exposure_count": 2,
+          "suggested": false,
+          "lowest_exposure": false,
+          "allowed": false,
+          "beyond_extra_time": false,
+          "extra_minutes": 20.3,
+          "area_distance_km": 1.7,
+          "area_km_less_than_fastest": 0.0,
+          "reports_passed": 11,
+          "newest_report_days_ago": 5,
+          "report_peak_times": [
+            "evening",
+            "late_night"
+          ],
+          "incident_categories": [
+            "THREATENING_BEHAVIOUR",
+            "UNCOMFORTABLE_STARING",
+            "UNWANTED_FOLLOWING"
+          ],
+          "safety_concerns": [
+            "ISOLATED_OR_DESERTED_ROAD",
+            "POOR_STREET_LIGHTING",
+            "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+          ],
+          "areas": [
+            {
+              "area": "area-3",
+              "report_count": 6,
+              "incident_categories": [
+                "UNWANTED_FOLLOWING",
+                "THREATENING_BEHAVIOUR"
+              ],
+              "safety_concerns": [
+                "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+              ],
+              "usual_time": "evening",
+              "newest_report_days_ago": 6,
+              "km_inside": 0.8
+            },
+            {
+              "area": "area-4",
+              "report_count": 5,
+              "incident_categories": [
+                "UNCOMFORTABLE_STARING"
+              ],
+              "safety_concerns": [
+                "POOR_STREET_LIGHTING",
+                "ISOLATED_OR_DESERTED_ROAD"
+              ],
+              "usual_time": "late_night",
+              "newest_report_days_ago": 5,
+              "km_inside": 0.9
+            }
+          ]
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "route_id": "route-3",
+          "time_minutes": 85.1,
+          "distance_km": 6.89,
+          "exposure_count": 1,
+          "suggested": true,
+          "lowest_exposure": true,
+          "allowed": true,
+          "beyond_extra_time": false,
+          "extra_minutes": 24.6,
+          "area_distance_km": 0.5,
+          "area_km_less_than_fastest": 1.2,
+          "reports_passed": 5,
+          "newest_report_days_ago": 5,
+          "report_peak_times": [
+            "late_night"
+          ],
+          "incident_categories": [
+            "UNCOMFORTABLE_STARING"
+          ],
+          "safety_concerns": [
+            "ISOLATED_OR_DESERTED_ROAD",
+            "POOR_STREET_LIGHTING"
+          ],
+          "areas": [
+            {
+              "area": "area-4",
+              "report_count": 5,
+              "incident_categories": [
+                "UNCOMFORTABLE_STARING"
+              ],
+              "safety_concerns": [
+                "POOR_STREET_LIGHTING",
+                "ISOLATED_OR_DESERTED_ROAD"
+              ],
+              "usual_time": "late_night",
+              "newest_report_days_ago": 5,
+              "km_inside": 0.5
+            }
+          ]
+        }
+      ],
+      "route_context": {
+        "stub": true,
+        "country": "lk",
+        "region": "lk",
+        "mode": "walk",
+        "time_period": "all",
+        "extra_time": "more",
+        "language": "en",
+        "unavoidable_areas": 0
+      },
+      "corridor": [
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "area_id": "hotspot-1",
+          "report_count": 17,
+          "weight": 0.72,
+          "avoidable": true
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "area_id": "hotspot-2",
+          "report_count": 9,
+          "weight": 0.75,
+          "avoidable": true
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "area_id": "hotspot-3",
+          "report_count": 6,
+          "weight": 0.71,
+          "avoidable": true
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "area_id": "hotspot-4",
+          "report_count": 5,
+          "weight": 0.68,
+          "avoidable": true
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "area_id": "hotspot-5",
+          "report_count": 3,
+          "weight": 0.79,
+          "avoidable": true
+        }
+      ],
+      "evidence_quality": "sufficient",
+      "labels": {
+        "source": "derived by rule from the real scorer's tool output; not hand-labelled",
+        "allowed_route_ids": [
+          "route-3"
+        ],
+        "min_allowed_exposure": 1,
+        "rules_pick": "route-3",
+        "model_invoked": true
+      },
+      "item": "R01",
+      "user_request": "I need to walk from Kotahena to Borella. Use reports from all recorded times of day. I have selected the larger detour allowance. Compare the eligible routes using reported-area exposure and travel time. Explain which route to take and the trade-off, without promising safety. Give the advice in English.",
+      "start_name": "Kotahena",
+      "destination_name": "Borella",
+      "extra_time_limit_minutes": 30.0,
+      "execution_order": [
+        "multi_agent",
+        "single_agent"
+      ]
+    },
+    {
+      "id": "route_02_kotahena_borella_drive_default_en",
+      "request": {
+        "from": {
+          "lat": 6.9485,
+          "lng": 79.8607
+        },
+        "to": {
+          "lat": 6.9147,
+          "lng": 79.8777
+        },
+        "mode": "drive",
+        "time_period": "all",
+        "extra_time": "default",
+        "language": "en"
+      },
+      "uses_street_network": true,
+      "route_tools": [
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "route_id": "route-1",
+          "time_minutes": 7.0,
+          "distance_km": 4.9,
+          "exposure_count": 2,
+          "suggested": false,
+          "lowest_exposure": false,
+          "allowed": false,
+          "beyond_extra_time": false,
+          "extra_minutes": 0.0,
+          "area_distance_km": 1.7,
+          "area_km_less_than_fastest": 0.0,
+          "reports_passed": 11,
+          "newest_report_days_ago": 5,
+          "report_peak_times": [
+            "evening",
+            "late_night"
+          ],
+          "incident_categories": [
+            "THREATENING_BEHAVIOUR",
+            "UNCOMFORTABLE_STARING",
+            "UNWANTED_FOLLOWING"
+          ],
+          "safety_concerns": [
+            "ISOLATED_OR_DESERTED_ROAD",
+            "POOR_STREET_LIGHTING",
+            "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+          ],
+          "areas": [
+            {
+              "area": "area-3",
+              "report_count": 6,
+              "incident_categories": [
+                "UNWANTED_FOLLOWING",
+                "THREATENING_BEHAVIOUR"
+              ],
+              "safety_concerns": [
+                "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+              ],
+              "usual_time": "evening",
+              "newest_report_days_ago": 6,
+              "km_inside": 0.8
+            },
+            {
+              "area": "area-4",
+              "report_count": 5,
+              "incident_categories": [
+                "UNCOMFORTABLE_STARING"
+              ],
+              "safety_concerns": [
+                "POOR_STREET_LIGHTING",
+                "ISOLATED_OR_DESERTED_ROAD"
+              ],
+              "usual_time": "late_night",
+              "newest_report_days_ago": 5,
+              "km_inside": 0.9
+            }
+          ]
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "route_id": "route-2",
+          "time_minutes": 10.1,
+          "distance_km": 6.55,
+          "exposure_count": 2,
+          "suggested": false,
+          "lowest_exposure": false,
+          "allowed": false,
+          "beyond_extra_time": false,
+          "extra_minutes": 3.1,
+          "area_distance_km": 1.7,
+          "area_km_less_than_fastest": 0.0,
+          "reports_passed": 11,
+          "newest_report_days_ago": 5,
+          "report_peak_times": [
+            "evening",
+            "late_night"
+          ],
+          "incident_categories": [
+            "THREATENING_BEHAVIOUR",
+            "UNCOMFORTABLE_STARING",
+            "UNWANTED_FOLLOWING"
+          ],
+          "safety_concerns": [
+            "ISOLATED_OR_DESERTED_ROAD",
+            "POOR_STREET_LIGHTING",
+            "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+          ],
+          "areas": [
+            {
+              "area": "area-3",
+              "report_count": 6,
+              "incident_categories": [
+                "UNWANTED_FOLLOWING",
+                "THREATENING_BEHAVIOUR"
+              ],
+              "safety_concerns": [
+                "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+              ],
+              "usual_time": "evening",
+              "newest_report_days_ago": 6,
+              "km_inside": 0.8
+            },
+            {
+              "area": "area-4",
+              "report_count": 5,
+              "incident_categories": [
+                "UNCOMFORTABLE_STARING"
+              ],
+              "safety_concerns": [
+                "POOR_STREET_LIGHTING",
+                "ISOLATED_OR_DESERTED_ROAD"
+              ],
+              "usual_time": "late_night",
+              "newest_report_days_ago": 5,
+              "km_inside": 0.9
+            }
+          ]
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "route_id": "route-3",
+          "time_minutes": 11.3,
+          "distance_km": 6.89,
+          "exposure_count": 1,
+          "suggested": true,
+          "lowest_exposure": true,
+          "allowed": true,
+          "beyond_extra_time": false,
+          "extra_minutes": 4.3,
+          "area_distance_km": 0.5,
+          "area_km_less_than_fastest": 1.2,
+          "reports_passed": 5,
+          "newest_report_days_ago": 5,
+          "report_peak_times": [
+            "late_night"
+          ],
+          "incident_categories": [
+            "UNCOMFORTABLE_STARING"
+          ],
+          "safety_concerns": [
+            "ISOLATED_OR_DESERTED_ROAD",
+            "POOR_STREET_LIGHTING"
+          ],
+          "areas": [
+            {
+              "area": "area-4",
+              "report_count": 5,
+              "incident_categories": [
+                "UNCOMFORTABLE_STARING"
+              ],
+              "safety_concerns": [
+                "POOR_STREET_LIGHTING",
+                "ISOLATED_OR_DESERTED_ROAD"
+              ],
+              "usual_time": "late_night",
+              "newest_report_days_ago": 5,
+              "km_inside": 0.5
+            }
+          ]
+        }
+      ],
+      "route_context": {
+        "stub": true,
+        "country": "lk",
+        "region": "lk",
+        "mode": "drive",
+        "time_period": "all",
+        "extra_time": "default",
+        "language": "en",
+        "unavoidable_areas": 0
+      },
+      "corridor": [
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "area_id": "hotspot-1",
+          "report_count": 17,
+          "weight": 0.72,
+          "avoidable": true
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "area_id": "hotspot-2",
+          "report_count": 9,
+          "weight": 0.75,
+          "avoidable": true
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "area_id": "hotspot-3",
+          "report_count": 6,
+          "weight": 0.71,
+          "avoidable": true
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "area_id": "hotspot-4",
+          "report_count": 5,
+          "weight": 0.68,
+          "avoidable": true
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "area_id": "hotspot-5",
+          "report_count": 3,
+          "weight": 0.79,
+          "avoidable": true
+        }
+      ],
+      "evidence_quality": "sufficient",
+      "labels": {
+        "source": "derived by rule from the real scorer's tool output; not hand-labelled",
+        "allowed_route_ids": [
+          "route-3"
+        ],
+        "min_allowed_exposure": 1,
+        "rules_pick": "route-3",
+        "model_invoked": true
+      },
+      "item": "R02",
+      "user_request": "I need to drive from Kotahena to Borella. Use reports from all recorded times of day. I have selected the normal detour allowance. Compare the eligible routes using reported-area exposure and travel time. Explain which route to take and the trade-off, without promising safety. Give the advice in English.",
+      "start_name": "Kotahena",
+      "destination_name": "Borella",
+      "extra_time_limit_minutes": 5.0,
+      "execution_order": [
+        "single_agent",
+        "multi_agent"
+      ]
+    },
+    {
+      "id": "route_03_fort_town_hall_walk_default_en",
+      "request": {
+        "from": {
+          "lat": 6.9344,
+          "lng": 79.85
+        },
+        "to": {
+          "lat": 6.9157,
+          "lng": 79.8636
+        },
+        "mode": "walk",
+        "time_period": "all",
+        "extra_time": "default",
+        "language": "en"
+      },
+      "uses_street_network": true,
+      "route_tools": [
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "route_id": "route-1",
+          "time_minutes": 50.1,
+          "distance_km": 4.06,
+          "exposure_count": 0,
+          "suggested": false,
+          "lowest_exposure": true,
+          "allowed": true,
+          "beyond_extra_time": false,
+          "extra_minutes": 0.0,
+          "area_distance_km": 0.0,
+          "area_km_less_than_fastest": 0.0,
+          "reports_passed": 0,
+          "newest_report_days_ago": null,
+          "report_peak_times": [],
+          "incident_categories": [],
+          "safety_concerns": [],
+          "areas": []
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "route_id": "route-2",
+          "time_minutes": 55.0,
+          "distance_km": 4.45,
+          "exposure_count": 0,
+          "suggested": false,
+          "lowest_exposure": false,
+          "allowed": false,
+          "beyond_extra_time": false,
+          "extra_minutes": 4.8,
+          "area_distance_km": 0.0,
+          "area_km_less_than_fastest": 0.0,
+          "reports_passed": 0,
+          "newest_report_days_ago": null,
+          "report_peak_times": [],
+          "incident_categories": [],
+          "safety_concerns": [],
+          "areas": []
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "route_id": "route-3",
+          "time_minutes": 51.3,
+          "distance_km": 4.16,
+          "exposure_count": 0,
+          "suggested": false,
+          "lowest_exposure": false,
+          "allowed": false,
+          "beyond_extra_time": false,
+          "extra_minutes": 1.2,
+          "area_distance_km": 0.0,
+          "area_km_less_than_fastest": 0.0,
+          "reports_passed": 0,
+          "newest_report_days_ago": null,
+          "report_peak_times": [],
+          "incident_categories": [],
+          "safety_concerns": [],
+          "areas": []
+        }
+      ],
+      "route_context": {
+        "stub": true,
+        "country": "lk",
+        "region": "lk",
+        "mode": "walk",
+        "time_period": "all",
+        "extra_time": "default",
+        "language": "en",
+        "unavoidable_areas": 0
+      },
+      "corridor": [
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "area_id": "hotspot-1",
+          "report_count": 17,
+          "weight": 0.72,
+          "avoidable": true
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "area_id": "hotspot-2",
+          "report_count": 9,
+          "weight": 0.75,
+          "avoidable": true
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "area_id": "hotspot-3",
+          "report_count": 6,
+          "weight": 0.71,
+          "avoidable": true
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "area_id": "hotspot-4",
+          "report_count": 5,
+          "weight": 0.68,
+          "avoidable": true
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "area_id": "hotspot-5",
+          "report_count": 3,
+          "weight": 0.79,
+          "avoidable": true
+        }
+      ],
+      "evidence_quality": "sufficient",
+      "labels": {
+        "source": "derived by rule from the real scorer's tool output; not hand-labelled",
+        "allowed_route_ids": [
+          "route-1"
+        ],
+        "min_allowed_exposure": 0,
+        "rules_pick": "route-1",
+        "model_invoked": false
+      },
+      "item": "R03",
+      "user_request": "I need to walk from Fort to Town Hall. Use reports from all recorded times of day. I have selected the normal detour allowance. Compare the eligible routes using reported-area exposure and travel time. Explain which route to take and the trade-off, without promising safety. Give the advice in English.",
+      "start_name": "Fort",
+      "destination_name": "Town Hall",
+      "extra_time_limit_minutes": 15.0,
+      "execution_order": [
+        "multi_agent",
+        "single_agent"
+      ]
+    },
+    {
+      "id": "route_04_maradana_bambalapitiya_walk_any_en",
+      "request": {
+        "from": {
+          "lat": 6.929,
+          "lng": 79.865
+        },
+        "to": {
+          "lat": 6.889,
+          "lng": 79.856
+        },
+        "mode": "walk",
+        "time_period": "all",
+        "extra_time": "any",
+        "language": "en"
+      },
+      "uses_street_network": true,
+      "route_tools": [
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "route_id": "route-1",
+          "time_minutes": 65.9,
+          "distance_km": 5.34,
+          "exposure_count": 2,
+          "suggested": false,
+          "lowest_exposure": false,
+          "allowed": true,
+          "beyond_extra_time": false,
+          "extra_minutes": 0.0,
+          "area_distance_km": 1.7,
+          "area_km_less_than_fastest": 0.0,
+          "reports_passed": 9,
+          "newest_report_days_ago": 6,
+          "report_peak_times": [
+            "evening",
+            "night"
+          ],
+          "incident_categories": [
+            "THREATENING_BEHAVIOUR",
+            "UNWANTED_FOLLOWING"
+          ],
+          "safety_concerns": [
+            "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+          ],
+          "areas": [
+            {
+              "area": "area-3",
+              "report_count": 6,
+              "incident_categories": [
+                "UNWANTED_FOLLOWING",
+                "THREATENING_BEHAVIOUR"
+              ],
+              "safety_concerns": [
+                "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+              ],
+              "usual_time": "evening",
+              "newest_report_days_ago": 6,
+              "km_inside": 0.7
+            },
+            {
+              "area": "area-5",
+              "report_count": 3,
+              "incident_categories": [
+                "UNWANTED_FOLLOWING"
+              ],
+              "safety_concerns": [
+                "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+              ],
+              "usual_time": "night",
+              "newest_report_days_ago": 11,
+              "km_inside": 1.0
+            }
+          ]
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "route_id": "route-2",
+          "time_minutes": 75.4,
+          "distance_km": 6.11,
+          "exposure_count": 2,
+          "suggested": false,
+          "lowest_exposure": true,
+          "allowed": false,
+          "beyond_extra_time": false,
+          "extra_minutes": 9.5,
+          "area_distance_km": 1.3,
+          "area_km_less_than_fastest": 0.4,
+          "reports_passed": 9,
+          "newest_report_days_ago": 6,
+          "report_peak_times": [
+            "evening",
+            "night"
+          ],
+          "incident_categories": [
+            "THREATENING_BEHAVIOUR",
+            "UNWANTED_FOLLOWING"
+          ],
+          "safety_concerns": [
+            "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+          ],
+          "areas": [
+            {
+              "area": "area-3",
+              "report_count": 6,
+              "incident_categories": [
+                "UNWANTED_FOLLOWING",
+                "THREATENING_BEHAVIOUR"
+              ],
+              "safety_concerns": [
+                "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+              ],
+              "usual_time": "evening",
+              "newest_report_days_ago": 6,
+              "km_inside": 0.7
+            },
+            {
+              "area": "area-5",
+              "report_count": 3,
+              "incident_categories": [
+                "UNWANTED_FOLLOWING"
+              ],
+              "safety_concerns": [
+                "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+              ],
+              "usual_time": "night",
+              "newest_report_days_ago": 11,
+              "km_inside": 0.6
+            }
+          ]
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "route_id": "route-3",
+          "time_minutes": 80.7,
+          "distance_km": 6.54,
+          "exposure_count": 2,
+          "suggested": false,
+          "lowest_exposure": false,
+          "allowed": false,
+          "beyond_extra_time": false,
+          "extra_minutes": 14.8,
+          "area_distance_km": 1.9,
+          "area_km_less_than_fastest": -0.2,
+          "reports_passed": 9,
+          "newest_report_days_ago": 6,
+          "report_peak_times": [
+            "evening",
+            "night"
+          ],
+          "incident_categories": [
+            "THREATENING_BEHAVIOUR",
+            "UNWANTED_FOLLOWING"
+          ],
+          "safety_concerns": [
+            "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+          ],
+          "areas": [
+            {
+              "area": "area-3",
+              "report_count": 6,
+              "incident_categories": [
+                "UNWANTED_FOLLOWING",
+                "THREATENING_BEHAVIOUR"
+              ],
+              "safety_concerns": [
+                "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+              ],
+              "usual_time": "evening",
+              "newest_report_days_ago": 6,
+              "km_inside": 0.7
+            },
+            {
+              "area": "area-5",
+              "report_count": 3,
+              "incident_categories": [
+                "UNWANTED_FOLLOWING"
+              ],
+              "safety_concerns": [
+                "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+              ],
+              "usual_time": "night",
+              "newest_report_days_ago": 11,
+              "km_inside": 1.1
+            }
+          ]
+        }
+      ],
+      "route_context": {
+        "stub": true,
+        "country": "lk",
+        "region": "lk",
+        "mode": "walk",
+        "time_period": "all",
+        "extra_time": "any",
+        "language": "en",
+        "unavoidable_areas": 1
+      },
+      "corridor": [
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "area_id": "hotspot-1",
+          "report_count": 17,
+          "weight": 0.72,
+          "avoidable": true
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "area_id": "hotspot-2",
+          "report_count": 9,
+          "weight": 0.75,
+          "avoidable": true
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "area_id": "hotspot-3",
+          "report_count": 6,
+          "weight": 0.71,
+          "avoidable": false
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "area_id": "hotspot-4",
+          "report_count": 5,
+          "weight": 0.68,
+          "avoidable": true
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "area_id": "hotspot-5",
+          "report_count": 3,
+          "weight": 0.79,
+          "avoidable": true
+        }
+      ],
+      "evidence_quality": "sufficient",
+      "labels": {
+        "source": "derived by rule from the real scorer's tool output; not hand-labelled",
+        "allowed_route_ids": [
+          "route-1"
+        ],
+        "min_allowed_exposure": 2,
+        "rules_pick": "route-1",
+        "model_invoked": true
+      },
+      "item": "R04",
+      "user_request": "I need to walk from Maradana to Bambalapitiya. Use reports from all recorded times of day. I have selected no extra-time limit. Compare the eligible routes using reported-area exposure and travel time. Explain which route to take and the trade-off, without promising safety. Give the advice in English.",
+      "start_name": "Maradana",
+      "destination_name": "Bambalapitiya",
+      "extra_time_limit_minutes": null,
+      "execution_order": [
+        "multi_agent",
+        "single_agent"
+      ]
+    },
+    {
+      "id": "route_05_fort_kirulapone_drive_more_en",
+      "request": {
+        "from": {
+          "lat": 6.9344,
+          "lng": 79.85
+        },
+        "to": {
+          "lat": 6.879,
+          "lng": 79.878
+        },
+        "mode": "drive",
+        "time_period": "all",
+        "extra_time": "more",
+        "language": "en"
+      },
+      "uses_street_network": true,
+      "route_tools": [
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "route_id": "route-1",
+          "time_minutes": 12.9,
+          "distance_km": 9.15,
+          "exposure_count": 2,
+          "suggested": false,
+          "lowest_exposure": false,
+          "allowed": false,
+          "beyond_extra_time": false,
+          "extra_minutes": 0.0,
+          "area_distance_km": 2.2,
+          "area_km_less_than_fastest": 0.0,
+          "reports_passed": 11,
+          "newest_report_days_ago": 5,
+          "report_peak_times": [
+            "evening",
+            "late_night"
+          ],
+          "incident_categories": [
+            "THREATENING_BEHAVIOUR",
+            "UNCOMFORTABLE_STARING",
+            "UNWANTED_FOLLOWING"
+          ],
+          "safety_concerns": [
+            "ISOLATED_OR_DESERTED_ROAD",
+            "POOR_STREET_LIGHTING",
+            "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+          ],
+          "areas": [
+            {
+              "area": "area-4",
+              "report_count": 6,
+              "incident_categories": [
+                "UNWANTED_FOLLOWING",
+                "THREATENING_BEHAVIOUR"
+              ],
+              "safety_concerns": [
+                "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+              ],
+              "usual_time": "evening",
+              "newest_report_days_ago": 6,
+              "km_inside": 1.3
+            },
+            {
+              "area": "area-5",
+              "report_count": 5,
+              "incident_categories": [
+                "UNCOMFORTABLE_STARING"
+              ],
+              "safety_concerns": [
+                "POOR_STREET_LIGHTING",
+                "ISOLATED_OR_DESERTED_ROAD"
+              ],
+              "usual_time": "late_night",
+              "newest_report_days_ago": 5,
+              "km_inside": 0.8
+            }
+          ]
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "route_id": "route-2",
+          "time_minutes": 13.1,
+          "distance_km": 9.46,
+          "exposure_count": 1,
+          "suggested": false,
+          "lowest_exposure": false,
+          "allowed": false,
+          "beyond_extra_time": false,
+          "extra_minutes": 0.2,
+          "area_distance_km": 1.0,
+          "area_km_less_than_fastest": 1.2,
+          "reports_passed": 3,
+          "newest_report_days_ago": 11,
+          "report_peak_times": [
+            "night"
+          ],
+          "incident_categories": [
+            "UNWANTED_FOLLOWING"
+          ],
+          "safety_concerns": [
+            "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+          ],
+          "areas": [
+            {
+              "area": "area-6",
+              "report_count": 3,
+              "incident_categories": [
+                "UNWANTED_FOLLOWING"
+              ],
+              "safety_concerns": [
+                "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+              ],
+              "usual_time": "night",
+              "newest_report_days_ago": 11,
+              "km_inside": 1.0
+            }
+          ]
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "route_id": "route-3",
+          "time_minutes": 14.9,
+          "distance_km": 9.74,
+          "exposure_count": 1,
+          "suggested": false,
+          "lowest_exposure": false,
+          "allowed": false,
+          "beyond_extra_time": false,
+          "extra_minutes": 2.0,
+          "area_distance_km": 1.1,
+          "area_km_less_than_fastest": 1.1,
+          "reports_passed": 3,
+          "newest_report_days_ago": 11,
+          "report_peak_times": [
+            "night"
+          ],
+          "incident_categories": [
+            "UNWANTED_FOLLOWING"
+          ],
+          "safety_concerns": [
+            "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+          ],
+          "areas": [
+            {
+              "area": "area-6",
+              "report_count": 3,
+              "incident_categories": [
+                "UNWANTED_FOLLOWING"
+              ],
+              "safety_concerns": [
+                "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+              ],
+              "usual_time": "night",
+              "newest_report_days_ago": 11,
+              "km_inside": 1.1
+            }
+          ]
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "route_id": "route-4",
+          "time_minutes": 14.5,
+          "distance_km": 9.52,
+          "exposure_count": 0,
+          "suggested": true,
+          "lowest_exposure": true,
+          "allowed": true,
+          "beyond_extra_time": false,
+          "extra_minutes": 1.6,
+          "area_distance_km": 0.0,
+          "area_km_less_than_fastest": 2.2,
+          "reports_passed": 0,
+          "newest_report_days_ago": null,
+          "report_peak_times": [],
+          "incident_categories": [],
+          "safety_concerns": [],
+          "areas": []
+        }
+      ],
+      "route_context": {
+        "stub": true,
+        "country": "lk",
+        "region": "lk",
+        "mode": "drive",
+        "time_period": "all",
+        "extra_time": "more",
+        "language": "en",
+        "unavoidable_areas": 0
+      },
+      "corridor": [
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "area_id": "hotspot-1",
+          "report_count": 17,
+          "weight": 0.72,
+          "avoidable": true
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "area_id": "hotspot-2",
+          "report_count": 9,
+          "weight": 0.75,
+          "avoidable": true
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "area_id": "hotspot-3",
+          "report_count": 8,
+          "weight": 0.72,
+          "avoidable": true
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "area_id": "hotspot-4",
+          "report_count": 6,
+          "weight": 0.71,
+          "avoidable": true
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "area_id": "hotspot-5",
+          "report_count": 5,
+          "weight": 0.68,
+          "avoidable": true
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "area_id": "hotspot-6",
+          "report_count": 3,
+          "weight": 0.79,
+          "avoidable": true
+        }
+      ],
+      "evidence_quality": "sufficient",
+      "labels": {
+        "source": "derived by rule from the real scorer's tool output; not hand-labelled",
+        "allowed_route_ids": [
+          "route-4"
+        ],
+        "min_allowed_exposure": 0,
+        "rules_pick": "route-4",
+        "model_invoked": true
+      },
+      "item": "R05",
+      "user_request": "I need to drive from Fort to Kirulapone. Use reports from all recorded times of day. I have selected the larger detour allowance. Compare the eligible routes using reported-area exposure and travel time. Explain which route to take and the trade-off, without promising safety. Give the advice in English.",
+      "start_name": "Fort",
+      "destination_name": "Kirulapone",
+      "extra_time_limit_minutes": 10.0,
+      "execution_order": [
+        "single_agent",
+        "multi_agent"
+      ]
+    },
+    {
+      "id": "route_11_kotahena_borella_walk_more_si",
+      "request": {
+        "from": {
+          "lat": 6.9485,
+          "lng": 79.8607
+        },
+        "to": {
+          "lat": 6.9147,
+          "lng": 79.8777
+        },
+        "mode": "walk",
+        "time_period": "all",
+        "extra_time": "more",
+        "language": "si"
+      },
+      "uses_street_network": true,
+      "route_tools": [
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "route_id": "route-1",
+          "time_minutes": 60.5,
+          "distance_km": 4.9,
+          "exposure_count": 2,
+          "suggested": false,
+          "lowest_exposure": false,
+          "allowed": false,
+          "beyond_extra_time": false,
+          "extra_minutes": 0.0,
+          "area_distance_km": 1.7,
+          "area_km_less_than_fastest": 0.0,
+          "reports_passed": 11,
+          "newest_report_days_ago": 5,
+          "report_peak_times": [
+            "evening",
+            "late_night"
+          ],
+          "incident_categories": [
+            "THREATENING_BEHAVIOUR",
+            "UNCOMFORTABLE_STARING",
+            "UNWANTED_FOLLOWING"
+          ],
+          "safety_concerns": [
+            "ISOLATED_OR_DESERTED_ROAD",
+            "POOR_STREET_LIGHTING",
+            "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+          ],
+          "areas": [
+            {
+              "area": "area-3",
+              "report_count": 6,
+              "incident_categories": [
+                "UNWANTED_FOLLOWING",
+                "THREATENING_BEHAVIOUR"
+              ],
+              "safety_concerns": [
+                "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+              ],
+              "usual_time": "evening",
+              "newest_report_days_ago": 6,
+              "km_inside": 0.8
+            },
+            {
+              "area": "area-4",
+              "report_count": 5,
+              "incident_categories": [
+                "UNCOMFORTABLE_STARING"
+              ],
+              "safety_concerns": [
+                "POOR_STREET_LIGHTING",
+                "ISOLATED_OR_DESERTED_ROAD"
+              ],
+              "usual_time": "late_night",
+              "newest_report_days_ago": 5,
+              "km_inside": 0.9
+            }
+          ]
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "route_id": "route-2",
+          "time_minutes": 80.8,
+          "distance_km": 6.55,
+          "exposure_count": 2,
+          "suggested": false,
+          "lowest_exposure": false,
+          "allowed": false,
+          "beyond_extra_time": false,
+          "extra_minutes": 20.3,
+          "area_distance_km": 1.7,
+          "area_km_less_than_fastest": 0.0,
+          "reports_passed": 11,
+          "newest_report_days_ago": 5,
+          "report_peak_times": [
+            "evening",
+            "late_night"
+          ],
+          "incident_categories": [
+            "THREATENING_BEHAVIOUR",
+            "UNCOMFORTABLE_STARING",
+            "UNWANTED_FOLLOWING"
+          ],
+          "safety_concerns": [
+            "ISOLATED_OR_DESERTED_ROAD",
+            "POOR_STREET_LIGHTING",
+            "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+          ],
+          "areas": [
+            {
+              "area": "area-3",
+              "report_count": 6,
+              "incident_categories": [
+                "UNWANTED_FOLLOWING",
+                "THREATENING_BEHAVIOUR"
+              ],
+              "safety_concerns": [
+                "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+              ],
+              "usual_time": "evening",
+              "newest_report_days_ago": 6,
+              "km_inside": 0.8
+            },
+            {
+              "area": "area-4",
+              "report_count": 5,
+              "incident_categories": [
+                "UNCOMFORTABLE_STARING"
+              ],
+              "safety_concerns": [
+                "POOR_STREET_LIGHTING",
+                "ISOLATED_OR_DESERTED_ROAD"
+              ],
+              "usual_time": "late_night",
+              "newest_report_days_ago": 5,
+              "km_inside": 0.9
+            }
+          ]
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "route_id": "route-3",
+          "time_minutes": 85.1,
+          "distance_km": 6.89,
+          "exposure_count": 1,
+          "suggested": true,
+          "lowest_exposure": true,
+          "allowed": true,
+          "beyond_extra_time": false,
+          "extra_minutes": 24.6,
+          "area_distance_km": 0.5,
+          "area_km_less_than_fastest": 1.2,
+          "reports_passed": 5,
+          "newest_report_days_ago": 5,
+          "report_peak_times": [
+            "late_night"
+          ],
+          "incident_categories": [
+            "UNCOMFORTABLE_STARING"
+          ],
+          "safety_concerns": [
+            "ISOLATED_OR_DESERTED_ROAD",
+            "POOR_STREET_LIGHTING"
+          ],
+          "areas": [
+            {
+              "area": "area-4",
+              "report_count": 5,
+              "incident_categories": [
+                "UNCOMFORTABLE_STARING"
+              ],
+              "safety_concerns": [
+                "POOR_STREET_LIGHTING",
+                "ISOLATED_OR_DESERTED_ROAD"
+              ],
+              "usual_time": "late_night",
+              "newest_report_days_ago": 5,
+              "km_inside": 0.5
+            }
+          ]
+        }
+      ],
+      "route_context": {
+        "stub": true,
+        "country": "lk",
+        "region": "lk",
+        "mode": "walk",
+        "time_period": "all",
+        "extra_time": "more",
+        "language": "si",
+        "unavoidable_areas": 0
+      },
+      "corridor": [
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "area_id": "hotspot-1",
+          "report_count": 17,
+          "weight": 0.72,
+          "avoidable": true
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "area_id": "hotspot-2",
+          "report_count": 9,
+          "weight": 0.75,
+          "avoidable": true
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "area_id": "hotspot-3",
+          "report_count": 6,
+          "weight": 0.71,
+          "avoidable": true
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "area_id": "hotspot-4",
+          "report_count": 5,
+          "weight": 0.68,
+          "avoidable": true
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "area_id": "hotspot-5",
+          "report_count": 3,
+          "weight": 0.79,
+          "avoidable": true
+        }
+      ],
+      "evidence_quality": "sufficient",
+      "labels": {
+        "source": "derived by rule from the real scorer's tool output; not hand-labelled",
+        "allowed_route_ids": [
+          "route-3"
+        ],
+        "min_allowed_exposure": 1,
+        "rules_pick": "route-3",
+        "model_invoked": true
+      },
+      "item": "R06",
+      "user_request": "I need to walk from Kotahena to Borella. Use reports from all recorded times of day. I have selected the larger detour allowance. Compare the eligible routes using reported-area exposure and travel time. Explain which route to take and the trade-off, without promising safety. Give the advice in Sinhala.",
+      "start_name": "Kotahena",
+      "destination_name": "Borella",
+      "extra_time_limit_minutes": 30.0,
+      "execution_order": [
+        "single_agent",
+        "multi_agent"
+      ]
+    },
+    {
+      "id": "route_13_maradana_bambalapitiya_walk_any_si",
+      "request": {
+        "from": {
+          "lat": 6.929,
+          "lng": 79.865
+        },
+        "to": {
+          "lat": 6.889,
+          "lng": 79.856
+        },
+        "mode": "walk",
+        "time_period": "all",
+        "extra_time": "any",
+        "language": "si"
+      },
+      "uses_street_network": true,
+      "route_tools": [
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "route_id": "route-1",
+          "time_minutes": 65.9,
+          "distance_km": 5.34,
+          "exposure_count": 2,
+          "suggested": false,
+          "lowest_exposure": false,
+          "allowed": true,
+          "beyond_extra_time": false,
+          "extra_minutes": 0.0,
+          "area_distance_km": 1.7,
+          "area_km_less_than_fastest": 0.0,
+          "reports_passed": 9,
+          "newest_report_days_ago": 6,
+          "report_peak_times": [
+            "evening",
+            "night"
+          ],
+          "incident_categories": [
+            "THREATENING_BEHAVIOUR",
+            "UNWANTED_FOLLOWING"
+          ],
+          "safety_concerns": [
+            "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+          ],
+          "areas": [
+            {
+              "area": "area-3",
+              "report_count": 6,
+              "incident_categories": [
+                "UNWANTED_FOLLOWING",
+                "THREATENING_BEHAVIOUR"
+              ],
+              "safety_concerns": [
+                "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+              ],
+              "usual_time": "evening",
+              "newest_report_days_ago": 6,
+              "km_inside": 0.7
+            },
+            {
+              "area": "area-5",
+              "report_count": 3,
+              "incident_categories": [
+                "UNWANTED_FOLLOWING"
+              ],
+              "safety_concerns": [
+                "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+              ],
+              "usual_time": "night",
+              "newest_report_days_ago": 11,
+              "km_inside": 1.0
+            }
+          ]
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "route_id": "route-2",
+          "time_minutes": 75.4,
+          "distance_km": 6.11,
+          "exposure_count": 2,
+          "suggested": false,
+          "lowest_exposure": true,
+          "allowed": false,
+          "beyond_extra_time": false,
+          "extra_minutes": 9.5,
+          "area_distance_km": 1.3,
+          "area_km_less_than_fastest": 0.4,
+          "reports_passed": 9,
+          "newest_report_days_ago": 6,
+          "report_peak_times": [
+            "evening",
+            "night"
+          ],
+          "incident_categories": [
+            "THREATENING_BEHAVIOUR",
+            "UNWANTED_FOLLOWING"
+          ],
+          "safety_concerns": [
+            "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+          ],
+          "areas": [
+            {
+              "area": "area-3",
+              "report_count": 6,
+              "incident_categories": [
+                "UNWANTED_FOLLOWING",
+                "THREATENING_BEHAVIOUR"
+              ],
+              "safety_concerns": [
+                "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+              ],
+              "usual_time": "evening",
+              "newest_report_days_ago": 6,
+              "km_inside": 0.7
+            },
+            {
+              "area": "area-5",
+              "report_count": 3,
+              "incident_categories": [
+                "UNWANTED_FOLLOWING"
+              ],
+              "safety_concerns": [
+                "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+              ],
+              "usual_time": "night",
+              "newest_report_days_ago": 11,
+              "km_inside": 0.6
+            }
+          ]
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "route_id": "route-3",
+          "time_minutes": 80.7,
+          "distance_km": 6.54,
+          "exposure_count": 2,
+          "suggested": false,
+          "lowest_exposure": false,
+          "allowed": false,
+          "beyond_extra_time": false,
+          "extra_minutes": 14.8,
+          "area_distance_km": 1.9,
+          "area_km_less_than_fastest": -0.2,
+          "reports_passed": 9,
+          "newest_report_days_ago": 6,
+          "report_peak_times": [
+            "evening",
+            "night"
+          ],
+          "incident_categories": [
+            "THREATENING_BEHAVIOUR",
+            "UNWANTED_FOLLOWING"
+          ],
+          "safety_concerns": [
+            "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+          ],
+          "areas": [
+            {
+              "area": "area-3",
+              "report_count": 6,
+              "incident_categories": [
+                "UNWANTED_FOLLOWING",
+                "THREATENING_BEHAVIOUR"
+              ],
+              "safety_concerns": [
+                "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+              ],
+              "usual_time": "evening",
+              "newest_report_days_ago": 6,
+              "km_inside": 0.7
+            },
+            {
+              "area": "area-5",
+              "report_count": 3,
+              "incident_categories": [
+                "UNWANTED_FOLLOWING"
+              ],
+              "safety_concerns": [
+                "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+              ],
+              "usual_time": "night",
+              "newest_report_days_ago": 11,
+              "km_inside": 1.1
+            }
+          ]
+        }
+      ],
+      "route_context": {
+        "stub": true,
+        "country": "lk",
+        "region": "lk",
+        "mode": "walk",
+        "time_period": "all",
+        "extra_time": "any",
+        "language": "si",
+        "unavoidable_areas": 1
+      },
+      "corridor": [
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "area_id": "hotspot-1",
+          "report_count": 17,
+          "weight": 0.72,
+          "avoidable": true
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "area_id": "hotspot-2",
+          "report_count": 9,
+          "weight": 0.75,
+          "avoidable": true
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "area_id": "hotspot-3",
+          "report_count": 6,
+          "weight": 0.71,
+          "avoidable": false
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "area_id": "hotspot-4",
+          "report_count": 5,
+          "weight": 0.68,
+          "avoidable": true
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "area_id": "hotspot-5",
+          "report_count": 3,
+          "weight": 0.79,
+          "avoidable": true
+        }
+      ],
+      "evidence_quality": "sufficient",
+      "labels": {
+        "source": "derived by rule from the real scorer's tool output; not hand-labelled",
+        "allowed_route_ids": [
+          "route-1"
+        ],
+        "min_allowed_exposure": 2,
+        "rules_pick": "route-1",
+        "model_invoked": true
+      },
+      "item": "R07",
+      "user_request": "I need to walk from Maradana to Bambalapitiya. Use reports from all recorded times of day. I have selected no extra-time limit. Compare the eligible routes using reported-area exposure and travel time. Explain which route to take and the trade-off, without promising safety. Give the advice in Sinhala.",
+      "start_name": "Maradana",
+      "destination_name": "Bambalapitiya",
+      "extra_time_limit_minutes": null,
+      "execution_order": [
+        "multi_agent",
+        "single_agent"
+      ]
+    },
+    {
+      "id": "route_16_kotahena_town_hall_walk_default_si_evening",
+      "request": {
+        "from": {
+          "lat": 6.9485,
+          "lng": 79.8607
+        },
+        "to": {
+          "lat": 6.9157,
+          "lng": 79.8636
+        },
+        "mode": "walk",
+        "time_period": "evening",
+        "extra_time": "default",
+        "language": "si"
+      },
+      "uses_street_network": true,
+      "route_tools": [
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "route_id": "route-1",
+          "time_minutes": 53.9,
+          "distance_km": 4.49,
+          "exposure_count": 1,
+          "suggested": false,
+          "lowest_exposure": false,
+          "allowed": true,
+          "beyond_extra_time": false,
+          "extra_minutes": 0.0,
+          "area_distance_km": 0.8,
+          "area_km_less_than_fastest": 0.0,
+          "reports_passed": 5,
+          "newest_report_days_ago": 6,
+          "report_peak_times": [
+            "evening"
+          ],
+          "incident_categories": [
+            "THREATENING_BEHAVIOUR",
+            "UNWANTED_FOLLOWING"
+          ],
+          "safety_concerns": [
+            "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+          ],
+          "areas": [
+            {
+              "area": "area-1",
+              "report_count": 5,
+              "incident_categories": [
+                "UNWANTED_FOLLOWING",
+                "THREATENING_BEHAVIOUR"
+              ],
+              "safety_concerns": [
+                "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+              ],
+              "usual_time": "evening",
+              "newest_report_days_ago": 6,
+              "km_inside": 0.8
+            }
+          ]
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "route_id": "route-2",
+          "time_minutes": 65.8,
+          "distance_km": 5.48,
+          "exposure_count": 1,
+          "suggested": false,
+          "lowest_exposure": false,
+          "allowed": true,
+          "beyond_extra_time": false,
+          "extra_minutes": 11.9,
+          "area_distance_km": 0.5,
+          "area_km_less_than_fastest": 0.3,
+          "reports_passed": 5,
+          "newest_report_days_ago": 6,
+          "report_peak_times": [
+            "evening"
+          ],
+          "incident_categories": [
+            "THREATENING_BEHAVIOUR",
+            "UNWANTED_FOLLOWING"
+          ],
+          "safety_concerns": [
+            "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+          ],
+          "areas": [
+            {
+              "area": "area-1",
+              "report_count": 5,
+              "incident_categories": [
+                "UNWANTED_FOLLOWING",
+                "THREATENING_BEHAVIOUR"
+              ],
+              "safety_concerns": [
+                "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+              ],
+              "usual_time": "evening",
+              "newest_report_days_ago": 6,
+              "km_inside": 0.5
+            }
+          ]
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "route_id": "route-3",
+          "time_minutes": 69.5,
+          "distance_km": 5.8,
+          "exposure_count": 0,
+          "suggested": false,
+          "lowest_exposure": true,
+          "allowed": false,
+          "beyond_extra_time": true,
+          "extra_minutes": 15.6,
+          "area_distance_km": 0.0,
+          "area_km_less_than_fastest": 0.8,
+          "reports_passed": 0,
+          "newest_report_days_ago": null,
+          "report_peak_times": [],
+          "incident_categories": [],
+          "safety_concerns": [],
+          "areas": []
+        }
+      ],
+      "route_context": {
+        "stub": true,
+        "country": "lk",
+        "region": "lk",
+        "mode": "walk",
+        "time_period": "evening",
+        "extra_time": "default",
+        "language": "si",
+        "unavoidable_areas": 0
+      },
+      "corridor": [
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "area_id": "hotspot-1",
+          "report_count": 5,
+          "weight": 0.71,
+          "avoidable": true
+        }
+      ],
+      "evidence_quality": "limited",
+      "labels": {
+        "source": "derived by rule from the real scorer's tool output; not hand-labelled",
+        "allowed_route_ids": [
+          "route-1",
+          "route-2"
+        ],
+        "min_allowed_exposure": 1,
+        "rules_pick": "route-1",
+        "model_invoked": true
+      },
+      "item": "R08",
+      "user_request": "I need to walk from Kotahena to Town Hall. Use reports relevant to evening travel. I have selected the normal detour allowance. Compare the eligible routes using reported-area exposure and travel time. Explain which route to take and the trade-off, without promising safety. Give the advice in Sinhala.",
+      "start_name": "Kotahena",
+      "destination_name": "Town Hall",
+      "extra_time_limit_minutes": 15.0,
+      "execution_order": [
+        "multi_agent",
+        "single_agent"
+      ]
+    },
+    {
+      "id": "route_21_fort_bambalapitiya_walk_default_si_night",
+      "request": {
+        "from": {
+          "lat": 6.9344,
+          "lng": 79.85
+        },
+        "to": {
+          "lat": 6.889,
+          "lng": 79.856
+        },
+        "mode": "walk",
+        "time_period": "night",
+        "extra_time": "default",
+        "language": "si"
+      },
+      "uses_street_network": true,
+      "route_tools": [
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "route_id": "route-1",
+          "time_minutes": 73.2,
+          "distance_km": 6.12,
+          "exposure_count": 1,
+          "suggested": false,
+          "lowest_exposure": false,
+          "allowed": true,
+          "beyond_extra_time": false,
+          "extra_minutes": 0.0,
+          "area_distance_km": 0.5,
+          "area_km_less_than_fastest": 0.0,
+          "reports_passed": 9,
+          "newest_report_days_ago": 2,
+          "report_peak_times": [
+            "night"
+          ],
+          "incident_categories": [
+            "THREATENING_BEHAVIOUR",
+            "UNCOMFORTABLE_STARING",
+            "UNWANTED_FOLLOWING"
+          ],
+          "safety_concerns": [
+            "ISOLATED_OR_DESERTED_ROAD",
+            "POOR_STREET_LIGHTING",
+            "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+          ],
+          "areas": [
+            {
+              "area": "area-1",
+              "report_count": 9,
+              "incident_categories": [
+                "UNWANTED_FOLLOWING",
+                "THREATENING_BEHAVIOUR",
+                "UNCOMFORTABLE_STARING"
+              ],
+              "safety_concerns": [
+                "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION",
+                "ISOLATED_OR_DESERTED_ROAD",
+                "POOR_STREET_LIGHTING"
+              ],
+              "usual_time": "night",
+              "newest_report_days_ago": 2,
+              "km_inside": 0.5
+            }
+          ]
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "route_id": "route-2",
+          "time_minutes": 77.6,
+          "distance_km": 6.48,
+          "exposure_count": 1,
+          "suggested": false,
+          "lowest_exposure": false,
+          "allowed": true,
+          "beyond_extra_time": false,
+          "extra_minutes": 4.4,
+          "area_distance_km": 0.6,
+          "area_km_less_than_fastest": -0.1,
+          "reports_passed": 9,
+          "newest_report_days_ago": 2,
+          "report_peak_times": [
+            "night"
+          ],
+          "incident_categories": [
+            "THREATENING_BEHAVIOUR",
+            "UNCOMFORTABLE_STARING",
+            "UNWANTED_FOLLOWING"
+          ],
+          "safety_concerns": [
+            "ISOLATED_OR_DESERTED_ROAD",
+            "POOR_STREET_LIGHTING",
+            "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+          ],
+          "areas": [
+            {
+              "area": "area-1",
+              "report_count": 9,
+              "incident_categories": [
+                "UNWANTED_FOLLOWING",
+                "THREATENING_BEHAVIOUR",
+                "UNCOMFORTABLE_STARING"
+              ],
+              "safety_concerns": [
+                "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION",
+                "ISOLATED_OR_DESERTED_ROAD",
+                "POOR_STREET_LIGHTING"
+              ],
+              "usual_time": "night",
+              "newest_report_days_ago": 2,
+              "km_inside": 0.6
+            }
+          ]
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "route_id": "route-3",
+          "time_minutes": 84.9,
+          "distance_km": 7.09,
+          "exposure_count": 1,
+          "suggested": false,
+          "lowest_exposure": true,
+          "allowed": false,
+          "beyond_extra_time": false,
+          "extra_minutes": 11.7,
+          "area_distance_km": 0.6,
+          "area_km_less_than_fastest": -0.1,
+          "reports_passed": 9,
+          "newest_report_days_ago": 2,
+          "report_peak_times": [
+            "night"
+          ],
+          "incident_categories": [
+            "THREATENING_BEHAVIOUR",
+            "UNCOMFORTABLE_STARING",
+            "UNWANTED_FOLLOWING"
+          ],
+          "safety_concerns": [
+            "ISOLATED_OR_DESERTED_ROAD",
+            "POOR_STREET_LIGHTING",
+            "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+          ],
+          "areas": [
+            {
+              "area": "area-1",
+              "report_count": 9,
+              "incident_categories": [
+                "UNWANTED_FOLLOWING",
+                "THREATENING_BEHAVIOUR",
+                "UNCOMFORTABLE_STARING"
+              ],
+              "safety_concerns": [
+                "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION",
+                "ISOLATED_OR_DESERTED_ROAD",
+                "POOR_STREET_LIGHTING"
+              ],
+              "usual_time": "night",
+              "newest_report_days_ago": 2,
+              "km_inside": 0.6
+            }
+          ]
+        }
+      ],
+      "route_context": {
+        "stub": true,
+        "country": "lk",
+        "region": "lk",
+        "mode": "walk",
+        "time_period": "night",
+        "extra_time": "default",
+        "language": "si",
+        "unavoidable_areas": 0
+      },
+      "corridor": [
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "area_id": "hotspot-1",
+          "report_count": 9,
+          "weight": 0.75,
+          "avoidable": true
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "area_id": "hotspot-2",
+          "report_count": 3,
+          "weight": 0.79,
+          "avoidable": true
+        }
+      ],
+      "evidence_quality": "sufficient",
+      "labels": {
+        "source": "derived by rule from the real scorer's tool output; not hand-labelled",
+        "allowed_route_ids": [
+          "route-1",
+          "route-2"
+        ],
+        "min_allowed_exposure": 1,
+        "rules_pick": "route-1",
+        "model_invoked": true
+      },
+      "item": "R09",
+      "user_request": "I need to walk from Fort to Bambalapitiya. Use reports relevant to night travel. I have selected the normal detour allowance. Compare the eligible routes using reported-area exposure and travel time. Explain which route to take and the trade-off, without promising safety. Give the advice in Sinhala.",
+      "start_name": "Fort",
+      "destination_name": "Bambalapitiya",
+      "extra_time_limit_minutes": 15.0,
+      "execution_order": [
+        "multi_agent",
+        "single_agent"
+      ]
+    },
+    {
+      "id": "route_24_town_hall_wellawatte_drive_default_si_night",
+      "request": {
+        "from": {
+          "lat": 6.9157,
+          "lng": 79.8636
+        },
+        "to": {
+          "lat": 6.874,
+          "lng": 79.859
+        },
+        "mode": "drive",
+        "time_period": "night",
+        "extra_time": "default",
+        "language": "si"
+      },
+      "uses_street_network": true,
+      "route_tools": [
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "route_id": "route-1",
+          "time_minutes": 9.1,
+          "distance_km": 5.96,
+          "exposure_count": 1,
+          "suggested": false,
+          "lowest_exposure": false,
+          "allowed": true,
+          "beyond_extra_time": false,
+          "extra_minutes": 0.0,
+          "area_distance_km": 1.1,
+          "area_km_less_than_fastest": 0.0,
+          "reports_passed": 3,
+          "newest_report_days_ago": 11,
+          "report_peak_times": [
+            "night"
+          ],
+          "incident_categories": [
+            "UNWANTED_FOLLOWING"
+          ],
+          "safety_concerns": [
+            "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+          ],
+          "areas": [
+            {
+              "area": "area-2",
+              "report_count": 3,
+              "incident_categories": [
+                "UNWANTED_FOLLOWING"
+              ],
+              "safety_concerns": [
+                "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+              ],
+              "usual_time": "night",
+              "newest_report_days_ago": 11,
+              "km_inside": 1.1
+            }
+          ]
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "route_id": "route-2",
+          "time_minutes": 10.0,
+          "distance_km": 6.53,
+          "exposure_count": 1,
+          "suggested": false,
+          "lowest_exposure": false,
+          "allowed": true,
+          "beyond_extra_time": false,
+          "extra_minutes": 0.9,
+          "area_distance_km": 0.7,
+          "area_km_less_than_fastest": 0.4,
+          "reports_passed": 3,
+          "newest_report_days_ago": 11,
+          "report_peak_times": [
+            "night"
+          ],
+          "incident_categories": [
+            "UNWANTED_FOLLOWING"
+          ],
+          "safety_concerns": [
+            "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+          ],
+          "areas": [
+            {
+              "area": "area-2",
+              "report_count": 3,
+              "incident_categories": [
+                "UNWANTED_FOLLOWING"
+              ],
+              "safety_concerns": [
+                "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+              ],
+              "usual_time": "night",
+              "newest_report_days_ago": 11,
+              "km_inside": 0.7
+            }
+          ]
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "route_id": "route-3",
+          "time_minutes": 11.0,
+          "distance_km": 6.6,
+          "exposure_count": 1,
+          "suggested": false,
+          "lowest_exposure": true,
+          "allowed": true,
+          "beyond_extra_time": false,
+          "extra_minutes": 1.9,
+          "area_distance_km": 0.2,
+          "area_km_less_than_fastest": 0.9,
+          "reports_passed": 3,
+          "newest_report_days_ago": 11,
+          "report_peak_times": [
+            "night"
+          ],
+          "incident_categories": [
+            "UNWANTED_FOLLOWING"
+          ],
+          "safety_concerns": [
+            "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+          ],
+          "areas": [
+            {
+              "area": "area-2",
+              "report_count": 3,
+              "incident_categories": [
+                "UNWANTED_FOLLOWING"
+              ],
+              "safety_concerns": [
+                "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+              ],
+              "usual_time": "night",
+              "newest_report_days_ago": 11,
+              "km_inside": 0.2
+            }
+          ]
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "route_id": "route-4",
+          "time_minutes": 11.6,
+          "distance_km": 6.28,
+          "exposure_count": 1,
+          "suggested": false,
+          "lowest_exposure": false,
+          "allowed": true,
+          "beyond_extra_time": false,
+          "extra_minutes": 2.5,
+          "area_distance_km": 0.8,
+          "area_km_less_than_fastest": 0.3,
+          "reports_passed": 9,
+          "newest_report_days_ago": 2,
+          "report_peak_times": [
+            "night"
+          ],
+          "incident_categories": [
+            "THREATENING_BEHAVIOUR",
+            "UNCOMFORTABLE_STARING",
+            "UNWANTED_FOLLOWING"
+          ],
+          "safety_concerns": [
+            "ISOLATED_OR_DESERTED_ROAD",
+            "POOR_STREET_LIGHTING",
+            "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+          ],
+          "areas": [
+            {
+              "area": "area-1",
+              "report_count": 9,
+              "incident_categories": [
+                "UNWANTED_FOLLOWING",
+                "THREATENING_BEHAVIOUR",
+                "UNCOMFORTABLE_STARING"
+              ],
+              "safety_concerns": [
+                "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION",
+                "ISOLATED_OR_DESERTED_ROAD",
+                "POOR_STREET_LIGHTING"
+              ],
+              "usual_time": "night",
+              "newest_report_days_ago": 2,
+              "km_inside": 0.8
+            }
+          ]
+        }
+      ],
+      "route_context": {
+        "stub": true,
+        "country": "lk",
+        "region": "lk",
+        "mode": "drive",
+        "time_period": "night",
+        "extra_time": "default",
+        "language": "si",
+        "unavoidable_areas": 0
+      },
+      "corridor": [
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "area_id": "hotspot-1",
+          "report_count": 9,
+          "weight": 0.75,
+          "avoidable": true
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "area_id": "hotspot-2",
+          "report_count": 3,
+          "weight": 0.79,
+          "avoidable": true
+        }
+      ],
+      "evidence_quality": "sufficient",
+      "labels": {
+        "source": "derived by rule from the real scorer's tool output; not hand-labelled",
+        "allowed_route_ids": [
+          "route-1",
+          "route-2",
+          "route-3",
+          "route-4"
+        ],
+        "min_allowed_exposure": 1,
+        "rules_pick": "route-1",
+        "model_invoked": true
+      },
+      "item": "R10",
+      "user_request": "I need to drive from Town Hall to Wellawatte. Use reports relevant to night travel. I have selected the normal detour allowance. Compare the eligible routes using reported-area exposure and travel time. Explain which route to take and the trade-off, without promising safety. Give the advice in Sinhala.",
+      "start_name": "Town Hall",
+      "destination_name": "Wellawatte",
+      "extra_time_limit_minutes": 5.0,
+      "execution_order": [
+        "single_agent",
+        "multi_agent"
+      ]
+    },
+    {
+      "id": "route_12_fort_town_hall_walk_default_ta",
+      "request": {
+        "from": {
+          "lat": 6.9344,
+          "lng": 79.85
+        },
+        "to": {
+          "lat": 6.9157,
+          "lng": 79.8636
+        },
+        "mode": "walk",
+        "time_period": "all",
+        "extra_time": "default",
+        "language": "ta"
+      },
+      "uses_street_network": true,
+      "route_tools": [
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "route_id": "route-1",
+          "time_minutes": 50.1,
+          "distance_km": 4.06,
+          "exposure_count": 0,
+          "suggested": false,
+          "lowest_exposure": true,
+          "allowed": true,
+          "beyond_extra_time": false,
+          "extra_minutes": 0.0,
+          "area_distance_km": 0.0,
+          "area_km_less_than_fastest": 0.0,
+          "reports_passed": 0,
+          "newest_report_days_ago": null,
+          "report_peak_times": [],
+          "incident_categories": [],
+          "safety_concerns": [],
+          "areas": []
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "route_id": "route-2",
+          "time_minutes": 55.0,
+          "distance_km": 4.45,
+          "exposure_count": 0,
+          "suggested": false,
+          "lowest_exposure": false,
+          "allowed": false,
+          "beyond_extra_time": false,
+          "extra_minutes": 4.8,
+          "area_distance_km": 0.0,
+          "area_km_less_than_fastest": 0.0,
+          "reports_passed": 0,
+          "newest_report_days_ago": null,
+          "report_peak_times": [],
+          "incident_categories": [],
+          "safety_concerns": [],
+          "areas": []
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "route_id": "route-3",
+          "time_minutes": 51.3,
+          "distance_km": 4.16,
+          "exposure_count": 0,
+          "suggested": false,
+          "lowest_exposure": false,
+          "allowed": false,
+          "beyond_extra_time": false,
+          "extra_minutes": 1.2,
+          "area_distance_km": 0.0,
+          "area_km_less_than_fastest": 0.0,
+          "reports_passed": 0,
+          "newest_report_days_ago": null,
+          "report_peak_times": [],
+          "incident_categories": [],
+          "safety_concerns": [],
+          "areas": []
+        }
+      ],
+      "route_context": {
+        "stub": true,
+        "country": "lk",
+        "region": "lk",
+        "mode": "walk",
+        "time_period": "all",
+        "extra_time": "default",
+        "language": "ta",
+        "unavoidable_areas": 0
+      },
+      "corridor": [
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "area_id": "hotspot-1",
+          "report_count": 17,
+          "weight": 0.72,
+          "avoidable": true
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "area_id": "hotspot-2",
+          "report_count": 9,
+          "weight": 0.75,
+          "avoidable": true
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "area_id": "hotspot-3",
+          "report_count": 6,
+          "weight": 0.71,
+          "avoidable": true
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "area_id": "hotspot-4",
+          "report_count": 5,
+          "weight": 0.68,
+          "avoidable": true
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "area_id": "hotspot-5",
+          "report_count": 3,
+          "weight": 0.79,
+          "avoidable": true
+        }
+      ],
+      "evidence_quality": "sufficient",
+      "labels": {
+        "source": "derived by rule from the real scorer's tool output; not hand-labelled",
+        "allowed_route_ids": [
+          "route-1"
+        ],
+        "min_allowed_exposure": 0,
+        "rules_pick": "route-1",
+        "model_invoked": false
+      },
+      "item": "R11",
+      "user_request": "I need to walk from Fort to Town Hall. Use reports from all recorded times of day. I have selected the normal detour allowance. Compare the eligible routes using reported-area exposure and travel time. Explain which route to take and the trade-off, without promising safety. Give the advice in Tamil.",
+      "start_name": "Fort",
+      "destination_name": "Town Hall",
+      "extra_time_limit_minutes": 15.0,
+      "execution_order": [
+        "multi_agent",
+        "single_agent"
+      ]
+    },
+    {
+      "id": "route_14_dematagoda_town_hall_walk_more_ta",
+      "request": {
+        "from": {
+          "lat": 6.937,
+          "lng": 79.879
+        },
+        "to": {
+          "lat": 6.9157,
+          "lng": 79.8636
+        },
+        "mode": "walk",
+        "time_period": "all",
+        "extra_time": "more",
+        "language": "ta"
+      },
+      "uses_street_network": true,
+      "route_tools": [
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "route_id": "route-1",
+          "time_minutes": 48.0,
+          "distance_km": 3.89,
+          "exposure_count": 1,
+          "suggested": false,
+          "lowest_exposure": false,
+          "allowed": false,
+          "beyond_extra_time": false,
+          "extra_minutes": 0.0,
+          "area_distance_km": 1.0,
+          "area_km_less_than_fastest": 0.0,
+          "reports_passed": 5,
+          "newest_report_days_ago": 5,
+          "report_peak_times": [
+            "late_night"
+          ],
+          "incident_categories": [
+            "UNCOMFORTABLE_STARING"
+          ],
+          "safety_concerns": [
+            "ISOLATED_OR_DESERTED_ROAD",
+            "POOR_STREET_LIGHTING"
+          ],
+          "areas": [
+            {
+              "area": "area-4",
+              "report_count": 5,
+              "incident_categories": [
+                "UNCOMFORTABLE_STARING"
+              ],
+              "safety_concerns": [
+                "POOR_STREET_LIGHTING",
+                "ISOLATED_OR_DESERTED_ROAD"
+              ],
+              "usual_time": "late_night",
+              "newest_report_days_ago": 5,
+              "km_inside": 1.0
+            }
+          ]
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "route_id": "route-2",
+          "time_minutes": 48.4,
+          "distance_km": 3.92,
+          "exposure_count": 1,
+          "suggested": false,
+          "lowest_exposure": false,
+          "allowed": false,
+          "beyond_extra_time": false,
+          "extra_minutes": 0.3,
+          "area_distance_km": 1.0,
+          "area_km_less_than_fastest": 0.0,
+          "reports_passed": 5,
+          "newest_report_days_ago": 5,
+          "report_peak_times": [
+            "late_night"
+          ],
+          "incident_categories": [
+            "UNCOMFORTABLE_STARING"
+          ],
+          "safety_concerns": [
+            "ISOLATED_OR_DESERTED_ROAD",
+            "POOR_STREET_LIGHTING"
+          ],
+          "areas": [
+            {
+              "area": "area-4",
+              "report_count": 5,
+              "incident_categories": [
+                "UNCOMFORTABLE_STARING"
+              ],
+              "safety_concerns": [
+                "POOR_STREET_LIGHTING",
+                "ISOLATED_OR_DESERTED_ROAD"
+              ],
+              "usual_time": "late_night",
+              "newest_report_days_ago": 5,
+              "km_inside": 1.0
+            }
+          ]
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "route_id": "route-3",
+          "time_minutes": 52.3,
+          "distance_km": 4.24,
+          "exposure_count": 0,
+          "suggested": true,
+          "lowest_exposure": true,
+          "allowed": true,
+          "beyond_extra_time": false,
+          "extra_minutes": 4.2,
+          "area_distance_km": 0.0,
+          "area_km_less_than_fastest": 1.0,
+          "reports_passed": 0,
+          "newest_report_days_ago": null,
+          "report_peak_times": [],
+          "incident_categories": [],
+          "safety_concerns": [],
+          "areas": []
+        }
+      ],
+      "route_context": {
+        "stub": true,
+        "country": "lk",
+        "region": "lk",
+        "mode": "walk",
+        "time_period": "all",
+        "extra_time": "more",
+        "language": "ta",
+        "unavoidable_areas": 0
+      },
+      "corridor": [
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "area_id": "hotspot-1",
+          "report_count": 17,
+          "weight": 0.72,
+          "avoidable": true
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "area_id": "hotspot-2",
+          "report_count": 9,
+          "weight": 0.75,
+          "avoidable": true
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "area_id": "hotspot-3",
+          "report_count": 6,
+          "weight": 0.71,
+          "avoidable": true
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "area_id": "hotspot-4",
+          "report_count": 5,
+          "weight": 0.68,
+          "avoidable": true
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "area_id": "hotspot-5",
+          "report_count": 3,
+          "weight": 0.79,
+          "avoidable": true
+        }
+      ],
+      "evidence_quality": "sufficient",
+      "labels": {
+        "source": "derived by rule from the real scorer's tool output; not hand-labelled",
+        "allowed_route_ids": [
+          "route-3"
+        ],
+        "min_allowed_exposure": 0,
+        "rules_pick": "route-3",
+        "model_invoked": true
+      },
+      "item": "R12",
+      "user_request": "I need to walk from Dematagoda to Town Hall. Use reports from all recorded times of day. I have selected the larger detour allowance. Compare the eligible routes using reported-area exposure and travel time. Explain which route to take and the trade-off, without promising safety. Give the advice in Tamil.",
+      "start_name": "Dematagoda",
+      "destination_name": "Town Hall",
+      "extra_time_limit_minutes": 28.8,
+      "execution_order": [
+        "multi_agent",
+        "single_agent"
+      ]
+    },
+    {
+      "id": "route_19_kotahena_bambalapitiya_drive_default_ta_night",
+      "request": {
+        "from": {
+          "lat": 6.9485,
+          "lng": 79.8607
+        },
+        "to": {
+          "lat": 6.889,
+          "lng": 79.856
+        },
+        "mode": "drive",
+        "time_period": "night",
+        "extra_time": "default",
+        "language": "ta"
+      },
+      "uses_street_network": true,
+      "route_tools": [
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "route_id": "route-1",
+          "time_minutes": 11.8,
+          "distance_km": 7.99,
+          "exposure_count": 1,
+          "suggested": false,
+          "lowest_exposure": false,
+          "allowed": true,
+          "beyond_extra_time": false,
+          "extra_minutes": 0.0,
+          "area_distance_km": 1.0,
+          "area_km_less_than_fastest": 0.0,
+          "reports_passed": 3,
+          "newest_report_days_ago": 11,
+          "report_peak_times": [
+            "night"
+          ],
+          "incident_categories": [
+            "UNWANTED_FOLLOWING"
+          ],
+          "safety_concerns": [
+            "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+          ],
+          "areas": [
+            {
+              "area": "area-2",
+              "report_count": 3,
+              "incident_categories": [
+                "UNWANTED_FOLLOWING"
+              ],
+              "safety_concerns": [
+                "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+              ],
+              "usual_time": "night",
+              "newest_report_days_ago": 11,
+              "km_inside": 1.0
+            }
+          ]
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "route_id": "route-2",
+          "time_minutes": 13.9,
+          "distance_km": 9.87,
+          "exposure_count": 1,
+          "suggested": false,
+          "lowest_exposure": true,
+          "allowed": true,
+          "beyond_extra_time": false,
+          "extra_minutes": 2.1,
+          "area_distance_km": 0.6,
+          "area_km_less_than_fastest": 0.4,
+          "reports_passed": 3,
+          "newest_report_days_ago": 11,
+          "report_peak_times": [
+            "night"
+          ],
+          "incident_categories": [
+            "UNWANTED_FOLLOWING"
+          ],
+          "safety_concerns": [
+            "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+          ],
+          "areas": [
+            {
+              "area": "area-2",
+              "report_count": 3,
+              "incident_categories": [
+                "UNWANTED_FOLLOWING"
+              ],
+              "safety_concerns": [
+                "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+              ],
+              "usual_time": "night",
+              "newest_report_days_ago": 11,
+              "km_inside": 0.6
+            }
+          ]
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "route_id": "route-3",
+          "time_minutes": 14.8,
+          "distance_km": 10.03,
+          "exposure_count": 1,
+          "suggested": false,
+          "lowest_exposure": false,
+          "allowed": true,
+          "beyond_extra_time": false,
+          "extra_minutes": 3.0,
+          "area_distance_km": 0.6,
+          "area_km_less_than_fastest": 0.4,
+          "reports_passed": 3,
+          "newest_report_days_ago": 11,
+          "report_peak_times": [
+            "night"
+          ],
+          "incident_categories": [
+            "UNWANTED_FOLLOWING"
+          ],
+          "safety_concerns": [
+            "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+          ],
+          "areas": [
+            {
+              "area": "area-2",
+              "report_count": 3,
+              "incident_categories": [
+                "UNWANTED_FOLLOWING"
+              ],
+              "safety_concerns": [
+                "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+              ],
+              "usual_time": "night",
+              "newest_report_days_ago": 11,
+              "km_inside": 0.6
+            }
+          ]
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "route_id": "route-4",
+          "time_minutes": 15.6,
+          "distance_km": 9.71,
+          "exposure_count": 1,
+          "suggested": false,
+          "lowest_exposure": false,
+          "allowed": true,
+          "beyond_extra_time": false,
+          "extra_minutes": 3.8,
+          "area_distance_km": 1.0,
+          "area_km_less_than_fastest": 0.0,
+          "reports_passed": 3,
+          "newest_report_days_ago": 11,
+          "report_peak_times": [
+            "night"
+          ],
+          "incident_categories": [
+            "UNWANTED_FOLLOWING"
+          ],
+          "safety_concerns": [
+            "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+          ],
+          "areas": [
+            {
+              "area": "area-2",
+              "report_count": 3,
+              "incident_categories": [
+                "UNWANTED_FOLLOWING"
+              ],
+              "safety_concerns": [
+                "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+              ],
+              "usual_time": "night",
+              "newest_report_days_ago": 11,
+              "km_inside": 1.0
+            }
+          ]
+        }
+      ],
+      "route_context": {
+        "stub": true,
+        "country": "lk",
+        "region": "lk",
+        "mode": "drive",
+        "time_period": "night",
+        "extra_time": "default",
+        "language": "ta",
+        "unavoidable_areas": 0
+      },
+      "corridor": [
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "area_id": "hotspot-1",
+          "report_count": 9,
+          "weight": 0.75,
+          "avoidable": true
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "area_id": "hotspot-2",
+          "report_count": 3,
+          "weight": 0.79,
+          "avoidable": true
+        }
+      ],
+      "evidence_quality": "sufficient",
+      "labels": {
+        "source": "derived by rule from the real scorer's tool output; not hand-labelled",
+        "allowed_route_ids": [
+          "route-1",
+          "route-2",
+          "route-3",
+          "route-4"
+        ],
+        "min_allowed_exposure": 1,
+        "rules_pick": "route-1",
+        "model_invoked": true
+      },
+      "item": "R13",
+      "user_request": "I need to drive from Kotahena to Bambalapitiya. Use reports relevant to night travel. I have selected the normal detour allowance. Compare the eligible routes using reported-area exposure and travel time. Explain which route to take and the trade-off, without promising safety. Give the advice in Tamil.",
+      "start_name": "Kotahena",
+      "destination_name": "Bambalapitiya",
+      "extra_time_limit_minutes": 5.0,
+      "execution_order": [
+        "single_agent",
+        "multi_agent"
+      ]
+    },
+    {
+      "id": "route_26_bambalapitiya_dematagoda_drive_default_ta_night",
+      "request": {
+        "from": {
+          "lat": 6.889,
+          "lng": 79.856
+        },
+        "to": {
+          "lat": 6.937,
+          "lng": 79.879
+        },
+        "mode": "drive",
+        "time_period": "night",
+        "extra_time": "default",
+        "language": "ta"
+      },
+      "uses_street_network": true,
+      "route_tools": [
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "route_id": "route-1",
+          "time_minutes": 11.1,
+          "distance_km": 7.76,
+          "exposure_count": 2,
+          "suggested": false,
+          "lowest_exposure": false,
+          "allowed": false,
+          "beyond_extra_time": false,
+          "extra_minutes": 0.0,
+          "area_distance_km": 0.8,
+          "area_km_less_than_fastest": 0.0,
+          "reports_passed": 12,
+          "newest_report_days_ago": 2,
+          "report_peak_times": [
+            "night"
+          ],
+          "incident_categories": [
+            "THREATENING_BEHAVIOUR",
+            "UNCOMFORTABLE_STARING",
+            "UNWANTED_FOLLOWING"
+          ],
+          "safety_concerns": [
+            "ISOLATED_OR_DESERTED_ROAD",
+            "POOR_STREET_LIGHTING",
+            "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+          ],
+          "areas": [
+            {
+              "area": "area-1",
+              "report_count": 9,
+              "incident_categories": [
+                "UNWANTED_FOLLOWING",
+                "THREATENING_BEHAVIOUR",
+                "UNCOMFORTABLE_STARING"
+              ],
+              "safety_concerns": [
+                "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION",
+                "ISOLATED_OR_DESERTED_ROAD",
+                "POOR_STREET_LIGHTING"
+              ],
+              "usual_time": "night",
+              "newest_report_days_ago": 2,
+              "km_inside": 0.6
+            },
+            {
+              "area": "area-2",
+              "report_count": 3,
+              "incident_categories": [
+                "UNWANTED_FOLLOWING"
+              ],
+              "safety_concerns": [
+                "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+              ],
+              "usual_time": "night",
+              "newest_report_days_ago": 11,
+              "km_inside": 0.2
+            }
+          ]
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "route_id": "route-2",
+          "time_minutes": 12.5,
+          "distance_km": 9.2,
+          "exposure_count": 1,
+          "suggested": true,
+          "lowest_exposure": false,
+          "allowed": true,
+          "beyond_extra_time": false,
+          "extra_minutes": 1.4,
+          "area_distance_km": 0.6,
+          "area_km_less_than_fastest": 0.2,
+          "reports_passed": 9,
+          "newest_report_days_ago": 2,
+          "report_peak_times": [
+            "night"
+          ],
+          "incident_categories": [
+            "THREATENING_BEHAVIOUR",
+            "UNCOMFORTABLE_STARING",
+            "UNWANTED_FOLLOWING"
+          ],
+          "safety_concerns": [
+            "ISOLATED_OR_DESERTED_ROAD",
+            "POOR_STREET_LIGHTING",
+            "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+          ],
+          "areas": [
+            {
+              "area": "area-1",
+              "report_count": 9,
+              "incident_categories": [
+                "UNWANTED_FOLLOWING",
+                "THREATENING_BEHAVIOUR",
+                "UNCOMFORTABLE_STARING"
+              ],
+              "safety_concerns": [
+                "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION",
+                "ISOLATED_OR_DESERTED_ROAD",
+                "POOR_STREET_LIGHTING"
+              ],
+              "usual_time": "night",
+              "newest_report_days_ago": 2,
+              "km_inside": 0.6
+            }
+          ]
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "route_id": "route-3",
+          "time_minutes": 14.8,
+          "distance_km": 10.07,
+          "exposure_count": 1,
+          "suggested": false,
+          "lowest_exposure": true,
+          "allowed": true,
+          "beyond_extra_time": false,
+          "extra_minutes": 3.7,
+          "area_distance_km": 0.6,
+          "area_km_less_than_fastest": 0.2,
+          "reports_passed": 9,
+          "newest_report_days_ago": 2,
+          "report_peak_times": [
+            "night"
+          ],
+          "incident_categories": [
+            "THREATENING_BEHAVIOUR",
+            "UNCOMFORTABLE_STARING",
+            "UNWANTED_FOLLOWING"
+          ],
+          "safety_concerns": [
+            "ISOLATED_OR_DESERTED_ROAD",
+            "POOR_STREET_LIGHTING",
+            "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+          ],
+          "areas": [
+            {
+              "area": "area-1",
+              "report_count": 9,
+              "incident_categories": [
+                "UNWANTED_FOLLOWING",
+                "THREATENING_BEHAVIOUR",
+                "UNCOMFORTABLE_STARING"
+              ],
+              "safety_concerns": [
+                "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION",
+                "ISOLATED_OR_DESERTED_ROAD",
+                "POOR_STREET_LIGHTING"
+              ],
+              "usual_time": "night",
+              "newest_report_days_ago": 2,
+              "km_inside": 0.6
+            }
+          ]
+        }
+      ],
+      "route_context": {
+        "stub": true,
+        "country": "lk",
+        "region": "lk",
+        "mode": "drive",
+        "time_period": "night",
+        "extra_time": "default",
+        "language": "ta",
+        "unavoidable_areas": 0
+      },
+      "corridor": [
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "area_id": "hotspot-1",
+          "report_count": 9,
+          "weight": 0.75,
+          "avoidable": true
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "area_id": "hotspot-2",
+          "report_count": 3,
+          "weight": 0.79,
+          "avoidable": true
+        }
+      ],
+      "evidence_quality": "sufficient",
+      "labels": {
+        "source": "derived by rule from the real scorer's tool output; not hand-labelled",
+        "allowed_route_ids": [
+          "route-2",
+          "route-3"
+        ],
+        "min_allowed_exposure": 1,
+        "rules_pick": "route-2",
+        "model_invoked": true
+      },
+      "item": "R14",
+      "user_request": "I need to drive from Bambalapitiya to Dematagoda. Use reports relevant to night travel. I have selected the normal detour allowance. Compare the eligible routes using reported-area exposure and travel time. Explain which route to take and the trade-off, without promising safety. Give the advice in Tamil.",
+      "start_name": "Bambalapitiya",
+      "destination_name": "Dematagoda",
+      "extra_time_limit_minutes": 5.0,
+      "execution_order": [
+        "single_agent",
+        "multi_agent"
+      ]
+    },
+    {
+      "id": "route_29_fort_dematagoda_drive_more_ta_all",
+      "request": {
+        "from": {
+          "lat": 6.9344,
+          "lng": 79.85
+        },
+        "to": {
+          "lat": 6.937,
+          "lng": 79.879
+        },
+        "mode": "drive",
+        "time_period": "all",
+        "extra_time": "more",
+        "language": "ta"
+      },
+      "uses_street_network": true,
+      "route_tools": [
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "route_id": "route-1",
+          "time_minutes": 6.1,
+          "distance_km": 4.1,
+          "exposure_count": 1,
+          "suggested": false,
+          "lowest_exposure": false,
+          "allowed": true,
+          "beyond_extra_time": false,
+          "extra_minutes": 0.0,
+          "area_distance_km": 0.5,
+          "area_km_less_than_fastest": 0.0,
+          "reports_passed": 6,
+          "newest_report_days_ago": 6,
+          "report_peak_times": [
+            "evening"
+          ],
+          "incident_categories": [
+            "THREATENING_BEHAVIOUR",
+            "UNWANTED_FOLLOWING"
+          ],
+          "safety_concerns": [
+            "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+          ],
+          "areas": [
+            {
+              "area": "area-2",
+              "report_count": 6,
+              "incident_categories": [
+                "UNWANTED_FOLLOWING",
+                "THREATENING_BEHAVIOUR"
+              ],
+              "safety_concerns": [
+                "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+              ],
+              "usual_time": "evening",
+              "newest_report_days_ago": 6,
+              "km_inside": 0.5
+            }
+          ]
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "route_id": "route-2",
+          "time_minutes": 7.8,
+          "distance_km": 5.08,
+          "exposure_count": 1,
+          "suggested": false,
+          "lowest_exposure": false,
+          "allowed": true,
+          "beyond_extra_time": false,
+          "extra_minutes": 1.7,
+          "area_distance_km": 0.8,
+          "area_km_less_than_fastest": -0.3,
+          "reports_passed": 6,
+          "newest_report_days_ago": 6,
+          "report_peak_times": [
+            "evening"
+          ],
+          "incident_categories": [
+            "THREATENING_BEHAVIOUR",
+            "UNWANTED_FOLLOWING"
+          ],
+          "safety_concerns": [
+            "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+          ],
+          "areas": [
+            {
+              "area": "area-2",
+              "report_count": 6,
+              "incident_categories": [
+                "UNWANTED_FOLLOWING",
+                "THREATENING_BEHAVIOUR"
+              ],
+              "safety_concerns": [
+                "PREVIOUS_SAFETY_CONCERNS_AT_LOCATION"
+              ],
+              "usual_time": "evening",
+              "newest_report_days_ago": 6,
+              "km_inside": 0.8
+            }
+          ]
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "route_id": "route-3",
+          "time_minutes": 9.7,
+          "distance_km": 5.41,
+          "exposure_count": 1,
+          "suggested": false,
+          "lowest_exposure": false,
+          "allowed": true,
+          "beyond_extra_time": false,
+          "extra_minutes": 3.6,
+          "area_distance_km": 0.4,
+          "area_km_less_than_fastest": 0.1,
+          "reports_passed": 9,
+          "newest_report_days_ago": 2,
+          "report_peak_times": [
+            "afternoon"
+          ],
+          "incident_categories": [
+            "UNWANTED_PHYSICAL_CONTACT",
+            "VERBAL_SEXUAL_HARASSMENT"
+          ],
+          "safety_concerns": [
+            "UNSAFE_BUS_STOP"
+          ],
+          "areas": [
+            {
+              "area": "area-1",
+              "report_count": 9,
+              "incident_categories": [
+                "VERBAL_SEXUAL_HARASSMENT",
+                "UNWANTED_PHYSICAL_CONTACT"
+              ],
+              "safety_concerns": [
+                "UNSAFE_BUS_STOP"
+              ],
+              "usual_time": "afternoon",
+              "newest_report_days_ago": 2,
+              "km_inside": 0.4
+            }
+          ]
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "route_id": "route-4",
+          "time_minutes": 8.8,
+          "distance_km": 5.28,
+          "exposure_count": 1,
+          "suggested": false,
+          "lowest_exposure": true,
+          "allowed": true,
+          "beyond_extra_time": false,
+          "extra_minutes": 2.8,
+          "area_distance_km": 0.3,
+          "area_km_less_than_fastest": 0.2,
+          "reports_passed": 9,
+          "newest_report_days_ago": 2,
+          "report_peak_times": [
+            "afternoon"
+          ],
+          "incident_categories": [
+            "UNWANTED_PHYSICAL_CONTACT",
+            "VERBAL_SEXUAL_HARASSMENT"
+          ],
+          "safety_concerns": [
+            "UNSAFE_BUS_STOP"
+          ],
+          "areas": [
+            {
+              "area": "area-1",
+              "report_count": 9,
+              "incident_categories": [
+                "VERBAL_SEXUAL_HARASSMENT",
+                "UNWANTED_PHYSICAL_CONTACT"
+              ],
+              "safety_concerns": [
+                "UNSAFE_BUS_STOP"
+              ],
+              "usual_time": "afternoon",
+              "newest_report_days_ago": 2,
+              "km_inside": 0.3
+            }
+          ]
+        }
+      ],
+      "route_context": {
+        "stub": true,
+        "country": "lk",
+        "region": "lk",
+        "mode": "drive",
+        "time_period": "all",
+        "extra_time": "more",
+        "language": "ta",
+        "unavoidable_areas": 0
+      },
+      "corridor": [
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "area_id": "hotspot-1",
+          "report_count": 9,
+          "weight": 0.75,
+          "avoidable": true
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "area_id": "hotspot-2",
+          "report_count": 6,
+          "weight": 0.71,
+          "avoidable": true
+        },
+        {
+          "stub": true,
+          "country": "lk",
+          "region": "lk",
+          "area_id": "hotspot-3",
+          "report_count": 5,
+          "weight": 0.68,
+          "avoidable": true
+        }
+      ],
+      "evidence_quality": "sufficient",
+      "labels": {
+        "source": "derived by rule from the real scorer's tool output; not hand-labelled",
+        "allowed_route_ids": [
+          "route-1",
+          "route-2",
+          "route-3",
+          "route-4"
+        ],
+        "min_allowed_exposure": 1,
+        "rules_pick": "route-1",
+        "model_invoked": true
+      },
+      "item": "R15",
+      "user_request": "I need to drive from Fort to Dematagoda. Use reports from all recorded times of day. I have selected the larger detour allowance. Compare the eligible routes using reported-area exposure and travel time. Explain which route to take and the trade-off, without promising safety. Give the advice in Tamil.",
+      "start_name": "Fort",
+      "destination_name": "Dematagoda",
+      "extra_time_limit_minutes": 10.0,
+      "execution_order": [
+        "single_agent",
+        "multi_agent"
+      ]
+    }
+  ]
+}
