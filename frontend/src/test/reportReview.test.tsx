@@ -95,6 +95,7 @@ function receipt(): ReportReceipt {
 }
 
 let draftSnapshot: ReportingDraft | undefined;
+const TRANSCRIPTION_ID = '00000000-0000-4000-8000-000000000204';
 
 function DraftProbe() {
   const { draft, updateDraft } = useReportingDraft();
@@ -106,6 +107,9 @@ function DraftProbe() {
       </AppButton>
       <AppButton mode="text" onPress={() => { updateDraft({ inputMethod: 'voice' }); }}>
         Set test voice input
+      </AppButton>
+      <AppButton mode="text" onPress={() => { updateDraft({ inputMethod: 'voice', transcriptionId: TRANSCRIPTION_ID }); }}>
+        Set test transcribed voice input
       </AppButton>
     </>
   );
@@ -140,7 +144,7 @@ function reviewTestTree(navigationRef: ReturnType<typeof createNavigationContain
   );
 }
 
-async function enterReview(waitUntilReady = true, inputMethod: 'text' | 'voice' = 'text') {
+async function enterReview(waitUntilReady = true, inputMethod: 'text' | 'voice' | 'transcribed' = 'text') {
   const navigationRef = createNavigationContainerRef<ReportStackParamList>();
   const view = await render(reviewTestTree(navigationRef));
   await screen.findByLabelText('What happened?');
@@ -152,6 +156,7 @@ async function enterReview(waitUntilReady = true, inputMethod: 'text' | 'voice' 
   await fireEvent.press(screen.getByRole('button', { name: 'Next' }));
   await screen.findByText('Consent title');
   if (inputMethod === 'voice') await fireEvent.press(screen.getByText('Set test voice input'));
+  if (inputMethod === 'transcribed') await fireEvent.press(screen.getByText('Set test transcribed voice input'));
   await fireEvent.press(screen.getByRole('button', { name: 'Next' }));
   await screen.findByText('Review and submit');
   if (waitUntilReady) await screen.findByText(REDACTED_TEXT);
@@ -286,8 +291,26 @@ describe('Review and submit report screen', () => {
     const prepare = jest.spyOn(testServices.reports, 'prepareReport');
     const { view } = await enterReview(false, 'voice');
 
-    expect(await screen.findByText('Voice preparation is not available yet. Please use text input to continue.')).toBeTruthy();
+    expect(await screen.findByText('Please record your voice again, or type your report.')).toBeTruthy();
     expect(prepare).not.toHaveBeenCalled();
+    view.unmount();
+  });
+
+  it('prepares voice input with its transcription id', async () => {
+    const prepare = mockPreparation();
+    const { view } = await enterReview(true, 'transcribed');
+
+    expect(prepare).toHaveBeenCalledTimes(1);
+    expect(prepare.mock.calls[0][0]).toMatchObject({ input_method: 'voice', transcription_id: TRANSCRIPTION_ID });
+    view.unmount();
+  });
+
+  it('never sends a transcription id with typed text', async () => {
+    const prepare = mockPreparation();
+    const { view } = await enterReview();
+
+    expect(prepare.mock.calls[0][0].input_method).toBe('text');
+    expect(prepare.mock.calls[0][0]).not.toHaveProperty('transcription_id');
     view.unmount();
   });
 

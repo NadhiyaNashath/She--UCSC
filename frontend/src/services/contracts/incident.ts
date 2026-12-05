@@ -10,6 +10,8 @@ import type {
   ReportHistoryRequest, ReportHistoryResponse,
   TapDetailsRequest,
   TapDetailsResponse,
+  TranscribeResponse,
+  VoiceLanguage,
 } from './reporting';
 
 // Legacy screen form models. New report API operations use contracts/reporting.ts.
@@ -111,16 +113,20 @@ export const reportReceiptSchema = z.object({
 /** @deprecated Legacy screen receipt; use the reporting wire receipt. */
 export type ReportReceipt = z.infer<typeof reportReceiptSchema>;
 
-/** @deprecated Legacy demo voice flow. */
-export interface VoiceTranscript {
-  text: string;
+/** One in-memory recording: little-endian 16-bit mono PCM. Never a file. */
+export interface VoiceTranscriptionRequest {
+  pcm: ArrayBuffer;
+  sampleRateHz: number;
+  voiceLanguage: VoiceLanguage;
 }
+
+/** @deprecated Use TranscribeResponse. */
+export type VoiceTranscript = TranscribeResponse;
 
 export interface ReportService {
   /** @deprecated Retained for old screens; API mode deliberately rejects this legacy submission. */
   submitReport(submission: ReportSubmission, context?: { userId: string }): Promise<ReportReceipt>;
-  /** @deprecated Audio transcription is not part of the current reporting API step. */
-  transcribeVoice(): Promise<VoiceTranscript>;
+  transcribeVoice(request: VoiceTranscriptionRequest, context?: ReportRequestContext): Promise<ReportingServiceResult<TranscribeResponse>>;
   prepareReport(request: PrepareReportRequest, context?: ReportRequestContext): Promise<ReportingServiceResult<PreparationResponse>>;
   createReport(request: CreateReportRequest, idempotencyKey: string, context?: ReportRequestContext): Promise<ReportingServiceResult<ReportingReceipt>>;
   getReport(reportId: string, context?: ReportRequestContext): Promise<ReportingServiceResult<ReportingReceipt>>;

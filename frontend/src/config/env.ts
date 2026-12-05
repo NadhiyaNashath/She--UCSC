@@ -1,8 +1,10 @@
 import { z } from 'zod';
 
+import { trimTrailingSlashes } from '../shared/utils/url';
+
 const configSchema = z.object({
   dataMode: z.enum(['mock', 'api']).default('mock'),
-  apiPrefix: z.string().trim().default('').transform((value) => value.replace(/\/+$/, ''))
+  apiPrefix: z.string().trim().default('').transform(trimTrailingSlashes)
     .refine((value) => value === '' || /^\/[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*$/.test(value),
       'Use an empty prefix or an absolute API path'),
   supabaseUrl: z.string().trim().optional(),

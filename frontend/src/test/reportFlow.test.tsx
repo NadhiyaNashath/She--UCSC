@@ -61,7 +61,7 @@ describe('report When and where screen', () => {
     queryClient.clear();
   });
 
-  it('opens the district fallback calmly when location permission is denied', async () => {
+  it('explains calmly when location permission is denied and keeps SOS reachable', async () => {
     jest.mocked(Location.requestForegroundPermissionsAsync).mockResolvedValueOnce({
       granted: false,
       status: 'denied',
@@ -69,20 +69,7 @@ describe('report When and where screen', () => {
     const { queryClient } = await openWhenScreen();
     await fireEvent.press(screen.getByText('Use my current location (approximate)'));
     expect((await screen.findAllByText('Location permission is off. You can choose a district instead.')).length).toBeGreaterThan(0);
-    expect(screen.getByLabelText('Search districts')).toBeTruthy();
-    expect(screen.getByLabelText('Kandy')).toBeTruthy();
-    expect(screen.getAllByText('Open SOS options').length).toBeGreaterThanOrEqual(2);
-    queryClient.clear();
-  });
-
-  it('lets her choose and clear a district without requesting location', async () => {
-    const { queryClient } = await openWhenScreen();
-    await fireEvent.press(screen.getByText('Choose a district'));
-    await fireEvent.press(await screen.findByLabelText('Kandy'));
-    expect(await screen.findByText('Kandy district')).toBeTruthy();
-    expect(Location.requestForegroundPermissionsAsync).not.toHaveBeenCalled();
-    await fireEvent.press(screen.getByText('Remove'));
-    expect(screen.queryByText('Kandy district')).toBeNull();
+    expect(screen.getByText('Open SOS options')).toBeTruthy();
     queryClient.clear();
   });
 

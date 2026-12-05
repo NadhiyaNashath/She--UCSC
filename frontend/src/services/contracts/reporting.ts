@@ -376,6 +376,23 @@ export const reportErrorEnvelopeSchema = z.strictObject({
   error: reportErrorSchema,
 });
 
+// POST /reports/transcribe: raw 16-bit mono PCM in, an editable transcript out.
+// needs_review marks a part the speech model was unsure of; it is not a calibrated confidence.
+export type VoiceLanguage = z.infer<typeof voiceLanguageSchema>;
+export const TRANSCRIPTION_MAX_SECONDS = 55;
+export const transcribeResponseSchema = z.strictObject({
+  transcription_id: uuidSchema,
+  transcript: z.string().trim().min(1).max(REPORT_TEXT_MAX_CODE_POINTS),
+  segments: z.array(z.strictObject({
+    start_seconds: z.number().min(0).max(TRANSCRIPTION_MAX_SECONDS),
+    end_seconds: z.number().min(0).max(TRANSCRIPTION_MAX_SECONDS),
+    avg_logprob: z.number().max(0).nullable(),
+    no_speech_prob: z.number().min(0).max(1).nullable(),
+    needs_review: z.boolean(),
+  })).max(2000),
+});
+export type TranscribeResponse = z.infer<typeof transcribeResponseSchema>;
+
 export type PrepareReportRequest = z.input<typeof prepareReportRequestSchema>;
 export type PreparationResponse = z.infer<typeof preparationResponseSchema>;
 export type CreateReportRequest = z.input<typeof createReportRequestSchema>;

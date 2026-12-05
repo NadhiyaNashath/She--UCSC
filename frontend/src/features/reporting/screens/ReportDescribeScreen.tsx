@@ -10,6 +10,7 @@ import { InfoNote } from '../../../shared/components/InfoNote';
 import { StepLayout } from '../../../shared/layouts/StepLayout';
 import { tokens } from '../../../shared/theme/tokens';
 import { REPORT_TEXT_MAX_CODE_POINTS } from '../../../services/contracts/reporting';
+import { VoiceInputModal, type VoiceTranscriptResult } from '../components/VoiceInputModal';
 import { useReportingDraft } from '../reportDraft';
 
 type Props = NativeStackScreenProps<ReportStackParamList, 'ReportDescribe'>;
@@ -27,6 +28,8 @@ export function ReportDescribeScreen({ navigation }: Props) {
   const { t: tc } = useTranslation();
   const { draft, updateDraft } = useReportingDraft();
   const [attempted, setAttempted] = useState(false);
+  const [voiceOpen, setVoiceOpen] = useState(false);
+  const [needsReview, setNeedsReview] = useState(false);
 
   const characterCount = Array.from(draft.confirmedText).length;
   const hasText = draft.confirmedText.trim().length > 0;
@@ -35,8 +38,25 @@ export function ReportDescribeScreen({ navigation }: Props) {
   const onNext = () => {
     setAttempted(true);
     if (!hasText) return;
-    updateDraft({ inputMethod: 'text' });
     navigation.navigate('ReportWho');
+  };
+
+  // A transcript is added to anything already written; the reporter reviews and edits it here.
+  const onTranscript = ({ text, transcriptionId, needsReview: unclear }: VoiceTranscriptResult) => {
+    const existing = draft.confirmedText.trim();
+    updateDraft({
+      confirmedText: limitCodePoints(existing ? `${existing} ${text}` : text),
+      inputMethod: 'voice',
+      transcriptionId,
+    });
+    setNeedsReview(unclear);
+    setVoiceOpen(false);
+  };
+
+  // Editing a transcript keeps it voice input; clearing the field starts over as typed text.
+  const onChangeText = (text: string) => {
+    updateDraft({ confirmedText: limitCodePoints(text), ...(text.trim() ? {} : { inputMethod: 'text' as const }) });
+    if (!text.trim()) setNeedsReview(false);
   };
 
   return (
@@ -62,7 +82,7 @@ export function ReportDescribeScreen({ navigation }: Props) {
           mode="outlined"
           multiline
           value={draft.confirmedText}
-          onChangeText={(text) => { updateDraft({ confirmedText: limitCodePoints(text), inputMethod: 'text' }); }}
+          onChangeText={onChangeText}
           placeholder={t('describe.placeholder')}
           accessibilityLabel={t('describe.a11yLabel')}
           error={showEmptyError}
@@ -80,6 +100,14 @@ export function ReportDescribeScreen({ navigation }: Props) {
           {t('describe.emptyError')}
         </HelperText>
       </View>
+
+      {draft.inputMethod === 'voice' && hasText ? (
+        <InfoNote text={needsReview ? `${t('describe.transcriptBody')} ${t('describe.transcriptReview')}` : t('describe.transcriptBody')} />
+      ) : null}
+      <AppButton mode="outlined" icon="microphone-outline" onPress={() => { setVoiceOpen(true); }}>
+        {t('describe.voice')}
+      </AppButton>
+      <VoiceInputModal visible={voiceOpen} onClose={() => { setVoiceOpen(false); }} onTranscript={onTranscript} />
     </StepLayout>
   );
 }

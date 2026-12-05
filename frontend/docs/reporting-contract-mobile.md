@@ -61,7 +61,7 @@ All functions use the current traveller's access token through authenticatedRequ
 
 | Function | Method/path | Request → response | Success |
 | --- | --- | --- | --- |
-| transcribeVoice(metadata, pcm, signal) | POST /reports/transcriptions | Multipart metadata + memory PCM → TranscriptionResponse | 200 |
+| transcribeVoice({ pcm, sampleRateHz, voiceLanguage }, context) | POST /reports/transcribe | Raw little-endian 16-bit mono PCM body (application/octet-stream), X-Sample-Rate-Hz and X-Voice-Language headers → { transcription_id, transcript, segments } | 200 |
 | prepareReport(request, signal) | POST /reports/preparations | PrepareReportRequest → ready PreparationResponse | 200 |
 | createReport(request, key, signal) | POST /reports | CreateReportRequest + Idempotency-Key → ReportReceipt | 201 |
 | getReport(reportId, query, signal) | GET /reports/{report_id} | cursor/limit only → ReportDetail | 200 |

@@ -45,6 +45,8 @@ export interface ReportingDraft {
   sourceRevision: number;
   confirmedText: string;
   inputMethod: DraftInputMethod;
+  // Only for voice input: ties the prepare request to its transcription. Never stored on the device.
+  transcriptionId?: string;
   subject?: DraftSubject;
   timePeriod: DraftTimePeriod;
   date?: string;
@@ -60,7 +62,7 @@ export interface ReportingDraft {
 
 export type ReportingDraftEdit = Partial<Pick<
   ReportingDraft,
-  | 'operationId' | 'confirmedText' | 'inputMethod' | 'subject' | 'timePeriod' | 'date' | 'clockTime' | 'location'
+  | 'operationId' | 'confirmedText' | 'inputMethod' | 'transcriptionId' | 'subject' | 'timePeriod' | 'date' | 'clockTime' | 'location'
   | 'consentChoice' | 'consentNoticeVersion' | 'consentNoticeLocale' | 'consentNotice'
   | 'followUpPeriod' | 'streetLighting'
 >>;
@@ -141,7 +143,7 @@ export function editReportingDraft(
   }
 
   const prepareAffectingEdit = changedKeys.some((key) =>
-    key === 'confirmedText' || key === 'inputMethod' || key === 'timePeriod'
+    key === 'confirmedText' || key === 'inputMethod' || key === 'transcriptionId' || key === 'timePeriod'
     || key === 'date' || key === 'clockTime' || key === 'location',
   );
   if (prepareAffectingEdit && draft.sourceRevision >= 2_147_483_647) {
@@ -150,9 +152,14 @@ export function editReportingDraft(
 
   const payloadChangedAfterRuledOut = draft.createAttemptStatus === 'ruled_out'
     && changedKeys.some((key) => key !== 'operationId' && key !== 'consentNotice');
+  const inputMethod = patch.inputMethod ?? draft.inputMethod;
   return {
     ...draft,
     ...patch,
+    // A transcription id belongs to voice input only; typed text never carries one.
+    transcriptionId: inputMethod === 'voice'
+      ? (Object.hasOwn(patch, 'transcriptionId') ? patch.transcriptionId : draft.transcriptionId)
+      : undefined,
     ...(changedKeys.some((key) => key === 'confirmedText' || key === 'inputMethod')
       ? { followUpPeriod: undefined, streetLighting: undefined } : {}),
     ...(prepareAffectingEdit ? {

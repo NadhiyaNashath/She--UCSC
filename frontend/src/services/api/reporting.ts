@@ -15,6 +15,8 @@ import {
   reportHistoryResponseSchema,
   tapDetailsRequestSchema,
   tapDetailsResponseSchema,
+  transcribeResponseSchema,
+  TRANSCRIPTION_MAX_SECONDS,
   type ConsentChangeRequest,
   type ConsentChangeResponse,
   type ConsentNoticeLocale,
@@ -27,6 +29,8 @@ import {
   type ReportGuidanceResponse,
   type TapDetailsRequest,
   type TapDetailsResponse,
+  type TranscribeResponse,
+  type VoiceLanguage,
 } from '../contracts/reporting';
 import { ApiError, normalizeApiError } from './ApiError';
 import { createApiClient, type ApiRequestDiagnostic } from './client';
@@ -39,6 +43,8 @@ const reportIdError = 'A valid report identifier is required.';
 const idempotencyKeyError = 'A valid idempotency key is required.';
 const PREPARE_TIMEOUT_MS = 35_000;
 const CREATE_TIMEOUT_MS = 30_000;
+const TRANSCRIBE_TIMEOUT_MS = 30_000;
+export const TRANSCRIPTION_MAX_BYTES = 10_000_000;
 
 function logGuidanceRequest(diagnostic: ApiRequestDiagnostic): void {
   if (__DEV__) {
@@ -78,6 +84,42 @@ function parseRequest<T>(schema: z.ZodType<T>, request: unknown, message: string
 
 function idempotencyHeaders(key: string): HeadersInit {
   return { 'Idempotency-Key': assertUuid(key, idempotencyKeyError) };
+}
+
+/**
+ * Uploads one in-memory recording once. The audio is never written to disk or retried; the
+ * caller wipes the buffer afterwards. The returned transcript is unredacted and must be shown
+ * to the reporter for review before it is prepared.
+ */
+export async function transcribeVoice(
+  pcm: ArrayBuffer,
+  sampleRateHz: number,
+  voiceLanguage: VoiceLanguage,
+  signal?: AbortSignal,
+  expectedUserId?: string,
+): Promise<TranscribeResponse> {
+  if (!Number.isInteger(sampleRateHz) || sampleRateHz < 8000 || sampleRateHz > 48000
+    || !['si', 'ta', 'en'].includes(voiceLanguage)) {
+    throw new ApiError('validation', 'The recording format is not supported.');
+  }
+  if (pcm.byteLength === 0 || pcm.byteLength % 2 !== 0) {
+    throw new ApiError('validation', 'The recording is empty or incomplete.');
+  }
+  if (pcm.byteLength > TRANSCRIPTION_MAX_BYTES || pcm.byteLength > TRANSCRIPTION_MAX_SECONDS * sampleRateHz * 2) {
+    throw new ApiError('payload-too-large', 'The recording is too long.');
+  }
+  return authenticatedRequest('/reports/transcribe', transcribeResponseSchema, {
+    method: 'POST',
+    body: pcm,
+    headers: {
+      'Content-Type': 'application/octet-stream',
+      'X-Sample-Rate-Hz': String(sampleRateHz),
+      'X-Voice-Language': voiceLanguage,
+    },
+    signal,
+    timeoutMs: TRANSCRIBE_TIMEOUT_MS,
+    expectedUserId,
+  });
 }
 
 export async function prepareReport(

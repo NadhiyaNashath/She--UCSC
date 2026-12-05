@@ -87,6 +87,7 @@ function buildPrepareRequest(draft: ReportingDraft, operationId: string): Prepar
     source_revision: draft.sourceRevision,
     input_method: draft.inputMethod,
     confirmed_text: draft.confirmedText,
+    ...(draft.inputMethod === 'voice' ? { transcription_id: draft.transcriptionId } : {}),
     ...(location ? { location } : {}),
   };
 }
@@ -198,7 +199,7 @@ export function ReportReviewScreen({ navigation }: Props) {
       setPreparation({ phase: 'error', messageKey: 'review.prepareValidation' });
       return;
     }
-    if (snapshot.inputMethod === 'voice') {
+    if (snapshot.inputMethod === 'voice' && !snapshot.transcriptionId) {
       setPreparation({ phase: 'error', messageKey: 'review.voiceUnavailable' });
       return;
     }
@@ -263,7 +264,7 @@ export function ReportReviewScreen({ navigation }: Props) {
   useFocusEffect(useCallback(() => {
     const currentDraft = draftRef.current;
     if (completed.current) return undefined;
-    if (currentDraft.inputMethod === 'voice') {
+    if (currentDraft.inputMethod === 'voice' && !currentDraft.transcriptionId) {
       setPreparation({ phase: 'error', messageKey: 'review.voiceUnavailable' });
       return undefined;
     }

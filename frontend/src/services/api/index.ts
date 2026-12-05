@@ -23,6 +23,7 @@ import {
   getReport as getReportRequest,
   listReports as listReportsRequest,
   prepareReport as prepareReportRequest,
+  transcribeVoice as transcribeVoiceRequest,
   updateConsent as updateConsentRequest,
   withdrawReport as withdrawReportRequest,
 } from './reporting';
@@ -52,10 +53,6 @@ function bboxParam({ bounds }: HotspotsRequest) {
   ].join(',');
 }
 
-// No endpoint or authentication contract exists yet for these. Do not guess either.
-const notAgreed = (what: string) => async (): Promise<never> => {
-  throw new ApiError('not-implemented', `The backend ${what} contract has not been agreed.`);
-};
 
 function apiResult<T>(request: Promise<T>): Promise<ReportingServiceResult<T>> {
   return request.then((data) => ({ mode: 'api', data }));
@@ -67,7 +64,9 @@ export const apiServices: Omit<AppServices, 'auth'> = {
       return apiResult(listReportsRequest(request, context?.signal, context?.userId));
     },
     submitReport: submitApiReport,
-    transcribeVoice: notAgreed('transcription'),
+    transcribeVoice({ pcm, sampleRateHz, voiceLanguage }, context) {
+      return apiResult(transcribeVoiceRequest(pcm, sampleRateHz, voiceLanguage, context?.signal, context?.userId));
+    },
     prepareReport(request, context) {
       return apiResult(prepareReportRequest(request, context?.signal, context?.userId));
     },

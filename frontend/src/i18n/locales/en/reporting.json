@@ -50,7 +50,8 @@
     "transcriptTitle": "Check your transcript",
     "transcriptBody": "Voice transcripts can contain mistakes. Read and edit the text above before you continue.",
     "transcriptConfirm": "The transcript looks right",
-    "transcriptNeeded": "Please confirm the transcript to continue."
+    "transcriptNeeded": "Please confirm the transcript to continue.",
+    "transcriptReview": "Some parts may be wrong. Please check them."
   },
   "who": {
     "title": "Who was affected?",
@@ -67,14 +68,28 @@
   },
   "voice": {
     "title": "Voice input",
-    "demoNote": "Demo: no audio is recorded. A sample transcript is used until the speech service is connected.",
+    "privacyNote": "Your recording stays on this phone until you stop. It is sent once to be turned into text and is not kept.",
     "idle": "Tap start, then describe what happened.",
     "recording": "Listening… {{time}}",
     "transcribing": "Turning your voice into text…",
     "start": "Start",
     "stop": "Stop and transcribe",
     "error": "We couldn't transcribe that. Try again, or type instead.",
-    "retry": "Try again"
+    "retry": "Try again",
+    "languageLabel": "Language you will speak",
+    "languages": {
+      "si": "Sinhala",
+      "ta": "Tamil",
+      "en": "English"
+    },
+    "limit": "Recording stops after {{max}} seconds.",
+    "denied": "Microphone access is off. You can allow it in Settings, or type instead.",
+    "noSpeech": "We didn't hear any speech. Try again closer to the phone, or type instead.",
+    "tooLong": "That recording was too long. Keep it under {{max}} seconds.",
+    "rateLimited": "Too many voice recordings. Please wait a few minutes, or type instead.",
+    "unavailable": "Voice input isn't available right now. Please type instead.",
+    "interrupted": "Recording stopped because you left the app. Nothing was sent.",
+    "typeInstead": "Type instead"
   },
   "when": {
     "title": "When and where?",
@@ -129,10 +144,18 @@
     "timeQuestion": "Roughly when did this happen? (required)",
     "lightingQuestion": "What was the street-light condition? (required)",
     "periods": {
-      "late_night": "Late night (12 am–4:59 am)", "morning": "Morning (5 am–11:59 am)",
-      "afternoon": "Afternoon (12 pm–4:59 pm)", "evening": "Evening (5 pm–8:59 pm)", "night": "Night (9 pm–11:59 pm)"
+      "late_night": "Late night (12 am–4:59 am)",
+      "morning": "Morning (5 am–11:59 am)",
+      "afternoon": "Afternoon (12 pm–4:59 pm)",
+      "evening": "Evening (5 pm–8:59 pm)",
+      "night": "Night (9 pm–11:59 pm)"
     },
-    "lighting": { "working": "Working", "dim": "Dim", "off_or_broken": "Off or broken", "no_streetlights": "No streetlights" }
+    "lighting": {
+      "working": "Working",
+      "dim": "Dim",
+      "off_or_broken": "Off or broken",
+      "no_streetlights": "No streetlights"
+    }
   },
   "review": {
     "followUpRequired": "Please answer the required time and street-light questions before submitting.",
@@ -159,7 +182,7 @@
     "prepareRateLimited": "We need a little more time before trying again. Please try again shortly.",
     "prepareValidation": "Some details need attention. You can edit your report and try again.",
     "prepareFailed": "We couldn't prepare your report safely. Please try again.",
-    "voiceUnavailable": "Voice preparation is not available yet. Please use text input to continue.",
+    "voiceUnavailable": "Please record your voice again, or type your report.",
     "validationDetails": "Validation details (HTTP 422): {{details}}",
     "validationCode": "Server validation code: {{code}}",
     "validationRejected": "The server rejected this request (HTTP 422); no field details were returned.",
