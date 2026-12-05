@@ -13,6 +13,11 @@ class IncidentAnalysisOutput(StubResponse):
     severity: Literal["unknown", "low", "medium", "high"] = "unknown"
     summary: str = "STUB: incident analysis pending."
     needs_follow_up: bool = False
+    # What the report does not establish, from the analysis schema's fixed values.
+    missing_details: list[Literal[
+        "time", "location", "offender_description", "what_happened", "witnesses",
+    ]] = Field(default_factory=list, max_length=5)
+    incident_type: str | None = Field(default=None, max_length=32)
 
 
 class IntegrityOutput(StubResponse):

@@ -138,3 +138,30 @@ def test_eval_metrics_count_verifier_reviews_and_reports_that_reached_nobody():
     assert verifier["review_count"] == 2
     assert verifier["review_case_ids"] == ["reviewed", "extra_review"]
     assert verifier["unsafe_miss_count"] == 1
+
+
+def test_eval_metrics_count_handoff_revisions():
+    def case(case_id):
+        return {"id": case_id, "expected": {"incident_type": "unknown", "severity": "unknown", "escalated": False}}
+
+    def result(case_id, revised, first, final, still=False):
+        return {"id": case_id, "completed": True,
+                "predicted": {"incident_type": "unknown", "severity": "unknown", "escalated": False},
+                "handoff": {"reanalysis_requested": revised or still, "revised": revised,
+                            "still_disagrees_after_revision": still,
+                            "first_missing_details": first, "final_missing_details": final}}
+
+    cases = [case("plain"), case("answered"), case("unanswered")]
+    results = [result("plain", False, [], []), result("answered", True, [], ["time"]),
+               result("unanswered", True, [], [], still=True)]
+    handoff = _metrics(cases, results)["handoff"]
+    assert handoff["revised"] == 2 and handoff["revised_case_ids"] == ["answered", "unanswered"]
+    assert handoff["still_disagrees_after_revision"] == 1 and handoff["missing_details_changed"] == 1
+
+
+def test_eval_metrics_have_no_handoff_section_without_the_handoff_run():
+    from scripts.run_eval import _metrics as metrics
+    cases = [{"id": "a", "expected": {"incident_type": "x", "severity": "low", "escalated": False}}]
+    results = [{"id": "a", "completed": True,
+                "predicted": {"incident_type": "x", "severity": "low", "escalated": False}}]
+    assert metrics(cases, results)["handoff"] is None

@@ -18,6 +18,11 @@ Ablations:
                        verifier, no critic: disagreement keeps the higher severity and sends
                        the report to a person (reason reviewer_disagreement); assessor
                        failures fall back to the verifier's severity (policy second_opinion)
+  handoff_pipeline     verified_pipeline run as the report graph's Incident Analysis node, with
+                       Integrity's one-round handoff (build_report_graph): when Integrity finds
+                       the analysis omitted missing information or required fields, the
+                       analysis re-runs once with that reason. No report history, so only the
+                       missing-description check can fire
 
 Options:
   --cases FILE                 another case file (e.g. the held-out split)
@@ -53,7 +58,7 @@ sys.path.insert(0, str(PROJECT_ROOT))
 sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
 
 ABLATIONS = ("full_pipeline", "no_critic", "classifier_only", "classifier_assessor", "single_agent_rubric",
-             "verified_pipeline")
+             "verified_pipeline", "handoff_pipeline")
 
 
 class AlwaysAgreeReviewer:
@@ -133,9 +138,10 @@ def main():
     parser.add_argument("--resume", action="store_true")
     args = parser.parse_args()
     if args.assessor_policy is None:
-        args.assessor_policy = "second_opinion" if args.ablation == "verified_pipeline" else "human_review"
-    if args.assessor_policy == "second_opinion" and args.ablation != "verified_pipeline":
-        parser.error("--assessor-policy second_opinion needs --ablation verified_pipeline")
+        args.assessor_policy = ("second_opinion" if args.ablation in ("verified_pipeline", "handoff_pipeline")
+                                else "human_review")
+    if args.assessor_policy == "second_opinion" and args.ablation not in ("verified_pipeline", "handoff_pipeline"):
+        parser.error("--assessor-policy second_opinion needs --ablation verified_pipeline or handoff_pipeline")
 
     if args.schema_retry:
         os.environ["REPORT_SEVERITY_SCHEMA_RETRY"] = "true"
@@ -163,9 +169,10 @@ def main():
         from app.agents.incident_analysis.second_opinion import GroqSecondOpinionClassifier
         run_eval.GroqIncidentAnalysisClassifier = GroqSecondOpinionClassifier
         variant = "classifier_only"
-    if args.ablation == "verified_pipeline":
+    if args.ablation in ("verified_pipeline", "handoff_pipeline"):
         run_eval.VERIFIER = True
         run_eval.CRITIC_ENABLED = False
+        run_eval.HANDOFF = args.ablation == "handoff_pipeline"
         variant = "full_pipeline"
     if args.ablation == "no_critic":
         run_eval.GroqIncidentAnalysisReviewer = lambda settings: AlwaysAgreeReviewer()
@@ -227,6 +234,7 @@ def main():
         "completed": payload["completed_jobs"], "failed": payload["failed_cases"], "not_run": payload["not_run"],
         "accuracy": {k: v["accuracy"] for k, v in payload["metrics"]["field_accuracy"].items()},
         "verifier": payload["metrics"]["verifier"],
+        "handoff": payload["metrics"].get("handoff"),
         "calls": payload["call_metrics"]["call_count"], "tokens": payload["call_metrics"]["total_tokens"],
         "config_sha": config["config_sha"],
     }, indent=2))

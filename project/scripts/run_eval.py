@@ -7,7 +7,6 @@ import json
 from pathlib import Path
 import random
 import sys
-from types import SimpleNamespace
 from uuid import uuid4
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -18,11 +17,18 @@ from app.agents.incident_analysis.job import (  # noqa: E402
     apply_garbage_confidence_safeguard,
 )
 from app.agents.incident_analysis.schemas import IncidentAnalysisOutput  # noqa: E402
+from app.agents.incident_analysis.memory_repository import (  # noqa: E402
+    MemoryAnalysisRepository as _MemoryAnalysisRepository,
+)
 from app.agents.incident_analysis.second_opinion import GroqSecondOpinionClassifier  # noqa: E402
 from app.agents.incident_analysis.severity_assessor import (  # noqa: E402
     GroqSeverityAssessor,
 )
+from app.agents.incident_analysis.node import AnalysisInput, IncidentAnalysisNode  # noqa: E402
+from app.agents.integrity.agent import IntegrityAgent  # noqa: E402
+from app.agents.orchestrator.graphs import build_report_graph  # noqa: E402
 from app.agents.orchestrator.rules import escalation_decision  # noqa: E402
+from app.shared.schemas.case_record import CaseRecord, ReportRecord  # noqa: E402
 from app.core.config import get_settings  # noqa: E402
 from app.modules.reports.analysis_review import (  # noqa: E402
     GroqIncidentAnalysisReviewer,
@@ -49,46 +55,19 @@ STRIP_TAP_DETAILS = False
 # Set by run_diagnosis_eval.py --ablation verified_pipeline.
 VERIFIER = False
 CRITIC_ENABLED = True
+# Set by run_diagnosis_eval.py --ablation handoff_pipeline.
+HANDOFF = False
 
 
-class MemoryAnalysisRepository:
-    def __init__(self, case):
-        source_text = case["text"]
-        self.report = SimpleNamespace(
-            english_text=case.get("english_text", source_text),
-            redacted_source_text=source_text,
-            subject="me",
-            time_period="unknown",
-            language=case["language"],
-            # Cases without tap details behave exactly as before.
-            tap_details=None if STRIP_TAP_DETAILS else case.get("tap_details"),
-            previous=None,
-        )
-        self.completed = None
-        self.failed = False
-        self.failed_priority = None
-
-    def start_report_analysis(self, report_id, country, region):
-        return SimpleNamespace(state="pending", generation_token=uuid4())
-
-    def get_report_analysis_input(self, report_id, country, region):
-        return self.report
-
-    def complete_report_analysis(
-        self, report_id, country, region, generation_token, analysis, **kwargs
-    ):
-        self.completed = {
-            "analysis": analysis.model_dump(mode="json"),
-            **kwargs,
-        }
-        return {"escalated": kwargs["escalate"]}
-
-    def fail_report_analysis(
-        self, report_id, country, region, generation_token, priority="standard",
-    ):
-        # In production this opens an officer case (reason analysis_failed).
-        self.failed = True
-        self.failed_priority = priority
+def MemoryAnalysisRepository(case):
+    """The app's in-memory repository, filled from an eval case."""
+    return _MemoryAnalysisRepository(
+        english_text=case.get("english_text", case["text"]),
+        redacted_source_text=case["text"],
+        language=case["language"],
+        # Cases without tap details behave exactly as before.
+        tap_details=None if STRIP_TAP_DETAILS else case.get("tap_details"),
+    )
 
 
 class RecordingClassifier:
@@ -228,6 +207,37 @@ def _prediction(analysis, text=None):
     }
 
 
+async def _run_handoff(case, build_job, repository):
+    """Run the job as the report graph's Incident Analysis node, with Integrity's one-round
+    handoff. Returns the repository of the last analysis run and what the handoff did."""
+    analysis_node = IncidentAnalysisNode(build_job, input_for=lambda _record: AnalysisInput(
+        english_text=repository.report.english_text,
+        redacted_source_text=repository.report.redacted_source_text,
+        language=repository.report.language,
+        tap_details=repository.report.tap_details,
+    ))
+    # No report history in the eval: duplicate and spam checks are not run.
+    graph = build_report_graph(analysis_node, IntegrityAgent(history_loader=None))
+    record = CaseRecord(id=case["id"], country="lk", region="western", report=ReportRecord(
+        id=case["id"], country="lk", region="western", redacted_text=case["text"]))
+    state = await asyncio.to_thread(graph.invoke, {"case": record})
+    analyses = [message.content for message in state.get("messages", []) if message.sender == "incident_analysis"]
+    final = state["case"]
+    revisions = state.get("analysis_revisions", 0)
+    handoff = {
+        "reanalysis_requested": revisions > 0 or bool(final.integrity and final.integrity.request_reanalysis),
+        "reason": state.get("reanalysis_reason"),
+        "revised": revisions == 1,
+        "integrity_reasons": list(final.integrity.reasons) if final.integrity else [],
+        "still_disagrees_after_revision": bool(
+            revisions and final.integrity and final.integrity.request_reanalysis),
+        "first_missing_details": list(analyses[0].missing_details) if analyses else [],
+        "final_missing_details": list(final.incident_analysis.missing_details) if final.incident_analysis else [],
+        "final_needs_follow_up": bool(final.incident_analysis and final.incident_analysis.needs_follow_up),
+    }
+    return analysis_node.last_run.get(case["id"], repository), handoff
+
+
 def _collect_failure_codes(classifier, assessor, reviewer, reviser):
     codes = []
     if classifier.failure:
@@ -248,6 +258,7 @@ async def _run_case_once(case, variant, settings):
     reviser = RecordingReviser(GroqIncidentAnalysisReviser(settings))
     verifier = RecordingClassifier(GroqSecondOpinionClassifier(settings)) if VERIFIER else None
     predicted = None
+    handoff = None
     failure_codes = []
     job_logger = None
 
@@ -267,32 +278,38 @@ async def _run_case_once(case, variant, settings):
             }), repository.report.english_text)
         else:
             job_logger = RecordingJobLogger()
-            job = IncidentAnalysisJob(
-                repository,
-                classifier,
-                reviewer,
-                reviser,
-                severity_assessor=assessor,
-                model_id=settings.groq_translation_model,
-                tool_runner=None,
-                severity_self_consistency_threshold=(
-                    settings.report_severity_self_consistency_threshold
-                ),
-                severity_self_consistency_runs=(
-                    settings.report_severity_self_consistency_runs
-                ),
-                severity_assessor_timeout_seconds=(
-                    settings.report_severity_assessor_timeout_seconds
-                ),
-                provider_call_timeout_seconds=(
-                    settings.groq_total_deadline_seconds
-                ),
-                logger=job_logger,
-                # Passed only when changed, so older job signatures still run.
-                **({"verifier": verifier} if verifier is not None else {}),
-                **({} if CRITIC_ENABLED else {"critic_enabled": False}),
-            )
-            await job(uuid4(), "lk", "western")
+
+            def build_job(repository):
+                return IncidentAnalysisJob(
+                    repository,
+                    classifier,
+                    reviewer,
+                    reviser,
+                    severity_assessor=assessor,
+                    model_id=settings.groq_translation_model,
+                    tool_runner=None,
+                    severity_self_consistency_threshold=(
+                        settings.report_severity_self_consistency_threshold
+                    ),
+                    severity_self_consistency_runs=(
+                        settings.report_severity_self_consistency_runs
+                    ),
+                    severity_assessor_timeout_seconds=(
+                        settings.report_severity_assessor_timeout_seconds
+                    ),
+                    provider_call_timeout_seconds=(
+                        settings.groq_total_deadline_seconds
+                    ),
+                    logger=job_logger,
+                    # Passed only when changed, so older job signatures still run.
+                    **({"verifier": verifier} if verifier is not None else {}),
+                    **({} if CRITIC_ENABLED else {"critic_enabled": False}),
+                )
+
+            if HANDOFF:
+                repository, handoff = await _run_handoff(case, build_job, repository)
+            else:
+                await build_job(repository)(uuid4(), "lk", "western")
             if repository.completed is not None:
                 complete = repository.completed
                 # A disagreement sends the report to a person at standard
@@ -319,6 +336,7 @@ async def _run_case_once(case, variant, settings):
         failure_codes.append("ANALYSIS_FAILED")
     return {
         "predicted": predicted,
+        "handoff": handoff,
         "classifier": _safe_analysis(classifier.result),
         "verifier": _safe_analysis(verifier.result) if verifier is not None else None,
         "severity_assessments": assessor.results,
@@ -375,6 +393,7 @@ async def _run_case(case, variant, settings, case_retries):
             else last_result["failure_reason_codes"]
         ),
         "human_review_priority": last_result["human_review_priority"],
+        "handoff": last_result["handoff"],
         "classifier": last_result["classifier"],
         "verifier": last_result["verifier"],
         "severity_assessments": last_result["severity_assessments"],
@@ -475,6 +494,20 @@ def _metrics(cases, results):
             for case, result in completed_cases
         ),
     }
+    # Integrity -> Incident Analysis handoff (handoff_pipeline only).
+    handed = [(case, result) for case, result in completed_cases if result.get("handoff")]
+    handoff = None
+    if handed:
+        handoff = {
+            "reanalysis_requested": sum(result["handoff"]["reanalysis_requested"] for _, result in handed),
+            "revised": sum(result["handoff"]["revised"] for _, result in handed),
+            "revised_case_ids": [case["id"] for case, result in handed if result["handoff"]["revised"]],
+            "still_disagrees_after_revision": sum(
+                result["handoff"]["still_disagrees_after_revision"] for _, result in handed),
+            "missing_details_changed": sum(
+                result["handoff"]["first_missing_details"] != result["handoff"]["final_missing_details"]
+                for _, result in handed),
+        }
     with_human_tp = true_positive + human_review["expected_escalated"]
     with_human_fp = false_positive + (
         human_review["count"] - human_review["expected_escalated"]
@@ -490,6 +523,7 @@ def _metrics(cases, results):
         ),
         "human_review": human_review,
         "verifier": verifier,
+        "handoff": handoff,
         "escalation_including_human_review": {
             "case_count": count + human_review["count"],
             **_escalation_counts(with_human_tp, with_human_fp, false_negative),
