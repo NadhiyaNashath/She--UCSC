@@ -826,14 +826,19 @@ class ReportAnalysisRepository:
             raise ReportRepositoryError("repository_invalid_input")
         cutoff = (datetime.now(timezone.utc) - timedelta(seconds=stale_after_seconds)).isoformat()
         try:
+            # Only reports still received: a withdrawn report's pending row would
+            # be skipped by the job anyway, and must not take one of the batch's
+            # slots from a genuinely stuck analysis.
             rows = self._db().table("report_analyses").select(
-                "report_id,country,region"
-            ).eq("state", "pending").lte("created_at", cutoff).order(
+                "report_id,country,region,reports!inner(status)"
+            ).eq("state", "pending").eq("reports.status", "received").lte("created_at", cutoff).order(
                 "created_at"
             ).limit(limit).execute().data
             if not isinstance(rows, list):
                 raise ValueError
-            return [StaleAnalysisReference.model_validate(row) for row in rows]
+            return [StaleAnalysisReference.model_validate(
+                {key: row[key] for key in ("report_id", "country", "region")}
+            ) for row in rows]
         except ReportRepositoryError:
             raise
         except Exception:

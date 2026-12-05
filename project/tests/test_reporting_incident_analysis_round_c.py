@@ -354,3 +354,14 @@ def test_stale_query_filters_pending_rows_older_than_five_minutes():
     assert cutoff_call[1][0] == "created_at"
     assert cutoff_call[1][1]
     assert ("limit", (100,), {}) in database.calls
+
+
+def test_stale_query_skips_withdrawn_reports_and_returns_plain_references():
+    row = {"report_id": str(REPORT_ID), "country": "lk", "region": "western", "reports": {"status": "received"}}
+    database = RecordingDb([[row]])
+    stale = ReportAnalysisRepository(client=database).find_stale_pending_analyses()
+    select_call = next(call for call in database.calls if call[0] == "select")
+    assert "reports!inner(status)" in select_call[1][0]
+    assert ("eq", ("reports.status", "received"), {}) in database.calls
+    assert [str(item.report_id) for item in stale] == [str(REPORT_ID)]
+    assert stale[0].country == "lk" and stale[0].region == "western"

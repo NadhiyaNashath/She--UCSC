@@ -18,7 +18,7 @@ begin
   end if;
   insert into public.reports (id,reference_code,country,region,source_revision,input_method,
     subject,redacted_source_text,english_text,language,language_source,translation_status)
-  values (rid,'GI-'||substr(replace(rid::text,'-',''),1,16),'lk','western',1,'text',
+  values (rid,'GI-'||upper(substr(replace(rid::text,'-',''),1,16)),'lk','western',1,'text',
     'me','Fictional graph fixture.','Fictional graph fixture.','en','detected','not_required');
   insert into public.report_analyses (report_id,country,region,generation_token)
     values (rid,'lk','western',token);

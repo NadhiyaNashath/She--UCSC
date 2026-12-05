@@ -18,7 +18,7 @@ begin
   end if;
   insert into public.reports (id, reference_code, country, region, source_revision, input_method,
     subject, redacted_source_text, english_text, language, language_source, translation_status)
-  values (a, 'IT-' || substr(replace(a::text, '-', ''), 1, 16), 'lk', 'western', 1, 'text',
+  values (a, 'IT-' || upper(substr(replace(a::text, '-', ''), 1, 16)), 'lk', 'western', 1, 'text',
     'me', 'Fictional test report.', 'Fictional test report.', 'en', 'detected', 'not_required');
   if not exists (select 1 from public.report_integrity_checks where report_id = a and state = 'pending') then
     raise exception 'report_did_not_queue';
@@ -42,7 +42,7 @@ begin
 
   insert into public.reports (id, reference_code, country, region, source_revision, input_method,
     subject, redacted_source_text, english_text, language, language_source, translation_status)
-  values (b, 'IT-' || substr(replace(b::text, '-', ''), 1, 16), 'lk', 'western', 1, 'text',
+  values (b, 'IT-' || upper(substr(replace(b::text, '-', ''), 1, 16)), 'lk', 'western', 1, 'text',
     'me', 'Fictional retry report.', 'Fictional retry report.', 'en', 'detected', 'not_required');
   update public.report_integrity_checks set available_at = '-infinity' where report_id = b;
   first_job := public.claim_report_integrity_check();

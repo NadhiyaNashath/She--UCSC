@@ -248,3 +248,20 @@ escalating re-run can raise an open standard-priority case to high.
 Until 017 is applied there is no re-run: tap details are used only if they
 arrive before the first analysis starts, and the extra job the API queues
 finds the analysis already completed and does nothing.
+
+## Durable analysis start
+
+Apply `019_durable_report_analysis.sql` after 018. A trigger now creates the
+pending `report_analyses` row in the same transaction as the report, the way 008
+queues the integrity check. Before 019 the row was created only when the
+background job started, so a report whose job was lost (the API stopped between
+the 201 response and the job, or the enqueue failed) had no analysis row: the
+15-minute stale sweep could not find it, and it was never analysed or sent to an
+officer. With 019 the sweep finds such a report once its row is 5 minutes old.
+The migration also adds rows for received reports from the last 7 days that
+have none, so the sweep analyses them; older reports are left alone.
+`start_report_analysis` is unchanged: it already reuses an existing row.
+The API also re-queues the job when a create is replayed with the same
+Idempotency-Key, so a client retry after an unclear response starts it too.
+`project/tests/report_analysis_queue_smoke.sql` is a rollback-only SQL smoke test
+for 019.

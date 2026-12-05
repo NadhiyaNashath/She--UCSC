@@ -13,7 +13,7 @@ begin
   end if;
   insert into public.reports (id,reference_code,country,region,source_revision,input_method,
     subject,redacted_source_text,english_text,language,language_source,translation_status,received_at)
-  select id,'HT-'||substr(replace(id::text,'-',''),1,16),'lk','western',1,'text',
+  select id,'HT-'||upper(substr(replace(id::text,'-',''),1,16)),'lk','western',1,'text',
     'me','Fictional report.','Fictional report.','en','detected','not_required','2026-11-28T10:00:00Z'::timestamptz
   from unnest(array[a,b,c]) as fixture(id);
   insert into public.report_owners(report_id,owner_hash,country,region)

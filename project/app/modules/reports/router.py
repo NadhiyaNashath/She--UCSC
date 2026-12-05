@@ -142,17 +142,20 @@ async def create_report(
         result = await asyncio.to_thread(repository.create_report_from_preparation, payload, idempotency_key=key)
         scope = ReportScope(country=payload.country, region=payload.region)
         receipt = await asyncio.to_thread(repository.get_report_receipt, scope, UUID(result["report_id"]))
-        if result["created"] is True:
-            try:
-                enqueue_job(
-                    "report_analysis",
-                    JobPayload(report_id=receipt.report_id, country=scope.country, region=scope.region),
-                    background_tasks,
-                )
-            except Exception:
-                _ANALYSIS_LOG.warning(
-                    "report_analysis_enqueue_failed report_id=%s", str(receipt.report_id),
-                )
+        # Enqueue on a replay too: if the first attempt's job was lost (a restart
+        # before the background task ran, or a failed receipt read that made the
+        # client retry), the replay is the only chance to start it. The job is
+        # idempotent: it only runs an analysis that is still pending.
+        try:
+            enqueue_job(
+                "report_analysis",
+                JobPayload(report_id=receipt.report_id, country=scope.country, region=scope.region),
+                background_tasks,
+            )
+        except Exception:
+            _ANALYSIS_LOG.warning(
+                "report_analysis_enqueue_failed report_id=%s", str(receipt.report_id),
+            )
         return JSONResponse(status_code=201 if result["created"] else 200,
                             content=receipt.model_dump(mode="json"),
                             headers={"Location": f"/reports/{receipt.report_id}", "Cache-Control": "no-store"})
