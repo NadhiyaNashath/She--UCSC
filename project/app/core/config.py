@@ -1,14 +1,27 @@
 """Owner D: validated environment settings; no external clients are started here."""
 
+import ipaddress
 import json
 from pathlib import Path
 from typing import Annotated, Literal
+from urllib.parse import urlsplit
 
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 PROJECT_DIR = Path(__file__).resolve().parents[2]
 SHARED_DIR = PROJECT_DIR / "app" / "shared"
+
+
+def _is_local_url(url: str) -> bool:
+    """Whether the address is this computer's own."""
+    host = urlsplit(url).hostname or ""
+    if host == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
 
 
 class Settings(BaseSettings):
@@ -139,6 +152,11 @@ class Settings(BaseSettings):
 
     def validate_startup(self) -> None:
         """Only explicit APP_ENV=test may start without the hashing secret."""
+        # APP_ENV=dev trusts the X-Dev-Role header in place of a login, so it must
+        # never sit in front of a hosted database.
+        if self.app_env == "dev" and self.supabase_url and not _is_local_url(self.supabase_url):
+            raise RuntimeError("APP_ENV=dev is allowed only with a local SUPABASE_URL; "
+                               "use APP_ENV=production with a hosted one")
         if self.app_env != "test":
             self.get_nic_hash_pepper()
             self.get_report_owner_pepper()

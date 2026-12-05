@@ -145,12 +145,12 @@ Fill in `project/.env`. The example lists every setting with its default value; 
 | --- | --- | --- |
 | `NIC_HASH_PEPPER` | Starting the backend | Random secret, at least 32 characters |
 | `REPORT_OWNER_PEPPER` | Starting the backend | A **different** random secret, at least 32 characters |
-| `APP_ENV` | Local development | `dev`. The default is `production` |
+| `APP_ENV` | Local development | `dev` only without Supabase or with a local one; the backend refuses to start with `dev` and a hosted `SUPABASE_URL`. Otherwise `production`, the default |
 | `SUPABASE_URL`, `SUPABASE_SECRET_KEY` | Signup, contacts, reports, live map data | Secret key stays on the backend |
 | `GROQ_API_KEY` | Report preparation and analysis, AI advice | |
 | `ROUTE_ADVICE_LLM_ENABLED`, `ROUTE_AUDIT_LLM_ENABLED` | AI route advice and its AI audit | `true` to turn on; off by default. Each uses your Groq allowance |
 | `CORS_ORIGINS` | Web console on another address | Default `http://localhost:5173` |
-| `TRACKING_PAGE_BASE_URL` | Journey links with a fixed address | Empty uses the address the app called |
+| `TRACKING_PAGE_BASE_URL` | Journey share links | Required unless `APP_ENV=dev`. On a LAN: `http://<computer-LAN-IP>:8000` |
 | `OSRM_REGIONS` | [Own routing server](#own-routing-server-optional) | Optional |
 
 Generate each pepper with:
@@ -182,7 +182,7 @@ Windows PowerShell:
 | `--host 0.0.0.0` | Lets a phone on the same network reach the backend |
 | `--port 8000` | Must match the address the apps use |
 
-Check it at http://127.0.0.1:8000/health. All endpoints are listed at http://127.0.0.1:8000/docs.
+Check it at http://127.0.0.1:8000/health. With `APP_ENV=dev`, all endpoints are listed at http://127.0.0.1:8000/docs.
 
 Without Supabase and with `APP_ENV=dev`, the map shows labelled **demo** areas and journeys are kept in memory until the backend restarts. Signing in to the apps still needs Supabase.
 
@@ -221,6 +221,31 @@ Scan the QR code with Expo Go.
 - Restart Expo after changing `.env`.
 - Every `EXPO_PUBLIC_` value is visible inside the app. Never put secret keys or peppers there.
 - A standalone Android build also needs `GOOGLE_MAPS_ANDROID_API_KEY`.
+
+### When your network changes
+
+The phone and the share link reach the backend by your computer's address, which can change when you join another network. If it is the same as in your `.env` files, just start the backend and the app.
+
+| Setting | File | Used for |
+| --- | --- | --- |
+| `EXPO_PUBLIC_API_BASE_URL` | `frontend/.env` | Where the app sends its requests |
+| `TRACKING_PAGE_BASE_URL` | `project/.env` | The start of journey share links |
+
+On macOS (Wi-Fi), from the repository root:
+
+```sh
+IP=$(ipconfig getifaddr en0); echo $IP
+sed -i '' "s|^TRACKING_PAGE_BASE_URL=.*|TRACKING_PAGE_BASE_URL=http://$(echo $IP | tr . -).nip.io:8000|" project/.env
+sed -i '' "s|^EXPO_PUBLIC_API_BASE_URL=.*|EXPO_PUBLIC_API_BASE_URL=http://$IP:8000|" frontend/.env
+```
+
+Then restart both: stop the backend with Ctrl+C and start it again, and start the app with `npm start -- --clear`.
+
+- The `sed` lines only change lines that already exist in the two files. No output means they ran.
+- [nip.io](https://nip.io) is a public name service: `192-168-1-20.nip.io` resolves to `192.168.1.20`. If the link does not open on your network, use `http://<IP>:8000` instead.
+- On Windows, find the address with `ipconfig` and edit the two lines by hand.
+- Check from the phone's browser: `http://<IP>:8000/health` should show healthy. If it does not, some public networks block devices from reaching each other; use a phone hotspot and run the steps again.
+- A share link with a local address opens only on the same network.
 
 ### 4. Web console
 

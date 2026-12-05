@@ -156,9 +156,11 @@ Interface decisions: the time filter defaults to the current period; map taps ne
 
 ## 6. Configuration
 
-Names are in `.env.example`: `OSRM_BASE_URL`, `OSRM_FOOT_PROFILE_AVAILABLE`, `OSRM_TIMEOUT_SECONDS`, `PHOTON_BASE_URL`, `PHOTON_TIMEOUT_SECONDS`, `TRACKING_PAGE_BASE_URL` (public origin for links; empty uses the request origin, fine on a LAN), `JOURNEY_PURGE_MINUTES`, `ROUTE_TRACE_RETENTION_DAYS`, `OSRM_REGIONS`, `JOURNEY_STORE` (`memory` keeps journeys in-process in dev even with Supabase configured, until migration 012 is applied), `SHARE_BUFFER_MINUTES`, `SHARE_MAX_MINUTES`, `JOURNEY_MAX_HOURS`, `ROUTE_ADVICE_LLM_ENABLED`, `ROUTE_ADVICE_MODEL`, `ROUTE_AUDIT_LLM_ENABLED`, `HOTSPOT_AREA_NAMES_ENABLED`.
+Names are in `.env.example`: `OSRM_BASE_URL`, `OSRM_FOOT_PROFILE_AVAILABLE`, `OSRM_TIMEOUT_SECONDS`, `PHOTON_BASE_URL`, `PHOTON_TIMEOUT_SECONDS`, `TRACKING_PAGE_BASE_URL` (public origin for links; required outside `APP_ENV=dev`, where empty uses the request origin), `ROUTE_REQUESTS_PER_MINUTE`, `PLACE_SEARCH_REQUESTS_PER_MINUTE`, `JOURNEY_PURGE_MINUTES`, `ROUTE_TRACE_RETENTION_DAYS`, `OSRM_REGIONS`, `JOURNEY_STORE` (`memory` keeps journeys in-process in dev even with Supabase configured, until migration 012 is applied), `SHARE_BUFFER_MINUTES`, `SHARE_MAX_MINUTES`, `JOURNEY_MAX_HOURS`, `ROUTE_ADVICE_LLM_ENABLED`, `ROUTE_ADVICE_MODEL`, `ROUTE_AUDIT_LLM_ENABLED`, `HOTSPOT_AREA_NAMES_ENABLED`.
 
 ## 7. Known limits
+
+**Open endpoints.** Planning a route and searching places need no account. Each is limited per address (20 and 60 a minute), counted inside one backend process: workers count separately, a restart forgets, and behind a proxy every caller may share the proxy's address. Route advice is saved and written only for a signed-in traveller; others get the comparison and are told advice is not available. Tracking tokens are removed from access logs.
 
 1. Migrations 012-014 are applied (as 007-009, their numbers before a renumbering). Journeys, sharing and route advice were checked end to end through `SupabaseJourneyStore` on 4 December 2026 with `scripts/check_journeys_supabase.py --real-database` (25 checks: plan, start with a real access token, share, tracking page, location updates, stop, expiry, row deletion). It does not cover the arrival prompt, the periodic purge or the mobile app. The `hotspot_eligible_reports` read has also been run against it.
 2. Public OSRM and Photon are demo services (rate-limited, no foot profile). Production needs the self-hosted OSRM in `infra/osrm`, hosted with the backend. No router here knows about traffic, so driving times are optimistic in busy streets.
@@ -167,3 +169,9 @@ Names are in `.env.example`: `OSRM_BASE_URL`, `OSRM_FOOT_PROFILE_AVAILABLE`, `OS
 5. Route advice runs on FastAPI `BackgroundTasks` directly, because `core.db.enqueue_job` only accepts the `report_analysis` stub today.
 6. New Sinhala/Tamil strings (mobile reasons, sharing, tracking page, route advice phrases in `shared/locales`) need fluent review.
 7. Hotspots reflect reporting, not danger. Absence of reports is absence of evidence.
+
+### Not built yet
+
+- **Routing time limit and resilience.** Each OSRM call has its own timeout (`OSRM_TIMEOUT_SECONDS`), but a whole comparison has no overall limit, its extra calls run one after another, and there is no circuit breaker, so a router that is down is tried again on every request. Needed: an overall time limit, parallel calls with a breaker, and a hosted copy of our own OSRM (today it is optional and runs on the backend's computer).
+- **Advice left pending.** The advice job lives in the backend process, so a restart can leave its row pending. The app stops asking after about a minute and says advice is unavailable; the backend itself does not yet treat advice pending for about 2 minutes as unavailable.
+- **Dependencies.** Upgrades, a hashed lock file for the Python requirements (versions are pinned, without hashes), and `pip-audit` and `npm audit` in CI are still to do; the repository has no CI workflow.

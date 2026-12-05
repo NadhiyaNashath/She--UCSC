@@ -36,7 +36,7 @@ def safe_upstream_error_fields(error: Exception) -> tuple[str, str, str]:
 class PrivateShareAccessFilter(logging.Filter):
     """Keep bearer tracking links out of Uvicorn's otherwise automatic URL logs."""
 
-    pattern = re.compile(r"(/(?:emergency-location-shares|track/emergency)/)[^\s\"]+")
+    pattern = re.compile(r"(/(?:emergency-location-shares|track/emergency|track|t)/)[^\s\"]+")
 
     def filter(self, record: logging.LogRecord) -> bool:
         if isinstance(record.args, tuple):

@@ -401,7 +401,7 @@ def client(monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
 
 
 def plan(client: TestClient, **extra) -> dict:
-    response = client.post("/journeys/routes", json={
+    response = client.post("/journeys/routes", headers=TRAVELLER, json={
         "from": {"lat": ORIGIN[0], "lng": ORIGIN[1]}, "to": {"lat": DESTINATION[0], "lng": DESTINATION[1]},
         "mode": "walk", **extra})
     assert response.status_code == 200, response.text

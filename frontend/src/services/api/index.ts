@@ -10,6 +10,7 @@ import {
   toWireCoordinate,
 } from '../contracts/safetyMap';
 import { env } from '../../config/env';
+import { getSupabaseAccessToken } from '../auth/accessToken';
 import { ApiError } from './ApiError';
 import { createApiClient } from './client';
 import { apiContacts } from './contacts';
@@ -122,8 +123,12 @@ export const apiServices: Omit<AppServices, 'auth'> = {
       return client.request(`/hotspots?${query}`, hotspotsResultSchema);
     },
     async compareRoutes(request) {
+      // Route advice is written only for a signed-in traveller. Without a session
+      // the routes themselves are still compared.
+      const accessToken = await getSupabaseAccessToken().catch(() => undefined);
       return client.request('/journeys/routes', routeComparisonResultSchema, {
         method: 'POST',
+        ...(accessToken === undefined ? {} : { accessToken, credentials: 'omit', redirect: 'error' }),
         json: {
           from: toWireCoordinate(request.origin),
           to: toWireCoordinate(request.destination),
