@@ -6,7 +6,7 @@ SafeStep helps women and girls who travel alone make better-informed journey dec
 
 **SafeStep never claims that a place or route is safe.** It can only say which option has the lowest reported exposure. No reports in a place does not mean it is safe.
 
-▶ [Demo video](project-demo.mp4) · [Proposal claims and where to check them](docs/CLAIMS.md) · [Changes from the proposal](#changes-from-the-proposal) · [Architecture diagram](docs/Architecture.md)
+▶ [Demo video](project-demo.mp4) · [Proposal claims and where to check them](docs/CLAIMS.md) · [Changes from the proposal](#changes-from-the-proposal) · [Reused components](#reused-components) · [Architecture diagram](docs/Architecture.md)
 
 ## What it does
 
@@ -51,7 +51,8 @@ Also listed in [project details](docs/PROJECT_DETAILS.md#changes-from-the-propos
 | Voice reports in Singlish | Voice reports are recorded in Sinhala, Tamil or English, chosen before recording. A Singlish speaker picks English or Sinhala; typed Singlish is detected automatically. | Whisper accepts only one language code per recording, and has none for Singlish. | [VoiceInputModal.tsx](frontend/src/features/reporting/components/VoiceInputModal.tsx), [useVoiceCapture.ts](frontend/src/features/reporting/hooks/useVoiceCapture.ts) |
 | Follow-up questions when details are missing | The time and street lighting are asked for before submitting. **AI follow-up questions after submission are still a placeholder.** | Not finished yet. | [reportContext.ts](frontend/src/features/reporting/reportContext.ts), [reports service](project/app/modules/reports/service.py) |
 | Semantic duplicate detection across languages | Duplicates are flagged when the report text matches after normalisation. Reports in different languages are not matched. | Not finished yet. | [duplicates.py](project/app/agents/integrity/duplicates.py) |
-| Two-way handoffs between the Integrity and Incident Analysis agents, capped at one round | **Not built.** Report analysis and the integrity checks run as separate background jobs. The one-round exchange that exists is Integrity to Route Risk; the critic to severity reviser exchange still exists but is off by default. The unused report graph was removed. | Our own evaluation found little gain from more agents on reports. | [job.py](project/app/agents/incident_analysis/job.py), [graphs.py](project/app/agents/orchestrator/graphs.py), [diagnosis](docs/multi-agent-diagnosis.md) |
+| Each report or journey stored as a case record, with agent handoffs appended to a trace log | **Journeys only.** A journey is stored as a validated case record with its trace. A report is stored as database rows for the report, its analysis and its integrity result, not as a single case record. The analysis row's severity trace records only that the critic or reviser was unavailable; the severity stages themselves are written to the server log. | The unused report graph was removed, and report analysis runs as ordinary background jobs. | [013_route_advice_case_record.sql](project/app/db/migrations/013_route_advice_case_record.sql), [015_incident_analysis_severity_trace.sql](project/app/db/migrations/015_incident_analysis_severity_trace.sql), [job.py](project/app/agents/incident_analysis/job.py) |
+| Two-way handoffs between the Integrity and Incident Analysis agents, capped at one round | **Not built.** Report analysis and the integrity checks run as separate background jobs. The one-round exchanges that exist are critic to severity reviser, and Integrity to Route Risk. The unused report graph was removed. | Our own evaluation found little gain from more agents on reports. | [job.py](project/app/agents/incident_analysis/job.py), [graphs.py](project/app/agents/orchestrator/graphs.py), [diagnosis](docs/multi-agent-diagnosis.md) |
 | For sparse areas, show "not enough data" | The words "not enough data" are not shown. A route with nothing reported on it is labelled **No reports on it**, the map notes say a blank space does not mean a place is safe, and advice states how many reports it rests on when there are some. | The shorter label states exactly what is known. A route is still never called safe. | [journeys and hotspots](project/docs/journeys-and-hotspots.md), [rules.py](project/app/agents/orchestrator/rules.py) |
 | Reviewers see no reporter identity | Officers see a reporter's contact details only while that reporter consents to sharing them, and only in the officer's own regions. | Consent lets an officer follow up a serious case. | [authority API](project/docs/authority-api.md) |
 | Trusted contacts stored on the traveller's device | Contacts are stored in the traveller's account in Supabase, protected by row-level security. | They follow the account to a new phone. | [006_emergency_contacts.sql](project/app/db/migrations/006_emergency_contacts.sql) |
@@ -65,6 +66,44 @@ Also listed in [project details](docs/PROJECT_DETAILS.md#changes-from-the-propos
 | Support resources in the traveller's language | Off by default (`REPORT_TOOL_SUPPORT_RESOURCES_ENABLED`) | [support_resources](project/app/modules/support_resources) |
 | Location sharing from SOS, with a tracking page that expires after 30 minutes | Separate from journey sharing | [SOS service](project/app/modules/sos/service.py) |
 | Journey sharing with a tracking page for an emergency contact | Only a hash of the link is stored, and only the latest position | [journeys and hotspots](project/docs/journeys-and-hotspots.md) |
+
+## Reused components
+
+SafeStep builds on the following software, map data, models and hosted services. The roles below reflect the current implementation; licence and service-term sources were checked on **5 December 2026**. Dependency versions are recorded in [backend requirements](project/requirements.txt), the [mobile package manifest](frontend/package.json), and the [web package manifest](webfrontend/package.json).
+
+### Routing, maps, AI and data services
+
+| Component | What it does in SafeStep | Licence or applicable terms |
+| --- | --- | --- |
+| **OSRM** | Generates candidate routes, distances and travel times. The optional self-hosted setup provides separate driving and walking profiles. | Software: [BSD-2-Clause](https://github.com/Project-OSRM/osrm-backend/blob/master/LICENSE.TXT). OpenStreetMap road data has separate ODbL terms below. Public-server access follows the [OSRM demo-server usage policy and linked operator terms](https://github.com/Project-OSRM/osrm-backend/wiki/Api-usage-policy). |
+| **Photon** | Searches place names for journey planning and reverse-geocodes approximate hotspot-area names. | Software: [Apache-2.0](https://github.com/komoot/photon/blob/master/LICENSE). Its OpenStreetMap data retains ODbL obligations. The [public demo-server conditions](https://github.com/komoot/photon#demo-server) allow reasonable request volumes, with throttling and no availability guarantee. |
+| **Geoapify** | Backup place search when Photon cannot be reached and a backend API key is configured. | Hosted API: [Geoapify Terms and Conditions](https://www.geoapify.com/terms-and-conditions/), including plan quotas. OpenStreetMap attribution is required; Geoapify attribution is also required on the free plan. |
+| **OpenStreetMap data and tiles** | Supplies underlying road/place data and the background tiles for the officer web map and shared tracking pages. | Map database: [ODbL-1.0 and attribution requirements](https://www.openstreetmap.org/copyright). Requests to `tile.openstreetmap.org` also follow the [Tile Usage Policy](https://operations.osmfoundation.org/policies/tiles/): visible attribution, appropriate request identification and caching, and no bulk downloading or offline prefetch. |
+| **Groq-hosted `openai/gpt-oss-20b`** | Configured text model for report translation/analysis and route advice/audit when enabled. SafeStep supplies the prompts, tools, orchestration and validation. | Model: [Apache-2.0](https://github.com/openai/gpt-oss/blob/main/LICENSE) and the [gpt-oss usage policy](https://github.com/openai/gpt-oss/blob/main/USAGE_POLICY). Hosted API use is additionally governed by the Groq terms below. |
+| **Groq-hosted `whisper-large-v3`** | Transcribes recorded report audio in the backend before the report-preparation flow. | OpenAI's original Whisper code and weights are released under the [MIT licence](https://github.com/openai/whisper#license). Access through Groq is additionally governed by the Groq terms below. |
+| **Supabase** | Provides account authentication and the hosted PostgreSQL database for profiles, contacts, reports, journeys and officer data; migrations define access controls and row-level security. | Platform repository: [Apache-2.0](https://github.com/supabase/supabase/blob/master/LICENSE); the used [JavaScript](https://github.com/supabase/supabase-js/blob/master/LICENSE) and [Python](https://github.com/supabase/supabase-py/blob/main/LICENSE) clients are MIT. Hosted use follows [Supabase Terms of Service](https://supabase.com/terms). Individual platform components retain their own licences. |
+| **LangGraph** | Coordinates the route-advice workflow, including evidence assessment, drafting, Integrity audit, one revision and fallback. | [MIT](https://github.com/langchain-ai/langgraph/blob/main/LICENSE). The live incident-analysis job is orchestrated separately in backend code. |
+| **scikit-learn DBSCAN** | Groups geographically nearby eligible incident reports into reported areas for the safety map and route-exposure calculations. | scikit-learn's implementation: [BSD-3-Clause](https://github.com/scikit-learn/scikit-learn/blob/1.7.2/COPYING). SafeStep defines the eligibility rules, clustering settings and privacy/coarsening behaviour. |
+| **Leaflet** | Renders interactive maps in the officer web console and browser-based tracking pages. | Leaflet 1.9.4: [BSD-2-Clause](https://github.com/Leaflet/Leaflet/blob/v1.9.4/LICENSE). Map data and tile services have their own terms above. |
+
+Both Groq-hosted models are accessed under the [Groq Services Agreement](https://console.groq.com/docs/legal/services-agreement), [Acceptable Use and Responsible AI Policy](https://console.groq.com/docs/legal/ai-policy), and the account's service limits. Model licences and API-hosting terms apply separately; Groq's website-only terms are not the API agreement.
+
+### Main app frameworks and development tools
+
+| Component | What it does in SafeStep | Licence |
+| --- | --- | --- |
+| **FastAPI** | Implements backend HTTP endpoints and generated API documentation. | [MIT](https://github.com/fastapi/fastapi/blob/master/LICENSE). |
+| **Pydantic** | Validates API input/output, configuration and shared records exchanged by agents. | [MIT](https://github.com/pydantic/pydantic/blob/main/LICENSE). |
+| **Uvicorn** | Runs the FastAPI application as an ASGI server. | [BSD-3-Clause](https://github.com/encode/uvicorn/blob/master/LICENSE.md). |
+| **React** | Provides the component model for the web console and the React Native mobile app. | [MIT](https://github.com/facebook/react/blob/main/LICENSE). |
+| **React Native** | Implements the traveller app's native mobile screens and interactions. | [MIT](https://github.com/facebook/react-native/blob/main/LICENSE). |
+| **Expo SDK** | Supplies mobile development/build tooling and device APIs, including audio recording, location and secure storage. | SDK source: [MIT](https://github.com/expo/expo/blob/main/LICENSE). |
+| **react-native-maps** | Displays native maps, route lines and reported-area overlays in the traveller app. | Library: [MIT](https://github.com/react-native-maps/react-native-maps/blob/master/LICENSE). The selected native map provider's SDK/service terms apply separately; this is distinct from Leaflet's OpenStreetMap tile usage. |
+| **Vite** | Runs the web development server and builds the officer console/landing page. | [MIT](https://github.com/vitejs/vite/blob/main/LICENSE). |
+| **Tailwind CSS** | Provides utility-based styling for the web app. | [MIT](https://github.com/tailwindlabs/tailwindcss/blob/main/LICENSE). |
+| **TypeScript** | Adds static type checking to the mobile and web source code. | [Apache-2.0](https://github.com/microsoft/TypeScript/blob/main/LICENSE.txt). |
+
+Redistributed dependencies must retain the notices required by their respective licences. Maps retain the required provider/data attribution. Hosted-service terms, quotas and required attribution are separate from the software licences.
 
 ## Getting started
 

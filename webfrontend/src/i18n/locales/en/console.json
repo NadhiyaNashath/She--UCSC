@@ -286,6 +286,8 @@
   "failedAnalysis": {
     "badge": "Analysis did not finish",
     "urgent": "The system found a serious warning sign before the analysis stopped. Treat this case as urgently as any other high priority case.",
-    "howToJudge": "Judge this case from its area, time and priority. To learn more, use ‘Request more information’: the reporter’s app then shows that more information is requested."
+    "howToJudge": "Judge this case from its area, time and priority. To learn more, use ‘Request more information’: the reporter’s app then shows that more information is requested.",
+    "noDismiss": "Nothing in this case has been fully checked, so review it before you dismiss it.",
+    "many": "If many cases like this arrive in a short time, tell the technical team. Part of the system may not be working."
   }
 }

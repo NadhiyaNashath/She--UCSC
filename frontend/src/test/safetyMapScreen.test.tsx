@@ -3,6 +3,7 @@ import { Keyboard } from 'react-native';
 
 import { SafetyMapScreen } from '../features/safety';
 import { TIME_RECOMPARE_MS } from '../features/safety/screens/SafetyMapScreen';
+import { currentTimePeriod } from '../features/safety/utils/currentTimePeriod';
 import i18n from '../i18n';
 import { testServices } from './fakes/services';
 import { renderWithProviders } from './renderWithProviders';
@@ -395,15 +396,17 @@ describe('the extra time asked with the journey', () => {
     await screen.findByText('Fastest route');
     expect(spy.mock.calls[0][0]).toMatchObject({ extraTime: 'more' });
 
-    // A new time of day keeps what was asked for.
-    await chooseTime('morning');
+    // A new time of day keeps what was asked for. The screen opens on the
+    // current one, so pick another.
+    const later = currentTimePeriod() === 'morning' ? 'evening' : 'morning';
+    await chooseTime(later);
     await waitFor(() => { expect(spy).toHaveBeenCalledTimes(2); }, { timeout: 3000 });
-    expect(spy.mock.calls[1][0]).toMatchObject({ timePeriod: 'morning', extraTime: 'more' });
+    expect(spy.mock.calls[1][0]).toMatchObject({ timePeriod: later, extraTime: 'more' });
 
     // With routes on screen, another button compares them again at once.
     await fireEvent.press(screen.getByTestId('extra-time-option-any'));
     await waitFor(() => { expect(spy).toHaveBeenCalledTimes(3); });
-    expect(spy.mock.calls[2][0]).toMatchObject({ timePeriod: 'morning', extraTime: 'any' });
+    expect(spy.mock.calls[2][0]).toMatchObject({ timePeriod: later, extraTime: 'any' });
     queryClient.clear();
   });
 });
