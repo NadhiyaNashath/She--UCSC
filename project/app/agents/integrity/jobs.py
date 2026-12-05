@@ -1,4 +1,4 @@
-"""Durable reference-only work queue; never log report content or diagnostics."""
+"""Backup sweep for reports missed by the inline graph check; metadata only."""
 
 import asyncio
 import logging
@@ -8,9 +8,11 @@ from uuid import UUID
 from pydantic import Field
 
 from app.agents.integrity.agent import IntegrityAgent
+from app.agents.integrity.decisions import IntegrityDecision
 from app.agents.integrity.missing_information import InformationModel
 from app.agents.integrity.patterns import ReportPatternResult
 from app.core.db import get_admin_client
+from app.shared.schemas.agent_message import AgentMessage, IntegrityOutput
 from app.shared.schemas.case_record import CaseRecord, ReportRecord
 
 POLL_SECONDS = 5
@@ -26,8 +28,47 @@ class IntegrityJob(InformationModel):
     attempt: int = Field(ge=1, le=3, strict=True)
 
 
+def record_graph_check(
+    message: AgentMessage, decision: IntegrityDecision, generation_token: UUID, *,
+    client_factory: Callable = get_admin_client,
+) -> bool:
+    """Mark a saved graph assessment so the backup sweep cannot claim it.
+
+    Call off the event loop, after completing the matching analysis generation.
+    Does not write analysis or authority cases. False means withdrawn/stale.
+    """
+    message = AgentMessage.model_validate_json(message.model_dump_json())
+    decision = IntegrityDecision.model_validate(decision.model_dump())
+    if message.sender != "integrity" or not isinstance(message.content, IntegrityOutput):
+        raise ValueError("graph_integrity_message_required")
+    report_id, token = str(UUID(message.case_id)), str(UUID(str(generation_token)))
+    flags = [flag for flag in decision.flags if flag != "possible_identifying_details"]
+    if any(flag != "possible_duplicate" for flag in flags):
+        flags.insert(0, "possible_spam")
+    payload = {
+        "p_report_id": report_id, "p_country": message.country, "p_region": message.region,
+        "p_generation_token": token,
+        "p_result": message.content.model_dump(mode="json", include={
+            "passed", "evidence_quality", "request_reanalysis", "reason", "reasons"}),
+        "p_flags": list(dict.fromkeys(flags)),
+        "p_privacy_blocked": "possible_identifying_details" in decision.flags,
+    }
+    try:
+        result = client_factory().rpc("record_report_graph_integrity", payload).execute().data
+        if not isinstance(result, dict) or type(result.get("recorded")) is not bool:
+            raise ValueError("invalid_graph_integrity_response")
+        return result["recorded"]
+    except Exception:
+        raise RuntimeError("report_graph_integrity_save_unavailable") from None
+
+
 def process_next_report(*, client_factory: Callable = get_admin_client, agent_factory: Callable = IntegrityAgent) -> bool:
-    """Claim at most one job. SQL leases bound retries and reject stale workers."""
+    """Claim one missed-graph job; SQL excludes graph results and active analyses.
+
+    Migration 018 gives the normal pipeline a five-minute head start. This
+    worker retains the existing duplicate/spam sweep, not a second analyst.
+    SQL leases bound retries and reject stale workers.
+    """
     client = client_factory()
     data = client.rpc("claim_report_integrity_check", {}).execute().data
     if data is None:
