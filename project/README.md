@@ -155,7 +155,7 @@ Use Swagger for complete Pydantic request and response models. Report intake, co
 | Journeys (live) | `GET /journeys/config`, `POST /journeys/search-places`, `POST /journeys/routes`, `GET /journeys/routes/{case_id}/advice`, `POST /journeys/start`, `POST /journeys/{id}/location`, `POST /journeys/{id}/arrival`, `POST /journeys/{id}/stop` |
 | Sharing (live) | `POST /share-sessions`, `POST /share-sessions/{id}/stop`, `GET /track/{token}`, tracking page `GET /t/{token}` (HTML, not in the schema) |
 | SOS | `GET /sos/call-target/{contact_id}` (live), `/emergency-location-shares` (live, below); stubs: `POST /sos/trigger`, `GET /sos/nearby-police`, `GET /sos/emergency-numbers` |
-| Auth and contacts (live) | `POST /auth/signup`, `GET /auth/me`, `GET /emergency-contacts`, `POST /emergency-contacts` |
+| Auth and contacts (live) | `POST /auth/signup`, `GET /auth/me`, `GET /emergency-contacts`, `POST /emergency-contacts`, `PATCH /emergency-contacts/{id}`, `DELETE /emergency-contacts/{id}`, `POST /emergency-contacts/{id}/primary` |
 | Reports (live) | `POST /reports/transcribe`, `POST /reports/prepare`, `POST /reports`, `POST /reports/history`, `GET /reports/{report_id}`, `DELETE /reports/{report_id}`, `GET /reports/{report_id}/guidance`, `POST /reports/{report_id}/withdraw`, `PATCH /reports/{report_id}/consent`, `POST /reports/{report_id}/details`, `GET /health/support-resources` |
 | Reports (legacy stubs) | `POST /reports/{id}/followup`, `POST /reports/{id}/consent` |
 | Hotspots (live) | `GET /hotspots` |
@@ -182,6 +182,21 @@ is needed. To test on a phone: sign in, save a contact, open SOS, select a conta
 and press Call. Verify the phone shows the saved number. Opening SOS alone must
 not open the dialer or request location. The other SOS endpoints listed above
 retain their placeholder behavior. SMS location sharing is described below.
+
+### Editing and removing contacts
+
+Apply `app/db/migrations/019_manage_emergency_contacts.sql` once in the Supabase
+SQL editor, after 006. Until then these three actions return 503; listing and
+adding keep working.
+
+| Endpoint | Behavior (Bearer session, own contacts only) |
+| --- | --- |
+| `PATCH /emergency-contacts/{id}` | Replaces name, phone and relationship; returns the contact |
+| `DELETE /emergency-contacts/{id}` | Removes it (204); removing the primary contact promotes the next one |
+| `POST /emergency-contacts/{id}/primary` | Swaps it with the current primary contact (204) |
+
+A missing or another user's contact returns 404. Users have no direct update or
+delete permission on the table; the migration's functions make each change.
 
 ### SMS location sharing
 

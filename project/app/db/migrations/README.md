@@ -1,5 +1,10 @@
 # Database migrations
 
+## Editing and removing emergency contacts
+
+Apply `019_manage_emergency_contacts.sql` once, after 006. It adds the owner-checked
+update, remove and make-primary functions and lets two contacts swap slots.
+
 ## Required time and street-light follow-ups
 
 Apply `010_required_report_context.sql` after the reporting migrations, before
