@@ -111,14 +111,50 @@ Agents do not talk to each other freely. They communicate through one shared rec
 - **Replayability.** A recorded case can be replayed through any single agent for testing.
 - **Privacy.** Agents work from redacted text and aggregate facts, and user identity is revealed to officers only with consent.
 
-### Why more than one agent
+### Why more than one agent: what our tests showed
 
-- **Independent checking.** The one who writes advice or a severity judgement is not the one who checks it. A single prompt that writes advice and also judges its own safety tends to overlook its own errors. A separate assessor, verifier and integrity agent can challenge the analyst. In incident analysis the verifier works by flagging, not rewriting: a disagreement sends the report to a person.
-- **Parallel work to increase performance.** Incident analysis and integrity checks are separate concerns on the same input and run at the same time. Inside incident analysis, the Severity Assessor and the verifier also run at the same time.
-- **Testable and replaceable parts.** Each part can be tested and replaced on its own. Analysis accuracy, integrity-check quality and advice faithfulness can be measured separately.
-- **Least privilege.** Each agent has only the information and tools its task needs.
+We tested whether the extra agents help, using the same model (`openai/gpt-oss-20b` on Groq) for a single agent and for the multi-agent design. In route advice the second agent catches wrong claims that the rules miss. In incident analysis, adding agents did not make the answers more accurate, so we changed the design. The full tables are in [section 8.1](#81-single-agent-versus-multi-agent-comparison) and [benchmark_summary.md](../project/docs/evidence/benchmark_summary.md).
 
-**Looking ahead.** We retain the multi-agent design as a foundation for future global expansion and scalability, where task decomposition, parallel processing and role specialization are more likely to offer benefits.
+#### Route advice: two agents with different inputs and tools
+
+- **Route Risk picks a route and writes the advice.** It starts from a summary of each route (time, extra minutes, distance, reported areas passed, and which routes are allowed), the trip's mode, time of day and language, and the evidence level Integrity has given the reports near the route. It can call two tools, `inspect_route` and `compare_routes`, up to three times in total ([agent_tools.py](../project/app/modules/journeys/agent_tools.py)).
+- **Integrity never writes advice.** While the routes are being scored, it rates how much the reports near the journey can tell us: insufficient, limited or sufficient (`assess_corridor`). After Route Risk drafts, Integrity checks the draft, the chosen route and the route facts. It does not see how Route Risk reached the draft. The rules reject a draft if the route is not one of the allowed routes, if any number is not in the tool output, if it calls a route safe, or if it is not in the traveller's language. With the model audit on, a second model then checks each claim against the route facts and rejects the draft unless it answers a clear yes.
+- **The audit can reject a draft.** A rejection goes back to Route Risk as a structured message (`verdict`, `reasons`, `required`), and Route Risk gets one revision. If the revision is also rejected, the app shows a fixed template written from the tool output, never the rejected draft ([graphs.py](../project/app/agents/orchestrator/graphs.py)).
+
+**What the data showed**
+
+- On 28 scenarios ([route_v2](../project/docs/evidence/diagnosis/route_v2/README.md), 4 December), the model audit rejected drafts in 11 scenarios. All of these drafts had already passed the rules. We checked the 6 English drafts by hand: each one contained a wrong or overstated claim, for example "0.9 km … less than route-3's 0.4 km". After one revision, 5 of the 6 were approved. The audit also approved one revision that still compared two routes wrongly.
+- Both designs got about the same number of model-written answers approved (single agent 23 of 28, multi-agent 22 of 28). The multi-agent design used 96 model calls against 28, and 2.3 times the tokens.
+- Two reviewers fluent in English, Sinhala and Tamil rated both designs blind on 15 other fixed scenarios, with 30 ratings per design. Multi-agent advice was rated faithful to the numbers 24 of 30 times against 16 for the single agent. It was rated clear 22 against 17 times, picked the right route 28 against 26 times, and avoided unsafe wording 27 against 26 times. This was one pass on 15 scenarios, with no significance test, and the reviewers agreed on faithfulness in 22 of 30 ratings. In these multi-agent runs, the audit rejected 6 of 13 first drafts. Only 1 revision was approved, and 5 scenarios showed the template. The single agent showed the template 4 times, after its own rule checks.
+
+**What we changed:** we tried showing Route Risk its rejected draft when it revises. None of the 6 revisions was approved, and 2 were copies of the rejected draft, so we removed the change on 5 December ([route_v3_revision](../project/docs/evidence/diagnosis/route_v3_revision/README.md)). We kept the model audit.
+
+**Limit:** model-written route advice and the model audit are off by default (`ROUTE_ADVICE_LLM_ENABLED`, `ROUTE_AUDIT_LLM_ENABLED`), because each one uses Groq allowance. When they are off, Route Risk drafts from rules and Integrity's audit uses rules only. All the figures above were measured with both on.
+
+#### Incident analysis: more agents did not mean more accuracy
+
+**What the data showed.** The single-agent baseline is one call whose prompt contains the same severity rubric and factor checklist as the multi-agent design ([second_opinion.py](../project/app/agents/incident_analysis/second_opinion.py)).
+
+- **First runs, 48 held-out cases.** The single call did as well as the multi-agent design on severity: 48/48, against 47/48 without the critic and 46/48 with it. It used 28–34% of the tokens. The Severity Critic and Reviser challenged 6 of 84 cases and changed 2 severities, both from right to wrong.
+- **Final runs of the live configuration** (commit `2a33b1d`). On the held-out cases, both designs got the incident type right on 47 of 48 reports, and both escalated all 14 reports that should be escalated. The multi-agent design got severity right on 48 of 48; the single agent got 46 of 48. The single agent rated the same 2 reports too low as in the previous run (`ho_med_06` and `ho_amb_03`), and the Severity Assessor got both right. On the 36 development cases, both designs got 34 of 36 severities right. On 2 borderline reports, the assessor had the right answer, but the verifier gave a higher severity, and the rule keeps the higher one. The result was 2 over-ratings. Integrity's handoff re-ran 3 reports and did not change any answer.
+- **Cost.** The multi-agent design makes about 3.1 model calls per report and uses 3.2 times the tokens: about $0.00054 per report against $0.00019 at list price.
+
+**None of these differences is statistically significant.** With 36 or 48 cases, one case is worth 2.8 or 2.1 percentage points. On severity, the multi-agent design got 2 more held-out cases right (p = 0.5), and the two designs tied on the development set. The only significant results in the benchmark compare a prompt with the severity rubric against the classifier alone, which has no rubric (p = 0.001 to 0.031). None of them stays significant after correcting for the 57 tests. To detect a 10-point difference we would need about 85 cases, and about 220 for a 5-point difference ([diagnosis §12](multi-agent-diagnosis.md#12-is-36-cases-enough-no)). The final results are also optimistic: we wrote the v3 prompts after reading the held-out errors.
+
+**What we changed because of it**
+
+1. **We turned off the critic** (`REPORT_SEVERITY_CRITIC_ENABLED=false`). It rewrote answers and fixed none.
+2. **We added a verifier that flags problems instead of rewriting answers.** It runs the single-agent call alongside the Severity Assessor. When the two disagree, the higher severity is kept and the report goes to an officer at standard priority. We accept some over-ratings (2 of 36 on the development set) in exchange for no under-ratings on the held-out set.
+3. **We improved the instructions.** We gave each incident type a definition and added one rubric sentence (`analysis-v3`). This raised type accuracy from 85–90% to 98% in both designs, a bigger gain than adding any agent.
+4. **We limited Integrity's handoff for reports.** It covers completeness only, re-runs the analysis at most once, never lowers severity and skips urgent cases. It runs after the analysis, not in parallel, because it checks the finished analysis.
+5. **We changed what we claim.** The multi-agent design is safer on severity, because its errors over-rate instead of under-rate. It is not more accurate in general.
+
+#### Why we keep it
+
+- **An independent check.** The agent that writes advice or a severity judgement is not the one that checks it. In route advice, the check caught real errors. In incident analysis, a disagreement sends the report to a person instead of a second model rewriting it.
+- **Parts we can test and replace.** We measure analysis accuracy, integrity checks and advice faithfulness separately. That is how we found that the critic did not help.
+- **Least privilege.** Each agent gets only the information and tools its task needs.
+- **Room to grow.** Agents with information that a single call does not have, such as reporter history, nearby reports or tap-details answers, are where a multi-agent design is most likely to beat one call. Our next step is a larger evaluation on new held-out cases, written by someone who has not seen these results, with repeated runs.
 
 ### Changes from the proposal
 
