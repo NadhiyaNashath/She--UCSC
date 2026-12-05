@@ -47,6 +47,8 @@ export function JourneyPanel({ journey, destinationLabel, contact, handle = null
     if (created) await send(created);
   };
   const shareAction = contact ? t('journey.sendTo', { name: contact.name }) : t('journey.share');
+  // With no contact to text, the share sheet is the only way the link can go.
+  const sendFirst = contact ? sendToContact : shareElsewhere;
   const unreachable = journey.shareProblem === 'unreachable' || journey.shareProblem === 'stop-failed' ? (
     <Text variant="bodySmall" style={styles.error} accessibilityRole="alert">
       {t(journey.shareProblem === 'stop-failed' ? 'journey.stopFailed' : 'journey.unreachable')}
@@ -215,6 +217,9 @@ export function JourneyPanel({ journey, destinationLabel, contact, handle = null
                 </View>
               </View>
             </View>
+            {contact ? null : (
+              <Text variant="bodySmall" style={styles.error}>{t('journey.shareNoContact')}</Text>
+            )}
             {/* The link goes only when she sends it: the app cannot know whether she has. */}
             <View style={styles.actions}>
               <Button mode="contained" compact icon={contact ? 'message-text-outline' : 'share-variant'}
@@ -237,14 +242,16 @@ export function JourneyPanel({ journey, destinationLabel, contact, handle = null
         ) : journey.arrival === 'asking' ? null : (
           <View style={[styles.person, journey.sharing && styles.disabled]}>
             <TouchableRipple style={styles.flex}
-              onPress={() => { void startSharing(sendToContact); }} disabled={journey.sharing}
+              onPress={() => { void startSharing(sendFirst); }} disabled={journey.sharing}
               accessibilityRole="button" accessibilityState={{ disabled: journey.sharing, busy: journey.sharing }}
               accessibilityLabel={shareAction}>
               <View style={styles.personRow}>
                 <LiveAvatar contact={contact} />
                 <View style={styles.flex}>
                   <Text variant="titleSmall" style={styles.navyText}>{shareAction}</Text>
-                  <Text variant="bodySmall" style={styles.text}>{t('journey.shareHint')}</Text>
+                  <Text variant="bodySmall" style={styles.text}>
+                    {t(contact ? 'journey.shareHint' : 'journey.shareHintNoContact')}
+                  </Text>
                 </View>
                 {journey.sharing
                   ? <ActivityIndicator size={18} color={palette.navy} />
@@ -252,9 +259,11 @@ export function JourneyPanel({ journey, destinationLabel, contact, handle = null
               </View>
             </TouchableRipple>
             {/* Any other app, from the start. */}
-            <IconButton icon="share-variant" size={16} iconColor={palette.navy} containerColor={palette.surface}
-              style={styles.shareStart} disabled={journey.sharing} accessibilityLabel={t('journey.shareOther')}
-              onPress={() => { void startSharing(shareElsewhere); }} />
+            {contact ? (
+              <IconButton icon="share-variant" size={16} iconColor={palette.navy} containerColor={palette.surface}
+                style={styles.shareStart} disabled={journey.sharing} accessibilityLabel={t('journey.shareOther')}
+                onPress={() => { void startSharing(shareElsewhere); }} />
+            ) : null}
           </View>
         )}
       </View>
