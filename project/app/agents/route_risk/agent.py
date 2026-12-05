@@ -16,7 +16,7 @@ Two drafting paths, both in the viewer's language:
 
 On a revision (the previous draft was rejected), the agent reads Integrity's
 structured message (verdict, reasons, required) and acts on it: the model is
-shown its rejected draft and told what to fix, and the deterministic path drops to its most conservative
+told what to fix, and the deterministic path drops to its most conservative
 wording.
 """
 
@@ -26,7 +26,7 @@ from typing import ClassVar, Literal, Protocol
 
 from app.agents.base import Agent
 from app.agents.groq_client import RouteLLMError
-from app.agents.route_risk.prompts import LANGUAGE_NAMES, REJECTED_DRAFT_NOTE, REVISION_NOTE, SYSTEM_PROMPT
+from app.agents.route_risk.prompts import LANGUAGE_NAMES, REVISION_NOTE, SYSTEM_PROMPT
 from app.core.i18n import t
 from app.modules.journeys.agent_tools import (
     ANSWER,
@@ -36,7 +36,6 @@ from app.modules.journeys.agent_tools import (
     run_tool,
 )
 from app.modules.journeys.reasoning import (
-    MAX_ADVICE_CHARS,
     comparisons,
     label_route,
     prompt_row,
@@ -261,12 +260,6 @@ class RouteRiskAgent(Agent):
             "this_route": t("route_this", language),
         }
         audit = case_record.integrity
-        rejected = ""
-        if revising and previous is not None and previous.by_model:
-            # Without its own words the model cannot tell which claim to drop.
-            # The app's closing sentence is left off: the model must never write it.
-            statement = _exposure_statement(routes, previous.recommended_route_id or "", language)
-            rejected = previous.advice.removesuffix(statement).strip()[:MAX_ADVICE_CHARS]
         for _ in range(MAX_TOOL_CALLS + 2):  # the lookups, the answer, one more if refused
             left = MAX_TOOL_CALLS - len(calls) if investigate and not revising else 0
             if investigate:
@@ -278,8 +271,6 @@ class RouteRiskAgent(Agent):
             if revising and audit is not None:
                 prompt += "\n" + REVISION_NOTE.format(
                     reasons=", ".join(audit.reasons or [audit.reason])[:120], required=(audit.required or "")[:300])
-                if rejected:
-                    prompt += "\n" + REJECTED_DRAFT_NOTE.format(draft=json.dumps(rejected, ensure_ascii=False))
             try:
                 reply = json.loads(self._llm.complete(prompt, model_functions(left > 0, may_answer)))  # type: ignore[union-attr]
                 if reply.get("tool") == ANSWER:
