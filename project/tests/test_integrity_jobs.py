@@ -7,12 +7,57 @@ from unittest.mock import Mock, call
 import pytest
 
 from app.agents.integrity import jobs
+from app.agents.integrity.decisions import IntegrityDecision
 from app.agents.integrity.patterns import ReportPatternResult
+from app.shared.schemas.agent_message import AgentMessage, IntegrityOutput, IncidentAnalysisOutput
 
 REPORT = "11111111-1111-4111-8111-111111111111"
 TOKEN = "22222222-2222-4222-8222-222222222222"
 JOB = {"report_id": REPORT, "country": "lk", "region": "western", "lease_token": TOKEN, "attempt": 1}
 TEXT = "Fictional incident near a station."
+
+
+def graph_message():
+    return AgentMessage(case_id=REPORT, country="lk", region="western", sender="integrity",
+        content=IntegrityOutput(passed=False, evidence_quality="limited", reason="CHECK_FLAGS_PRESENT",
+                                reasons=["CHECK_FLAGS_PRESENT"]))
+
+
+def test_graph_marker_preserves_scope_and_flags_without_report_text():
+    client = Mock()
+    client.rpc.return_value.execute.return_value.data = {"recorded": True}
+    decision = IntegrityDecision(action="continue_processing", reasons=("NO_BLOCKING_TOOL_FINDING",),
+                                 flags=("possible_duplicate", "similar_report_burst"))
+    assert jobs.record_graph_check(graph_message(), decision, TOKEN, client_factory=lambda: client)
+    name, payload = client.rpc.call_args.args
+    assert name == "record_report_graph_integrity"
+    assert (payload["p_report_id"], payload["p_country"], payload["p_region"], payload["p_generation_token"]) == (
+        REPORT, "lk", "western", TOKEN)
+    assert payload["p_flags"] == ["possible_spam", "possible_duplicate", "similar_report_burst"]
+    assert set(payload["p_result"]) == {"passed", "evidence_quality", "request_reanalysis", "reason", "reasons"}
+    assert TEXT not in str(payload)
+
+
+def test_graph_marker_rejects_wrong_sender_before_database_access():
+    factory = Mock()
+    wrong = AgentMessage(case_id=REPORT, country="lk", region="western", sender="incident_analysis",
+                         content=IncidentAnalysisOutput())
+    with pytest.raises(ValueError, match="graph_integrity_message_required"):
+        jobs.record_graph_check(wrong, IntegrityDecision(action="not_assessed", reasons=("NO_REPORT",)),
+                                TOKEN, client_factory=factory)
+    factory.assert_not_called()
+
+
+def test_graph_marker_failure_is_sanitized_and_stale_result_is_false():
+    client = Mock()
+    decision = IntegrityDecision(action="not_assessed", reasons=("NO_REPORT",))
+    client.rpc.side_effect = RuntimeError("private credential sentinel")
+    with pytest.raises(RuntimeError, match="^report_graph_integrity_save_unavailable$") as error:
+        jobs.record_graph_check(graph_message(), decision, TOKEN, client_factory=lambda: client)
+    assert error.value.__suppress_context__
+    client.rpc.side_effect = None
+    client.rpc.return_value.execute.return_value.data = {"recorded": False}
+    assert not jobs.record_graph_check(graph_message(), decision, TOKEN, client_factory=lambda: client)
 
 
 def database(rows=None, claimed=JOB):
