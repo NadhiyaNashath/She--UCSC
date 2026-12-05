@@ -11,7 +11,7 @@ React 19, Vite, TypeScript, Tailwind CSS 4, react-i18next (English, Sinhala, Tam
 | --- | --- |
 | Landing page (`/`) | Done; the text still needs rewriting for officers (see Open decisions) |
 | Officer login (`/login`) | Done: Supabase Auth, officer role only, confirmed with `GET /auth/me` |
-| Console: case queue and case detail (`/console/cases`) | Done. Sample data by default; `api` mode uses the [authority API](../project/docs/authority-api.md) |
+| Console: case queue and case detail (`/console/cases`) | Done. Real data by default (`api` mode, the [authority API](../project/docs/authority-api.md)); `mock` shows fictional sample cases |
 | Console: hotspot map (`/console/map`) | Done, as above. In `api` mode it shows the same published areas as the mobile Safety Map |
 | Console: actions with reasons, action log (`/console/actions`) | Done. Stored in `api` mode once migration 015 is applied; kept in memory in sample mode |
 
@@ -74,8 +74,8 @@ Browser variables are public: never put a secret or service-role key in them.
 | Screen | What it does |
 | --- | --- |
 | Area switch | "My area" or "All of Sri Lanka" on the queue (starts with "My area") and the map (starts with the whole country). Outside the officer's own regions everything is read-only outside the officer's own regions: those cases are badged "Outside your area", offer no decisions and never show the reporter's contact details. The action log always shows the officer's own area |
-| Case queue | Filters (needs review, waiting, closed, all). High priority first, then higher severity, then unknown, so unknown is never treated as low; then longest waiting. Cases are named by the reference code the reporter was given |
-| Case detail | Why it was sent to a person (one line) and any warning signs, the AI summary labelled as an estimate (or a clear note when the analysis failed), incident type, severity, confidence band, missing details, who it happened to, approximate area in words ("Western Province, within about 1 km", with "Show on map"), time, reporter identity only under consent, earlier actions on the case |
+| Case queue | Filters (needs review, waiting, closed, all). High priority first, then higher severity, then unknown, so unknown is never treated as low; then longest waiting. Cases are named by the reference code the reporter was given. A case whose analysis did not finish carries an "Analysis did not finish" badge |
+| Case detail | Why it was sent to a person (one line) and any warning signs, the AI summary labelled as an estimate (or, when the analysis failed, guidance on judging the case without one: see below), incident type, severity, confidence band, missing details, who it happened to, approximate area in words ("Western Province, within about 1 km", with "Show on map"), time, reporter identity only under consent, earlier actions on the case |
 | Actions with reasons | Confirm, dismiss or request more information. A non-blank reason (max 1000 characters) is required, with a review step before recording. Never retried automatically; after an uncertain failure the officer is told to check the log |
 | Hotspot map | Starts with the whole country: one navy bubble per province showing its number of cases sent to a person, with the same list beside the map ("My area" narrows it to the officer's own provinces). Selecting a province zooms in to its cases as pins at their ~1 km cells, over the shaded report areas travellers see on the mobile Safety Map. Selecting a pin lists its cases; selecting a case opens it beside the map with the decision form in the officer's own area, read-only elsewhere. A breadcrumb and the browser's Back button go back up a level |
 | Action log | When, who, case, action and why. No edit or delete. Rows stack on phones |
@@ -88,17 +88,26 @@ in the address (`?region=&pin=&case=` or `?region=&area=`).
 
 Cases are named by their reference code (the code the reporter was given in the app); links use the case ID.
 
+**Cases whose analysis did not finish.** When the analysis stops part-way, the report still reaches an officer with
+reason "analysis did not finish" and no summary, incident type, severity or warning signs. The console never shows
+report text, so the case detail tells the officer to judge it from its area, time and priority; to use "Request more
+information" to learn more (the reporter's app then shows "More information requested"); not to dismiss it unreviewed;
+and to tell the technical team if many arrive in a short time. If the worker had already found a serious warning sign
+or a high severity before it stopped, the case arrives as High priority (migration 016) and the detail says to treat
+it as urgently as any other High priority case.
+
 A confirmed or dismissed sample case offers no further actions. Whether a decided case can be reopened is not agreed.
 
 ### Data modes
 
-`VITE_DATA_MODE` works like the mobile app's `EXPO_PUBLIC_DATA_MODE`. Login is always real, and `api` mode never
-falls back to sample data. Any other value stops the app at start-up.
+`VITE_DATA_MODE` works like the mobile app's `EXPO_PUBLIC_DATA_MODE`. It is `api` (real data) unless set to `mock`.
+Login is always real, and `api` mode never falls back to sample data: an officer must never act on a fictional case,
+and a backend outage must show as an error rather than be hidden. Any other value stops the app at start-up.
 
 | Mode | Behaviour |
 | --- | --- |
-| `mock` (default) | Fictional sample cases, areas and log entries. The sample officer's own area is the Western, Central, Southern and North Western provinces; the northern and eastern samples appear only under "All of Sri Lanka". There is no on-screen banner: sample IDs start with `SAMPLE-` or `sample-`, and recording an action says nothing was saved. Actions live in memory and are lost on logout, reload or leaving the console |
-| `api` | Calls `/authority/*` with the officer token. Lists load 100 at a time with the backend's cursor, up to 500 items, and say when there are more. Each recorded action carries an `Idempotency-Key`, reused if the officer presses Record again after a failure, so it cannot be logged twice. Needs migration 015 and an officer jurisdiction (see Run it); without one the console says the account has no area |
+| `api` (default) | Real cases from the backend. Calls `/authority/*` with the officer token. Lists load 100 at a time with the backend's cursor, up to 500 items, and say when there are more. Each recorded action carries an `Idempotency-Key`, reused if the officer presses Record again after a failure, so it cannot be logged twice. Needs migration 015 and an officer jurisdiction (see Run it); without one the console says the account has no area |
+| `mock` | For development without a backend. Fictional sample cases, areas and log entries. The sample officer's own area is the Western, Central, Southern and North Western provinces; the northern and eastern samples appear only under "All of Sri Lanka". There is no on-screen banner: sample IDs start with `SAMPLE-` or `sample-`, and recording an action says nothing was saved. Actions live in memory and are lost on logout, reload or leaving the console |
 
 Both modes read the map region and district names from `GET /config/country/{code}`, so the backend must be running.
 
