@@ -248,6 +248,7 @@ def test_repository_uses_migration_rpc_arguments_and_reads_only_analysis_fields(
         # Tap details, oldest first: the later answer for a field wins.
         [{"payload": {"lighting": "dark", "crowd": "alone"}}, {"payload": {"lighting": "dim"}}],
         [{"analysis_round": 1, "previous_state": None, "incident_type": None, "severity": None, "red_flags": []}],
+        [],  # no follow-up answers
         {"escalated": True},
         {"escalated": True},
     ])
@@ -267,6 +268,8 @@ def test_repository_uses_migration_rpc_arguments_and_reads_only_analysis_fields(
         ("select", ("status,english_text,redacted_source_text,subject,time_period,language",), {}),
         ("select", ("payload,created_at",), {}),
         ("select", ("analysis_round,previous_state,incident_type,severity,red_flags",), {}),
+        # Follow-up answers (migration 022): none queued here, so the read yields nothing.
+        ("select", ("question_set_id,payload",), {}),
     ]
     assert report.subject == "me" and report.time_period == "morning"
     assert report.tap_details == {"lighting": "dim", "crowd": "alone"}

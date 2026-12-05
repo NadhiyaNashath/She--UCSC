@@ -46,6 +46,30 @@ async def run_stale_analysis_sweep(
             await job_runner(item.report_id, item.country, item.region)
         except Exception:
             log.warning("report_analysis_sweep_job_failed")
+    await _retry_temporary_failures(repo, job_runner, log)
+
+
+async def _retry_temporary_failures(repo, job_runner, log) -> None:
+    """Re-run analyses that failed for a temporary reason (rate limit or timeout), at most
+    twice per report. Their officer case is already open; a successful retry adds the analysis."""
+    try:
+        failed = await asyncio.to_thread(repo.find_retryable_failed_analyses)
+    except Exception:
+        # Includes a database without migration 020.
+        log.warning("report_analysis_retry_sweep_failed")
+        return
+    for item in failed:
+        try:
+            retried = await asyncio.to_thread(repo.retry_report_analysis, item.report_id, item.country, item.region)
+        except Exception:
+            log.warning("report_analysis_retry_claim_failed")
+            continue
+        if not retried:
+            continue
+        try:
+            await job_runner(item.report_id, item.country, item.region)
+        except Exception:
+            log.warning("report_analysis_retry_job_failed")
 
 
 async def report_analysis_sweep_loop(

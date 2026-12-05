@@ -265,3 +265,56 @@ The API also re-queues the job when a create is replayed with the same
 Idempotency-Key, so a client retry after an unclear response starts it too.
 `project/tests/report_analysis_queue_smoke.sql` is a rollback-only SQL smoke test
 for 019.
+
+## Retrying temporary analysis failures
+
+Apply `020_retryable_analysis_failures.sql` after 019. It adds `attempts` and
+`retryable` to `report_analyses` and two service-role functions. A failed
+analysis still opens its officer case at once (016), at high priority when the
+classifier had already flagged danger. When the cause was temporary (a Groq rate
+limit or timeout), the worker also calls `mark_report_analysis_retryable`. The
+15-minute sweep then re-runs such failures at least 5 minutes after they failed,
+at most twice per report, through `retry_report_analysis`: the row goes back to
+pending with a new generation token, so a late result from the failed run cannot
+be saved. A retry that succeeds completes the analysis as usual; the officer
+case stays open, now with the analysis, and can still be raised to high (017).
+Withdrawn reports are never retried. Until 020 is applied the backend skips the
+marking and the retry pass, and failures stay final as before.
+`project/tests/report_analysis_retry_smoke.sql` is a rollback-only SQL smoke test
+for 020.
+
+## Per-user report limits
+
+Apply `021_report_rate_limits.sql` after 020. It adds `report_rate_limits` and
+`consume_report_attempt`, the same rolling-window pattern as the signup limit
+(001). The API calls it before every report preparation and creation, keyed by
+the report owner hash (never the user id). Defaults: 20 preparations an hour and
+60 a day (preparation runs again on every visit to the review screen), 10 reports
+an hour and 30 a day; set them with `REPORT_PREPARE_LIMIT_PER_HOUR`,
+`REPORT_PREPARE_LIMIT_PER_DAY`, `REPORT_CREATE_LIMIT_PER_HOUR` and
+`REPORT_CREATE_LIMIT_PER_DAY`. Over the limit the API returns 429 `RATE_LIMITED`
+with `Retry-After: 3600`, before any model call or write. A create retried with an
+Idempotency-Key the same user already used is not counted. If the limiter fails,
+or 021 is not applied yet, the request goes ahead and a warning is logged: a
+limiter fault never blocks a safety report.
+`project/tests/report_rate_limits_smoke.sql` is a rollback-only SQL smoke test
+for 021.
+
+## Follow-up questions
+
+Apply `022_followup_questions.sql` after 021. The follow-up tables and
+`add_report_addition` already existed (004/005); 022 adds the English copy of the
+questions (`report_followups.questions_en`), `issue_report_followups`, and lets
+`followup_answers` re-queue the analysis through the 017 trigger (shared cap of
+two re-runs per report). After a report's analysis completes with missing
+details, the worker issues round 1 once: up to three multiple-choice questions,
+written by the model and checked in code, or fixed, reviewed questions when that
+fails (`app/agents/incident_analysis/followup_questions.py`). The model writes them
+only in the languages in `REPORT_FOLLOWUPS_MODEL_LANGUAGES` (default `en`); Sinhala
+and Tamil reports get the fixed questions until the model's wording is reviewed.
+The reporter reads them with `GET /reports/{id}/followups` and answers or skips
+with `POST /reports/{id}/followups/answers` (choices only, no free text). Answers
+re-run the analysis, which reads them through the English copy; a skip only closes
+the questions. Withdrawal empties both copies of the questions. Until 022 is
+applied the worker logs `followup_questions_unavailable` and issues nothing.
+`project/tests/report_followups_smoke.sql` is a rollback-only SQL smoke test for 022.

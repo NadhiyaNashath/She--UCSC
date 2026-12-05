@@ -559,6 +559,7 @@ def _deterministic_job(
     reviewer=None,
     reviser=None,
     severity_assessor=None,
+    text="Fictional incident text.",
 ):
     support_repo = _FakeSupportRepo(support_rows, error=support_error, delay=support_delay)
     legal_repo = _FakeLegalRepo(legal_rows, error=legal_error, delay=legal_delay)
@@ -575,8 +576,8 @@ def _deterministic_job(
         _FakeAudit(),
     )
     repo = _FakeAnalysisRepo(SimpleNamespace(
-        english_text="Fictional incident text.",
-        redacted_source_text="Fictional incident text.",
+        english_text=text,
+        redacted_source_text=text,
         subject="me",
         time_period="morning",
         language="en",
@@ -689,6 +690,8 @@ async def test_deterministic_lookups_are_skipped_for_garbage():
         _baseline(incident_type="garbage", confidence=0.9),
         [_support_row(category="helpline")],
         [_legal_row(language="en")],
+        # Garbage is honored only for text that is plainly noise.
+        text="asdfgh qwerty zxcvb",
     )
 
     result = await job(REPORT_ID, "lk", "western")

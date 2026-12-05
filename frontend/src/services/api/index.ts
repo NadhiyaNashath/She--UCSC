@@ -18,6 +18,8 @@ import { apiJourneys } from './journeys';
 import { submitApiReport } from './reports';
 import {
   addTapDetails as addTapDetailsRequest,
+  answerReportFollowups as answerReportFollowupsRequest,
+  getReportFollowups as getReportFollowupsRequest,
   createReport as createReportRequest,
   deleteReport as deleteReportRequest,
   getConsentNotice as getConsentNoticeRequest,
@@ -88,6 +90,12 @@ export const apiServices: Omit<AppServices, 'auth'> = {
     },
     addTapDetails(reportId, request, idempotencyKey, context) {
       return apiResult(addTapDetailsRequest(reportId, request, idempotencyKey, context?.signal, context?.userId));
+    },
+    getReportFollowups(reportId, context) {
+      return apiResult(getReportFollowupsRequest(reportId, context?.signal, context?.userId));
+    },
+    answerReportFollowups(reportId, request, idempotencyKey, context) {
+      return apiResult(answerReportFollowupsRequest(reportId, request, idempotencyKey, context?.signal, context?.userId));
     },
     getConsentNotice(countryCode, version, locale, context) {
       return apiResult(getConsentNoticeRequest(countryCode, version, locale, context?.signal));

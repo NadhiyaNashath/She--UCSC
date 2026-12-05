@@ -68,6 +68,13 @@ class Settings(BaseSettings):
     # Live report pipeline: the report graph (analysis, Integrity's one-round handoff,
     # decision). False runs the analysis job alone, as before the graph was live.
     report_graph_enabled: bool = True
+    # Follow-up questions after a report's first analysis (migration 022).
+    report_followups_enabled: bool = True
+    # Languages the model writes follow-up questions in (comma-separated en, si, ta).
+    # Others get the fixed, reviewed questions. In a check on 2026-12-05 the model's
+    # Sinhala options were unclear, so only English is on until a fluent speaker
+    # reviews the model's Sinhala and Tamil output.
+    report_followups_model_languages: str = "en"
     report_analysis_tools_enabled: bool = False
     report_tool_similar_cases_enabled: bool = False
     report_tool_legal_info_enabled: bool = False
@@ -103,6 +110,13 @@ class Settings(BaseSettings):
     report_severity_schema_retry_temperature: float = Field(default=0.3, ge=0, le=1, allow_inf_nan=False)
     transcription_rate_limit_per_window: int = Field(default=10, ge=1, le=100)
     transcription_rate_limit_window_seconds: int = Field(default=600, ge=60, le=3600)
+    # Per-user report limits (migration 021). Preparation runs again on every visit to
+    # the review screen, so it gets more room than creation. A limiter fault never
+    # blocks a report.
+    report_prepare_limit_per_hour: int = Field(default=20, ge=1, le=1000)
+    report_prepare_limit_per_day: int = Field(default=60, ge=1, le=10000)
+    report_create_limit_per_hour: int = Field(default=10, ge=1, le=1000)
+    report_create_limit_per_day: int = Field(default=30, ge=1, le=10000)
     countries_dir: Path = SHARED_DIR / "countries"
     locales_dir: Path = SHARED_DIR / "locales"
 

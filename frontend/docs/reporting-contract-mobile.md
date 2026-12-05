@@ -38,9 +38,9 @@ Planned wire schema mapping (names are proposals; each listed backend model reta
 | CreateReportRequest, ReportReceipt | createReportRequestSchema, reportReceiptSchema |
 | ConsentUpdateRequest, ConsentDecision | consentUpdateRequestSchema, consentDecisionSchema |
 | TapDetailsRequest | tapDetailsRequestSchema (at least one non-null tap) |
-| FollowupOption, FollowupQuestion | followupOptionSchema, followupQuestionSchema (choice-only options; unique IDs; skippable=true) |
+| FollowupOption, FollowupQuestion | followupOptionSchema, followupQuestionSchema (single_choice only; unique option IDs; skippable=true; a `not_sure` option is always last) |
 | FollowupSummary, FollowupState | followupSummarySchema, followupStateSchema (ready requires issued set, round=rounds_used+1, 1–3 questions) |
-| FollowupAnswer, FollowupAnswerRequest | followupAnswerSchema, followupAnswerRequestSchema (text XOR option; total text ≤2,000; skip requires empty answers) |
+| FollowupAnswer, FollowupAnswerRequest | followupAnswerRequestSchema (choices only: question_id + option_id; the backend refuses text answers; skip requires empty answers) |
 | StoredTextAnswer, StoredChoiceAnswer | storedTextAnswerSchema, storedChoiceAnswerSchema (no raw text field in stored answers) |
 | FollowupAnswersPayload, FollowupSkippedPayload | followupAnswersPayloadSchema, followupSkippedPayloadSchema |
 | AdditionBase, TapDetailsAddition, FollowupAnswersAddition, FollowupSkippedAddition, ReportAddition | additionBaseSchema and corresponding addition schemas, reportAdditionSchema discriminated by kind |
@@ -67,7 +67,7 @@ All functions use the current traveller's access token through authenticatedRequ
 | getReport(reportId, query, signal) | GET /reports/{report_id} | cursor/limit only → ReportDetail | 200 |
 | addReportDetails(reportId, request, key, signal) | POST /reports/{report_id}/details | TapDetailsRequest → ReportAddition | 201 |
 | getReportFollowups(reportId, signal) | GET /reports/{report_id}/followups | No body → FollowupState | 200 |
-| answerReportFollowups(reportId, request, key, signal) | POST /reports/{report_id}/followups/answers | FollowupAnswerRequest → ReportAddition | 201 |
+| answerReportFollowups(reportId, request, key, signal) | POST /reports/{report_id}/followups/answers | FollowupAnswerRequest → {addition_id, created, kind: followup_answers \| followup_skipped} | 201 (200 on a replay) |
 | updateReportConsent(reportId, request, key, signal) | PATCH /reports/{report_id}/consent | ConsentUpdateRequest → ConsentDecision | 200 |
 | withdrawReport(reportId, key, signal) | POST /reports/{report_id}/withdraw | Empty object → WithdrawalReceipt | 200 |
 | deleteReport(reportId, key, signal) | DELETE /reports/{report_id} | No body → void schema | 204 |

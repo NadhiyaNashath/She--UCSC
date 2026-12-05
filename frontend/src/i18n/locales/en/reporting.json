@@ -26,7 +26,8 @@
       "low": "Low",
       "medium": "Medium",
       "high": "High"
-    }
+    },
+    "followups": "Follow-up questions"
   },
   "_translationReview": "source",
   "title": "Share an incident",
@@ -297,7 +298,8 @@
         "unknown": "Not sure",
         "prefer_not_to_say": "Prefer not to say"
       }
-    }
+    },
+    "followups": "Answer a few questions"
   },
   "districts": {
     "colombo": "Colombo",
@@ -368,5 +370,25 @@
     "empty": "No support resources or legal passages were found for this report.",
     "lookupFailed": "Couldn't load resources or legal information. Try again.",
     "noEmergencyListed": "Emergency help is not listed for this report."
+  },
+  "followups": {
+    "back": "Back",
+    "title": "A few questions",
+    "demo": "Sample questions. Answers are not sent anywhere.",
+    "loading": "Loading…",
+    "preparing": "Preparing questions about your report…",
+    "stillPreparing": "Your questions are not ready yet. Please check again in a few minutes.",
+    "error": "Unable to load the questions. Please try again.",
+    "retry": "Try again",
+    "intro": "Your answers can help us understand what happened. Choose an answer for any question you want to answer.",
+    "optional": "Every question is optional. You can skip all of them.",
+    "sendFailed": "Your answers were not sent. Please try again.",
+    "submit": "Send answers",
+    "skip": "Skip these questions",
+    "answered": "Thank you. Your answers have been added to your report.",
+    "skipped": "No problem. Your report stays as it is.",
+    "complete": "There are no questions for this report right now.",
+    "unavailable": "Questions are not available for this report.",
+    "done": "Done"
   }
 }

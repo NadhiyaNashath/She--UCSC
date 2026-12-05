@@ -58,6 +58,12 @@ async def run_report_analysis(report_id: UUID, country: str, region: str) -> Non
         await run_report_graph(report_id, country, region)
     else:
         await run_incident_analysis_job(report_id, country, region)
+    # Once the analysis has completed: ask about what it found missing (round 1, once).
+    try:
+        from app.agents.incident_analysis.followup_questions import issue_followup_questions
+        await issue_followup_questions(report_id, country, region)
+    except Exception:
+        _LOG.warning("followup_questions_failed report_id=%s", str(report_id))
 
 
 async def run_report_graph(
@@ -106,6 +112,7 @@ async def run_report_graph(
         language=report.language,
         tap_details=report.tap_details,
         previous=None if report.previous is None else report.previous.model_dump(mode="json"),
+        reporter_answers=tuple(getattr(report, "reporter_answers", None) or ()),
     )
     node = IncidentAnalysisNode(build_job, input_for=lambda _case: inputs)
     # Integrity reads the same redacted text its backup worker reads, so duplicate history lines up.
@@ -137,6 +144,8 @@ async def run_report_graph(
     else:
         priority = "high" if any(run.failed_priority == "high" for run in runs) else "standard"
         outcome = await _fail(repo, log, report_id, country, region, token, priority, "analysis_failed")
+        if outcome == "failed" and any(run.retryable for run in runs):
+            await _mark_retryable(repo, log, report_id, country, region, token)
 
     recorded = False
     if outcome == "saved" and state is not None:
@@ -209,6 +218,16 @@ async def _fail(repo, log, report_id, country, region, token, priority, code) ->
         log.warning("report_graph_fail_save_failed report_id=%s", str(report_id))
     log.warning("report_graph_analysis_failed report_id=%s code=%s priority=%s", str(report_id), code, priority)
     return "failed"
+
+
+async def _mark_retryable(repo, log, report_id, country, region, token) -> None:
+    """The failure had a temporary cause: let the sweep retry it (migration 020). Best effort."""
+    try:
+        await asyncio.to_thread(repo.mark_report_analysis_retryable, report_id, country, region, token)
+    except Exception:
+        log.warning("report_graph_retryable_mark_failed report_id=%s", str(report_id))
+        return
+    log.info("report_graph_failure_retryable report_id=%s", str(report_id))
 
 
 async def _record_integrity(record_check, log, rid: str, state: dict, token) -> bool:

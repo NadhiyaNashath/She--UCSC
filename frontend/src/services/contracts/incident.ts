@@ -4,6 +4,9 @@ import type {
   ConsentChangeResponse,
   ConsentNoticeLocale,
   CreateReportRequest,
+  FollowupAnswerRequest,
+  FollowupAnswerResponse,
+  FollowupState,
   PreparationResponse,
   PrepareReportRequest,
   ReportReceipt as ReportingReceipt,
@@ -135,6 +138,8 @@ export interface ReportService {
   deleteReport(reportId: string, idempotencyKey: string, context?: ReportRequestContext): Promise<ReportingServiceResult<void>>;
   updateConsent(reportId: string, request: ConsentChangeRequest, idempotencyKey: string, context?: ReportRequestContext): Promise<ReportingServiceResult<ConsentChangeResponse>>;
   addTapDetails(reportId: string, request: TapDetailsRequest, idempotencyKey: string, context?: ReportRequestContext): Promise<ReportingServiceResult<TapDetailsResponse>>;
+  getReportFollowups(reportId: string, context?: ReportRequestContext): Promise<ReportingServiceResult<FollowupState>>;
+  answerReportFollowups(reportId: string, request: FollowupAnswerRequest, idempotencyKey: string, context?: ReportRequestContext): Promise<ReportingServiceResult<FollowupAnswerResponse>>;
   getConsentNotice(countryCode: string, version: string, locale: 'en' | 'si' | 'ta', context?: ReportRequestContext): Promise<ReportingServiceResult<ConsentNoticeLocale>>;
 }
 

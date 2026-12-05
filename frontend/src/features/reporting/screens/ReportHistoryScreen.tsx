@@ -83,6 +83,12 @@ export function ReportHistoryScreen({ navigation }: Props) {
               <AppButton mode="text" onPress={() => { setExpanded(expanded === item.report_id ? undefined : item.report_id); }}>
                 {t(expanded === item.report_id ? 'history.hideText' : 'history.viewText')}
               </AppButton>
+              {item.status !== 'withdrawn' ? (
+                <AppButton mode="text" icon="comment-question-outline"
+                  onPress={() => { navigation.navigate('ReportFollowups', { reportId: item.report_id }); }}>
+                  {t('history.followups')}
+                </AppButton>
+              ) : null}
             </Card.Content>
           </Card>
         )}

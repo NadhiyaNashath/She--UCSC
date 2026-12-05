@@ -23,10 +23,14 @@ from app.modules.reports.provider_tools import GroqTranscriber, ProviderAdapterE
 from app.modules.reports.transcription import admission
 from app.core.config import get_settings
 from app.shared.schemas.reporting import ConsentChangeRequest, ConsentUpdateRequest, CreateReportRequest, ERROR_MESSAGE_KEYS, PrepareReportRequest, PreparationResponse, ReportReceipt, ReportScope, TapDetailsRequest
+from app.shared.schemas.reporting import (
+    FollowupAnswerRequest, FollowupAnswersPayload, FollowupSkippedPayload, FollowupState, StoredChoiceAnswer,
+)
 
 router = APIRouter(prefix="/reports", tags=["reports"])
 MAX_PCM_BYTES = 10_000_000
 _ANALYSIS_LOG = logging.getLogger("safestep.report_analysis")
+_QUOTA_LOG = logging.getLogger("safestep.report_quota")
 
 
 _PREPARE_STATUS = {
@@ -35,21 +39,45 @@ _PREPARE_STATUS = {
     "COUNTRY_OR_REGION_INVALID": 422, "TRANSLATION_TOO_LONG": 422,
     "OPERATION_IN_PROGRESS": 409, "PREPARATION_STALE": 409, "PREPARATION_CONSUMED": 409,
     "REPORT_ALREADY_CREATED": 409, "REPORT_WITHDRAWN": 409, "PREPARATION_EXPIRED": 410, "RESOURCE_NOT_FOUND": 404,
-    "IDEMPOTENCY_CONFLICT": 409,
+    "IDEMPOTENCY_CONFLICT": 409, "FOLLOWUP_ROUND_CLOSED": 409, "QUESTION_SET_STALE": 409,
     "TRANSLATION_FAILED": 502, "TRANSLATION_INVALID": 502,
     "NAME_REDACTION_FAILED": 502, "NAME_REDACTION_INVALID": 502,
     "PROCESSING_UNAVAILABLE": 503, "TRANSCRIPTION_FAILED": 502, "AUDIO_TOO_LARGE": 413, "STORAGE_UNAVAILABLE": 503,
     "PRIVACY_CONFIGURATION_UNAVAILABLE": 503, "PREPARE_TIMEOUT": 504,
+    "RATE_LIMITED": 429,
 }
+QUOTA_RETRY_AFTER_SECONDS = 3600
 
 
 def _prepare_error(error: PrepareError) -> JSONResponse:
     code = error.code if error.code in ERROR_MESSAGE_KEYS else "INTERNAL_ERROR"
     status = _PREPARE_STATUS.get(code, 500)
+    headers = {"Cache-Control": "no-store"}
+    if code == "RATE_LIMITED":
+        headers["Retry-After"] = str(QUOTA_RETRY_AFTER_SECONDS)
     return JSONResponse(status_code=status, content={"error": {
         "code": code, "message_key": ERROR_MESSAGE_KEYS[code],
         "retryable": code in {"PREPARE_TIMEOUT", "PROCESSING_UNAVAILABLE", "STORAGE_UNAVAILABLE"},
-    }}, headers={"Cache-Control": "no-store"})
+    }}, headers=headers)
+
+
+async def _within_report_quota(repository, action: str, idempotency_key: UUID | None = None) -> bool:
+    """Per-user prepare/create limit (migration 021). A limiter fault, or a database
+    without 021, never blocks a report: it is logged and the request goes ahead."""
+    settings = get_settings()
+    per_hour, per_day = (
+        (settings.report_prepare_limit_per_hour, settings.report_prepare_limit_per_day)
+        if action == "prepare"
+        else (settings.report_create_limit_per_hour, settings.report_create_limit_per_day)
+    )
+    try:
+        return await asyncio.to_thread(
+            repository.consume_report_quota, action,
+            per_hour=per_hour, per_day=per_day, idempotency_key=idempotency_key,
+        )
+    except Exception:
+        _QUOTA_LOG.warning("report_quota_unavailable action=%s", action)
+        return True
 
 
 def build_transcriber(): return GroqTranscriber(get_settings())
@@ -102,6 +130,8 @@ async def prepare_report(
 ) -> PreparationResponse | JSONResponse:
     """Prepare redacted content only; raw body fields never enter URLs/logs/DB."""
     try:
+        if not await _within_report_quota(build_report_repository(user), "prepare"):
+            return _prepare_error(PrepareError("RATE_LIMITED"))
         coordinator = build_prepare_coordinator(user)
         return await coordinator.prepare(payload)
     except PrepareError as error:
@@ -139,6 +169,8 @@ async def create_report(
     try:
         key = _idempotency_key(idempotency_key)
         repository = build_report_repository(user)
+        if not await _within_report_quota(repository, "create", key):
+            return _prepare_error(PrepareError("RATE_LIMITED"))
         result = await asyncio.to_thread(repository.create_report_from_preparation, payload, idempotency_key=key)
         scope = ReportScope(country=payload.country, region=payload.region)
         receipt = await asyncio.to_thread(repository.get_report_receipt, scope, UUID(result["report_id"]))
@@ -174,6 +206,8 @@ def _repository_error_for_create(error: ReportRepositoryError) -> PrepareError:
         "preparation_not_found": "RESOURCE_NOT_FOUND", "report_not_found": "RESOURCE_NOT_FOUND",
         "repository_invalid_input": "VALIDATION_FAILED", "policy_unavailable": "COUNTRY_OR_REGION_INVALID",
         "repository_unavailable": "STORAGE_UNAVAILABLE",
+        "question_set_not_found": "RESOURCE_NOT_FOUND", "question_set_closed": "FOLLOWUP_ROUND_CLOSED",
+        "question_set_mismatch": "QUESTION_SET_STALE",
     }
     return PrepareError(mapping.get(error.code, "STORAGE_UNAVAILABLE"))
 
@@ -311,9 +345,71 @@ async def add_tap_details(report_id: str, payload: TapDetailsRequest, background
         return _prepare_error(_repository_error_for_owner(error))
 
 
-@router.post("/{id}/followup", response_model=ReportResponse)
-def followup(id: str, payload: FollowupRequest) -> ReportResponse:
-    return service.followup(id, payload)
+@router.get("/{report_id}/followups", response_model=FollowupState)
+async def get_followups(report_id: str, user: CurrentUser = Depends(require_role("traveller"))):
+    """The reporter's follow-up questions (migration 022); owner only."""
+    try:
+        repository, rid = build_report_repository(user), _report_id(report_id)
+        scope = await asyncio.to_thread(repository.get_owned_report_scope, rid)
+        state = await asyncio.to_thread(repository.get_followup_state, scope, rid)
+        return JSONResponse(content=state.model_dump(mode="json", exclude_none=True),
+                            headers={"Cache-Control": "no-store"})
+    except PrepareError as error:
+        return _prepare_error(error)
+    except ReportRepositoryError as error:
+        return _prepare_error(_repository_error_for_owner(error))
+
+
+@router.post("/{report_id}/followups/answers", status_code=201, responses={
+    409: {"description": "Question set closed or stale"}, 422: {"description": "Safe validation error"},
+})
+async def answer_followups(report_id: str, payload: FollowupAnswerRequest, background_tasks: BackgroundTasks,
+                           idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+                           user: CurrentUser = Depends(require_role("traveller"))):
+    """Store the reporter's choices, or a skip, for the issued questions. Answers re-run the
+    analysis once (migration 022's trigger); a skip only closes the questions."""
+    try:
+        key = _idempotency_key(idempotency_key)
+        if any(answer.text is not None for answer in payload.answers):
+            raise PrepareError("VALIDATION_FAILED")  # choices only: no free text is accepted
+        repository, rid = build_report_repository(user), _report_id(report_id)
+        scope = await asyncio.to_thread(repository.get_owned_report_scope, rid)
+        if payload.skip_round:
+            addition = FollowupSkippedPayload(question_set_id=payload.question_set_id, round=payload.round)
+        else:
+            addition = FollowupAnswersPayload(round=payload.round, answers=[
+                StoredChoiceAnswer(question_id=answer.question_id, option_id=answer.option_id)
+                for answer in payload.answers])
+        result = await asyncio.to_thread(repository.add_report_addition, scope, rid, addition,
+                                         idempotency_key=key, question_set_id=payload.question_set_id)
+        kind = "followup_skipped" if payload.skip_round else "followup_answers"
+        if result["created"] and not payload.skip_round:
+            # The trigger re-queued the analysis; run it now. The sweep catches it if lost.
+            try:
+                enqueue_job("report_analysis",
+                            JobPayload(report_id=rid, country=scope.country, region=scope.region),
+                            background_tasks)
+            except Exception:
+                _ANALYSIS_LOG.warning("report_reanalysis_enqueue_failed report_id=%s", str(rid))
+        return JSONResponse(status_code=201 if result["created"] else 200,
+                            content={"addition_id": str(result["addition_id"]), "created": result["created"],
+                                     "kind": kind}, headers={"Cache-Control": "no-store"})
+    except PrepareError as error:
+        return _prepare_error(error)
+    except ReportRepositoryError as error:
+        return _prepare_error(_repository_error_for_owner(error))
+
+
+@router.post("/{id}/followup", status_code=501, responses={
+    401: {"description": "Sign-in required"}, 501: {"description": "Follow-up answers are not available yet"},
+})
+def followup(
+    id: str, payload: FollowupRequest, user: CurrentUser = Depends(require_role("traveller")),
+) -> JSONResponse:
+    """Superseded by GET /reports/{report_id}/followups and POST .../followups/answers.
+    It accepts nothing: it never reports success for answers it did not store."""
+    return JSONResponse(status_code=501, content={"detail": "Follow-up answers are not available yet."},
+                        headers={"Cache-Control": "no-store"})
 
 
 @router.post("/{id}/consent", response_model=ReportResponse)

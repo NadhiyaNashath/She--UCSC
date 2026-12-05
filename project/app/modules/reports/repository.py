@@ -24,9 +24,10 @@ from app.core.auth import CurrentUser
 from app.core.config import Settings, get_settings
 from app.core.countries import get_country
 from app.core.db import get_admin_client
+from app.agents.incident_analysis.schemas import ReporterAnswer
 from app.shared.schemas.reporting import (
     CoarseLocation, ConsentUpdateRequest, CreateReportRequest, DistrictLocation,
-    FollowupAnswersPayload, FollowupQuestion, FollowupSkippedPayload, PreparedText, ReportingModel,
+    FollowupAnswersPayload, FollowupQuestion, FollowupSkippedPayload, FollowupState, PreparedText, ReportingModel,
     Id, UtcTimestamp, ReferenceCode, PreparationResponse, ReportReceipt, ReportScope, TapDetailsRequest,
     ReportContextAssessment,
     ReportHistoryItem, ReportHistoryRequest, ReportHistoryResponse,
@@ -215,6 +216,27 @@ class ReportRepository:
             raise ReportRepositoryError("policy_unavailable") from None
         return {"p_owner_hash": self._owner, "p_country": scope.country, "p_region": scope.region}
 
+    def consume_report_quota(
+        self, action: str, *, per_hour: int, per_day: int, idempotency_key: UUID | None = None,
+    ) -> bool:
+        """Count one prepare or create for this owner (migration 021). False when over the limit.
+        A create retried with an Idempotency-Key this owner already used is not counted."""
+        if action not in ("prepare", "create"):
+            raise ReportRepositoryError("repository_invalid_input")
+        try:
+            result = self._db().rpc("consume_report_attempt", {
+                "p_owner_hash": self._owner, "p_action": action,
+                "p_max_per_hour": per_hour, "p_max_per_day": per_day,
+                "p_idempotency_key": None if idempotency_key is None else str(idempotency_key),
+            }).execute().data
+        except ReportRepositoryError:
+            raise
+        except Exception:
+            raise ReportRepositoryError("repository_unavailable") from None
+        if not isinstance(result, bool):
+            raise ReportRepositoryError("repository_unavailable")
+        return result
+
     def _notice(self, country, version, locale):
         if (country, version, locale) not in self._policy.notices:
             raise ReportRepositoryError("policy_unavailable")
@@ -329,14 +351,14 @@ class ReportRepository:
 
     def add_report_addition(self, scope: ReportScope, report_id: UUID,
                             payload: TapDetailsRequest | FollowupAnswersPayload | FollowupSkippedPayload,
-                            *, idempotency_key: UUID):
+                            *, idempotency_key: UUID, question_set_id: UUID | None = None):
         kinds = {TapDetailsRequest: "tap_details", FollowupAnswersPayload: "followup_answers",
                  FollowupSkippedPayload: "followup_skipped"}
         if type(payload) not in kinds:
             raise ReportRepositoryError("repository_invalid_input")
         payload = _validated(payload, type(payload))
         stored = payload.model_dump(mode="json", exclude_none=True)
-        question_set_id = stored.get("question_set_id")
+        question_set_id = stored.get("question_set_id") or (None if question_set_id is None else _uuid(question_set_id))
         kind = kinds[type(payload)]
         if kind == "followup_answers":
             stored.pop("question_set_id", None)  # 004 permits it only as the FK column.
@@ -490,6 +512,49 @@ class ReportRepository:
         except Exception:
             raise ReportRepositoryError("repository_unavailable") from None
 
+    def get_followup_state(self, scope: ReportScope, report_id: UUID) -> FollowupState:
+        """The reporter's current follow-up questions (round 1), owner-checked.
+
+        ready: questions to answer; complete: answered, skipped, or nothing to ask;
+        pending: the analysis has not finished; unavailable: no questions can be asked."""
+        rid = _uuid(report_id)
+        try:
+            db = self._db()
+            owner = db.table("report_owners").select("report_id").eq("report_id", rid).eq(
+                "owner_hash", self._owner).eq("country", scope.country).eq("region", scope.region).limit(1).execute().data
+            if not owner:
+                raise ReportRepositoryError("report_not_found")
+            sets = db.table("report_followups").select("id,round,state,questions").eq("report_id", rid).eq(
+                "country", scope.country).eq("region", scope.region).order("round").execute().data or []
+            closed = [row for row in sets if row.get("state") in ("answered", "skipped")]
+            ready = next((row for row in sets if row.get("state") == "ready"), None)
+            if ready is not None:
+                return FollowupState.model_validate({
+                    "report_id": rid, "state": "ready", "rounds_used": len(closed), "round": ready["round"],
+                    "question_set_id": ready["id"], "questions": ready["questions"]})
+            if closed:
+                return FollowupState.model_validate({
+                    "report_id": rid, "state": "complete", "rounds_used": len(closed), "questions": []})
+            if sets:  # cancelled or unavailable
+                return FollowupState.model_validate({
+                    "report_id": rid, "state": "unavailable", "rounds_used": 0, "questions": []})
+            analysis = db.table("report_analyses").select("state,missing_details").eq("report_id", rid).eq(
+                "country", scope.country).eq("region", scope.region).limit(1).execute().data
+            row = analysis[0] if analysis else {}
+            if row.get("state") == "completed" and not row.get("missing_details"):
+                state = "complete"  # nothing was missing, so nothing to ask
+            elif row.get("state") == "failed":
+                state = "unavailable"
+            else:
+                state = "pending"  # analysing, or questions about to be issued
+            return FollowupState.model_validate({
+                "report_id": rid, "state": state, "rounds_used": 0, "questions": [],
+                **({"retry_after_seconds": 30} if state == "pending" else {})})
+        except ReportRepositoryError:
+            raise
+        except Exception:
+            raise ReportRepositoryError("repository_unavailable") from None
+
     def get_owned_report_scope(self, report_id: UUID) -> ReportScope:
         """Resolve immutable scope only through the private owner mapping."""
         rid = _uuid(report_id)
@@ -614,6 +679,8 @@ class ReportAnalysisInput(ReportingModel):
     tap_details: dict[str, str] | None = None
     # Set only on a re-run whose previous run completed (migration 017).
     previous: PreviousAnalysis | None = None
+    # The reporter's answers to follow-up questions, in English (migration 022).
+    reporter_answers: list[ReporterAnswer] | None = None
 
 
 class StaleAnalysisReference(ReportingModel):
@@ -695,6 +762,8 @@ class ReportAnalysisRepository:
                 "language": row["language"],
                 "tap_details": self._optional(self._tap_details, scope, country, region),
                 "previous": self._optional(self._previous_analysis, scope, country, region),
+                # Read last: before migration 022, or with no answers, this is simply None.
+                "reporter_answers": self._optional(self._reporter_answers, scope, country, region),
             })
         except ReportRepositoryError:
             raise
@@ -721,6 +790,63 @@ class ReportAnalysisRepository:
                 merged.update({k: v for k, v in payload.items()
                                if k in ("lighting", "crowd", "setting", "transport") and isinstance(v, str)})
         return merged or None
+
+    def _reporter_answers(self, scope: dict, country: str, region: str) -> list[dict] | None:
+        """Answers chosen to the issued questions, read through their English copy (022).
+        'Not sure' answers and anything that does not match an issued option are dropped."""
+        db = self._db()
+        additions = db.table("report_additions").select("question_set_id,payload").eq(
+            "report_id", scope["p_report_id"]).eq("country", country).eq("region", region).eq(
+            "kind", "followup_answers").order("created_at").limit(5).execute().data or []
+        answers: list[dict] = []
+        for addition in additions:
+            sets = db.table("report_followups").select("questions_en").eq(
+                "id", addition.get("question_set_id")).eq("report_id", scope["p_report_id"]).limit(1).execute().data
+            english = {q.get("question_id"): q for q in ((sets[0].get("questions_en") if sets else None) or [])}
+            for answer in (addition.get("payload") or {}).get("answers") or []:
+                question = english.get(answer.get("question_id"))
+                option_id = answer.get("option_id")
+                if question is None or not option_id or option_id == "not_sure":
+                    continue
+                label = next((o.get("label") for o in question.get("options") or [] if o.get("option_id") == option_id), None)
+                if label:
+                    answers.append(ReporterAnswer.model_validate({
+                        "field": question.get("field"), "question": question.get("prompt"), "answer": label,
+                    }).model_dump())
+        return answers[:5] or None
+
+    def get_followup_inputs(self, report_id: UUID, country: str, region: str) -> dict | None:
+        """What issuing follow-up questions needs; None when none should be issued:
+        the analysis is not completed, nothing is missing, or questions were already issued."""
+        scope = self._scope(report_id, country, region)
+        try:
+            db = self._db()
+            if db.table("report_followups").select("id").eq("report_id", scope["p_report_id"]).limit(1).execute().data:
+                return None
+            analysis = db.table("report_analyses").select("state,incident_type,missing_details").eq(
+                "report_id", scope["p_report_id"]).eq("country", country).eq("region", region).limit(1).execute().data
+            if not analysis or analysis[0].get("state") != "completed" or not analysis[0].get("missing_details"):
+                return None
+            report = db.table("reports").select("status,english_text,language").eq(
+                "id", scope["p_report_id"]).eq("country", country).eq("region", region).limit(1).execute().data
+            if not report or report[0].get("status") != "received":
+                return None
+            return {"english_text": report[0]["english_text"], "language": report[0].get("language"),
+                    "incident_type": analysis[0].get("incident_type") or "unknown",
+                    "missing_details": list(analysis[0]["missing_details"])}
+        except ReportRepositoryError:
+            raise
+        except Exception:
+            raise ReportRepositoryError("repository_unavailable") from None
+
+    def issue_report_followups(self, report_id: UUID, country: str, region: str,
+                               questions: list[dict], questions_en: list[dict]) -> bool:
+        """Store round 1 (migration 022); False when it already exists or the report is withdrawn."""
+        result = self._rpc("issue_report_followups", {
+            **self._scope(report_id, country, region),
+            "p_questions": questions, "p_questions_en": questions_en,
+        })
+        return bool(result.get("issued"))
 
     def _previous_analysis(self, scope: dict, country: str, region: str) -> dict | None:
         rows = self._db().table("report_analyses").select(
@@ -818,6 +944,46 @@ class ReportAnalysisRepository:
                 if error.code != "repository_unavailable":
                     raise
         return self._rpc("fail_report_analysis", args)
+
+    def mark_report_analysis_retryable(
+        self, report_id: UUID, country: str, region: str, generation_token: UUID,
+    ) -> bool:
+        """Mark a just-failed analysis whose cause was temporary, so the sweep retries it (020)."""
+        result = self._rpc("mark_report_analysis_retryable", {
+            **self._scope(report_id, country, region),
+            "p_generation_token": str(generation_token),
+        })
+        return bool(result.get("marked"))
+
+    def retry_report_analysis(self, report_id: UUID, country: str, region: str) -> bool:
+        """Put a retryable failure back to pending with a new token; False when not allowed."""
+        result = self._rpc("retry_report_analysis", self._scope(report_id, country, region))
+        return bool(result.get("retried"))
+
+    def find_retryable_failed_analyses(
+        self, *, retry_after_seconds: int = 300, limit: int = 100,
+    ) -> list[StaleAnalysisReference]:
+        """Failures marked retryable, with retries left, still received, failed at least 5 minutes ago."""
+        if (type(retry_after_seconds) is not int or retry_after_seconds < 60
+                or type(limit) is not int or not 1 <= limit <= 1000):
+            raise ReportRepositoryError("repository_invalid_input")
+        cutoff = (datetime.now(timezone.utc) - timedelta(seconds=retry_after_seconds)).isoformat()
+        try:
+            rows = self._db().table("report_analyses").select(
+                "report_id,country,region,reports!inner(status)"
+            ).eq("state", "failed").eq("retryable", True).lt("attempts", 2).eq(
+                "reports.status", "received"
+            ).lte("updated_at", cutoff).order("updated_at").limit(limit).execute().data
+            if not isinstance(rows, list):
+                raise ValueError
+            return [StaleAnalysisReference.model_validate(
+                {key: row[key] for key in ("report_id", "country", "region")}
+            ) for row in rows]
+        except ReportRepositoryError:
+            raise
+        except Exception:
+            # Includes a database without migration 020 (no retryable column).
+            raise ReportRepositoryError("repository_unavailable") from None
 
     def find_stale_pending_analyses(
         self, *, stale_after_seconds: int = 300, limit: int = 100,

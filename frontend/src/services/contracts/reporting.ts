@@ -297,6 +297,52 @@ export const tapDetailsResponseSchema = z.strictObject({
   kind: z.literal('tap_details'),
 });
 
+// Follow-up questions after a report (backend migration 022). Choices only: the app never
+// sends typed text, so no answer needs redaction. Every question can be skipped.
+export const followupOptionSchema = z.strictObject({
+  option_id: z.string().min(1).max(64),
+  label: z.string().min(1).max(120),
+});
+
+export const followupQuestionSchema = z.strictObject({
+  question_id: uuidSchema,
+  prompt: z.string().min(1).max(500),
+  language: z.enum(['si', 'ta', 'en']),
+  answer_type: z.literal('single_choice'),
+  options: z.array(followupOptionSchema).min(2).max(8),
+  skippable: z.literal(true),
+}).refine((question) => new Set(question.options.map((option) => option.option_id)).size === question.options.length, {
+  message: 'Option IDs must be unique.',
+});
+
+export const followupStateSchema = z.strictObject({
+  report_id: uuidSchema,
+  state: z.enum(['pending', 'ready', 'unavailable', 'complete']),
+  rounds_used: z.number().int().min(0).max(2),
+  round: z.number().int().min(1).max(2).optional(),
+  question_set_id: uuidSchema.optional(),
+  questions: z.array(followupQuestionSchema).max(3),
+  retry_after_seconds: z.number().int().min(1).max(300).optional(),
+}).refine((value) => (value.state === 'ready') === (value.questions.length > 0
+  && value.round !== undefined && value.question_set_id !== undefined), {
+  message: 'Only a ready state carries an issued question set.',
+});
+
+export const followupAnswerRequestSchema = z.strictObject({
+  question_set_id: uuidSchema,
+  round: z.number().int().min(1).max(2),
+  skip_round: z.boolean(),
+  answers: z.array(z.strictObject({ question_id: uuidSchema, option_id: z.string().min(1).max(64) })).max(3),
+}).refine((value) => value.skip_round === (value.answers.length === 0), {
+  message: 'Skip sends no answers; otherwise at least one answer is required.',
+});
+
+export const followupAnswerResponseSchema = z.strictObject({
+  addition_id: uuidSchema,
+  created: z.boolean(),
+  kind: z.enum(['followup_answers', 'followup_skipped']),
+});
+
 export const consentNoticeLocaleSchema = z.strictObject({
   published: z.literal(true),
   text_needs_native_review: z.boolean(),
@@ -400,6 +446,10 @@ export type ConsentChangeRequest = z.input<typeof consentChangeRequestSchema>;
 export type ConsentChangeResponse = z.infer<typeof consentChangeResponseSchema>;
 export type TapDetailsRequest = z.input<typeof tapDetailsRequestSchema>;
 export type TapDetailsResponse = z.infer<typeof tapDetailsResponseSchema>;
+export type FollowupQuestion = z.infer<typeof followupQuestionSchema>;
+export type FollowupState = z.infer<typeof followupStateSchema>;
+export type FollowupAnswerRequest = z.input<typeof followupAnswerRequestSchema>;
+export type FollowupAnswerResponse = z.infer<typeof followupAnswerResponseSchema>;
 export type ReportReceipt = z.infer<typeof reportReceiptSchema>;
 export type ConsentNoticeLocale = z.infer<typeof consentNoticeLocaleSchema>;
 export type ReportError = z.infer<typeof reportErrorSchema>;

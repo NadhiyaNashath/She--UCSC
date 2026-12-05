@@ -6,6 +6,9 @@ import {
   consentChangeResponseSchema,
   countryConsentNoticesSchema,
   createReportRequestSchema,
+  followupAnswerRequestSchema,
+  followupAnswerResponseSchema,
+  followupStateSchema,
   getReportResponseSchema,
   prepareReportRequestSchema,
   preparationResponseSchema,
@@ -21,6 +24,9 @@ import {
   type ConsentChangeResponse,
   type ConsentNoticeLocale,
   type CreateReportRequest,
+  type FollowupAnswerRequest,
+  type FollowupAnswerResponse,
+  type FollowupState,
   type PreparationResponse,
   type PrepareReportRequest,
   type ReportReceipt,
@@ -242,6 +248,33 @@ export async function addTapDetails(
   const id = assertUuid(reportId, reportIdError);
   const body = parseRequest(tapDetailsRequestSchema, request, 'Choose at least one report detail.');
   return authenticatedRequest(`/reports/${id}/details`, tapDetailsResponseSchema, {
+    method: 'POST',
+    json: body,
+    headers: idempotencyHeaders(idempotencyKey),
+    signal,
+    expectedUserId,
+  });
+}
+
+export async function getReportFollowups(
+  reportId: string,
+  signal?: AbortSignal,
+  expectedUserId?: string,
+): Promise<FollowupState> {
+  const id = assertUuid(reportId, reportIdError);
+  return authenticatedRequest(`/reports/${id}/followups`, followupStateSchema, { signal, expectedUserId });
+}
+
+export async function answerReportFollowups(
+  reportId: string,
+  request: FollowupAnswerRequest,
+  idempotencyKey: string,
+  signal?: AbortSignal,
+  expectedUserId?: string,
+): Promise<FollowupAnswerResponse> {
+  const id = assertUuid(reportId, reportIdError);
+  const body = parseRequest(followupAnswerRequestSchema, request, 'Choose an answer or skip these questions.');
+  return authenticatedRequest(`/reports/${id}/followups/answers`, followupAnswerResponseSchema, {
     method: 'POST',
     json: body,
     headers: idempotencyHeaders(idempotencyKey),

@@ -11,6 +11,7 @@ import type {
 import type {
   ConsentNoticeLocale,
   CreateReportRequest,
+  FollowupState,
   ReportReceipt as ReportingReceipt,
 } from '../contracts/reporting';
 import { reportTimeSchema } from '../contracts/reporting';
@@ -131,6 +132,33 @@ const demoNotice: ConsentNoticeLocale = {
   footer: demoNoticeText,
 };
 
+// Fictional demo questions, as the backend issues them after an analysis lists missing details.
+const DEMO_QUESTION_SET_ID = '00000000-0000-4000-8000-000000000104';
+function demoFollowups(reportId: string): FollowupState {
+  return {
+    report_id: reportId, state: 'ready', rounds_used: 0, round: 1, question_set_id: DEMO_QUESTION_SET_ID,
+    questions: [
+      {
+        question_id: '00000000-0000-4000-8000-000000000105', language: 'en', answer_type: 'single_choice',
+        skippable: true, prompt: 'Roughly what time of day did it happen?',
+        options: [
+          { option_id: 'o1', label: 'Morning' }, { option_id: 'o2', label: 'Afternoon' },
+          { option_id: 'o3', label: 'Evening' }, { option_id: 'o4', label: 'Night' },
+          { option_id: 'not_sure', label: 'Not sure' },
+        ],
+      },
+      {
+        question_id: '00000000-0000-4000-8000-000000000106', language: 'en', answer_type: 'single_choice',
+        skippable: true, prompt: 'Was anyone else around?',
+        options: [
+          { option_id: 'o1', label: 'Yes, someone saw it' }, { option_id: 'o2', label: 'People were nearby' },
+          { option_id: 'o3', label: 'No one else was there' }, { option_id: 'not_sure', label: 'Not sure' },
+        ],
+      },
+    ],
+  };
+}
+
 const demoReports: ReportService = {
   async submitReport() {
     await wait(mockLatencyMs);
@@ -202,6 +230,17 @@ const demoReports: ReportService = {
   async addTapDetails() {
     await wait(mockLatencyMs);
     return demoResult({ addition_id: DEMO_OPERATION_ID, created: true, kind: 'tap_details' });
+  },
+  async getReportFollowups(reportId) {
+    await wait(mockLatencyMs);
+    return demoResult(demoFollowups(reportId));
+  },
+  async answerReportFollowups(_reportId, request) {
+    await wait(mockLatencyMs);
+    return demoResult({
+      addition_id: DEMO_OPERATION_ID, created: true,
+      kind: request.skip_round ? 'followup_skipped' as const : 'followup_answers' as const,
+    });
   },
   async getConsentNotice() {
     await wait(mockLatencyMs);
