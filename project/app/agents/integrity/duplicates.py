@@ -13,7 +13,10 @@ from app.agents.integrity.missing_information import ReportInformation
 
 MAX_CANDIDATES = 500
 DEFAULT_TIME_WINDOW = timedelta(hours=24)
+NEAR_DUPLICATE_THRESHOLD = 0.8
+MIN_NEAR_DUPLICATE_TOKENS = 5
 _PLACEHOLDER = re.compile(r"\[[A-Z][A-Z0-9_]*\]", re.IGNORECASE)
+_NEGATION = frozenset({"no", "not", "never", "without", "cannot", "neither", "nor", "nothing", "nobody", "none"})
 
 
 class DuplicateModel(BaseModel):
@@ -27,6 +30,9 @@ class DuplicateReport(DuplicateModel):
     country: str = Field(pattern=r"^[a-z]{2}$")
     region: str = Field(min_length=1, max_length=64)
     redacted_text: str = Field(max_length=10_000, repr=False)
+    # PreparedText.english_text, already redacted and persisted on submission.
+    # None preserves compatibility with older snapshots without translation.
+    english_text: str | None = Field(default=None, max_length=10_000, repr=False)
     received_at: AwareDatetime | None = None
     incident_at: AwareDatetime | None = None
     incident_date: date | None = None
@@ -46,6 +52,7 @@ class DuplicateMatch(DuplicateModel):
     report_id: str = Field(pattern=r"^[A-Za-z0-9_-]{1,128}$")
     time_comparison: Literal["incident_time", "incident_date", "unavailable"]
     location_comparison: Literal["grid", "district", "unavailable"]
+    match_method: Literal["normalized", "token_overlap"] = "normalized"
 
 
 class DuplicateCheckResult(DuplicateModel):
@@ -89,6 +96,35 @@ def report_key(report_id: str) -> str:
         return report_id
 
 
+def _substantive(text: str) -> bool:
+    return any(character.isalnum() for character in _PLACEHOLDER.sub("", normalize_report_text(text)))
+
+
+def _variants(report: DuplicateReport) -> tuple[str, ...]:
+    # A translation cannot manufacture matching evidence for an empty source.
+    if not _substantive(report.redacted_text):
+        return ()
+    return tuple(dict.fromkeys(text for text in (report.redacted_text, report.english_text)
+                               if text is not None and _substantive(text)))
+
+
+def _tokens(text: str) -> frozenset[str]:
+    text = _PLACEHOLDER.sub("", normalize_report_text(text))
+    text = re.sub(r"n['’]t\b", " not", text)
+    return frozenset(duplicate_match_key(text).split())
+
+
+def _near_match(left: frozenset[str], right: frozenset[str]) -> bool:
+    """Jaccard word overlap; a conservative flag, not semantic equivalence."""
+    if min(len(left), len(right)) < MIN_NEAR_DUPLICATE_TOKENS:
+        return False
+    if left & _NEGATION != right & _NEGATION:
+        return False
+    if {token for token in left if token.isdigit()} != {token for token in right if token.isdigit()}:
+        return False
+    return len(left & right) / len(left | right) >= NEAR_DUPLICATE_THRESHOLD
+
+
 def _time_comparison(current: DuplicateReport, previous: DuplicateReport, window: timedelta):
     if current.incident_at is not None and previous.incident_at is not None:
         difference = current.incident_at.astimezone(UTC) - previous.incident_at.astimezone(UTC)
@@ -113,20 +149,27 @@ def _location_comparison(current: DuplicateReport, previous: DuplicateReport):
 def find_possible_duplicates(
     context: DuplicateContext, *, time_window: timedelta = DEFAULT_TIME_WINDOW,
 ) -> DuplicateCheckResult:
-    """Flag normalized matches (punctuation ignored); never reject, remove, or merge a report."""
+    """Compare source/English text; flag only, never reject, remove or merge.
+
+    Exact normalized matching retains the existing disclosed unknown-context
+    behavior. Token overlap >= 0.8 additionally requires known matching time
+    and coarse area, at least five distinct tokens and no changed negation or
+    numbers. Available translation quality limits cross-language coverage.
+    """
     if not isinstance(time_window, timedelta) or time_window <= timedelta(0):
         raise ValueError("invalid_duplicate_time_window")
     context = DuplicateContext.model_validate(context.model_dump(warnings=False))
     current = context.current
     if current.withdrawn:
         return DuplicateCheckResult(status="not_checked")
-    text = normalize_report_text(current.redacted_text)
     # Empty/punctuation-only or placeholder-only input carries no substantive
     # matching evidence. Numbered redaction placeholders do not identify people.
-    if not any(character.isalnum() for character in _PLACEHOLDER.sub("", text)):
+    if not _substantive(current.redacted_text):
         return DuplicateCheckResult(status="insufficient_text")
 
-    match_key = duplicate_match_key(current.redacted_text)
+    variants = _variants(current)
+    match_keys = {duplicate_match_key(text) for text in variants}
+    token_sets = tuple(_tokens(text) for text in variants)
     matches = []
     compared = 0
     seen = {report_key(current.id)}
@@ -144,8 +187,15 @@ def find_possible_duplicates(
         if not close_time or not close_location:
             continue
         compared += 1
-        if match_key == duplicate_match_key(previous.redacted_text):
+        previous_variants = _variants(previous)
+        method = None
+        if match_keys.intersection(duplicate_match_key(text) for text in previous_variants):
+            method = "normalized"
+        elif time_method != "unavailable" and location_method != "unavailable":
+            if any(_near_match(left, _tokens(text)) for left in token_sets for text in previous_variants):
+                method = "token_overlap"
+        if method is not None:
             matches.append(DuplicateMatch(report_id=previous.id,
-                time_comparison=time_method, location_comparison=location_method))
+                time_comparison=time_method, location_comparison=location_method, match_method=method))
     return DuplicateCheckResult(status="checked", matches=tuple(matches), candidates_compared=compared,
                                 candidates_truncated=context.candidates_truncated)

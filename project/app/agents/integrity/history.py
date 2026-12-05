@@ -2,6 +2,8 @@
 
 Background-worker use only. No ownership/identity tables, joins, writes, or model
 calls. A new client is obtained per lookup; report content is never retained.
+The stored english_text is copied from PreparedText on submission; this loader
+reads that redacted translation without invoking a translator or changing data.
 """
 
 from datetime import date, datetime, time
@@ -13,7 +15,7 @@ from app.shared.schemas.case_record import ReportRecord
 from app.agents.integrity.duplicates import MAX_CANDIDATES, DuplicateContext, DuplicateReport
 from app.agents.integrity.missing_information import ReportInformation
 
-_FIELDS = ("id,country,region,status,received_at,redacted_source_text,time_period,incident_date,"
+_FIELDS = ("id,country,region,status,received_at,redacted_source_text,english_text,time_period,incident_date,"
            "incident_clock_time,incident_timezone,location_kind,district_id,grid_id")
 
 
@@ -39,7 +41,7 @@ def _snapshot(row: dict) -> DuplicateReport:
         raise ValueError("invalid_duplicate_metadata")
     return DuplicateReport(
         id=str(row["id"]), country=row["country"], region=row["region"],
-        redacted_text=row["redacted_source_text"], received_at=row["received_at"],
+        redacted_text=row["redacted_source_text"], english_text=row.get("english_text"), received_at=row["received_at"],
         incident_at=incident_at, incident_date=incident_date,
         grid_id=row.get("grid_id") if kind == "coarse_point" else None,
         district_id=row.get("district_id") if kind == "district" else None,

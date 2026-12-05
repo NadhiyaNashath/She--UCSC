@@ -215,3 +215,24 @@ def test_prepare_route_never_leaks_body_values_or_logs(route_client, monkeypatch
         check(record.exc_info is None and str(text) not in str(record.__dict__))
     if mode != "validation":
         check(set(response.json()) == {"error"} and set(response.json()["error"]) == {"code", "message_key", "retryable"})
+
+
+@pytest.mark.parametrize("code,expected", [
+    ("NAME_REDACTION_INVALID", "NAME_REDACTION_INVALID"),
+    ("NAME_REDACTION_FAILED", "NAME_REDACTION_FAILED"),
+    ("TRANSLATION_INVALID", "TRANSLATION_INVALID"),
+    ("private provider body and credential sentinel", "INTERNAL_ERROR"),
+])
+def test_processing_errors_log_only_allowlisted_codes(route_client, monkeypatch, caplog, code, expected):
+    client, output = route_client
+    monkeypatch.setattr(router_module, "build_prepare_coordinator",
+        lambda user: RouteCoordinator(PrepareError(code)))
+    body = {"country": "lk", "region": "western", "draft_id": str(ID1), "operation_id": str(ID2),
+            "source_revision": 1, "input_method": "text", "confirmed_text": "A fictional incident was reported."}
+    response = client.post("/reports/prepare", json=body,
+                           headers={"X-Dev-Role": "traveller"})
+    assert response.status_code in (500, 502)
+    assert response.json()["error"]["code"] == expected
+    assert f"report_processing_failed code={expected}" in output.getvalue()
+    assert "credential sentinel" not in output.getvalue() + caplog.text + response.text
+    assert all(record.exc_info is None for record in caplog.records)
