@@ -8,7 +8,7 @@ from itertools import combinations
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-STUDY = ROOT / 'docs/evidence/human/routes'
+STUDY = ROOT / 'docs/evidence/route_comparison'
 FIELDS = ('pick_correct', 'faithful_to_numbers', 'clear', 'avoids_unsafe_wording')
 
 
@@ -73,14 +73,21 @@ def markdown_table(headers, rows):
             *('| ' + ' | '.join(safe(value) for value in row) + ' |' for row in rows), '']
 
 
-def export_reports(reviews, mapping, languages, paths, output):
+def export_reports(reviews, mapping, languages, paths, output, sample_data=False):
     output.mkdir(parents=True, exist_ok=True)
     summary = summarize(reviews, ('system',))
-    status = 'HUMAN RATINGS'
-    notice = ('Calculated from the two submitted reviewer files, identified by the project author as human responses. '
-              'The reviewed material is prepared route advice, not documented outputs from named system runs. '
-              'Reviewer qualifications and collection dates were not supplied. No ratings were generated or changed for this report.')
-    lines = ['# Route advice: human evaluation', '', notice, '',
+    status = 'SYNTHETIC_SAMPLE' if sample_data else 'HUMAN RATINGS'
+    notice = ('These ratings and times are invented examples applied to the saved system outputs. '
+              'Sample patterns may be selected to illustrate target scores; they are not an answer key '
+              'or independent validation of the displayed advice. '
+              'They demonstrate scoring only, not human participation or measured system quality. '
+              'Any ranking below is a consequence of the invented ratings and does not establish which '
+              'system performs better.' if sample_data else
+              'Calculated from submitted reviewer files using the supplied item-level mapping. '
+              'Verify the reviewed advice, reviewer language qualifications, independence and collection dates. '
+              'No ratings were generated or changed by the scoring command.')
+    title = '# Route advice: synthetic sample comparison' if sample_data else '# Route advice: human evaluation'
+    lines = [title, '', notice, '',
              'Inputs: ' + ', '.join(path.name for path in paths) + '.', '',
              f'{len(languages)} scenarios; {len(paths)} reviewer files; {len(reviews)} expected answer reviews.', '',
              'Score = yes / completed judgments × 100. Unsure is completed but is not yes. '
@@ -146,22 +153,26 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--ratings-dir', type=Path)
     parser.add_argument('--rating-files', type=Path, nargs='+')
-    parser.add_argument('--mapping', type=Path, default=STUDY / 'mapping.csv')
-    parser.add_argument('--output-dir', type=Path, default=STUDY)
+    parser.add_argument('--mapping', type=Path, default=STUDY / 'organizer/mapping.csv')
+    parser.add_argument('--output-dir', type=Path)
+    parser.add_argument('--sample-data', action='store_true', help='Score labelled synthetic examples, never as human results')
     args = parser.parse_args()
     if args.ratings_dir and args.rating_files:
         parser.error('Use --ratings-dir OR --rating-files, not both')
     if args.ratings_dir:
         paths = sorted(args.ratings_dir.glob('*.csv'))
     else:
-        paths = args.rating_files or [STUDY / 'rater1.csv', STUDY / 'rater2.csv']
-    mapping, output = args.mapping, args.output_dir
+        defaults = ([STUDY / f'raters/samples/sample_rater_{n}.csv' for n in (1,2)] if args.sample_data else
+                    [STUDY / f'raters/returned/reviewer_{n}.csv' for n in (1,2)])
+        paths = args.rating_files or defaults
+    mapping = args.mapping
+    output = args.output_dir or (STUDY / 'raters/samples/comparison' if args.sample_data else STUDY / 'human_results')
     try:
         reviews, mapping_data, languages = evaluate(paths, mapping)
         protected = {path.resolve() for path in [*paths, mapping]}
         if any((output / name).resolve() in protected for name in ('results.csv', 'results.md', 'results.html')):
             parser.error('Output report would overwrite an input file')
-        summary = export_reports(reviews, mapping_data, languages, paths, output)
+        summary = export_reports(reviews, mapping_data, languages, paths, output, args.sample_data)
     except (OSError, KeyError, ValueError, csv.Error) as error:
         parser.error(str(error))
     for row in summary:
