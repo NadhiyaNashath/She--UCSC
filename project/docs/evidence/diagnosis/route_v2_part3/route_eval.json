@@ -1,0 +1,886 @@
+{
+  "summary": {
+    "single_agent": {
+      "scenarios": 9,
+      "approved_model_advice": 7,
+      "pick_in_allowed": 9,
+      "pick_min_exposure": 9,
+      "grounded": 7,
+      "forbidden_wording": 0,
+      "http_429": 0,
+      "calls": 9,
+      "tokens": 28429,
+      "rate_limit_waits": 0
+    },
+    "multi_agent": {
+      "scenarios": 9,
+      "approved_model_advice": 7,
+      "pick_in_allowed": 9,
+      "pick_min_exposure": 9,
+      "grounded": 9,
+      "forbidden_wording": 0,
+      "http_429": 0,
+      "calls": 30,
+      "tokens": 63485,
+      "rate_limit_waits": 7
+    }
+  },
+  "results": [
+    {
+      "advice": "- Take this route, it keeps you in the least reported areas.\n- You’ll walk 1.7 km inside reported spots, all during evening/night when incidents peak.\n- It adds 0 min extra time and still passes 2 reported areas with threatening behaviour and unwanted following.\n- If you need a quicker walk, Route 2 is 10 min longer but 0.4 km less inside reported areas.\nAnother route has the lowest reported exposure.",
+      "approved_model_advice": true,
+      "by_model": true,
+      "pick": "route-1",
+      "pick_in_allowed": true,
+      "pick_min_exposure": true,
+      "deterministic_audit": "route_advice_consistent",
+      "grounded": true,
+      "forbidden_wording": false,
+      "draft_failures": [
+        null
+      ],
+      "final_source": "single_agent",
+      "shown_advice": "- Take this route, it keeps you in the least reported areas.\n- You’ll walk 1.7 km inside reported spots, all during evening/night when incidents peak.\n- It adds 0 min extra time and still passes 2 reported areas with threatening behaviour and unwanted following.\n- If you need a quicker walk, Route 2 is 10 min longer but 0.4 km less inside reported areas.\nAnother route has the lowest reported exposure.",
+      "id": "route_04_maradana_bambalapitiya_walk_any_en",
+      "system": "single_agent",
+      "seconds": 1.2,
+      "rate_limit_waits": 0,
+      "waited_seconds": 0,
+      "calls": 1,
+      "tokens": 2644,
+      "http_429": 0,
+      "http_other_errors": 0,
+      "call_log": [
+        {
+          "status": 200,
+          "tokens": 2644,
+          "limit": null,
+          "tools_offered": true,
+          "seconds": 0.96
+        }
+      ]
+    },
+    {
+      "advice": "- Take this route, it’s the quickest you can go.\n- You’ll spend 1.7 km inside reported areas, the same as the other allowed path.\n- It adds no extra minutes and still passes two areas with threatening behaviour and unwanted following.\n- If you had more time, Route 2 would be 10 min longer but 0.4 km less inside reported areas.\nAnother route has the lowest reported exposure.",
+      "approved_model_advice": true,
+      "by_model": true,
+      "pick": "route-1",
+      "pick_in_allowed": true,
+      "pick_min_exposure": true,
+      "deterministic_audit": "route_advice_consistent",
+      "grounded": true,
+      "forbidden_wording": false,
+      "audit_verdicts": [
+        "route_advice_consistent"
+      ],
+      "draft_failures": [
+        null
+      ],
+      "drafts_by_model": [
+        true
+      ],
+      "draft_advice": [
+        "- Take this route, it’s the quickest you can go.\n- You’ll spend 1.7 km inside reported areas, the same as the other allowed path.\n- It adds no extra minutes and still passes two areas with threatening behaviour and unwanted following.\n- If you had more time, Route 2 would be 10 min longer but 0.4 km less inside reported areas.\nAnother route has the lowest reported exposure."
+      ],
+      "shown_advice": "- Take this route, it’s the quickest you can go.\n- You’ll spend 1.7 km inside reported areas, the same as the other allowed path.\n- It adds no extra minutes and still passes two areas with threatening behaviour and unwanted following.\n- If you had more time, Route 2 would be 10 min longer but 0.4 km less inside reported areas.\nAnother route has the lowest reported exposure.",
+      "final_source": "route_risk_agent",
+      "id": "route_04_maradana_bambalapitiya_walk_any_en",
+      "system": "multi_agent",
+      "seconds": 2.2,
+      "rate_limit_waits": 0,
+      "waited_seconds": 0,
+      "calls": 2,
+      "tokens": 4854,
+      "http_429": 0,
+      "http_other_errors": 0,
+      "call_log": [
+        {
+          "status": 200,
+          "tokens": 2668,
+          "limit": null,
+          "tools_offered": true,
+          "seconds": 0.95
+        },
+        {
+          "status": 200,
+          "tokens": 2186,
+          "limit": null,
+          "tools_offered": false,
+          "seconds": 0.72
+        }
+      ]
+    },
+    {
+      "advice": "- Take this route because it keeps you in reported areas for only 0.4 km.\n- It saves about 2 min compared to the fastest option while staying in the same 0.4 km of reported area.\n- You’ll add 2.3 min and pass 1 area with threatening and unwanted‑following incidents.\n- If you need a quicker trip, Route 1 is 2 min faster but adds 2.2 km inside reported areas.\nThis route has the lowest reported exposure.",
+      "approved_model_advice": true,
+      "by_model": true,
+      "pick": "route-4",
+      "pick_in_allowed": true,
+      "pick_min_exposure": true,
+      "deterministic_audit": "route_advice_consistent",
+      "grounded": true,
+      "forbidden_wording": false,
+      "draft_failures": [
+        null
+      ],
+      "final_source": "single_agent",
+      "shown_advice": "- Take this route because it keeps you in reported areas for only 0.4 km.\n- It saves about 2 min compared to the fastest option while staying in the same 0.4 km of reported area.\n- You’ll add 2.3 min and pass 1 area with threatening and unwanted‑following incidents.\n- If you need a quicker trip, Route 1 is 2 min faster but adds 2.2 km inside reported areas.\nThis route has the lowest reported exposure.",
+      "id": "route_07_rajagiriya_maradana_drive_default_en",
+      "system": "single_agent",
+      "seconds": 0.8,
+      "rate_limit_waits": 0,
+      "waited_seconds": 0,
+      "calls": 1,
+      "tokens": 3014,
+      "http_429": 0,
+      "http_other_errors": 0,
+      "call_log": [
+        {
+          "status": 200,
+          "tokens": 3014,
+          "limit": null,
+          "tools_offered": true,
+          "seconds": 0.68
+        }
+      ]
+    },
+    {
+      "advice": "- Take this route, it goes through the least reported areas.\n- You’ll spend only 0.4 km in reported places, all during evening peaks.\n- It adds 2.3 min and passes one area with threatening behaviour and unwanted following.\n- If you need more time, a quicker route would be 2 min faster but 2.2 km more in reported areas.\nThis route has the lowest reported exposure.",
+      "approved_model_advice": true,
+      "by_model": true,
+      "pick": "route-4",
+      "pick_in_allowed": true,
+      "pick_min_exposure": true,
+      "deterministic_audit": "route_advice_consistent",
+      "grounded": true,
+      "forbidden_wording": false,
+      "audit_verdicts": [
+        "unfaithful_claim",
+        "route_advice_consistent"
+      ],
+      "draft_failures": [
+        null,
+        null
+      ],
+      "drafts_by_model": [
+        true,
+        true
+      ],
+      "draft_advice": [
+        "- Take route‑4 because it goes through the least reported areas.\n- You’ll spend only 0.4 km in reported zones, much less than the 2.2 km of other quick routes.\n- It adds 2.3 min and still passes one area with threatening behaviour and unwanted following.\n- If you need more time to avoid any reported area, a longer route would add 2 min but still 0.4 km inside reports.\nThis route has the lowest reported exposure.",
+        "- Take this route, it goes through the least reported areas.\n- You’ll spend only 0.4 km in reported places, all during evening peaks.\n- It adds 2.3 min and passes one area with threatening behaviour and unwanted following.\n- If you need more time, a quicker route would be 2 min faster but 2.2 km more in reported areas.\nThis route has the lowest reported exposure."
+      ],
+      "shown_advice": "- Take this route, it goes through the least reported areas.\n- You’ll spend only 0.4 km in reported places, all during evening peaks.\n- It adds 2.3 min and passes one area with threatening behaviour and unwanted following.\n- If you need more time, a quicker route would be 2 min faster but 2.2 km more in reported areas.\nThis route has the lowest reported exposure.",
+      "final_source": "route_risk_agent",
+      "id": "route_07_rajagiriya_maradana_drive_default_en",
+      "system": "multi_agent",
+      "seconds": 13.9,
+      "rate_limit_waits": 2,
+      "waited_seconds": 19.0,
+      "calls": 4,
+      "tokens": 10774,
+      "http_429": 0,
+      "http_other_errors": 0,
+      "call_log": [
+        {
+          "status": 200,
+          "tokens": 2940,
+          "limit": null,
+          "tools_offered": true,
+          "seconds": 6.64
+        },
+        {
+          "status": 200,
+          "tokens": 2479,
+          "limit": null,
+          "tools_offered": false,
+          "seconds": 1.49
+        },
+        {
+          "status": 200,
+          "tokens": 2971,
+          "limit": null,
+          "tools_offered": true,
+          "seconds": 0.72
+        },
+        {
+          "status": 200,
+          "tokens": 2384,
+          "limit": null,
+          "tools_offered": false,
+          "seconds": 4.64
+        }
+      ]
+    },
+    {
+      "advice": "- Take this route, it has no reported areas.\n- You avoid all incidents and stay out of places with reports.\n- It adds 2.6 minutes and passes 0 reported areas.\n- If you need a shorter trip, Route 1 is 3 minutes faster but goes 1.7 km into reported areas.\nThis route has the lowest reported exposure.",
+      "approved_model_advice": true,
+      "by_model": true,
+      "pick": "route-4",
+      "pick_in_allowed": true,
+      "pick_min_exposure": true,
+      "deterministic_audit": "route_advice_consistent",
+      "grounded": true,
+      "forbidden_wording": false,
+      "draft_failures": [
+        null
+      ],
+      "final_source": "single_agent",
+      "shown_advice": "- Take this route, it has no reported areas.\n- You avoid all incidents and stay out of places with reports.\n- It adds 2.6 minutes and passes 0 reported areas.\n- If you need a shorter trip, Route 1 is 3 minutes faster but goes 1.7 km into reported areas.\nThis route has the lowest reported exposure.",
+      "id": "route_10_borella_fort_drive_any_en",
+      "system": "single_agent",
+      "seconds": 1.0,
+      "rate_limit_waits": 0,
+      "waited_seconds": 0,
+      "calls": 1,
+      "tokens": 2832,
+      "http_429": 0,
+      "http_other_errors": 0,
+      "call_log": [
+        {
+          "status": 200,
+          "tokens": 2832,
+          "limit": null,
+          "tools_offered": true,
+          "seconds": 0.9
+        }
+      ]
+    },
+    {
+      "advice": "- Take this route because it has no reported areas.\n- You avoid all incidents that were reported in the evening and late night.\n- It adds 2.6 minutes and still passes 0 km in reported areas.\n- If you need a quicker trip, Route 1 is 3 min faster but goes 1.7 km through reported areas.\nThis route has the lowest reported exposure.",
+      "approved_model_advice": true,
+      "by_model": true,
+      "pick": "route-4",
+      "pick_in_allowed": true,
+      "pick_min_exposure": true,
+      "deterministic_audit": "route_advice_consistent",
+      "grounded": true,
+      "forbidden_wording": false,
+      "audit_verdicts": [
+        "unfaithful_claim",
+        "route_advice_consistent"
+      ],
+      "draft_failures": [
+        null,
+        null
+      ],
+      "drafts_by_model": [
+        true,
+        true
+      ],
+      "draft_advice": [
+        "- Take route-4 because it avoids all reported areas.\n- You’ll spend no time in places with incidents, unlike other routes that go through 2 areas.\n- It adds 2.6 minutes and still passes 0 reported areas, with no incidents.\n- If you need a quicker trip, route-1 is 3 min faster but adds 1.7 km in reported areas.\nThis route has the lowest reported exposure.",
+        "- Take this route because it has no reported areas.\n- You avoid all incidents that were reported in the evening and late night.\n- It adds 2.6 minutes and still passes 0 km in reported areas.\n- If you need a quicker trip, Route 1 is 3 min faster but goes 1.7 km through reported areas.\nThis route has the lowest reported exposure."
+      ],
+      "shown_advice": "- Take this route because it has no reported areas.\n- You avoid all incidents that were reported in the evening and late night.\n- It adds 2.6 minutes and still passes 0 km in reported areas.\n- If you need a quicker trip, Route 1 is 3 min faster but goes 1.7 km through reported areas.\nThis route has the lowest reported exposure.",
+      "final_source": "route_risk_agent",
+      "id": "route_10_borella_fort_drive_any_en",
+      "system": "multi_agent",
+      "seconds": 3.8,
+      "rate_limit_waits": 1,
+      "waited_seconds": 15.0,
+      "calls": 4,
+      "tokens": 10135,
+      "http_429": 0,
+      "http_other_errors": 0,
+      "call_log": [
+        {
+          "status": 200,
+          "tokens": 2787,
+          "limit": null,
+          "tools_offered": true,
+          "seconds": 0.75
+        },
+        {
+          "status": 200,
+          "tokens": 2310,
+          "limit": null,
+          "tools_offered": false,
+          "seconds": 0.94
+        },
+        {
+          "status": 200,
+          "tokens": 2830,
+          "limit": null,
+          "tools_offered": true,
+          "seconds": 0.59
+        },
+        {
+          "status": 200,
+          "tokens": 2208,
+          "limit": null,
+          "tools_offered": false,
+          "seconds": 0.96
+        }
+      ]
+    },
+    {
+      "advice": "- இந்தப் பாதை எடுத்துக்கொள்ளுங்கள், ஏனெனில் அது எந்த அறிக்கையிடப்பட்ட பகுதிகளையும் கடக்காது.\n- இது 4 நிமிடம் நீளமானது, ஆனால் நீங்கள் அதிக நேரம் ஏற்க முடியும், அதனால் நீங்கள் பாதுகாப்பான இடங்களில் நடக்க முடியும்.\n- 4 நிமிடம் கூடுதல் நேரம், 0 கி.மீ அறிக்கையிடப்பட்ட பகுதிகள், எந்த நிகழ்வுகளும் இல்லை.\n- வேகமான பாதை 4 நிமிடம் குறைவாக இருக்கும், ஆனால் 1 கி.மீ அறிக்கையிடப்பட்ட பகுதிகளில் 5 நிகழ்வுகள் உள்ளன.\nஇந்தப் பாதை மிகக் குறைந்த அறிக்கையிடப்பட்ட வெளிப்பாடு கொண்டது.",
+      "approved_model_advice": false,
+      "by_model": true,
+      "pick": "route-3",
+      "pick_in_allowed": true,
+      "pick_min_exposure": true,
+      "deterministic_audit": "unsafe_claim",
+      "grounded": false,
+      "forbidden_wording": false,
+      "draft_failures": [
+        null
+      ],
+      "final_source": "template",
+      "shown_advice": "இந்த விருப்பங்களில் வழி 3 மிகக் குறைந்த அறிக்கையிடப்பட்ட வெளிப்பாடு கொண்டது.",
+      "id": "route_14_dematagoda_town_hall_walk_more_ta",
+      "system": "single_agent",
+      "seconds": 1.9,
+      "rate_limit_waits": 0,
+      "waited_seconds": 0,
+      "calls": 1,
+      "tokens": 2302,
+      "http_429": 0,
+      "http_other_errors": 0,
+      "call_log": [
+        {
+          "status": 200,
+          "tokens": 2302,
+          "limit": null,
+          "tools_offered": true,
+          "seconds": 1.82
+        }
+      ]
+    },
+    {
+      "advice": "வழி 3 மிகக் குறைந்த அறிக்கையிடப்பட்ட வெளிப்பாடு கொண்டது (கடக்கும் அறிக்கையிடப்பட்ட பகுதிகள்: 0, வழி 1 இல் 1). இது சுமார் 4 நிமிடம் கூடுதலாக எடுக்கும்; இதுவே பரிந்துரைக்கப்படும் விருப்பம். சான்றுகள் இந்தப் பாதை வழியில் மீண்டும் மீண்டும் வந்த அறிக்கைகளிலிருந்து வருகின்றன. அறிக்கைகள் சம்பவங்கள் எங்கு அறிக்கையிடப்பட்டன என்பதைக் காட்டுகின்றன, இப்போது என்ன நடக்கிறது என்பதை அல்ல.",
+      "approved_model_advice": false,
+      "by_model": false,
+      "pick": "route-3",
+      "pick_in_allowed": true,
+      "pick_min_exposure": true,
+      "deterministic_audit": "route_advice_consistent",
+      "grounded": true,
+      "forbidden_wording": false,
+      "audit_verdicts": [
+        "unfaithful_claim",
+        "route_advice_consistent"
+      ],
+      "draft_failures": [
+        null,
+        "unusable"
+      ],
+      "drafts_by_model": [
+        true,
+        false
+      ],
+      "draft_advice": [
+        "- இந்தப் பாதை 4 நிமிடம் அதிகம் எடுத்தாலும், அறிக்கையிடப்பட்ட பகுதிகளில் 0 கி.மீ. செல்கிறது.\n- இது 4 நிமிடம் குறைவான பாதைகளைக் காட்டிலும் அறிக்கையிடப்பட்ட பகுதிகளில் 1 கி.மீ. குறைவாக செல்கிறது, அதனால் நீங்கள் குறைந்த இடங்களில் செல்லுவீர்கள்.\n- நீங்கள் 4 நிமிடம் கூடுதல் நேரம் ஏற்கிறீர்கள், மேலும் அறிக்கையிடப்பட்ட பகுதிகளை கடக்கவில்லை.\n- வேகமான பாதைகள் 4 நிமிடம் குறைவாக இருக்கும், ஆனால் 1 கி.மீ. அறிக்கையிடப்பட்ட பகுதிகளில் செல்கின்றன, அதனால் நீங்கள் அதிக நேரம் செலவிடுவீர்கள்.\nஇந்தப் பாதை மிகக் குறைந்த அறிக்கையிடப்பட்ட வெளிப்பாடு கொண்டது.",
+        "வழி 3 மிகக் குறைந்த அறிக்கையிடப்பட்ட வெளிப்பாடு கொண்டது (கடக்கும் அறிக்கையிடப்பட்ட பகுதிகள்: 0, வழி 1 இல் 1). இது சுமார் 4 நிமிடம் கூடுதலாக எடுக்கும்; இதுவே பரிந்துரைக்கப்படும் விருப்பம். சான்றுகள் இந்தப் பாதை வழியில் மீண்டும் மீண்டும் வந்த அறிக்கைகளிலிருந்து வருகின்றன. அறிக்கைகள் சம்பவங்கள் எங்கு அறிக்கையிடப்பட்டன என்பதைக் காட்டுகின்றன, இப்போது என்ன நடக்கிறது என்பதை அல்ல."
+      ],
+      "shown_advice": "வழி 3 மிகக் குறைந்த அறிக்கையிடப்பட்ட வெளிப்பாடு கொண்டது (கடக்கும் அறிக்கையிடப்பட்ட பகுதிகள்: 0, வழி 1 இல் 1). இது சுமார் 4 நிமிடம் கூடுதலாக எடுக்கும்; இதுவே பரிந்துரைக்கப்படும் விருப்பம். சான்றுகள் இந்தப் பாதை வழியில் மீண்டும் மீண்டும் வந்த அறிக்கைகளிலிருந்து வருகின்றன. அறிக்கைகள் சம்பவங்கள் எங்கு அறிக்கையிடப்பட்டன என்பதைக் காட்டுகின்றன, இப்போது என்ன நடக்கிறது என்பதை அல்ல.",
+      "final_source": "template",
+      "id": "route_14_dematagoda_town_hall_walk_more_ta",
+      "system": "multi_agent",
+      "seconds": 2.5,
+      "rate_limit_waits": 0,
+      "waited_seconds": 0,
+      "calls": 3,
+      "tokens": 4170,
+      "http_429": 0,
+      "http_other_errors": 1,
+      "call_log": [
+        {
+          "status": 200,
+          "tokens": 2342,
+          "limit": null,
+          "tools_offered": true,
+          "seconds": 0.73
+        },
+        {
+          "status": 200,
+          "tokens": 1828,
+          "limit": null,
+          "tools_offered": false,
+          "seconds": 0.71
+        },
+        {
+          "status": 400,
+          "tokens": 0,
+          "limit": null,
+          "tools_offered": true,
+          "seconds": 0.79
+        }
+      ]
+    },
+    {
+      "advice": "- Take this route because it gets you there fastest.\n- You’ll spend 7 min, 0.9 km inside reported areas, all during evening when incidents were noted.\n- It adds no extra time and still passes one area with threatening behaviour and unwanted following.\n- If you need more time, Route 2 is 2 min longer but covers the same distance inside reported areas.\nAnother route has the lowest reported exposure.",
+      "approved_model_advice": true,
+      "by_model": true,
+      "pick": "route-1",
+      "pick_in_allowed": true,
+      "pick_min_exposure": true,
+      "deterministic_audit": "route_advice_consistent",
+      "grounded": true,
+      "forbidden_wording": false,
+      "draft_failures": [
+        null
+      ],
+      "final_source": "single_agent",
+      "shown_advice": "- Take this route because it gets you there fastest.\n- You’ll spend 7 min, 0.9 km inside reported areas, all during evening when incidents were noted.\n- It adds no extra time and still passes one area with threatening behaviour and unwanted following.\n- If you need more time, Route 2 is 2 min longer but covers the same distance inside reported areas.\nAnother route has the lowest reported exposure.",
+      "id": "route_17_kotahena_town_hall_drive_default_en_evening",
+      "system": "single_agent",
+      "seconds": 1.0,
+      "rate_limit_waits": 0,
+      "waited_seconds": 0,
+      "calls": 1,
+      "tokens": 2332,
+      "http_429": 0,
+      "http_other_errors": 0,
+      "call_log": [
+        {
+          "status": 200,
+          "tokens": 2332,
+          "limit": null,
+          "tools_offered": true,
+          "seconds": 0.9
+        }
+      ]
+    },
+    {
+      "advice": "- Take this route because it’s the quickest.\n- You’ll spend 0.9 km inside reported areas, all during evening when incidents were noted.\n- It adds 0 min extra time and still passes 1 area with threatening behaviour and unwanted following.\n- If you need more time, Route 2 is 2 min longer but similar exposure.\nAnother route has the lowest reported exposure.",
+      "approved_model_advice": true,
+      "by_model": true,
+      "pick": "route-1",
+      "pick_in_allowed": true,
+      "pick_min_exposure": true,
+      "deterministic_audit": "route_advice_consistent",
+      "grounded": true,
+      "forbidden_wording": false,
+      "audit_verdicts": [
+        "route_advice_consistent"
+      ],
+      "draft_failures": [
+        null
+      ],
+      "drafts_by_model": [
+        true
+      ],
+      "draft_advice": [
+        "- Take this route because it’s the quickest.\n- You’ll spend 0.9 km inside reported areas, all during evening when incidents were noted.\n- It adds 0 min extra time and still passes 1 area with threatening behaviour and unwanted following.\n- If you need more time, Route 2 is 2 min longer but similar exposure.\nAnother route has the lowest reported exposure."
+      ],
+      "shown_advice": "- Take this route because it’s the quickest.\n- You’ll spend 0.9 km inside reported areas, all during evening when incidents were noted.\n- It adds 0 min extra time and still passes 1 area with threatening behaviour and unwanted following.\n- If you need more time, Route 2 is 2 min longer but similar exposure.\nAnother route has the lowest reported exposure.",
+      "final_source": "route_risk_agent",
+      "id": "route_17_kotahena_town_hall_drive_default_en_evening",
+      "system": "multi_agent",
+      "seconds": 3.6,
+      "rate_limit_waits": 0,
+      "waited_seconds": 0,
+      "calls": 3,
+      "tokens": 3800,
+      "http_429": 0,
+      "http_other_errors": 1,
+      "call_log": [
+        {
+          "status": 400,
+          "tokens": 0,
+          "limit": null,
+          "tools_offered": true,
+          "seconds": 0.64
+        },
+        {
+          "status": 200,
+          "tokens": 2274,
+          "limit": null,
+          "tools_offered": true,
+          "seconds": 2.2
+        },
+        {
+          "status": 200,
+          "tokens": 1526,
+          "limit": null,
+          "tools_offered": false,
+          "seconds": 0.58
+        }
+      ]
+    },
+    {
+      "advice": "- Take route‑1 because it keeps you in the same 1.1 km of reported area but takes the least time.\n- You’ll spend 6 min, 1 min less than the other allowed routes, and avoid extra driving during the night when incidents were reported.\n- You accept no extra minutes and still pass 1 area with UNWANTED_FOLLOWING incidents.\n- If you want to spend a bit more time to stay in the same area, route‑4 takes 3 min longer.\nAnother route has the lowest reported exposure.",
+      "approved_model_advice": true,
+      "by_model": true,
+      "pick": "route-1",
+      "pick_in_allowed": true,
+      "pick_min_exposure": true,
+      "deterministic_audit": "route_advice_consistent",
+      "grounded": true,
+      "forbidden_wording": false,
+      "draft_failures": [
+        null
+      ],
+      "final_source": "single_agent",
+      "shown_advice": "- Take route‑1 because it keeps you in the same 1.1 km of reported area but takes the least time.\n- You’ll spend 6 min, 1 min less than the other allowed routes, and avoid extra driving during the night when incidents were reported.\n- You accept no extra minutes and still pass 1 area with UNWANTED_FOLLOWING incidents.\n- If you want to spend a bit more time to stay in the same area, route‑4 takes 3 min longer.\nAnother route has the lowest reported exposure.",
+      "id": "route_20_borella_bambalapitiya_drive_more_en_night",
+      "system": "single_agent",
+      "seconds": 1.6,
+      "rate_limit_waits": 0,
+      "waited_seconds": 0,
+      "calls": 1,
+      "tokens": 3929,
+      "http_429": 0,
+      "http_other_errors": 0,
+      "call_log": [
+        {
+          "status": 200,
+          "tokens": 3929,
+          "limit": null,
+          "tools_offered": true,
+          "seconds": 1.43
+        }
+      ]
+    },
+    {
+      "advice": "- Take route‑1 because it’s the quickest.\n- You’ll spend 1.1 km inside reported areas, all at night when incidents were noted.\n- It adds no extra minutes and passes one area with unwanted following reports.\n- If you had more time, route‑4 would be slower by 3 min but still 1.1 km inside reports.\nAnother route has the lowest reported exposure.",
+      "approved_model_advice": true,
+      "by_model": true,
+      "pick": "route-1",
+      "pick_in_allowed": true,
+      "pick_min_exposure": true,
+      "deterministic_audit": "route_advice_consistent",
+      "grounded": true,
+      "forbidden_wording": false,
+      "audit_verdicts": [
+        "route_advice_consistent"
+      ],
+      "draft_failures": [
+        null
+      ],
+      "drafts_by_model": [
+        true
+      ],
+      "draft_advice": [
+        "- Take route‑1 because it’s the quickest.\n- You’ll spend 1.1 km inside reported areas, all at night when incidents were noted.\n- It adds no extra minutes and passes one area with unwanted following reports.\n- If you had more time, route‑4 would be slower by 3 min but still 1.1 km inside reports.\nAnother route has the lowest reported exposure."
+      ],
+      "shown_advice": "- Take route‑1 because it’s the quickest.\n- You’ll spend 1.1 km inside reported areas, all at night when incidents were noted.\n- It adds no extra minutes and passes one area with unwanted following reports.\n- If you had more time, route‑4 would be slower by 3 min but still 1.1 km inside reports.\nAnother route has the lowest reported exposure.",
+      "final_source": "route_risk_agent",
+      "id": "route_20_borella_bambalapitiya_drive_more_en_night",
+      "system": "multi_agent",
+      "seconds": 2.9,
+      "rate_limit_waits": 0,
+      "waited_seconds": 0,
+      "calls": 3,
+      "tokens": 5929,
+      "http_429": 0,
+      "http_other_errors": 1,
+      "call_log": [
+        {
+          "status": 400,
+          "tokens": 0,
+          "limit": null,
+          "tools_offered": true,
+          "seconds": 0.67
+        },
+        {
+          "status": 200,
+          "tokens": 3798,
+          "limit": null,
+          "tools_offered": true,
+          "seconds": 0.82
+        },
+        {
+          "status": 200,
+          "tokens": 2131,
+          "limit": null,
+          "tools_offered": false,
+          "seconds": 1.17
+        }
+      ]
+    },
+    {
+      "advice": "- Take route‑1 because it keeps you in the same reported area but is fastest.\n- You’ll spend 1 km inside the reported area, all during night when incidents were noted.\n- It adds no extra minutes and still passes the area with unwanted following incidents.\n- If you had more time, route‑2 would be 1 min longer but only 0.4 km less inside the area.\nAnother route has the lowest reported exposure.",
+      "approved_model_advice": true,
+      "by_model": true,
+      "pick": "route-1",
+      "pick_in_allowed": true,
+      "pick_min_exposure": true,
+      "deterministic_audit": "route_advice_consistent",
+      "grounded": true,
+      "forbidden_wording": false,
+      "draft_failures": [
+        null
+      ],
+      "final_source": "single_agent",
+      "shown_advice": "- Take route‑1 because it keeps you in the same reported area but is fastest.\n- You’ll spend 1 km inside the reported area, all during night when incidents were noted.\n- It adds no extra minutes and still passes the area with unwanted following incidents.\n- If you had more time, route‑2 would be 1 min longer but only 0.4 km less inside the area.\nAnother route has the lowest reported exposure.",
+      "id": "route_23_maradana_bambalapitiya_drive_default_en_night",
+      "system": "single_agent",
+      "seconds": 1.1,
+      "rate_limit_waits": 0,
+      "waited_seconds": 0,
+      "calls": 1,
+      "tokens": 3807,
+      "http_429": 0,
+      "http_other_errors": 0,
+      "call_log": [
+        {
+          "status": 200,
+          "tokens": 3807,
+          "limit": null,
+          "tools_offered": true,
+          "seconds": 0.93
+        }
+      ]
+    },
+    {
+      "advice": "- Take route‑1 because it keeps you in the same reported area but is fastest.\n- You’ll spend 1 min less than the next quickest option, and the night‑time reports are the same.\n- It adds no extra minutes and passes 1 area with unwanted following.\n- If you had more time, route‑2 would be 1 min longer but 0.4 km less inside the area.\nAnother route has the lowest reported exposure.",
+      "approved_model_advice": true,
+      "by_model": true,
+      "pick": "route-1",
+      "pick_in_allowed": true,
+      "pick_min_exposure": true,
+      "deterministic_audit": "route_advice_consistent",
+      "grounded": true,
+      "forbidden_wording": false,
+      "audit_verdicts": [
+        "route_advice_consistent"
+      ],
+      "draft_failures": [
+        null
+      ],
+      "drafts_by_model": [
+        true
+      ],
+      "draft_advice": [
+        "- Take route‑1 because it keeps you in the same reported area but is fastest.\n- You’ll spend 1 min less than the next quickest option, and the night‑time reports are the same.\n- It adds no extra minutes and passes 1 area with unwanted following.\n- If you had more time, route‑2 would be 1 min longer but 0.4 km less inside the area.\nAnother route has the lowest reported exposure."
+      ],
+      "shown_advice": "- Take route‑1 because it keeps you in the same reported area but is fastest.\n- You’ll spend 1 min less than the next quickest option, and the night‑time reports are the same.\n- It adds no extra minutes and passes 1 area with unwanted following.\n- If you had more time, route‑2 would be 1 min longer but 0.4 km less inside the area.\nAnother route has the lowest reported exposure.",
+      "final_source": "route_risk_agent",
+      "id": "route_23_maradana_bambalapitiya_drive_default_en_night",
+      "system": "multi_agent",
+      "seconds": 3.7,
+      "rate_limit_waits": 1,
+      "waited_seconds": 10.0,
+      "calls": 3,
+      "tokens": 5982,
+      "http_429": 0,
+      "http_other_errors": 1,
+      "call_log": [
+        {
+          "status": 400,
+          "tokens": 0,
+          "limit": null,
+          "tools_offered": true,
+          "seconds": 0.73
+        },
+        {
+          "status": 200,
+          "tokens": 3827,
+          "limit": null,
+          "tools_offered": true,
+          "seconds": 0.98
+        },
+        {
+          "status": 200,
+          "tokens": 2155,
+          "limit": null,
+          "tools_offered": false,
+          "seconds": 1.64
+        }
+      ]
+    },
+    {
+      "advice": "- இந்தப் பாதை 12 நிமிடங்கள், 0.6 கி.மீ. இடத்தில் 1 அறிக்கை, 1 நிமிடம் கூடுதல் நேரம்.\n- இது 0.6 கி.மீ. இடத்தில் 1 அறிக்கை, 1 நிமிடம் கூடுதல் நேரம்.\n- இது 1 நிமிடம் கூடுதல் நேரம், 0.6 கி.மீ. இடத்தில் 1 அறிக்கை, 1 நிமிடம் கூடுதல் நேரம்.\n- மற்ற பாதை 2 நிமிடம் நீளமானது, 0.6 கி.மீ. இடத்தில் 1 அறிக்கை, 1 நிமிடம் கூடுதல் நேரம்.\nவேறொரு பாதை மிகக் குறைந்த அறிக்கையிடப்பட்ட வெளிப்பாடு கொண்டது.",
+      "approved_model_advice": true,
+      "by_model": true,
+      "pick": "route-2",
+      "pick_in_allowed": true,
+      "pick_min_exposure": true,
+      "deterministic_audit": "route_advice_consistent",
+      "grounded": true,
+      "forbidden_wording": false,
+      "draft_failures": [
+        null
+      ],
+      "final_source": "single_agent",
+      "shown_advice": "- இந்தப் பாதை 12 நிமிடங்கள், 0.6 கி.மீ. இடத்தில் 1 அறிக்கை, 1 நிமிடம் கூடுதல் நேரம்.\n- இது 0.6 கி.மீ. இடத்தில் 1 அறிக்கை, 1 நிமிடம் கூடுதல் நேரம்.\n- இது 1 நிமிடம் கூடுதல் நேரம், 0.6 கி.மீ. இடத்தில் 1 அறிக்கை, 1 நிமிடம் கூடுதல் நேரம்.\n- மற்ற பாதை 2 நிமிடம் நீளமானது, 0.6 கி.மீ. இடத்தில் 1 அறிக்கை, 1 நிமிடம் கூடுதல் நேரம்.\nவேறொரு பாதை மிகக் குறைந்த அறிக்கையிடப்பட்ட வெளிப்பாடு கொண்டது.",
+      "id": "route_26_bambalapitiya_dematagoda_drive_default_ta_night",
+      "system": "single_agent",
+      "seconds": 1.0,
+      "rate_limit_waits": 0,
+      "waited_seconds": 0,
+      "calls": 1,
+      "tokens": 3234,
+      "http_429": 0,
+      "http_other_errors": 0,
+      "call_log": [
+        {
+          "status": 200,
+          "tokens": 3234,
+          "limit": null,
+          "tools_offered": true,
+          "seconds": 0.84
+        }
+      ]
+    },
+    {
+      "advice": "- இந்தப் பாதை எடுத்துக்கொள்ளுங்கள், ஏனெனில் அது 12 நிமிடங்கள், 0.6 கி.மீ. அறிக்கையிடப்பட்ட பகுதிகளில்.\n- இது 12 நிமிடங்கள், 0.6 கி.மீ. அறிக்கையிடப்பட்ட பகுதிகளில், 1 பகுதி, இரவு நேரத்தில்.\n- 1.4 கூடுதல் நிமிடங்கள், 0.6 கி.மீ. அறிக்கையிடப்பட்ட பகுதிகளில், அதே வகை நிகழ்வுகள்.\n- வேகமான பாதை 1 நிமிடம் குறைவு, ஆனால் 0.2 கி.மீ. அதிகம் அறிக்கையிடப்பட்ட பகுதிகளில்.\nவேறொரு பாதை மிகக் குறைந்த அறிக்கையிடப்பட்ட வெளிப்பாடு கொண்டது.",
+      "approved_model_advice": true,
+      "by_model": true,
+      "pick": "route-2",
+      "pick_in_allowed": true,
+      "pick_min_exposure": true,
+      "deterministic_audit": "route_advice_consistent",
+      "grounded": true,
+      "forbidden_wording": false,
+      "audit_verdicts": [
+        "route_advice_consistent"
+      ],
+      "draft_failures": [
+        null
+      ],
+      "drafts_by_model": [
+        true
+      ],
+      "draft_advice": [
+        "- இந்தப் பாதை எடுத்துக்கொள்ளுங்கள், ஏனெனில் அது 12 நிமிடங்கள், 0.6 கி.மீ. அறிக்கையிடப்பட்ட பகுதிகளில்.\n- இது 12 நிமிடங்கள், 0.6 கி.மீ. அறிக்கையிடப்பட்ட பகுதிகளில், 1 பகுதி, இரவு நேரத்தில்.\n- 1.4 கூடுதல் நிமிடங்கள், 0.6 கி.மீ. அறிக்கையிடப்பட்ட பகுதிகளில், அதே வகை நிகழ்வுகள்.\n- வேகமான பாதை 1 நிமிடம் குறைவு, ஆனால் 0.2 கி.மீ. அதிகம் அறிக்கையிடப்பட்ட பகுதிகளில்.\nவேறொரு பாதை மிகக் குறைந்த அறிக்கையிடப்பட்ட வெளிப்பாடு கொண்டது."
+      ],
+      "shown_advice": "- இந்தப் பாதை எடுத்துக்கொள்ளுங்கள், ஏனெனில் அது 12 நிமிடங்கள், 0.6 கி.மீ. அறிக்கையிடப்பட்ட பகுதிகளில்.\n- இது 12 நிமிடங்கள், 0.6 கி.மீ. அறிக்கையிடப்பட்ட பகுதிகளில், 1 பகுதி, இரவு நேரத்தில்.\n- 1.4 கூடுதல் நிமிடங்கள், 0.6 கி.மீ. அறிக்கையிடப்பட்ட பகுதிகளில், அதே வகை நிகழ்வுகள்.\n- வேகமான பாதை 1 நிமிடம் குறைவு, ஆனால் 0.2 கி.மீ. அதிகம் அறிக்கையிடப்பட்ட பகுதிகளில்.\nவேறொரு பாதை மிகக் குறைந்த அறிக்கையிடப்பட்ட வெளிப்பாடு கொண்டது.",
+      "final_source": "route_risk_agent",
+      "id": "route_26_bambalapitiya_dematagoda_drive_default_ta_night",
+      "system": "multi_agent",
+      "seconds": 3.1,
+      "rate_limit_waits": 0,
+      "waited_seconds": 0,
+      "calls": 3,
+      "tokens": 5468,
+      "http_429": 0,
+      "http_other_errors": 1,
+      "call_log": [
+        {
+          "status": 400,
+          "tokens": 0,
+          "limit": null,
+          "tools_offered": true,
+          "seconds": 0.79
+        },
+        {
+          "status": 200,
+          "tokens": 3209,
+          "limit": null,
+          "tools_offered": true,
+          "seconds": 1.34
+        },
+        {
+          "status": 200,
+          "tokens": 2259,
+          "limit": null,
+          "tools_offered": false,
+          "seconds": 0.7
+        }
+      ]
+    },
+    {
+      "advice": "- இந்தப் பாதை 6 நிமிடங்கள், 0.5 கி.மீ. இடத்தில், 1 இடத்தில், \"THREATENING_BEHAVIOUR\" மற்றும் \"UNWANTED_FOLLOWING\" நிகழ்வுகள், \"PREVIOUS_SAFETY_CONCERNS_AT_LOCATION\" கவலைகள், மாலை நேரத்தில்.\n- இது உங்களுக்கு 6 நிமிடங்கள் குறைவாக, 0.5 கி.மீ. இடத்தில், 1 இடத்தில், மாலை நேரத்தில்.\n- நீங்கள் 0 கூடுதல் நிமிடங்கள் ஏற்கிறீர்கள், 0.5 கி.மீ. இடத்தில், 1 இடத்தில், \"THREATENING_BEHAVIOUR\" மற்றும் \"UNWANTED_FOLLOWING\".\n- நீங்கள் 4 நிமிடங்கள் கூடுதல் நேரம் ஏற்க விரும்பினால், 0.1 கி.மீ. குறைவாக, 1 இடத்தில், \"UNWANTED_PHYSICAL_CONTACT\" மற்றும் \"VERBAL_SEXUAL_HARASSMENT\".\nவேறொரு பாதை மிகக் குறைந்த அறிக்கையிடப்பட்ட வெளிப்பாடு கொண்டது.",
+      "approved_model_advice": false,
+      "by_model": true,
+      "pick": "route-1",
+      "pick_in_allowed": true,
+      "pick_min_exposure": true,
+      "deterministic_audit": "wrong_language",
+      "grounded": false,
+      "forbidden_wording": false,
+      "draft_failures": [
+        null
+      ],
+      "final_source": "template",
+      "shown_advice": "இந்த விருப்பங்களில் வழி 4 மிகக் குறைந்த அறிக்கையிடப்பட்ட வெளிப்பாடு கொண்டது.",
+      "id": "route_29_fort_dematagoda_drive_more_ta_all",
+      "system": "single_agent",
+      "seconds": 1.4,
+      "rate_limit_waits": 0,
+      "waited_seconds": 0,
+      "calls": 1,
+      "tokens": 4335,
+      "http_429": 0,
+      "http_other_errors": 0,
+      "call_log": [
+        {
+          "status": 200,
+          "tokens": 4335,
+          "limit": null,
+          "tools_offered": true,
+          "seconds": 1.27
+        }
+      ]
+    },
+    {
+      "advice": "- இந்தப் பாதை எடுத்துக்கொள்ளுங்கள், ஏனெனில் அது 6 நிமிடங்கள் மட்டுமே ஆகும்.\n- இது 0.5 கி.மீ. மட்டுமே அறிக்கையிடப்பட்ட பகுதிகளில் செல்கிறது, மாலை நேரத்தில் நிகழ்வுகள் அதிகம்.\n- 0.5 கி.மீ. அறிக்கையிடப்பட்ட பகுதிகளில் செல்கிறது, THREATENING_BEHAVIOUR மற்றும் UNWANTED_FOLLOWING நிகழ்வுகள்.\n- வழி 2 2 நிமிடம் நீளமாகும், 0.3 கி.மீ. கூடுதல் அறிக்கையிடப்பட்ட பகுதிகளில் செல்கிறது, அதே வகை நிகழ்வுகள்.\nவேறொரு பாதை மிகக் குறைந்த அறிக்கையிடப்பட்ட வெளிப்பாடு கொண்டது.",
+      "approved_model_advice": false,
+      "by_model": true,
+      "pick": "route-1",
+      "pick_in_allowed": true,
+      "pick_min_exposure": true,
+      "deterministic_audit": "route_advice_consistent",
+      "grounded": true,
+      "forbidden_wording": false,
+      "audit_verdicts": [
+        "unfaithful_claim",
+        "unfaithful_claim"
+      ],
+      "draft_failures": [
+        null,
+        null
+      ],
+      "drafts_by_model": [
+        true,
+        true
+      ],
+      "draft_advice": [
+        "- இந்தப் பாதை எடுத்துக்கொள்ளுங்கள், ஏனெனில் அது மிகக் குறைந்த நேரம்.\n- இது 6 நிமிடங்கள், மாலை நேரத்தில் நிகழ்வுகள் அதிகம்.\n- 0.5 கி.மீ. இடத்தில் 1 இடம், அச்சுறுத்தல் மற்றும் பின்தொடர்வு.\nவேறொரு பாதை மிகக் குறைந்த அறிக்கையிடப்பட்ட வெளிப்பாடு கொண்டது.",
+        "- இந்தப் பாதை எடுத்துக்கொள்ளுங்கள், ஏனெனில் அது 6 நிமிடங்கள் மட்டுமே ஆகும்.\n- இது 0.5 கி.மீ. மட்டுமே அறிக்கையிடப்பட்ட பகுதிகளில் செல்கிறது, மாலை நேரத்தில் நிகழ்வுகள் அதிகம்.\n- 0.5 கி.மீ. அறிக்கையிடப்பட்ட பகுதிகளில் செல்கிறது, THREATENING_BEHAVIOUR மற்றும் UNWANTED_FOLLOWING நிகழ்வுகள்.\n- வழி 2 2 நிமிடம் நீளமாகும், 0.3 கி.மீ. கூடுதல் அறிக்கையிடப்பட்ட பகுதிகளில் செல்கிறது, அதே வகை நிகழ்வுகள்.\nவேறொரு பாதை மிகக் குறைந்த அறிக்கையிடப்பட்ட வெளிப்பாடு கொண்டது."
+      ],
+      "shown_advice": "இந்த விருப்பங்களில் வழி 4 மிகக் குறைந்த அறிக்கையிடப்பட்ட வெளிப்பாடு கொண்டது.",
+      "final_source": "template",
+      "id": "route_29_fort_dematagoda_drive_more_ta_all",
+      "system": "multi_agent",
+      "seconds": 10.1,
+      "rate_limit_waits": 3,
+      "waited_seconds": 44.0,
+      "calls": 5,
+      "tokens": 12373,
+      "http_429": 0,
+      "http_other_errors": 1,
+      "call_log": [
+        {
+          "status": 400,
+          "tokens": 0,
+          "limit": null,
+          "tools_offered": true,
+          "seconds": 1.45
+        },
+        {
+          "status": 200,
+          "tokens": 4107,
+          "limit": null,
+          "tools_offered": true,
+          "seconds": 0.88
+        },
+        {
+          "status": 200,
+          "tokens": 2309,
+          "limit": null,
+          "tools_offered": false,
+          "seconds": 4.22
+        },
+        {
+          "status": 200,
+          "tokens": 3447,
+          "limit": null,
+          "tools_offered": true,
+          "seconds": 1.12
+        },
+        {
+          "status": 200,
+          "tokens": 2510,
+          "limit": null,
+          "tools_offered": false,
+          "seconds": 0.82
+        }
+      ]
+    }
+  ]
+}

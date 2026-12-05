@@ -52,7 +52,7 @@ Image for slides: [system.png](diagrams/system.png)
 
 ## Report flow
 
-Report analysis and the integrity checks are separate jobs. The orchestration is ordinary code, not a LangGraph graph.
+Report analysis and the integrity checks are separate jobs. The orchestration is ordinary code, not a LangGraph graph. Tap details added after submission run the analysis again (needs migration 017): a re-run never lowers severity, drops a red flag or closes a case, and if it fails the earlier result is kept.
 
 ```mermaid
 flowchart TB
@@ -62,6 +62,8 @@ flowchart TB
   TR --> CX[Extract time and street lighting<br/>ask the traveller if missing]
   CX --> SAVE[(Traveller confirms: report saved)]
   SAVE --> CL
+  SAVE -. later .-> TAP[Traveller adds tap details<br/>lighting, crowd, setting, transport]
+  TAP -. "analysis runs again, at most twice" .-> CL
   SAVE --> IN2[Integrity checks<br/>duplicates, spam, missing details]
   subgraph analysis[Incident analysis job, ordered in code]
     CL[Classifier] --> SA[Severity assessor<br/>extra parallel samples when unsure]

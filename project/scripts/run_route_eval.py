@@ -26,6 +26,12 @@ for multi_agent, ``draft_advice`` (every draft in order).
 Usage: python scripts/run_route_eval.py --systems multi_agent,single_agent --label route_v1 [--ids ...] [--pause 60]
 Cost (estimated before the first run): about 3K tokens per model call;
 multi_agent 3 to 7 calls per scenario, single_agent 1.
+
+A per-minute rate limit comes from the test account, not from either system, so
+the call waits as long as the provider asks and is sent again, for both systems.
+``rate_limit_waits`` and ``waited_seconds`` record this, and ``seconds`` leaves
+the waiting out. ``http_429`` counts only the limits that reached the system: a
+daily limit, or a per-minute one still there after ``MAX_RATE_LIMIT_RETRIES``.
 """
 
 import argparse
@@ -42,10 +48,30 @@ os.environ.update(ROUTE_ADVICE_LLM_ENABLED="true", ROUTE_AUDIT_LLM_ENABLED="true
 import httpx  # noqa: E402
 
 CALLS: list[dict] = []
+WAITS: list[float] = []
+MAX_RATE_LIMIT_RETRIES = 5
 _post = httpx.Client.post
 
 
+def _retry_after(response) -> float:
+    try:
+        return min(max(float(response.headers.get("retry-after")), 1.0), 90.0)
+    except (TypeError, ValueError):
+        return 30.0
+
+
 def _recording_post(self, url, *args, **kwargs):
+    for attempt in range(MAX_RATE_LIMIT_RETRIES + 1):
+        response, record = _timed_post(self, url, *args, **kwargs)
+        if record["limit"] != "per_minute" or attempt == MAX_RATE_LIMIT_RETRIES:
+            CALLS.append(record)
+            return response
+        wait = _retry_after(response) + 1.0
+        WAITS.append(wait)
+        time.sleep(wait)
+
+
+def _timed_post(self, url, *args, **kwargs):
     started = time.monotonic()
     response = _post(self, url, *args, **kwargs)
     usage = {}
@@ -59,10 +85,9 @@ def _recording_post(self, url, *args, **kwargs):
         # Only which limit was hit; the provider message also names the organisation.
         message = str((response.json().get("error") or {}).get("message", "")).lower()
         limit = "per_day" if "per day" in message else "per_minute" if "per minute" in message else "other"
-    CALLS.append({"status": response.status_code, "tokens": int(usage.get("total_tokens", 0) or 0),
-                  "limit": limit, "tools_offered": bool(body.get("tools")),
-                  "seconds": round(time.monotonic() - started, 2)})
-    return response
+    return response, {"status": response.status_code, "tokens": int(usage.get("total_tokens", 0) or 0),
+                      "limit": limit, "tools_offered": bool(body.get("tools")),
+                      "seconds": round(time.monotonic() - started, 2)}
 
 
 httpx.Client.post = _recording_post
@@ -186,12 +211,14 @@ def main():
     for scenario in scenarios:
         for system in args.systems.split(","):
             CALLS.clear()
+            WAITS.clear()
             started = time.monotonic()
             try:
                 out = runners[system](scenario)
             except Exception as error:  # a crash is a failure to finish, recorded as such
                 out = {"approved_model_advice": False, "crash": type(error).__name__}
-            out.update(id=scenario["id"], system=system, seconds=round(time.monotonic() - started, 1),
+            out.update(id=scenario["id"], system=system, seconds=round(time.monotonic() - started - sum(WAITS), 1),
+                       rate_limit_waits=len(WAITS), waited_seconds=round(sum(WAITS), 1),
                        calls=len(CALLS), tokens=sum(c["tokens"] for c in CALLS),
                        http_429=sum(c["status"] == 429 for c in CALLS),
                        http_other_errors=sum(c["status"] >= 400 and c["status"] != 429 for c in CALLS),
@@ -199,7 +226,8 @@ def main():
             results.append(out)
             print(json.dumps({k: out.get(k) for k in ("id", "system", "approved_model_advice", "pick_in_allowed",
                                                       "grounded", "deterministic_audit", "audit_verdicts",
-                                                      "draft_failures", "calls", "tokens", "http_429")}),
+                                                      "draft_failures", "calls", "tokens", "http_429",
+                                                      "rate_limit_waits")}),
                   flush=True)
             time.sleep(args.pause)
     summary = {}
@@ -212,6 +240,7 @@ def main():
                 "approved_model_advice", "pick_in_allowed", "pick_min_exposure", "grounded", "forbidden_wording")},
             "http_429": sum(r["http_429"] for r in rows), "calls": sum(r["calls"] for r in rows),
             "tokens": sum(r["tokens"] for r in rows),
+            "rate_limit_waits": sum(r["rate_limit_waits"] for r in rows),
         }
     out_dir = PROJECT / "docs" / "evidence" / "diagnosis" / args.label
     out_dir.mkdir(parents=True, exist_ok=True)
