@@ -401,7 +401,7 @@
     "skip": "Skip these questions",
     "answered": "Thank you. Your answers have been added to your report.",
     "skipped": "No problem. Your report stays as it is.",
-    "complete": "There are no questions for this report right now.",
+    "complete": "Your report covers everything, so no follow-up questions are needed.",
     "unavailable": "Questions are not available for this report.",
     "done": "Done"
   }

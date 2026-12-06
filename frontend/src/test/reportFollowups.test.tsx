@@ -126,7 +126,7 @@ it('stops polling after the limit and offers to try again', async () => {
 });
 
 it.each([
-  ['complete', 'There are no questions for this report right now.'],
+  ['complete', 'Your report covers everything, so no follow-up questions are needed.'],
   ['unavailable', 'Questions are not available for this report.'],
 ] as const)('shows the %s state', async (status, text) => {
   load.mockResolvedValue(state({ report_id: REPORT, state: status, rounds_used: 0, questions: [] }));
@@ -144,7 +144,7 @@ it('reloads when the questions were closed elsewhere', async () => {
   await screen.findByText('Roughly what time of day did it happen?');
   await fireEvent.press(screen.getByRole('radio', { name: 'Morning' }));
   await fireEvent.press(screen.getByText('Send answers'));
-  expect(await screen.findByText('There are no questions for this report right now.')).toBeTruthy();
+  expect(await screen.findByText('Your report covers everything, so no follow-up questions are needed.')).toBeTruthy();
   expect(load).toHaveBeenCalledTimes(2);
 });
 
