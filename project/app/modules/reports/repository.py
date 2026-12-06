@@ -828,13 +828,19 @@ class ReportAnalysisRepository:
                 "report_id", scope["p_report_id"]).eq("country", country).eq("region", region).limit(1).execute().data
             if not analysis or analysis[0].get("state") != "completed" or not analysis[0].get("missing_details"):
                 return None
-            report = db.table("reports").select("status,english_text,language").eq(
+            report = db.table("reports").select(
+                "status,english_text,language,time_period,incident_date,incident_clock_time").eq(
                 "id", scope["p_report_id"]).eq("country", country).eq("region", region).limit(1).execute().data
             if not report or report[0].get("status") != "received":
                 return None
-            return {"english_text": report[0]["english_text"], "language": report[0].get("language"),
+            row = report[0]
+            return {"english_text": row["english_text"], "language": row.get("language"),
                     "incident_type": analysis[0].get("incident_type") or "unknown",
-                    "missing_details": list(analysis[0]["missing_details"])}
+                    "missing_details": list(analysis[0]["missing_details"]),
+                    # The reporter already chose a time on the review screen (or wrote a date or
+                    # clock time); the analysis reads only the text, so it may still list time.
+                    "time_given": (row.get("time_period") not in (None, "unknown")
+                                   or bool(row.get("incident_date")) or bool(row.get("incident_clock_time")))}
         except ReportRepositoryError:
             raise
         except Exception:

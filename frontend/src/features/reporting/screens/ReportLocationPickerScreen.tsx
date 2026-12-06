@@ -10,8 +10,12 @@ export function ReportLocationPickerScreen() {
   const { t } = useTranslation('reporting');
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
-  const [coord, setCoord] = useState<{ latitude: number; longitude: number } | null>(null);
-  const initial = { latitude: 6.9271, longitude: 79.8612, latitudeDelta: 0.5, longitudeDelta: 0.5 };
+  const start: { latitude: number; longitude: number } | undefined = route.params?.initial;
+  const [coord, setCoord] = useState<{ latitude: number; longitude: number } | null>(start ?? null);
+  // Zoomed in on a suggested place so she can check it; otherwise the wider Colombo view.
+  const initial = start
+    ? { ...start, latitudeDelta: 0.03, longitudeDelta: 0.03 }
+    : { latitude: 6.9271, longitude: 79.8612, latitudeDelta: 0.5, longitudeDelta: 0.5 };
   return (
     <View style={{ flex: 1 }}>
       <MapView style={{ flex: 1 }} initialRegion={initial} onPress={(e) => setCoord(e.nativeEvent.coordinate)}>

@@ -444,8 +444,8 @@ export function ReportSubmittedScreen({ navigation, route }: Props) {
         <Text variant="bodyLarge">{t('submitted.empty')}</Text>
       )}
       <Portal>
-        <Dialog visible={Boolean(dialog)} onDismiss={() => { setDialog(undefined); }}>
-          <Dialog.Title>
+        <Dialog visible={Boolean(dialog)} style={styles.dialog} onDismiss={() => { setDialog(undefined); }}>
+          <Dialog.Title style={styles.dialogTitle}>
             {dialog?.kind === 'consent' ? t('submitted.confirmConsent')
               : dialog?.kind === 'withdraw' ? t('submitted.confirmWithdraw')
                 : dialog?.kind === 'delete' ? t('submitted.confirmDelete')
@@ -455,7 +455,7 @@ export function ReportSubmittedScreen({ navigation, route }: Props) {
             {dialog?.kind === 'deleted' && actionDemo ? (
               <Text variant="bodyMedium" style={styles.feedback}>{t('submitted.demoAction')}</Text>
             ) : null}
-            <Text variant="bodyLarge">
+            <Text variant="bodyLarge" style={styles.dialogText}>
               {dialog?.kind === 'consent' && consentNotice
                 ? dialog.choice === 'anonymous'
                   ? consentNotice.option_anonymous_text
@@ -466,17 +466,20 @@ export function ReportSubmittedScreen({ navigation, route }: Props) {
                       : ''}
             </Text>
           </Dialog.Content>
-          <Dialog.Actions>
+          <Dialog.Actions style={styles.dialogActions}>
+            {/* Direct children only: Dialog.Actions adds props such as `compact` to each child, which a
+                Fragment cannot take. */}
             {dialog?.kind === 'deleted' ? (
-              <AppButton mode="contained" onPress={() => { finish('Home'); }}>{tc('done')}</AppButton>
-            ) : (
-              <>
-                <AppButton mode="text" onPress={() => { setDialog(undefined); }}>{tc('cancel')}</AppButton>
-                <AppButton mode="contained" disabled={Boolean(busyAction)} onPress={confirmDialog}>
-                  {t('submitted.confirmAction')}
-                </AppButton>
-              </>
-            )}
+              <AppButton mode="contained" style={styles.dialogButton} onPress={() => { finish('Home'); }}>{tc('done')}</AppButton>
+            ) : null}
+            {dialog && dialog.kind !== 'deleted' ? (
+              <AppButton mode="contained" style={styles.dialogButton} disabled={Boolean(busyAction)} onPress={confirmDialog}>
+                {t('submitted.confirmAction')}
+              </AppButton>
+            ) : null}
+            {dialog && dialog.kind !== 'deleted' ? (
+              <AppButton mode="text" style={styles.dialogButton} onPress={() => { setDialog(undefined); }}>{tc('cancel')}</AppButton>
+            ) : null}
           </Dialog.Actions>
         </Dialog>
       </Portal>
@@ -485,6 +488,13 @@ export function ReportSubmittedScreen({ navigation, route }: Props) {
 }
 
 const styles = StyleSheet.create({
+  // The confirmation popup: a card with square-ish corners and full-width stacked buttons,
+  // like the repetition warning on the review screen, not Paper's default pill-shaped dialog.
+  dialog: { borderRadius: tokens.radii.md, backgroundColor: tokens.colors.surface },
+  dialogTitle: { fontSize: 22, lineHeight: 28, flexShrink: 1, color: tokens.colors.textPrimary },
+  dialogText: { color: tokens.colors.textPrimary, lineHeight: 24, flexShrink: 1 },
+  dialogActions: { flexDirection: 'column', alignItems: 'stretch', gap: tokens.spacing.sm },
+  dialogButton: { width: '100%', marginLeft: 0, marginRight: 0 },
   content: { gap: tokens.spacing.md },
   footerButtons: {
     flexDirection: 'row',

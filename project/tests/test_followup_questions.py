@@ -211,6 +211,27 @@ async def test_nothing_is_written_when_no_questions_are_needed_or_the_database_i
     assert writer.calls == []
 
 
+@pytest.mark.asyncio
+async def test_no_time_question_when_the_reporter_already_chose_a_time():
+    writer = Writer(RuntimeError("down"))
+    # Time was the only gap: nothing is asked, so the app says the report covers everything.
+    only_time = IssueRepository({**INPUTS, "missing_details": ["time"], "time_given": True})
+    assert await issue_followup_questions(REPORT_ID, "lk", "western", repository=only_time, writer=writer,
+                                          logger=Log()) == "not_needed"
+    assert only_time.stored == []
+    # Other gaps are still asked about, without the time.
+    more = IssueRepository({**INPUTS, "missing_details": ["time", "location", "witnesses"], "time_given": True})
+    assert await issue_followup_questions(REPORT_ID, "lk", "western", repository=more, writer=writer,
+                                          logger=Log()) == "issued"
+    assert [question["field"] for question in more.stored[0][1]] == ["location", "witnesses"]
+
+
+def test_only_a_chosen_time_is_dropped_from_the_missing_details():
+    from app.agents.incident_analysis.followup_questions import still_missing
+    assert still_missing(["time", "location"], time_given=True) == ["location"]
+    assert still_missing(["time", "location"], time_given=False) == ["time", "location"]
+
+
 # --- the analysis reads the answers --------------------------------------------------------
 
 ANSWERS = (ReporterAnswer(field="what_happened", question="Which best describes what happened?",

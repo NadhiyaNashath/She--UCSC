@@ -10,7 +10,11 @@ export type ReportStackParamList = {
   ReportReview: undefined;
   ReportSubmitted: { demo?: boolean } | undefined;
   ReportGuidance: { reportId: string };
-  ReportLocationPicker: { onSelect: (coord: { latitude: number; longitude: number }) => void };
+  ReportLocationPicker: {
+    onSelect: (coord: { latitude: number; longitude: number }) => void;
+    // Where the pin starts, e.g. the location suggested from the description.
+    initial?: { latitude: number; longitude: number };
+  };
 };
 
 export type MainTabParamList = {
