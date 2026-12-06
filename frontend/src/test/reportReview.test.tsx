@@ -185,6 +185,26 @@ describe('Review and submit report screen', () => {
     jest.restoreAllMocks();
   });
 
+  it.each([
+    ['morning', null, false],
+    ['afternoon', null, false],
+    ['evening', null, true],
+    ['night', null, true],
+    ['evening', '19:00', true],
+    ['morning', '09:00', false],
+    ['evening', '17:30', false],
+  ] as const)('uses description time %s / %s to ask only for needed lighting', async (period, clock, lighting) => {
+    jest.spyOn(testServices.reports, 'prepareReport').mockImplementation(async (request) => ({
+      mode: 'api', data: preparation(request, {
+        integrity_context: { status: 'assessed', period, clock_time: clock, street_lighting: null },
+      }),
+    }));
+    const { view } = await enterReview();
+    expect(screen.queryByText('Roughly when did this happen? (required)')).toBeNull();
+    expect(Boolean(screen.queryByText('What was the street-light condition? (required)'))).toBe(lighting);
+    view.unmount();
+  });
+
   it('prepares on entry and shows only redacted text plus the labelled translation', async () => {
     const prepare = mockPreparation();
     const { view } = await enterReview();
@@ -371,14 +391,14 @@ describe('Review and submit report screen', () => {
         preparedResult: expect.anything(),
       });
 
-      const submitButton = screen.getByRole('button', { name: 'Submit report' });
+      const submitButton = screen.getByRole('button', { name: 'Submit' });
       expect(submitButton.props.accessibilityState?.disabled).toBe(false);
       await fireEvent.press(submitButton);
       expect(create).toHaveBeenCalledTimes(1);
       expect(await screen.findByText('We are not sure your report was sent. Try again to send it safely.')).toBeTruthy();
       expect(draftSnapshot?.createAttemptStatus).toBe('uncertain');
       expect(draftSnapshot?.idempotencyKey).toBe(create.mock.calls[0][1]);
-      await fireEvent.press(screen.getByRole('button', { name: 'Submit report' }));
+      await fireEvent.press(screen.getByRole('button', { name: 'Submit' }));
 
       expect(await screen.findByText('Reference code: SS-2026-0001')).toBeTruthy();
       expect(navigationRef.getCurrentRoute()?.name).toBe('ReportSubmitted');
@@ -412,7 +432,7 @@ describe('Review and submit report screen', () => {
     const { view } = await enterReview();
 
     await waitFor(() => { expect(prepare).toHaveBeenCalledTimes(2); }, { timeout: 4_000 });
-    await fireEvent.press(screen.getByRole('button', { name: 'Submit report' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Submit' }));
     await screen.findByText('Reference code: SS-2026-0001');
     expect(create.mock.calls[0][0].preparation_id).toBe('00000000-0000-4000-8000-000000000302');
     view.unmount();
@@ -437,7 +457,7 @@ describe('Review and submit report screen', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Next' }));
     await screen.findByText(REDACTED_TEXT);
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Submit report' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Submit' }));
     expect(create).toHaveBeenCalledTimes(1);
     jest.mocked(useAuth).mockReturnValue(authValue('reporter-b'));
     await view.rerender(reviewTestTree(navigationRef));
@@ -459,7 +479,7 @@ describe('Review and submit report screen', () => {
     );
     const { view } = await enterReview();
 
-    const submit = screen.getByRole('button', { name: 'Submit report' });
+    const submit = screen.getByRole('button', { name: 'Submit' });
     await fireEvent.press(submit);
     await fireEvent.press(submit);
     expect(create).toHaveBeenCalledTimes(1);
@@ -482,7 +502,7 @@ describe('Review and submit report screen', () => {
       .map((method) => jest.spyOn(console, method).mockImplementation(() => undefined));
     const { view } = await enterReview();
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Submit report' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Submit' }));
     await screen.findByText('Reference code: SS-2026-0001');
     const output = consoleSpies.flatMap((spy) => spy.mock.calls).flat().join(' ');
     for (const sensitiveValue of [

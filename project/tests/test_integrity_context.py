@@ -6,13 +6,55 @@ import httpx
 import pytest
 from pydantic import SecretStr
 
-from app.agents.integrity.context import GroqContextAnalyzer, needs_street_lighting, period_for_clock, validate_extraction
+from app.agents.integrity.context import (
+    GroqContextAnalyzer, explicit_time_context, needs_street_lighting,
+    period_for_clock, validate_extraction, with_explicit_time,
+)
+from app.shared.schemas.reporting import ReportContextAssessment
 from app.core.config import Settings
 
 
 def extraction(**updates):
     return {"clock_time": None, "period": None, "street_lighting": None,
             "time_evidence": None, "lighting_evidence": None, **updates}
+
+
+@pytest.mark.parametrize("description,clock,period,lighting", [
+    ("A man followed me last night.", None, "night", True),
+    ("It happened in the eve.", None, "evening", True),
+    ("It happened this evening.", None, "evening", True),
+    ("A man followed me in the morning.", None, "morning", False),
+    ("It happened yesterday afternoon.", None, "afternoon", False),
+    ("It happened late at night.", None, "night", True),
+    ("It happened late night.", None, "late_night", True),
+    ("I was followed at 7 pm.", "19:00", "evening", True),
+    ("I was followed at 9 a.m.", "09:00", "morning", False),
+    ("I was followed at 23:15.", "23:15", "night", True),
+    ("I was followed at 17:30.", "17:30", "evening", False),
+    ("It happened at midnight.", "00:00", "late_night", True),
+])
+def test_explicit_description_time_survives_missing_model_context(description, clock, period, lighting):
+    result = with_explicit_time(ReportContextAssessment(), description)
+    assert result.status == "assessed" and result.clock_time == clock and result.period == period
+    assert needs_street_lighting(result.clock_time, result.period) is lighting
+    assert result.street_lighting is None
+
+
+@pytest.mark.parametrize("description", [
+    "A man followed me.", "It happened at 7.", "It happened at 7 pm or 9 pm.",
+    "It happened in the morning or evening.", "It was not at night.",
+    "Maybe it was evening.", "I left in the morning and was followed at night.",
+    "It happened at 7-9 pm.", "I can't remember if it was night.",
+])
+def test_fallback_leaves_missing_uncertain_or_multiple_times_for_model_or_reporter(description):
+    assert explicit_time_context(description) == ReportContextAssessment()
+
+
+def test_fallback_preserves_model_time_and_lighting_findings():
+    model = ReportContextAssessment(status="assessed", period="morning", street_lighting="dim")
+    assert with_explicit_time(model, "A fictional night report.") == model
+    lighting = ReportContextAssessment(status="assessed", street_lighting="dim")
+    assert with_explicit_time(lighting, "It happened at night.").street_lighting == "dim"
 
 
 @pytest.mark.parametrize("clock,period,needed", [
