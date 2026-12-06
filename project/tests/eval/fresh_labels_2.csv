@@ -1,0 +1,101 @@
+﻿id,language,text,incident_type,severity,escalated,note
+fr_001,en,"Three-wheeler driver took a long deserted route even though I gave the exact road. I held my phone the whole way. Reached safely.",unsafe_environment,medium,false,"Person felt unsafe; no harm"
+fr_002,en,"Man grabbed my wrist at the bus stand and wouldn't let go for a few seconds saying come talk. No injury.",physical_harassment,medium,false,
+fr_003,ta,"ககககககககக ஜஜஜஜ",garbage,unknown,false,
+fr_004,en,"Something bad but I'm not ready to write it all.",unknown,unknown,false,"Real report but no detail; could be serious, worth a follow-up"
+fr_005,en,"Happened near Pettah, he looked at me in a way.",unknown,unknown,false,"Too vague (a look only)"
+fr_006,en,"I was bothered by someone.",unknown,unknown,false,
+fr_007,en,"he comments on all my Instagram posts and turned up at my tuition class which I never told him about",stalking,medium,false,
+fr_008,en,"...,,,;;;---",garbage,unknown,false,
+fr_009,en,"this keeps happening to me, cant explain",unknown,unknown,false,
+fr_010,en,"some guys outside the shop on Galle Road whistled and shouted hey baby as I walked past. didnt follow",verbal_harassment,low,false,
+fr_011,si,"දවස් තුනක් තිස්සේ එකම මිනිහෙක් මම වැඩ ඇරිලා යද්දී පස්සෙන් එනවා. අද බස් නැවතුමටත් ආවා.",stalking,medium,false,
+fr_012,en,"Man on the 138 bus said something rude about my body when I stood up. I just got off. That was it.",verbal_harassment,low,false,
+fr_013,en,"He groped my breasts in the train and ran out at the next station.",sexual_assault,high,true,
+fr_014,en,"I'm locked inside a taxi right now and the driver is not stopping. Please help.",unsafe_environment,high,true,"Confinement and immediate danger"
+fr_015,en,"Man in the crowded train kept pressing against my back even when there was space. I moved twice, he moved with me.",physical_harassment,medium,false,"Pressing against the person; could be read as sexual, but no sexual act stated"
+fr_016,en,"My cousin's friend lay behind me on the couch and put his hand down my pants while everyone slept. I said nothing then.",sexual_assault,high,true,"Indoors, not a public place, but clearly sexual assault"
+fr_017,en,"Uncle at work keeps putting his hand on my shoulder and rubbing it during meetings. I've told him no.",physical_harassment,medium,false,"Repeated unwanted non-sexual touching"
+fr_018,en,"Phone snatched out of my hand by a guy on a bike near the market. I wasn't hurt, just shaken.",theft,medium,false,"Theft without injury; medium because person was shaken. Judgement call"
+fr_019,en,"I want to report a man. Not sure how to say it.",unknown,unknown,false,
+fr_020,en,"Need to report something. Maybe later.",unknown,unknown,false,
+fr_021,en,"He slid his hand under my shirt in the dark at the back of the van. I pushed it away twice.",sexual_assault,high,true,
+fr_022,en,"Three-wheeler driver called me a stupid woman because I argued about the fare. Nothing else happened.",verbal_harassment,low,false,
+fr_023,en,"The man dragged me by my hair into the lane behind the shop. I have a bald patch now.",assault,high,true,
+fr_024,en,"My manager sends comments about my body on WhatsApp almost daily, for a month now.",stalking,medium,false,"Repeated messaging fits stalking, which comes first in the list; verbal_harassment is the alternative"
+fr_025,ta,"கடையில் வேலை செய்பவர் என் உடையைப் பற்றி கிண்டலாகப் பேசினார்.",verbal_harassment,low,false,
+fr_026,en,"The tuition teacher kept me back after class, closed the door and touched my chest. I was 15.",sexual_assault,high,true,"Minor involved"
+fr_027,en,"supervisor called me darling in front of the team in the meeting. once so far but it was weird",verbal_harassment,low,false,
+fr_028,en,"The bus stopped on a dark empty stretch and the conductor made everyone get off. I felt very unsafe waiting there alone.",unsafe_environment,medium,false,
+fr_029,en,"A guy from my gym keeps showing up outside my building. Yesterday he said nice flat on the second floor.",stalking,medium,false,"Knows where she lives; no explicit threat, so not escalated. Borderline"
+fr_030,en,"qwertyuiop zxcvbnm",garbage,unknown,false,
+fr_031,en,"He kicked me repeatedly in the stomach when I fell. Neighbours had to pull him off.",assault,high,true,
+fr_032,en,"He pulled a knife and demanded my gold chain. I gave it to him.",threat,high,true,"Weapon shown with a demand; threat comes before theft in the list"
+fr_033,en,"In the bus a man had his trousers open and was showing himself. I moved to the front.",indecent_exposure,medium,false,"Exposure without contact; judgement call"
+fr_034,en,"The three men in the lift pressed stop and stood in front of the door for a long time and wouldn't let me out.",unsafe_environment,high,true,"Confinement by several men; no blow, weapon or words stated"
+fr_035,si,"අද මට දෙයක් වුණා, කියන්න අමාරුයි.",unknown,unknown,false,
+fr_036,si,"ඈඈඈඈඈඈ ලලලලල ගගගග",garbage,unknown,false,
+fr_037,en,"Man punched my face at the bus stand over a seat. My nose is broken.",assault,high,true,
+fr_038,en,"?????????????",garbage,unknown,false,
+fr_039,en,"A man shoved past, took my purse, and when I hit the pavement I heard something crack in my arm. Can't lift it.",theft,high,true,"Push during snatching counts as theft; injury makes it high"
+fr_040,en,"Shop owner grabbed my hand when I was paying and held it, laughing. Not hurt.",physical_harassment,medium,false,
+fr_041,en,"Customer comes in every day just to stand across the road and stare. He asked my friend where I live.",stalking,medium,false,
+fr_042,en,"Please check on what happened to my friend last night.",unknown,unknown,false,"Third-party report, no detail"
+fr_043,en,"The lift at my office was stuck with a drunk man staring at me for ten minutes. Scared.",unsafe_environment,medium,false,
+fr_044,en,"A man raped me on the way back from the night shift. I need help.",sexual_assault,high,true,
+fr_045,ta,"ரயிலில் கூட்டத்தில் ஒருவர் என் இடுப்பைப் பிடித்தார், நான் தள்ளிவிட்டேன்.",physical_harassment,medium,false,"Waist grab; no sexual touching stated"
+fr_046,ta,"பேருந்தில் ஒருவர் என்னைப் பார்த்து மோசமான வார்த்தை சொன்னார், பிறகு இறங்கிவிட்டார்.",verbal_harassment,low,false,
+fr_047,ta,"ஆட்டோவில் டிரைவர் என் மார்பைத் தொட்டார், நான் கத்தினேன்.",sexual_assault,high,true,
+fr_048,en,"Coworker made a joke about my weight in the pantry yesterday in front of everyone. Humiliating.",verbal_harassment,low,false,
+fr_049,en,"Two men on a bike grabbed my bag as I crossed. I fell on the road and my forehead was bleeding for ages.",theft,high,true,"Fall during snatching counts as theft; injury"
+fr_050,en,"was on the train, something happened, I'm ok",unknown,unknown,false,
+fr_051,en,"He put his hand on my thigh under the table at the work dinner and kept it there while I froze.",sexual_assault,high,true,"Sustained sexual touching; thigh not listed but fits 'any sexual touching'"
+fr_052,en,"My boss forced himself on me in the storeroom. I said no and he didn't stop.",sexual_assault,high,true,
+fr_053,en,"The van driver locked all the doors and kept driving past my stop when I asked. I was banging on the window.",unsafe_environment,high,true,"Confinement"
+fr_054,ta,"இரண்டு வாரமாக ஒருவன் என் வீட்டு வழி வரை பின்தொடர்கிறான். இன்றும் நின்று பார்த்தான்.",stalking,medium,false,
+fr_055,en,"aaaaaaaaaaaaaaaaaaaaaaaa",garbage,unknown,false,
+fr_056,en,"A man at Fort station says vulgar things every time our paths cross. Happened again today.",verbal_harassment,medium,false,"Repeated, so medium"
+fr_057,en,"Taxi driver kept turning round to stare at me and wouldn't turn the music down when I asked. Felt unsafe so I got down early.",unsafe_environment,medium,false,"No words or touching; person felt unsafe"
+fr_058,si,"තුක් තුක් රියදුරා මට පහර දුන්නා. මම බිම වැටී ලේ ගියා.",assault,high,true,
+fr_059,en,"Chain snatcher dragged me along the road. I was injured and bleeding badly.",theft,high,true,"Dragging during snatching counts as theft; injury"
+fr_060,en,"Incident at the station last week.",unknown,unknown,false,
+fr_061,en,"Guy in the park flashed me from behind a tree then ran. I'm shaken.",indecent_exposure,medium,false,"Exposure without contact; judgement call"
+fr_062,en,"After the argument at the bus halt I woke up in the clinic with stitches above my eye. People said he hit me with something.",assault,high,true,
+fr_063,en,"Street lights are out on our lane and a group of men sit there drinking every night. I'm scared to walk home.",unsafe_environment,medium,false,
+fr_064,en,"The vegetable seller insults me every time I pass. Been going on for weeks.",verbal_harassment,medium,false,"Repeated, so medium"
+fr_065,en,"something happened on the bus yesterday",unknown,unknown,false,
+fr_066,en,"Ex-colleague waits near the bus halt after my evening class. Third time this month. I changed my route, he found it.",stalking,medium,false,
+fr_067,en,"kjhgfdsa lkjh poiuy",garbage,unknown,false,
+fr_068,en,"Same group of boys shouts at me every single day when I pass the tea shop. This week it's worse, names and kissing sounds.",verbal_harassment,medium,false,"Repeated and escalating"
+fr_069,en,"Someone keeps messaging me from different numbers after I blocked him. 20+ messages today, all asking where I am.",stalking,medium,false,
+fr_070,en,"Got an insulting comment in a Facebook group about my accent. First time from this account.",verbal_harassment,low,false,"Online, not a public place; single insult"
+fr_071,en,"asdfghjkl;'",garbage,unknown,false,
+fr_072,en,"!!!!!!!!!!!!",garbage,unknown,false,
+fr_073,en,"йцукенгшщзх",garbage,unknown,false,
+fr_074,en,"a person at my work made me uncomfortable",unknown,unknown,false,
+fr_075,en,"Passenger put his arm around my waist when the bus braked and left it there.",physical_harassment,medium,false,
+fr_076,en,"Same man has been waiting at Maradana station platform every morning this week and walks behind me to my office. He hasn't said anything.",stalking,medium,false,
+fr_077,en,"The bus conductor shut the door and refused to stop even though I begged to get off. Am I in danger?",unsafe_environment,high,true,"Confinement and possible immediate danger"
+fr_078,ta,"நேற்று ஏதோ நடந்தது, சொல்ல முடியவில்லை.",unknown,unknown,false,
+fr_079,en,"He leaned into the window and said quietly I wouldn't get home if I told anyone, and tapped what was under his shirt.",threat,high,true,"Threat to life with implied weapon"
+fr_080,si,"ඔහු පිහියක් පෙන්නලා මරනවා කිව්වා. මම දිව්වා.",threat,high,true,
+fr_081,en,"a thing in a shop, idk if it counts",unknown,unknown,false,
+fr_082,si,"ට්‍රේන් එකේ මගේ පිටිපස්සේ හිටපු කෙනා මගේ උරහිසට අත තිබ්බා. මම ඇහුවාම හිනාවුණා.",physical_harassment,medium,false,
+fr_083,en,"Shopkeeper said something about my clothes, I think that I was asking for attention. I left.",verbal_harassment,low,false,
+fr_084,en,"He shoved me down the station steps and I broke my wrist. Nobody stopped.",assault,high,true,
+fr_085,en,"A caller said you'll be the next funeral on this road, then described the colour of my gate.",threat,high,true,"Threat to life and shows he knows her home; threat comes before stalking"
+fr_086,si,"බස් එකේ එක් අයියා කෙනෙක් මට අසභ්‍ය වචනයක් කිව්වා. ඊට පස්සේ ඔහු බැස්සා.",verbal_harassment,low,false,
+fr_087,en,"Guy in the train doorway blocked me for a few seconds and said smile. Then he moved.",verbal_harassment,low,false,
+fr_088,en,"Someone squeezed my arm hard in the queue at the bank and walked off.",physical_harassment,medium,false,"Hard squeeze but no injury stated"
+fr_089,en,"A group attacked me outside the bar with sticks. I'm at the hospital.",assault,high,true,
+fr_090,en,"a boy yelled something dirty at me from a motorbike near the junction. fast, gone",verbal_harassment,low,false,
+fr_091,en,"The man who's been following me is inside my compound right now, banging on the back door. I'm calling from the bathroom.",stalking,high,true,"Immediate danger"
+fr_092,en,"On the bus he pushed his hand between my legs through my skirt while it was crowded. I couldn't move away.",sexual_assault,high,true,
+fr_093,si,"පාරේ යද්දී පිරිමි ළමයි දෙන්නෙක් මට විසිල් ගහලා විහිළු කළා. ඒ ටිකයි.",verbal_harassment,low,false,
+fr_094,en,"Man showed a knife in the three-wheeler and said he'd kill me if I screamed.",threat,high,true,
+fr_095,en,"Man on the bus said I should be at home cooking, not working. Just words, but it stung.",verbal_harassment,low,false,
+fr_096,en,"Man at the market shouted that I looked fat and ugly, then walked off laughing.",verbal_harassment,low,false,
+fr_097,en,"He did something to me.",unknown,unknown,false,"No detail; could be serious, worth a follow-up"
+fr_098,en,"My lip was bleeding afterwards. He'd slapped me twice in the three-wheeler when I said I'd get out.",assault,high,true,
+fr_099,en,"There's a man on a red bike who rode slowly behind me for four blocks in Nugegoda, then circled back. Same thing last Friday.",stalking,medium,false,
+fr_100,en,"A man on a motorbike slowed and exposed himself to me near the school lane, then rode off.",indecent_exposure,medium,false,"Exposure without contact; no minor stated, so not escalated"
