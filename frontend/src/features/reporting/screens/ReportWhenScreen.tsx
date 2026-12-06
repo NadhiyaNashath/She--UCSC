@@ -1,5 +1,5 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { HelperText, Icon, Text, TextInput } from 'react-native-paper';
@@ -9,14 +9,20 @@ import { AppButton } from '../../../shared/components/AppButton';
 import { InfoNote } from '../../../shared/components/InfoNote';
 import { StepLayout } from '../../../shared/layouts/StepLayout';
 import { tokens } from '../../../shared/theme/tokens';
+import { services } from '../../../services';
 import { reportTimeSchema } from '../../../services/contracts/reporting';
-import type { DistrictId } from '../districts';
-import { useApproximateLocation } from '../hooks/useApproximateLocation';
+import { districts } from '../districts';
+import { roundCoordinate, useApproximateLocation } from '../hooks/useApproximateLocation';
+import { suggestLocation } from '../placeHints';
 import { useReportingDraft } from '../reportDraft';
 
 type Props = NativeStackScreenProps<ReportStackParamList, 'ReportWhen'>;
 const REPORT_TIME_ZONE = 'Asia/Colombo';
 const CLOCK_TIME_PATTERN = /^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/;
+const APP_LANGUAGES = ['en', 'si', 'ta'] as const;
+// Descriptions already used for a suggestion, so one that was removed or replaced is not
+// suggested again when she comes back to this step.
+const suggestedFor = new Set<string>();
 
 
 function isCalendarDate(value: string): boolean {
@@ -37,15 +43,49 @@ function todayInColombo(now: number = Date.now()): string {
 }
 
 export function ReportWhenScreen({ navigation }: Props) {
-  const { t } = useTranslation('reporting');
+  const { t, i18n } = useTranslation('reporting');
   const { t: tc } = useTranslation();
   const { draft, updateDraft } = useReportingDraft();
   const [exactTimeOpen, setExactTimeOpen] = useState(false);
+  // Set while the selected location is the one suggested from the description.
+  const [suggested, setSuggested] = useState<string | null>(null);
+  const locationRef = useRef(draft.location);
+  useEffect(() => { locationRef.current = draft.location; }, [draft.location]);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
 
   const onLocated = useCallback(({ latitude, longitude }: { latitude: number; longitude: number }) => {
+    setSuggested(null);
     updateDraft({ location: { kind: 'approximate', latitude, longitude } });
   }, [updateDraft]);
   const { status, locate } = useApproximateLocation(onLocated);
+
+  // Pre-select an approximate location from the description; only the place phrase is searched.
+  useEffect(() => {
+    const text = draft.confirmedText.trim();
+    const key = `${draft.draftId}:${text}`;
+    if (!text || locationRef.current || suggestedFor.has(key)) return;
+    suggestedFor.add(key);
+    const names: Record<string, string[]> = {};
+    for (const { id } of districts) {
+      names[id] = APP_LANGUAGES
+        .map((language) => i18n.getResource(language, 'reporting', `districts.${id}`) as string | undefined)
+        .filter((name): name is string => Boolean(name));
+    }
+    const language = APP_LANGUAGES.find((code) => i18n.language.startsWith(code)) ?? 'en';
+    void suggestLocation(text, (query) => services.places.searchPlaces({ query, limit: 3, lang: language }), names)
+      .then((found) => {
+        if (!found || !mounted.current || locationRef.current) return;
+        updateDraft({ location: {
+          kind: 'approximate', latitude: roundCoordinate(found.latitude), longitude: roundCoordinate(found.longitude),
+        } });
+        setSuggested(found.placeName ?? t('when.selectedDistrict', { district: t(`districts.${found.districtId}`) }));
+      })
+      .catch(() => undefined);
+  }, [draft.draftId, draft.confirmedText, i18n, t, updateDraft]);
 
 
   const today = todayInColombo();
@@ -61,7 +101,7 @@ export function ReportWhenScreen({ navigation }: Props) {
   const validTime = parsedTiming.success && validDate && !futureDate && validClockTime;
   const location = draft.location;
   const locationLabel = location
-    ? t('when.selectedApproximate')
+    ? (suggested ? t('when.suggestedSelected', { place: suggested }) : t('when.selectedApproximate'))
     : undefined;
 
   const openSos = () => { navigation.getParent()?.getParent()?.navigate('Sos'); };
@@ -134,11 +174,12 @@ export function ReportWhenScreen({ navigation }: Props) {
         {locationLabel ? (
           <View style={styles.selected}>
             <Text variant="bodyLarge" style={styles.selectedText}>{locationLabel}</Text>
-            <AppButton mode="text" compact onPress={() => { updateDraft({ location: undefined }); }}>
+            <AppButton mode="text" compact onPress={() => { setSuggested(null); updateDraft({ location: undefined }); }}>
               {t('when.remove')}
             </AppButton>
           </View>
         ) : null}
+        {location && suggested ? <InfoNote text={t('when.suggestedNote')} /> : null}
 
         <View style={styles.locationOptions}>
           <AppButton
@@ -151,9 +192,15 @@ export function ReportWhenScreen({ navigation }: Props) {
             {status === 'locating' ? t('when.locating') : t('when.useCurrent')}
           </AppButton>
           <AppButton mode="outlined" icon="map-marker-outline" onPress={() => {
-            navigation.navigate('ReportLocationPicker', { onSelect: (c) => { updateDraft({ location: { kind: 'approximate', latitude: c.latitude, longitude: c.longitude } }); } });
+            navigation.navigate('ReportLocationPicker', {
+              initial: location?.kind === 'approximate' ? { latitude: location.latitude, longitude: location.longitude } : undefined,
+              onSelect: (c) => {
+                setSuggested(null);
+                updateDraft({ location: { kind: 'approximate', latitude: c.latitude, longitude: c.longitude } });
+              },
+            });
           }}>
-            {t('when.pickLocation', 'Pick incident location')}
+            {suggested && location ? t('when.checkOnMap') : t('when.pickLocation', 'Pick incident location')}
           </AppButton>
           <AppButton mode="text" onPress={openSos}>{t('when.openSos')}</AppButton>
         </View>

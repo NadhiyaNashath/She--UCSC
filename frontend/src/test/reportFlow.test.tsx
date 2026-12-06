@@ -8,11 +8,11 @@ import type { ReportingDraft } from '../features/reporting/reportDraftState';
 import { ReportWhenScreen } from '../features/reporting/screens/ReportWhenScreen';
 import { renderWithProviders } from './renderWithProviders';
 
-async function openWhenScreen() {
+async function openWhenScreen(description = 'I need to report an incident.') {
   const rendered = await renderWithProviders(<RootNavigator />);
   await fireEvent.press(screen.getByLabelText('Report incident tab'));
   await screen.findByText('What happened?');
-  await fireEvent.changeText(screen.getByLabelText('What happened?'), 'I need to report an incident.');
+  await fireEvent.changeText(screen.getByLabelText('What happened?'), description);
   await fireEvent.press(screen.getByText('Next'));
   await fireEvent.press(await screen.findByText('This happened to me'));
   await fireEvent.press(screen.getByText('Next'));
@@ -58,6 +58,24 @@ describe('report When and where screen', () => {
     await fireEvent.changeText(screen.getByPlaceholderText('YYYY-MM-DD'), '2999-12-31');
     expect(await screen.findByText('Choose today or an earlier date.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Next' }).props.accessibilityState.disabled).toBe(true);
+    queryClient.clear();
+  });
+
+  it('pre-selects an approximate location named in the description, and lets her remove it', async () => {
+    const { queryClient } = await openWhenScreen('A man kept following me at the Pettah bus stand last night.');
+    expect(await screen.findByText('Approximate location: near Pettah Central Bus Stand')).toBeTruthy();
+    expect(screen.getByText("We chose this from your description. Please check it. If it's wrong, pick the location again or remove it.")).toBeTruthy();
+    expect(screen.getByText('Check or change on map')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Remove'));
+    expect(screen.queryByText('Approximate location: near Pettah Central Bus Stand')).toBeNull();
+    expect(screen.getByText('Pick incident location')).toBeTruthy();
+    queryClient.clear();
+  });
+
+  it('suggests no location when the description names no place', async () => {
+    const { queryClient } = await openWhenScreen('A man kept staring at me on the bus.');
+    await waitFor(() => { expect(screen.getByText('Pick incident location')).toBeTruthy(); });
+    expect(screen.queryByText(/Approximate location: near/)).toBeNull();
     queryClient.clear();
   });
 
