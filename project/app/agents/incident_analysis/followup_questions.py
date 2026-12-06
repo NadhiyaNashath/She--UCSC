@@ -274,6 +274,12 @@ async def build_followup_questions(
     return template_questions(missing, language)
 
 
+def still_missing(missing_details: list[str], *, time_given: bool) -> list[str]:
+    """The details to ask about. The analysis reads only the report text, so it can list the time
+    as missing even though the reporter already chose one on the review screen; never ask twice."""
+    return [field for field in missing_details or [] if not (field == "time" and time_given)]
+
+
 async def issue_followup_questions(report_id, country: str, region: str, *, repository=None, writer=None,
                                    logger=None) -> str:
     """After an analysis: issue round 1 once, if the completed analysis lists missing details.
@@ -298,9 +304,10 @@ async def issue_followup_questions(report_id, country: str, region: str, *, repo
         writer = None  # fixed, reviewed questions for this language
     elif writer is None:
         writer = GroqFollowupQuestionWriter(settings)
+    missing = still_missing(inputs["missing_details"], time_given=bool(inputs.get("time_given")))
     issued = await build_followup_questions(
         english_text=inputs["english_text"], incident_type=inputs["incident_type"],
-        missing_details=inputs["missing_details"], report_language=inputs["language"],
+        missing_details=missing, report_language=inputs["language"],
         writer=writer, logger=log,
     )
     if issued is None:
