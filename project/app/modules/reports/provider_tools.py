@@ -711,8 +711,11 @@ class GroqTranslator(_GroqTool):
                                   "TRANSLATION", json={
             "model": self.settings.groq_translation_model,
             "messages": [{"role": "system", "content": TRANSLATION_SYSTEM_PROMPT},
+                         # The model reads this JSON string as prompt text, not
+                         # through a JSON decoder. Keep Sinhala/Tamil readable;
+                         # literal Unicode escapes caused unrelated translations.
                          {"role": "user", "content": json.dumps({"language": language, "target_language": "en",
-                                                                    "redacted_text": source}, ensure_ascii=True)}],
+                                                                    "redacted_text": source}, ensure_ascii=False)}],
             "temperature": 0, "stream": False, "tools": [], "tool_choice": "none",
             "reasoning_format": "hidden", "reasoning_effort": "low", "max_completion_tokens": 4096,
         })
