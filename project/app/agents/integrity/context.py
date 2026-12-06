@@ -61,6 +61,49 @@ def _quoted_clock(evidence: str) -> set[str]:
     return clocks
 
 
+def explicit_time_context(english: str) -> ReportContextAssessment:
+    """Fallback for a single explicit time in the privacy-processed English copy.
+
+    Do not depend on another provider slot for ordinary time phrases. Ambiguous
+    times and descriptions involving several periods remain model/manual work.
+    Lighting is deliberately never inferred from the time.
+    """
+    text = english.casefold()
+    # Qualifiers, alternatives and ranges need semantic interpretation. A local
+    # fallback must not turn a negated or uncertain time into a confirmed fact.
+    if re.search(r"\b(?:not|never|maybe|perhaps|either|or|between|until|before|after)\b", text):
+        return ReportContextAssessment()
+    if re.search(r"\b(?:unsure|uncertain|remember|know if)\b|\d\s*[-–]\s*\d", text):
+        return ReportContextAssessment()
+    clocks = _quoted_clock(text)
+    periods = set()
+    for match in re.finditer(r"\b(late[ -]night|morning|afternoon|evening|eve|night|tonight|noon|midnight)\b", text):
+        word = match[0]
+        periods.add({"eve": "evening", "tonight": "night", "noon": "afternoon",
+                     "midnight": "late_night", "late-night": "late_night", "late night": "late_night"}.get(word, word))
+        if word in ("noon", "midnight"):
+            clocks.add("12:00" if word == "noon" else "00:00")
+    if len(clocks) > 1 or len(periods) > 1:
+        return ReportContextAssessment()
+    if clocks:
+        clock = next(iter(clocks))
+        return ReportContextAssessment(status="assessed", clock_time=clock, period=period_for_clock(clock))
+    if periods:
+        return ReportContextAssessment(status="assessed", period=next(iter(periods)))
+    return ReportContextAssessment()
+
+
+def with_explicit_time(context: ReportContextAssessment, english: str) -> ReportContextAssessment:
+    """Keep model findings; fill missing time even if its call failed or was skipped."""
+    if context.clock_time or context.period:
+        return context
+    explicit = explicit_time_context(english)
+    if explicit.status == "unavailable":
+        return context
+    return ReportContextAssessment(status="assessed", clock_time=explicit.clock_time,
+        period=explicit.period, street_lighting=context.street_lighting)
+
+
 def validate_extraction(value: dict, source: str, english: str) -> ReportContextAssessment:
     extraction = _Extraction.model_validate(value)
     if extraction.clock_time or extraction.period:

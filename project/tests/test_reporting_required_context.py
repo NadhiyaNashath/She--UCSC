@@ -1,6 +1,7 @@
 """Privacy ordering, timeout fallback and persisted assessment transport."""
 
 from unittest.mock import AsyncMock
+from pydantic import SecretStr
 
 import pytest
 
@@ -8,6 +9,41 @@ from app.modules.reports.prepare import PrepareCoordinator
 from app.shared.schemas.reporting import ReportContextAssessment, CreateReportRequest
 from test_reporting_prepare import FakeRepository, FakeNameRedactor, FakeTranslator, FakeLanguageModel, payload
 from test_reporting_repository import setup, create_request, SCOPE, P, D, O, L
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("failure", ["unavailable", "error", "timeout", "skipped"])
+@pytest.mark.parametrize("description,period", [
+    ("A man followed me in the morning.", "morning"),
+    ("A man followed me last night.", "night"),
+    ("A man followed me at 7 pm.", "evening"),
+])
+async def test_explicit_description_time_is_persisted_when_optional_extraction_fails(failure, description, period, monkeypatch):
+    repository, analyzer = FakeRepository(), AsyncMock()
+    analyzer.assess.return_value = ReportContextAssessment()
+    if failure in ("error", "timeout"):
+        analyzer.assess.side_effect = TimeoutError() if failure == "timeout" else RuntimeError()
+    if failure == "skipped":
+        ticks = iter((0, 28))
+        monkeypatch.setattr("app.modules.reports.prepare.perf_counter", lambda: next(ticks))
+    await PrepareCoordinator(repository, FakeNameRedactor(), FakeTranslator(), FakeLanguageModel(),
+        context_analyzer=analyzer).prepare(payload(confirmed_text=SecretStr(description)))
+    context = repository.prepared["context"]
+    assert context.status == "assessed" and context.period == period
+    assert context.street_lighting is None
+    if failure == "skipped":
+        analyzer.assess.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_translated_description_time_is_used_after_privacy_processing():
+    repository, translator, analyzer = FakeRepository(), AsyncMock(), AsyncMock()
+    translator.translate.return_value = "A man followed me last night."
+    analyzer.assess.return_value = ReportContextAssessment()
+    await PrepareCoordinator(repository, FakeNameRedactor(), translator, FakeLanguageModel(),
+        context_analyzer=analyzer).prepare(payload(confirmed_text=SecretStr("ඊයේ රෑ මිනිහෙක් මගේ පස්සෙන් ආවා.")))
+    assert repository.prepared["context"].period == "night"
+    translator.translate.assert_awaited_once()
 
 
 @pytest.mark.asyncio

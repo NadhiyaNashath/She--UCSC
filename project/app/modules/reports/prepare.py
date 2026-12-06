@@ -12,7 +12,7 @@ from uuid import UUID
 
 from app.agents.incident_analysis.language_classifier import LanguageModel, classify_redacted_language
 from app.agents.integrity.redaction import RedactionRecheckResult, redact_and_recheck
-from app.agents.integrity.context import ContextAnalyzer, GroqContextAnalyzer, CONTEXT_TIMEOUT_SECONDS
+from app.agents.integrity.context import ContextAnalyzer, GroqContextAnalyzer, CONTEXT_TIMEOUT_SECONDS, with_explicit_time
 from app.core.auth import CurrentUser
 from app.core.config import Settings, get_settings
 from app.core.countries import CountryRecord, get_country
@@ -213,6 +213,9 @@ class PrepareCoordinator:
                 context = ReportContextAssessment.model_validate(extracted.model_dump(warnings=False))
             except Exception:
                 context = ReportContextAssessment()
+        # The optional model can exhaust its time budget waiting for a provider
+        # slot. Explicit description times must still suppress repeat questions.
+        context = with_explicit_time(context, english_text)
         # No model/database call receives payload.location. It ends at this
         # immediate coarsening boundary and only safe location reaches publish.
         location = _safe_location(transient_location, region=scope.region, country=country)
