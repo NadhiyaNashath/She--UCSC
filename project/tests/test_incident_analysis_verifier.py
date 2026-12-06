@@ -44,16 +44,35 @@ async def test_agreement_completes_without_a_case():
 
 
 @pytest.mark.asyncio
-async def test_severity_disagreement_keeps_the_higher_severity():
+async def test_a_higher_second_opinion_alone_keeps_the_assessor_and_sends_it_to_a_person():
     repository, logger, _, _ = await run(
         analysis(severity="medium"), MockSeverityAssessor([assessment("medium")]),
         analysis(severity="high"), critic_enabled=False)
+    saved = completion(repository)
+    assert saved[1][4].severity == "medium"
+    assert (saved[2]["escalate"], saved[2]["priority"], saved[2]["reason"]) == (
+        True, "standard", "reviewer_disagreement")
+    assert "reason_code=severity_differs" in logger.text
+
+
+@pytest.mark.asyncio
+async def test_a_higher_second_opinion_with_a_new_serious_red_flag_raises_severity():
+    repository, _, _, _ = await run(
+        analysis(severity="medium"), MockSeverityAssessor([assessment("medium")]),
+        analysis(severity="high", red_flags=["weapon"]), critic_enabled=False)
     saved = completion(repository)
     # High severity escalates on its own, at high priority.
     assert saved[1][4].severity == "high"
     assert saved[2]["escalate"] is True and saved[2]["priority"] == "high"
     assert saved[2]["reason"] == "high_severity"
-    assert "reason_code=severity_differs" in logger.text
+
+
+@pytest.mark.asyncio
+async def test_a_red_flag_the_classifier_already_had_does_not_let_the_verifier_raise():
+    repository, _, _, _ = await run(
+        analysis(severity="medium", red_flags=["repeated_offender"]), MockSeverityAssessor([assessment("medium")]),
+        analysis(severity="high", red_flags=["repeated_offender"]), critic_enabled=False)
+    assert completion(repository)[1][4].severity == "medium"
 
 
 @pytest.mark.asyncio
@@ -241,3 +260,44 @@ async def test_sinhala_noise_with_a_described_translation_opens_no_case():
         source="කගකගකගකග", critic_enabled=False)
     saved = completion(repository)
     assert saved[1][4].incident_type == "garbage" and saved[2]["escalate"] is False
+
+
+async def run_with_failing_classifier(verifier_output=None, *, verifier_failure=False, **options):
+    repository, logger = FakeRepository(), CapturedLogger()
+    verifier = FakeClassifier(verifier_output, failure=verifier_failure)
+    await make_job(repository, FakeClassifier(failure=True), MockSeverityAssessor([assessment("medium")]),
+                   MockIncidentAnalysisReviewer([critique()]), MockIncidentAnalysisReviser(), logger,
+                   verifier=verifier, critic_enabled=False, **options)(REPORT_ID, "lk", "western")
+    return repository, logger, verifier
+
+
+@pytest.mark.asyncio
+async def test_the_verifier_stands_in_when_the_classifier_fails():
+    repository, logger, verifier = await run_with_failing_classifier(
+        analysis(incident_type="stalking", severity="medium"))
+    saved = completion(repository)
+    assert saved[1][4].incident_type == "stalking" and saved[1][4].severity == "medium"
+    assert len(verifier.calls) == 1
+    assert "stage=classifier reason_code=classifier_unavailable_second_opinion" in logger.text
+    assert not any(call[0] == "fail" for call in repository.calls)
+
+
+@pytest.mark.asyncio
+async def test_a_report_fails_only_when_the_classifier_and_the_verifier_both_fail():
+    repository, _, _ = await run_with_failing_classifier(verifier_failure=True)
+    assert any(call[0] == "fail" for call in repository.calls)
+    assert not any(call[0] == "complete" for call in repository.calls)
+
+
+@pytest.mark.asyncio
+async def test_a_substitute_analysis_keeps_its_own_severity_when_the_assessor_also_fails():
+    repository, logger = FakeRepository(), CapturedLogger()
+    await make_job(repository, FakeClassifier(failure=True), MockSeverityAssessor([]),
+                   MockIncidentAnalysisReviewer([critique()]), MockIncidentAnalysisReviser(), logger,
+                   verifier=FakeClassifier(analysis(severity="high")), critic_enabled=False,
+                   assessor_failure_policy="second_opinion")(REPORT_ID, "lk", "western")
+    assert completion(repository)[1][4].severity == "high"
+
+
+def test_the_verifier_is_the_assessor_fallback_by_default():
+    assert Settings.model_fields["report_severity_assessor_failure_policy"].default == "second_opinion"

@@ -1,0 +1,138 @@
+{
+  "cases": "tests/eval/heldout_cases.jsonl",
+  "reps": 200,
+  "rows": [
+    {
+      "failure_rate": 0.0,
+      "design": "single_agent",
+      "reports": 9600,
+      "analysed": 1.0,
+      "serious": 2800,
+      "serious_high": 1.0,
+      "serious_std": 0.0,
+      "reached_nobody": 0,
+      "calls_per_report": 1.0
+    },
+    {
+      "failure_rate": 0.0,
+      "design": "multi_agent",
+      "reports": 9600,
+      "analysed": 1.0,
+      "serious": 2800,
+      "serious_high": 1.0,
+      "serious_std": 0.0,
+      "reached_nobody": 0,
+      "calls_per_report": 3.0
+    },
+    {
+      "failure_rate": 0.0,
+      "design": "multi_agent_before",
+      "reports": 9600,
+      "analysed": 1.0,
+      "serious": 2800,
+      "serious_high": 1.0,
+      "serious_std": 0.0,
+      "reached_nobody": 0,
+      "calls_per_report": 3.0
+    },
+    {
+      "failure_rate": 0.05,
+      "design": "single_agent",
+      "reports": 9600,
+      "analysed": 0.9501041666666666,
+      "serious": 2800,
+      "serious_high": 0.9457142857142857,
+      "serious_std": 0.054285714285714284,
+      "reached_nobody": 0,
+      "calls_per_report": 1.0
+    },
+    {
+      "failure_rate": 0.05,
+      "design": "multi_agent",
+      "reports": 9600,
+      "analysed": 0.9952083333333334,
+      "serious": 2800,
+      "serious_high": 0.9975,
+      "serious_std": 0.0025,
+      "reached_nobody": 0,
+      "calls_per_report": 2.9975
+    },
+    {
+      "failure_rate": 0.05,
+      "design": "multi_agent_before",
+      "reports": 9600,
+      "analysed": 0.9014583333333334,
+      "serious": 2800,
+      "serious_high": 0.9457142857142857,
+      "serious_std": 0.054285714285714284,
+      "reached_nobody": 0,
+      "calls_per_report": 2.9002083333333335
+    },
+    {
+      "failure_rate": 0.1,
+      "design": "single_agent",
+      "reports": 9600,
+      "analysed": 0.89875,
+      "serious": 2800,
+      "serious_high": 0.8978571428571429,
+      "serious_std": 0.10214285714285715,
+      "reached_nobody": 0,
+      "calls_per_report": 1.0
+    },
+    {
+      "failure_rate": 0.1,
+      "design": "multi_agent",
+      "reports": 9600,
+      "analysed": 0.9817708333333334,
+      "serious": 2800,
+      "serious_high": 0.9932142857142857,
+      "serious_std": 0.0067857142857142855,
+      "reached_nobody": 0,
+      "calls_per_report": 2.9914583333333336
+    },
+    {
+      "failure_rate": 0.1,
+      "design": "multi_agent_before",
+      "reports": 9600,
+      "analysed": 0.8067708333333333,
+      "serious": 2800,
+      "serious_high": 0.8978571428571429,
+      "serious_std": 0.10214285714285715,
+      "reached_nobody": 0,
+      "calls_per_report": 2.7975
+    },
+    {
+      "failure_rate": 0.3,
+      "design": "single_agent",
+      "reports": 9600,
+      "analysed": 0.6976041666666667,
+      "serious": 2800,
+      "serious_high": 0.6946428571428571,
+      "serious_std": 0.3053571428571429,
+      "reached_nobody": 0,
+      "calls_per_report": 1.0
+    },
+    {
+      "failure_rate": 0.3,
+      "design": "multi_agent",
+      "reports": 9600,
+      "analysed": 0.8448958333333333,
+      "serious": 2800,
+      "serious_high": 0.91,
+      "serious_std": 0.09,
+      "reached_nobody": 0,
+      "calls_per_report": 2.9088541666666665
+    },
+    {
+      "failure_rate": 0.3,
+      "design": "multi_agent_before",
+      "reports": 9600,
+      "analysed": 0.4870833333333333,
+      "serious": 2800,
+      "serious_high": 0.6946428571428571,
+      "serious_std": 0.3053571428571429,
+      "reached_nobody": 0,
+      "calls_per_report": 2.395208333333333
+    }
+  ]
+}

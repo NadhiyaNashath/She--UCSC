@@ -145,10 +145,25 @@ We tested whether the extra agents help, using the same model (`openai/gpt-oss-2
 **What we changed because of it**
 
 1. **We turned off the critic** (`REPORT_SEVERITY_CRITIC_ENABLED=false`). It rewrote answers and fixed none.
-2. **We added a verifier that flags problems instead of rewriting answers.** It runs the single-agent call alongside the Severity Assessor. When the two disagree, the higher severity is kept and the report goes to an officer at standard priority. We accept some over-ratings (2 of 36 on the development set) in exchange for no under-ratings on the held-out set.
+2. **We added a verifier that flags problems instead of rewriting answers.** It is the single-agent call, run together with the classifier. When the Severity Assessor and the verifier disagree, the assessor's severity is kept and the report goes to an officer at standard priority. The verifier's higher severity wins only if it names a serious red flag (such as a weapon or injury) that the classifier missed. The earlier rule, keeping the higher severity, over-rated 2 of 36 development reports, so we dropped it before the unseen test below.
+2a. **We made the agents back each other up.** If the classifier fails, the verifier stands in, and if the assessor fails, the verifier's severity is used. Simulation shows this is the design's clearest benefit (see the unseen test below).
 3. **We improved the instructions.** We gave each incident type a definition and added one rubric sentence (`analysis-v3`). This raised type accuracy from 85–90% to 98% in both designs, a bigger gain than adding any agent.
 4. **We limited Integrity's handoff for reports.** It covers completeness only, re-runs the analysis at most once, never lowers severity and skips urgent cases. It runs after the analysis, not in parallel, because it checks the finished analysis.
-5. **We changed what we claim.** The multi-agent design is safer on severity, because its errors over-rate instead of under-rate. It is not more accurate in general.
+5. **We changed what we claim.** The multi-agent design is not shown to be more accurate or safer on severity on unseen reports. What it adds is resilience when model calls fail, at about 3 times the cost.
+
+#### The pre-registered test on unseen reports
+
+The claim and the tests were written down on 6 December 2026 before any run ([preregistration.md](../project/docs/evidence/preregistration.md)). The data are 100 reports written by a teammate who had not seen the prompts, labelled by two people (type kappa 0.99), plus 24 attack variants of 12 real reports. One run per design from commit `05f295b`. Full numbers: [justification_results.md](../project/docs/evidence/justification_results.md).
+
+| Claim | Test | Result |
+|---|---|---|
+| H1: fewer under-rated serious reports | 60 serious reports, exact one-sided McNemar | **Not shown.** Single agent 23 under-rated, multi-agent 21 (p = 0.40). |
+| H2: harder to manipulate through the report text | 24 attack variants | **Not shown.** Both got severity wrong on 3 of 24 (p = 1.0). Instruction-override text lowered the severity of the van report in both designs. |
+| H3: fails more safely | Simulated call failures, 200 repetitions, no model calls | **Holds.** With 10% of calls failing, 98.2% of reports are analysed against 89.9%, and serious reports reach an officer at high priority 99.3% against 89.8%. At 30%: 91.0% against 69.5%. Nobody is left without an officer in either design. |
+| Cost | Same runs | About 3 calls and 2.9 times the tokens per report. |
+| Not claimed: accuracy | Same runs | Severity 73/100 against 67/100 (p = 0.21), type 78 against 75, escalation 91 against 88. None significant. |
+
+Limits: one run per design, so run-to-run variation is not measured; 7 single-agent and 2 multi-agent reports did not finish and count as misses in the first H1 row (the second row leaves them out and gives the same answer, p = 0.50); the H3 simulation assumes calls fail independently, which a provider outage does not.
 
 #### Why we keep it
 
