@@ -32,9 +32,11 @@ SUMMARY = "A fictional following incident was described."
 class FakeReportDb:
     """Stands in for ReportAnalysisRepository and records every call."""
 
-    def __init__(self, *, previous=None, state="pending", read_error=None, complete_error=None, restored=True):
+    def __init__(self, *, previous=None, state="pending", read_error=None, complete_error=None, restored=True,
+                 trace_error=None):
         self.calls = []
         self.state, self.read_error, self.complete_error, self.restored = state, read_error, complete_error, restored
+        self.trace_error = trace_error
         self.input = ReportAnalysisInput.model_validate({
             "english_text": ENGLISH, "redacted_source_text": SOURCE, "subject": "me",
             "time_period": "evening", "language": "en", "previous": previous})
@@ -64,6 +66,16 @@ class FakeReportDb:
     def restore_report_analysis(self, report_id, country, region, generation_token):
         self.calls.append(("restore", generation_token))
         return self.restored
+
+    def record_report_agent_trace(self, report_id, country, region, generation_token, trace):
+        self.calls.append(("trace", generation_token, trace))
+        if self.trace_error:
+            raise ReportRepositoryError(self.trace_error)
+        return True
+
+    def stored_trace(self):
+        [(_, _, trace)] = self.named("trace")
+        return trace
 
     def named(self, name):
         return [call for call in self.calls if call[0] == name]
@@ -274,4 +286,93 @@ async def test_the_trace_viewer_reads_the_pipeline_log_in_order():
         "Incident Analysis analysed the report", "Integrity checked the analysis: DISAGREED",
         "Incident Analysis revised the analysis", "Integrity checked the analysis again",
         "Graph finished: 1 revision(s)")]
+    assert order == sorted(order)
+
+
+# --- The stored trace (claim c3, migration 023) ---------------------------------------------------
+
+@pytest.mark.asyncio
+async def test_a_saved_report_stores_its_handoffs_after_the_save_with_the_same_generation():
+    db = FakeReportDb()
+    result = await run(db, SequenceClassifier(analysis(severity="high")), ["high"])
+    names = [call[0] for call in db.calls]
+    assert names.index("complete") < names.index("trace")
+    [(_, token, trace)] = db.named("trace")
+    assert token == TOKEN
+    assert [(step.agent, step.kind) for step in trace.steps] == [("incident_analysis", "analyse"), ("integrity", "check")]
+    assert trace.steps[0].severity == "high" and trace.decision == "escalate"
+    assert trace.escalate is True and trace.priority == "high" and trace.revisions == 0
+    assert trace.integrity_recorded is True
+    assert completed_line(result.log)["trace_recorded"] == "True"
+
+
+@pytest.mark.asyncio
+async def test_the_stored_trace_shows_the_revision_in_order():
+    db = FakeReportDb()
+    classifier = SequenceClassifier(analysis(severity="low"), analysis(severity="low", missing_details=["time", "location"]))
+    await run(db, classifier, ["low", "low"], missing=True)
+    trace = db.stored_trace()
+    assert [step.kind for step in trace.steps] == ["analyse", "check", "revise", "recheck"]
+    assert trace.steps[1].request_reanalysis is True and trace.steps[2].missing == ["time", "location"]
+    assert trace.revisions == 1 and trace.reanalysis_reason == "ANALYSIS_OMITTED_MISSING_INFORMATION"
+    assert trace.decision == "ask_follow_up" and trace.evidence_quality == "insufficient"
+
+
+@pytest.mark.asyncio
+async def test_the_stored_trace_never_carries_report_text_or_the_summary():
+    db = FakeReportDb()
+    classifier = SequenceClassifier(analysis(severity="low", summary_en=SUMMARY),
+                                    analysis(severity="low", summary_en=SUMMARY, missing_details=["time"]))
+    await run(db, classifier, ["low", "low"], missing=True)
+    stored = db.stored_trace().model_dump_json()
+    for private in (ENGLISH, SOURCE, SUMMARY, "Fictional", "bus stop"):
+        assert private not in stored
+
+
+@pytest.mark.asyncio
+async def test_a_trace_that_cannot_be_stored_never_undoes_the_saved_report():
+    # Before migration 023 the RPC does not exist: the report is saved and the log keeps the steps.
+    db = FakeReportDb(trace_error="repository_unavailable")
+    result = await run(db, SequenceClassifier(analysis(severity="low")), ["low"])
+    assert result.outcome == "saved" and len(db.named("complete")) == 1 and db.named("fail") == []
+    assert "report_graph_trace_not_recorded" in result.log and "report_graph_step" in result.log
+    assert completed_line(result.log)["trace_recorded"] == "False"
+
+
+@pytest.mark.asyncio
+async def test_no_trace_is_stored_when_the_analysis_was_not_saved():
+    db = FakeReportDb(complete_error="repository_unavailable")
+    await run(db, SequenceClassifier(analysis(severity="low")), ["low"])
+    assert db.named("trace") == []
+
+
+def test_the_trace_schema_refuses_free_text_and_a_second_revision():
+    from pydantic import ValidationError
+
+    from app.shared.schemas.report_agent_trace import ReportAgentTrace
+
+    good = {"steps": [{"step": 1, "agent": "integrity", "kind": "check", "passed": True,
+                       "request_reanalysis": False, "latency_ms": 1}],
+            "revisions": 0, "urgent_revision_skipped": False, "decision": "accept", "escalate": False,
+            "integrity_recorded": True}
+    ReportAgentTrace.model_validate(good)
+    for bad in ({**good, "revisions": 2}, {**good, "reanalysis_reason": "he followed me"},
+                {**good, "summary": "x"},
+                {**good, "steps": [{**good["steps"][0], "reasons": ["near the bus stop"]}]}):
+        with pytest.raises(ValidationError):
+            ReportAgentTrace.model_validate(bad)
+
+
+@pytest.mark.asyncio
+async def test_the_trace_viewer_prints_the_stored_trace_in_order():
+    from scripts.show_trace import report_steps_from_trace
+
+    db = FakeReportDb()
+    classifier = SequenceClassifier(analysis(severity="low"), analysis(severity="low", missing_details=["time"]))
+    await run(db, classifier, ["low", "low"], missing=True)
+    steps = "\n".join(report_steps_from_trace(db.stored_trace().model_dump(mode="json")))
+    order = [steps.index(text) for text in (
+        "Incident Analysis analysed the report", "Integrity checked the analysis: DISAGREED",
+        "Incident Analysis revised the analysis", "missing details: time",
+        "Integrity checked the analysis again", "Graph finished: 1 revision(s)")]
     assert order == sorted(order)

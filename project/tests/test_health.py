@@ -69,7 +69,7 @@ def test_preserved_health_root_and_docs(client: TestClient) -> None:
     assert {"/authority/all/cases", "/authority/all/hotspots"} <= specification["paths"].keys()
     assert set(specification["paths"]["/reports/{report_id}/followups"]) == {"get"}
     assert set(specification["paths"]["/reports/{report_id}/followups/answers"]) == {"post"}
-    assert sum(len(operations) for operations in specification["paths"].values()) == 49
+    assert sum(len(operations) for operations in specification["paths"].values()) == 52
     route_input = specification["components"]["schemas"]["RoutesRequest"]["properties"]
     assert {"from", "to", "mode"} <= route_input.keys()
 

@@ -12,6 +12,9 @@ For each new report and each tap-details re-run:
    worker skips the report (migration 018). Without 018 this fails quietly and the
    worker checks the report as before.
 5. Log each handoff as fixed fields only: never report text, summaries or identity.
+6. Store the same handoffs, with the graph's outcome, on the saved analysis (migration 023,
+   report_analyses.agent_trace), so a report's trace outlives the server log (claim c3).
+   Before 023 this fails quietly and only the log has them.
 
 If the graph itself breaks before any analysis finished, the plain analysis job runs on
 the same claim, so a report is never lost to an orchestration error.
@@ -19,6 +22,7 @@ the same claim, so a report is never lost to an orchestration error.
 
 import asyncio
 import logging
+import re
 from collections.abc import Callable
 from uuid import UUID
 
@@ -32,8 +36,11 @@ from app.agents.orchestrator.graphs import build_report_graph
 from app.core.config import get_settings
 from app.modules.reports.repository import ReportAnalysisRepository, ReportRepositoryError
 from app.shared.schemas.case_record import CaseRecord, ReportRecord
+from app.shared.schemas.report_agent_trace import AnalysisStep, IntegrityStep, ReportAgentTrace
 
 _LOG = logging.getLogger("safestep.report_graph")
+_CODE = re.compile(r"[A-Za-z0-9_]{1,64}")
+_EVIDENCE = frozenset({"insufficient", "limited", "sufficient"})
 # Someone else's newer run or a withdrawal: nothing to save, nothing to report.
 _QUIET = frozenset({"report_withdrawn", "analysis_superseded"})
 _SAVED_FIELDS = ("escalate", "priority", "reason", "prompt_version", "model_id", "severity_review_trace")
@@ -133,8 +140,13 @@ async def run_report_graph(
         await job_factory(_ClaimedRepository(repo, claim), country)(report_id, country, region)
         return "fallback_job"
 
+    steps = []
     if state is not None:
-        _log_handoffs(log, rid, state)
+        try:  # The trace must never stop the save.
+            steps = _handoff_steps(state)
+        except Exception:
+            log.warning("report_graph_steps_unreadable report_id=%s", rid)
+    _log_handoffs(log, rid, steps)
 
     if completed is not None:
         outcome = await _save(repo, log, report_id, country, region, token, completed,
@@ -147,16 +159,19 @@ async def run_report_graph(
         if outcome == "failed" and any(run.retryable for run in runs):
             await _mark_retryable(repo, log, report_id, country, region, token)
 
-    recorded = False
-    if outcome == "saved" and state is not None:
-        recorded = await _record_integrity(record_check, log, rid, state, token)
-
     final = state["case"] if state is not None else None
     saved = completed.completed if completed is not None else {}
+    recorded = trace_recorded = False
+    if outcome == "saved" and state is not None:
+        recorded = await _record_integrity(record_check, log, rid, state, token)
+        if steps:
+            trace_recorded = await _record_trace(repo, log, report_id, country, region, token,
+                                                 steps, state, saved, recorded)
+
     log.info(
         "report_graph_completed report_id=%s outcome=%s revisions=%d reanalysis_reason=%s "
         "urgent_revision_skipped=%s evidence_quality=%s decision=%s escalate=%s priority=%s "
-        "case_reason=%s integrity_recorded=%s",
+        "case_reason=%s integrity_recorded=%s trace_recorded=%s",
         rid, outcome,
         state.get("analysis_revisions", 0) if state else 0,
         (state or {}).get("reanalysis_reason") or "none",
@@ -164,7 +179,7 @@ async def run_report_graph(
         final.evidence_quality if final else "none",
         final.decision if final else "none",
         bool(saved.get("escalate")), saved.get("priority") or "none", saved.get("reason") or "none",
-        recorded,
+        recorded, trace_recorded,
     )
     return outcome
 
@@ -243,11 +258,12 @@ async def _record_integrity(record_check, log, rid: str, state: dict, token) -> 
         return False
 
 
-def _log_handoffs(log, rid: str, state: dict) -> None:
-    """One fixed-field line per agent message, in order. No summary or report text."""
+def _handoff_steps(state: dict) -> list[AnalysisStep | IntegrityStep]:
+    """Each agent message as fixed fields, in order. No summary or report text."""
     seen = {"incident_analysis": 0, "integrity": 0}
     names = {"incident_analysis": ("analyse", "revise"), "integrity": ("check", "recheck")}
-    for step, message in enumerate(state.get("messages", []), 1):
+    steps: list[AnalysisStep | IntegrityStep] = []
+    for number, message in enumerate(state.get("messages", []), 1):
         sender = message.sender
         if sender not in seen:
             continue
@@ -255,19 +271,68 @@ def _log_handoffs(log, rid: str, state: dict) -> None:
         seen[sender] += 1
         out = message.content
         if sender == "incident_analysis":
+            steps.append(AnalysisStep(
+                step=number, kind=kind, severity=out.severity, incident_type=_code_or_none(out.incident_type),
+                needs_follow_up=out.needs_follow_up, missing=list(out.missing_details),
+                latency_ms=message.latency_ms))
+        else:
+            steps.append(IntegrityStep(
+                step=number, kind=kind, passed=out.passed, evidence_quality=out.evidence_quality,
+                request_reanalysis=out.request_reanalysis,
+                reasons=[code for code in out.reasons if _CODE.fullmatch(code)],
+                latency_ms=message.latency_ms))
+    return steps
+
+
+def _log_handoffs(log, rid: str, steps: list[AnalysisStep | IntegrityStep]) -> None:
+    """One fixed-field line per agent message, in order. No summary or report text."""
+    for step in steps:
+        if isinstance(step, AnalysisStep):
             log.info(
                 "report_graph_step report_id=%s step=%d kind=%s agent=incident_analysis severity=%s "
                 "incident_type=%s needs_follow_up=%s missing=%s latency_ms=%.3f",
-                rid, step, kind, out.severity, out.incident_type or "none", out.needs_follow_up,
-                ",".join(out.missing_details) or "none", message.latency_ms,
+                rid, step.step, step.kind, step.severity, step.incident_type or "none", step.needs_follow_up,
+                ",".join(step.missing) or "none", step.latency_ms,
             )
         else:
             log.info(
                 "report_graph_step report_id=%s step=%d kind=%s agent=integrity passed=%s "
                 "evidence_quality=%s request_reanalysis=%s reasons=%s latency_ms=%.3f",
-                rid, step, kind, out.passed, out.evidence_quality or "none", out.request_reanalysis,
-                ",".join(out.reasons) or "none", message.latency_ms,
+                rid, step.step, step.kind, step.passed, step.evidence_quality or "none", step.request_reanalysis,
+                ",".join(step.reasons) or "none", step.latency_ms,
             )
+
+
+def _agent_trace(steps, state: dict, saved: dict, integrity_recorded: bool) -> ReportAgentTrace:
+    """The stored record of one saved run: the handoffs, then the graph's and the rules' outcome."""
+    final = state["case"]
+    return ReportAgentTrace(
+        steps=steps,
+        revisions=state.get("analysis_revisions", 0),
+        reanalysis_reason=_code_or_none(state.get("reanalysis_reason")),
+        urgent_revision_skipped=bool(state.get("urgent_revision_skipped")),
+        evidence_quality=final.evidence_quality if final.evidence_quality in _EVIDENCE else None,
+        decision=final.decision,
+        escalate=bool(saved.get("escalate")),
+        priority=saved.get("priority") or None,
+        case_reason=_code_or_none(saved.get("reason")),
+        integrity_recorded=integrity_recorded,
+    )
+
+
+async def _record_trace(repo, log, report_id, country, region, token, steps, state, saved, integrity_recorded) -> bool:
+    """Best effort: before migration 023, or on a database error, the log still has every step."""
+    try:
+        trace = _agent_trace(steps, state, saved, integrity_recorded)
+        return bool(await asyncio.to_thread(
+            repo.record_report_agent_trace, report_id, country, region, token, trace))
+    except Exception:
+        log.warning("report_graph_trace_not_recorded report_id=%s", str(report_id))
+        return False
+
+
+def _code_or_none(value) -> str | None:
+    return value if isinstance(value, str) and _CODE.fullmatch(value) else None
 
 
 def _code(error: Exception) -> str:

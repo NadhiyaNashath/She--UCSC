@@ -15,9 +15,9 @@ From project/:
     python scripts/show_trace.py report --latest
     python scripts/show_trace.py report SS-ABCD1234 --log backend.log
 
-Reports keep only their final result in the database. The handoffs between the agents and the
-stage-by-stage steps (assessor, critic, reviser) are written to the backend's log, so save that
-output while you demo:
+A report's handoffs between the agents are stored with its analysis (migration 023,
+report_analyses.agent_trace) and printed from there. The stage-by-stage steps inside the analysis
+(classifier, assessor, verifier) are only in the backend's log, so save that output while you demo:
 
     .venv/bin/python -m uvicorn main:app --port 8000 2>&1 | tee backend.log
 
@@ -218,8 +218,27 @@ def report_steps_from_log(lines: list[str], report_id: str) -> list[str]:
     return out
 
 
+def _as_log_field(value) -> str:
+    """A stored trace value in the log's spelling, so both print through the same helpers."""
+    if value is None or value == []:
+        return "none"
+    if isinstance(value, list):
+        return ",".join(str(item) for item in value)
+    return str(value)
+
+
+def report_steps_from_trace(trace: dict) -> list[str]:
+    """The handoffs stored with the analysis (report_analyses.agent_trace, migration 023)."""
+    out = [_graph_step({key: _as_log_field(value) for key, value in step.items()})
+           for step in trace.get("steps") or []]
+    done = {key: _as_log_field(value) for key, value in trace.items() if key != "steps"}
+    out.extend(_graph_done({**done, "outcome": "saved"}))
+    return out
+
+
 def describe_report(report: dict, integrity: dict | None, analysis: dict | None, case: dict | None,
-                    actions: list[dict], log_steps: list[str] | None) -> list[str]:
+                    actions: list[dict], log_steps: list[str] | None,
+                    stored_steps: list[str] | None = None) -> list[str]:
     lines = [f"Report {report['reference_code']}  (received {report['received_at']}, by {report['input_method']},"
              f" status {report['status']})", ""]
     lines.append("1. Integrity checked the report for spam, duplicates and patterns")
@@ -228,6 +247,12 @@ def describe_report(report: dict, integrity: dict | None, analysis: dict | None,
         lines.append(f"      State: {integrity['state']}"
                      + (f"; flags: {', '.join(integrity['flags'])}" if integrity.get("flags") else "; no flags")
                      + (f"; result: {result.get('status')}" if result.get("status") else ""))
+        graph = integrity.get("graph_result")
+        if graph:
+            lines.append(f"      Checked inside the report graph: {'passed' if graph.get('passed') else 'did not pass'},"
+                         f" evidence {graph.get('evidence_quality')}, reasons: {', '.join(graph.get('reasons') or []) or 'none'}")
+        elif "graph_result" in integrity:
+            lines.append("      Checked by the backup Integrity worker, not inside the report graph.")
     else:
         lines.append("      No integrity check stored.")
     lines.append("")
@@ -244,8 +269,12 @@ def describe_report(report: dict, integrity: dict | None, analysis: dict | None,
                          f" {REASONS.get(entry.get('reason_code'), entry.get('reason_code'))}")
     else:
         lines.append("      No analysis stored yet.")
+    if stored_steps:
+        lines.append("      Handoffs, stored with the analysis:")
+        lines.extend(stored_steps)
     if log_steps is None:
-        lines.append("      (Add --log backend.log to see each stage.)")
+        lines.append("      (Add --log backend.log to see each severity stage"
+                     + (" too.)" if stored_steps else ".)"))
     elif log_steps:
         lines.append("      Steps, from the backend log:")
         lines.extend(log_steps)
@@ -286,9 +315,16 @@ def report_from_db(db, ref: str | None, log_path: Path | None) -> list[str]:
         found = db.table(table).select(select).eq("report_id", report["id"]).limit(1).execute().data
         return found[0] if found else None
 
-    integrity = one("report_integrity_checks", "state,flags,result")
-    analysis = one("report_analyses", "state,incident_type,severity,confidence,red_flags,missing_details,"
-                                      "model_id,severity_review_trace")
+    try:  # graph_result needs migration 018; older databases fall back to the basic columns.
+        integrity = one("report_integrity_checks", "state,flags,result,graph_result")
+    except Exception:
+        integrity = one("report_integrity_checks", "state,flags,result")
+    columns = "state,incident_type,severity,confidence,red_flags,missing_details,model_id,severity_review_trace"
+    try:  # agent_trace needs migration 023; older databases have only the log.
+        analysis = one("report_analyses", columns + ",agent_trace")
+    except Exception:
+        analysis = one("report_analyses", columns)
+    stored_steps = report_steps_from_trace(analysis["agent_trace"]) if analysis and analysis.get("agent_trace") else None
     case = one("report_cases", "id,priority,reason,state")
     actions = []
     if case:
@@ -298,7 +334,7 @@ def report_from_db(db, ref: str | None, log_path: Path | None) -> list[str]:
     if log_path:
         log_steps = report_steps_from_log(log_path.read_text(encoding="utf-8", errors="replace").splitlines(),
                                           report["id"])
-    return describe_report(report, integrity, analysis, case, actions, log_steps)
+    return describe_report(report, integrity, analysis, case, actions, log_steps, stored_steps)
 
 
 # --- Command line -------------------------------------------------------------------------------

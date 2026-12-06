@@ -338,3 +338,24 @@ re-run the analysis, which reads them through the English copy; a skip only clos
 the questions. Withdrawal empties both copies of the questions. Until 022 is
 applied the worker logs `followup_questions_unavailable` and issues nothing.
 `project/tests/report_followups_smoke.sql` is a rollback-only SQL smoke test for 022.
+
+## Stored report agent traces
+
+Apply `023_report_agent_trace.sql` after 022. It adds `report_analyses.agent_trace`
+and the service-role function `record_report_agent_trace`. After the report graph
+saves an analysis, the pipeline stores that run's handoffs on the same row: each
+Incident Analysis and Integrity message in order (severity, type, missing details,
+Integrity's verdict and reason codes, latency), then the revision count, the
+decision, the officer-case priority and reason
+(`app/shared/schemas/report_agent_trace.py`). The function accepts only fixed codes,
+numbers and booleans: every string must be one word of letters, digits and
+underscores, so no report text, summary or identity can be stored. It writes only
+for the analysis generation that is still current and only while the report is
+received. A new generation (tap details, follow-up answers, retry) and a withdrawal
+clear the trace; deleting the report deletes it with the analysis row (006
+cascade). Clients and the officer console cannot read it (006 revokes the table
+from `anon` and `authenticated`; the console RPCs name their columns).
+`scripts/show_trace.py report` prints it. Until 023 is applied the pipeline logs
+`report_graph_trace_not_recorded` and the backend log is the only record of the
+handoffs. `project/tests/report_agent_trace_smoke.sql` is a rollback-only SQL smoke
+test for 023.
