@@ -91,13 +91,16 @@ class Settings(BaseSettings):
     # opens an officer case (the existing behaviour); "classifier_severity" keeps
     # the classifier's own severity and completes without critic or reviser;
     # "second_opinion" uses the second opinion's severity (needs the verifier on)
-    # and falls back to human_review without one.
+    # and falls back to human_review without one. Default since 2026-12-06: the fault
+    # eval (scripts/run_fault_eval.py) showed human_review completed fewer analyses
+    # than a single call when model calls fail.
     report_severity_assessor_failure_policy: Literal[
         "human_review", "classifier_severity", "second_opinion",
-    ] = "human_review"
+    ] = "second_opinion"
     # Verifier: one extra call with the rubric-carrying single-agent prompt. When it
-    # disagrees with the classifier's type or the assessor's severity, the higher
-    # severity is kept and the report goes to an officer (reason reviewer_disagreement).
+    # disagrees with the classifier's type or the assessor's severity, the report goes to
+    # an officer (reason reviewer_disagreement). The assessor's severity is kept unless the
+    # verifier's is higher and it names a serious red flag the classifier missed.
     # On by default since 2026-12-05 (held-out v3 run in docs/evidence/benchmark_summary.md).
     report_analysis_verifier_enabled: bool = True
     # The Severity Critic and Reviser (and the assessor's self-consistency samples,

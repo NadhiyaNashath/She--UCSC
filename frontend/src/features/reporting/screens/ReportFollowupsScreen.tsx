@@ -3,7 +3,7 @@ import { randomUUID } from 'expo-crypto';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
-import { Text } from 'react-native-paper';
+import { IconButton, Text } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { RootStackParamList } from '../../../app/navigation/navigation.types';
@@ -123,7 +123,8 @@ export function ReportFollowupsScreen({ navigation, route }: Props) {
   return (
     <SafeAreaView style={styles.screen}>
       <ScrollView contentContainerStyle={styles.content}>
-        <AppButton mode="text" icon="arrow-left" onPress={() => { navigation.goBack(); }}>{t('followups.back')}</AppButton>
+        <IconButton icon="arrow-left" accessibilityLabel={t('followups.back')} style={styles.back}
+          iconColor={tokens.colors.navy} onPress={() => { navigation.goBack(); }} />
         <Text variant="headlineMedium" accessibilityRole="header" style={styles.title}>{t('followups.title')}</Text>
         {demo ? <InfoNote text={t('followups.demo')} /> : null}
 
@@ -186,6 +187,7 @@ const styles = StyleSheet.create({
   content: { padding: tokens.spacing.lg, gap: tokens.spacing.md, flexGrow: 1 },
   section: { gap: tokens.spacing.lg },
   centre: { alignItems: 'center', gap: tokens.spacing.md, paddingVertical: tokens.spacing.xl },
+  back: { alignSelf: 'flex-start', marginLeft: -tokens.spacing.sm },
   title: { color: tokens.colors.navy },
   muted: { color: tokens.colors.textSecondary },
 });

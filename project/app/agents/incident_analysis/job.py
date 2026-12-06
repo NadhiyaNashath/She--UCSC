@@ -24,7 +24,7 @@ from app.agents.incident_analysis.tool_framework import (
     AnalysisToolRunResult,
     build_analysis_tool_registry,
 )
-from app.agents.orchestrator.rules import escalation_decision
+from app.agents.orchestrator.rules import SERIOUS_RED_FLAGS, escalation_decision
 from app.core.config import get_settings
 from app.modules.reports.analysis_review import (
     INCIDENT_ANALYSIS_PIPELINE_PROMPT_VERSION,
@@ -84,6 +84,16 @@ _KEYBOARD_ROWS = ("qwertyuiop", "asdfghjkl", "zxcvbnm")
 _SEVERITY_RANK = {"unknown": 0, "low": 1, "medium": 2, "high": 3}
 # Both mean "nothing an officer can act on", so they never count as a disagreement.
 _NOT_ACTIONABLE = frozenset({"unknown", "garbage"})
+
+
+def verifier_may_raise(severity: str, classifier_red_flags, second_opinion) -> bool:
+    """The verifier changes the severity only when it is higher AND it names a serious red
+    flag (weapon, injury, ...) the classifier missed. Otherwise the assessor's severity is
+    kept and the disagreement goes to a person. The evaluation showed keep-the-higher fixed
+    nothing on its own and over-rated borderline reports the assessor had right."""
+    if _SEVERITY_RANK[second_opinion.severity] <= _SEVERITY_RANK[severity]:
+        return False
+    return bool(SERIOUS_RED_FLAGS.intersection(second_opinion.red_flags) - set(classifier_red_flags))
 
 
 def _repeated_unit(token: str) -> bool:
@@ -257,19 +267,62 @@ class IncidentAnalysisJob:
             # classifier, the verifier and the severity assessor only when present.
             reporter_answers = tuple(getattr(report, "reporter_answers", None) or ())
             answer_args = {"reporter_answers": reporter_answers} if reporter_answers else {}
-            analysis = await bounded(
-                self._classifier.classify(
-                    english_text=report.english_text,
-                    redacted_source_text=report.redacted_source_text,
-                    subject=report.subject,
-                    time_period=report.time_period,
-                    **context_args,
-                    **feedback_args,
-                    **answer_args,
-                ),
-                model_timeout,
+            async def classify() -> IncidentAnalysisOutput:
+                return IncidentAnalysisOutput.model_validate(await bounded(
+                    self._classifier.classify(
+                        english_text=report.english_text,
+                        redacted_source_text=report.redacted_source_text,
+                        subject=report.subject,
+                        time_period=report.time_period,
+                        **context_args,
+                        **feedback_args,
+                        **answer_args,
+                    ),
+                    model_timeout,
+                ))
+
+            async def verify() -> IncidentAnalysisOutput | None:
+                # Independent second opinion from the rubric-carrying single-agent
+                # prompt. Optional: a failure only means no cross-check.
+                if self._verifier is None:
+                    return None
+                try:
+                    return IncidentAnalysisOutput.model_validate(await bounded(
+                        self._verifier.classify(
+                            english_text=report.english_text,
+                            redacted_source_text=report.redacted_source_text,
+                            subject=report.subject,
+                            time_period=report.time_period,
+                            **context_args,
+                            **answer_args,
+                        ),
+                        model_timeout,
+                    ))
+                except Exception:
+                    self._log_severity_gate(
+                        report_id, stage="verifier", reason_code="verifier_unavailable",
+                    )
+                    return None
+
+            # The classifier and the verifier read the same text independently, so they
+            # run together. Each returns every analysis field, so when one fails the
+            # other's analysis stands in: a report fails only if both calls fail.
+            classifier_outcome, second_opinion = await asyncio.gather(
+                classify(), verify(), return_exceptions=True,
             )
-            analysis = IncidentAnalysisOutput.model_validate(analysis)
+            if isinstance(second_opinion, BaseException):
+                second_opinion = None
+            substituted = False
+            if isinstance(classifier_outcome, BaseException):
+                if second_opinion is None:
+                    raise classifier_outcome
+                # No independent check is left once the verifier stands in.
+                analysis, second_opinion, substituted = second_opinion, None, True
+                self._log_severity_gate(
+                    report_id, stage="classifier", reason_code="classifier_unavailable_second_opinion",
+                )
+            else:
+                analysis = classifier_outcome
             if escalation_decision(analysis)[1] == "high":
                 failure_priority = "high"
             classifier_incident_type = analysis.incident_type
@@ -308,35 +361,10 @@ class IncidentAnalysisJob:
                     )
                 )
 
-            async def verify() -> IncidentAnalysisOutput | None:
-                # Independent second opinion from the rubric-carrying single-agent
-                # prompt. Optional: a failure only means no cross-check.
-                if self._verifier is None:
-                    return None
-                try:
-                    return IncidentAnalysisOutput.model_validate(await bounded(
-                        self._verifier.classify(
-                            english_text=report.english_text,
-                            redacted_source_text=report.redacted_source_text,
-                            subject=report.subject,
-                            time_period=report.time_period,
-                            **context_args,
-                            **answer_args,
-                        ),
-                        model_timeout,
-                    ))
-                except Exception:
-                    self._log_severity_gate(
-                        report_id, stage="verifier", reason_code="verifier_unavailable",
-                    )
-                    return None
-
-            # Run together; both are already bounded by their own timeouts.
-            assessor_outcome, second_opinion = await asyncio.gather(
-                assess(), verify(), return_exceptions=True,
-            )
-            if isinstance(second_opinion, BaseException):
-                second_opinion = None
+            try:
+                assessor_outcome = await assess()
+            except Exception as error:
+                assessor_outcome = error
             severity_review_trace: list[SeverityReviewTraceEntry] = []
             final_severity_value = analysis.severity
             initial_assessment = None
@@ -350,9 +378,12 @@ class IncidentAnalysisJob:
                     "reason_code=assessor_unavailable_classifier_severity",
                     str(report_id),
                 )
-            elif self._assessor_failure_policy == "second_opinion" and second_opinion is not None:
-                # The second opinion carries the same rubric as the assessor.
-                final_severity_value = second_opinion.severity
+            elif self._assessor_failure_policy == "second_opinion" and (
+                second_opinion is not None or substituted
+            ):
+                # The second opinion carries the same rubric as the assessor; when it
+                # already stands in for the classifier, its severity is the analysis's.
+                final_severity_value = (second_opinion or analysis).severity
                 self._logger.warning(
                     "incident_analysis_severity_stage report_id=%s stage=assessor "
                     "reason_code=assessor_unavailable_second_opinion",
@@ -528,11 +559,10 @@ class IncidentAnalysisJob:
                     and not {second_opinion.incident_type, analysis.incident_type} <= _NOT_ACTIONABLE
                 )
                 severity_differs = second_opinion.severity != final_severity_value
-                if severity_differs:
-                    # Never settle a disagreement downwards.
-                    final_severity_value = max(
-                        final_severity_value, second_opinion.severity, key=_SEVERITY_RANK.__getitem__,
-                    )
+                if severity_differs and verifier_may_raise(
+                    final_severity_value, analysis.red_flags, second_opinion,
+                ):
+                    final_severity_value = second_opinion.severity
                 verifier_disagrees = type_differs or severity_differs
                 self._log_severity_gate(
                     report_id,

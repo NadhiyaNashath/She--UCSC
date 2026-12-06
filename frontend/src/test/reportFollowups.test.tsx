@@ -148,6 +148,15 @@ it('reloads when the questions were closed elsewhere', async () => {
   expect(load).toHaveBeenCalledTimes(2);
 });
 
+it('goes back from the arrow, which has no visible text', async () => {
+  load.mockResolvedValue(state(ready));
+  await render(content());
+  await screen.findByText('Was anyone else around?');
+  expect(screen.queryByText('Back')).toBeNull();
+  await fireEvent.press(screen.getByLabelText('Back'));
+  expect(goBack).toHaveBeenCalled();
+});
+
 it('offers a retry when the questions cannot be loaded', async () => {
   load.mockRejectedValueOnce(new ApiError('network', 'Offline')).mockResolvedValueOnce(state(ready));
   await render(content());
