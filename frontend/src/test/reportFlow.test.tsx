@@ -65,10 +65,28 @@ describe('report When and where screen', () => {
     const { queryClient } = await openWhenScreen('A man kept following me at the Pettah bus stand last night.');
     expect(await screen.findByText('Approximate location: near Pettah Central Bus Stand')).toBeTruthy();
     expect(screen.getByText("We chose this from your description. Please check it. If it's wrong, pick the location again or remove it.")).toBeTruthy();
-    expect(screen.getByText('Check or change on map')).toBeTruthy();
+    expect(screen.getByText('Open a larger map')).toBeTruthy();
+    // The map is already open on this page, with the pin on the suggested place.
+    expect(screen.getByTestId('Marker').props.coordinate).toEqual({ latitude: 6.9361, longitude: 79.8565 });
     await fireEvent.press(screen.getByText('Remove'));
     expect(screen.queryByText('Approximate location: near Pettah Central Bus Stand')).toBeNull();
+    expect(screen.queryByTestId('MapView')).toBeNull();
     expect(screen.getByText('Pick incident location')).toBeTruthy();
+    queryClient.clear();
+  });
+
+  it('lets her move the suggested pin on the page map', async () => {
+    // A different description: each one is suggested for only once.
+    const { queryClient } = await openWhenScreen('Someone grabbed my bag at the Pettah bus stand this morning.');
+    await screen.findByText('Approximate location: near Pettah Central Bus Stand');
+    await fireEvent(screen.getByTestId('Marker'), 'dragEnd',
+      { nativeEvent: { coordinate: { latitude: 6.9401, longitude: 79.8501 } } });
+    expect(await screen.findByText('Location selected on the map')).toBeTruthy();
+    expect(screen.queryByText("We chose this from your description. Please check it. If it's wrong, pick the location again or remove it.")).toBeNull();
+    expect(screen.getByTestId('Marker').props.coordinate).toEqual({ latitude: 6.9401, longitude: 79.8501 });
+    await fireEvent(screen.getByTestId('MapView'), 'press',
+      { nativeEvent: { coordinate: { latitude: 6.93, longitude: 79.86 } } });
+    expect(screen.getByTestId('Marker').props.coordinate).toEqual({ latitude: 6.93, longitude: 79.86 });
     queryClient.clear();
   });
 
