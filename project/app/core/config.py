@@ -68,6 +68,7 @@ class Settings(BaseSettings):
     # Enabled by default in running deployments; tests disable it explicitly.
     report_purge_enabled: bool = True
     report_integrity_enabled: bool = True
+    report_recurrence_enabled: bool = False  # Enable after migration 025 is installed.
     # Live report pipeline: the report graph (analysis, Integrity's one-round handoff,
     # decision). False runs the analysis job alone, as before the graph was live.
     report_graph_enabled: bool = True

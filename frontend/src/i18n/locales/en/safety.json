@@ -244,5 +244,12 @@
         "more": "+10–20 min"
       }
     }
+  },
+  "recurrence": {
+    "title": "Reviewed recurring incidents",
+    "more": "Show more reviewed areas",
+    "less": "Show fewer areas",
+    "notice": "These are reviewed reports, not a prediction of current conditions. Coordinates mark an approximate area centre.",
+    "area": "{{type}} · {{region}} · area centre {{latitude}}, {{longitude}} · reviewed pattern within {{days}} days"
   }
 }

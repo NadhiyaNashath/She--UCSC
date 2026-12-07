@@ -100,7 +100,7 @@ class RequestIdMiddleware:
         request_id = str(uuid4())
         scope.setdefault("state", {})["request_id"] = request_id
         path = scope.get("path", "").rstrip("/")
-        if path == "/auth/signup" or path == "/reports" or path.startswith("/reports/"):
+        if path == "/auth/signup" or path == "/reports" or path.startswith(("/reports/", "/authority/patterns")):
             scope["state"]["exclude_body_logging"] = True
             scope["state"]["exclude_query_logging"] = True
         started = perf_counter()

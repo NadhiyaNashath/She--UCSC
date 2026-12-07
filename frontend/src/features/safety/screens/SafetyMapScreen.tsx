@@ -25,6 +25,7 @@ import {
 } from '../components/JourneyPlanner';
 import { AboutMapSheet } from '../components/AboutMapSheet';
 import { EmptyAreasNotice } from '../components/MapEvidenceNotice';
+import { RecurringIncidentWarnings } from '../components/RecurringIncidentWarnings';
 import { RouteComparisonCard } from '../components/RouteComparisonCard';
 import { RouteTray } from '../components/RouteTray';
 import { SafetyMapCanvas } from '../components/SafetyMapCanvas';
@@ -236,6 +237,7 @@ export function SafetyMapScreen() {
       ) : null}
     >
       <View testID="planner-area">
+      <RecurringIncidentWarnings />
       <JourneyPlanner
         origin={origin}
         destination={destination}
