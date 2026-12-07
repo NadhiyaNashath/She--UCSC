@@ -4,7 +4,8 @@ import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, type TextInputI
 import { HelperText, SegmentedButtons, Text, TextInput } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { registrationSchema } from '../../../services/contracts/account';
+import { ApiError } from '../../../services/api/ApiError';
+import { registrationSchema, verifyEmailSchema } from '../../../services/contracts/account';
 import { loginSchema } from '../../../services/auth/supabaseAuth';
 import { loginErrorKey, signupErrorKey } from '../../../services/auth/errors';
 import { AppButton } from '../../../shared/components/AppButton';
@@ -17,11 +18,26 @@ import { type AuthMode, useAuth } from '../authContext';
 type FieldErrors = Partial<Record<'name' | 'email' | 'password' | 'confirmPassword' | 'nic', string>>;
 type InputHandle = ComponentRef<typeof TextInput> & TextInputInstance;
 
+// Supabase allows one confirmation email per address per minute.
+export const RESEND_WAIT_SECONDS = 60;
+
+const notConfirmed = (error: unknown) => error instanceof ApiError && error.kind === 'email-not-confirmed';
+// Service errors carry an auth.errors.* key; anything else gets the generic message.
+const codeErrorKey = (error: unknown) =>
+  error instanceof ApiError && error.message.startsWith('auth.errors.') ? error.message : 'auth.errors.generic';
+
 // Real signup creates the account via FastAPI, then logs in directly with Supabase.
+// An unconfirmed email (after signup, or a later login) leads to the code step.
 export function AuthScreen() {
   const { t } = useTranslation('account');
   const { t: tc } = useTranslation();
-  const { logIn, signUp, error: restorationError } = useAuth();
+  const { logIn, signUp, verifyEmail, resendEmailCode, error: restorationError } = useAuth();
+  // The address waiting for its confirmation code; null shows the normal form.
+  const [confirmEmail, setConfirmEmail] = useState<string | null>(null);
+  const [code, setCode] = useState('');
+  const [codeError, setCodeError] = useState<string | undefined>();
+  const [codeSent, setCodeSent] = useState(false);
+  const [resendWait, setResendWait] = useState(0);
   const [mode, setMode] = useState<AuthMode>('login');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -49,13 +65,78 @@ export function AuthScreen() {
     return () => { mounted.current = false; clearSensitiveInputs(); };
   }, [clearSensitiveInputs]);
 
+  useEffect(() => {
+    if (resendWait <= 0) return undefined;
+    const timer = setTimeout(() => { setResendWait((seconds) => seconds - 1); }, 1000);
+    return () => { clearTimeout(timer); };
+  }, [resendWait]);
+
+  const startConfirmation = (address: string, justSent: boolean) => {
+    setConfirmEmail(address);
+    setEmail(address);
+    setCode('');
+    setCodeError(undefined);
+    setFormError(undefined);
+    setRegistered(false);
+    setLoginAfterSignup(false);
+    setCodeSent(justSent);
+    // Signup has just sent a code, so wait before offering another.
+    setResendWait(justSent ? RESEND_WAIT_SECONDS : 0);
+    clearSensitiveInputs();
+  };
+
   const switchMode = (next: AuthMode) => {
     setMode(next);
     setErrors({});
     setFormError(undefined);
     setRegistered(false);
     setLoginAfterSignup(false);
+    setConfirmEmail(null);
+    setCode('');
+    setCodeError(undefined);
+    setCodeSent(false);
     clearSensitiveInputs();
+  };
+
+  const confirm = async () => {
+    if (busy.current || !confirmEmail) return;
+    setCodeError(undefined);
+    if (!verifyEmailSchema.safeParse({ email: confirmEmail, code }).success) {
+      setCodeError(t('auth.errors.code'));
+      return;
+    }
+    busy.current = true;
+    setPending(true);
+    try {
+      await verifyEmail({ email: confirmEmail, code });
+      // Success is reflected by the auth provider and the root navigator.
+    } catch (error) {
+      if (mounted.current) setCodeError(t(codeErrorKey(error)));
+    } finally {
+      busy.current = false;
+      if (mounted.current) setPending(false);
+    }
+  };
+
+  const resend = async () => {
+    if (busy.current || !confirmEmail || resendWait > 0) return;
+    setCodeError(undefined);
+    setCodeSent(false);
+    busy.current = true;
+    setPending(true);
+    try {
+      await resendEmailCode(confirmEmail);
+      if (!mounted.current) return;
+      setCodeSent(true);
+      setResendWait(RESEND_WAIT_SECONDS);
+    } catch (error) {
+      if (!mounted.current) return;
+      setCodeError(t(codeErrorKey(error)));
+      if (error instanceof ApiError && error.kind === 'rate-limit') setResendWait(RESEND_WAIT_SECONDS);
+    } finally {
+      busy.current = false;
+      if (mounted.current) setPending(false);
+    }
   };
 
   const submit = async () => {
@@ -92,10 +173,11 @@ export function AuthScreen() {
         setRegistered(true);
         try {
           await logIn({ email: values.email, password: values.password });
-        } catch {
-          if (mounted.current) {
-            setMode('login'); setEmail(values.email); setRegistered(false); setLoginAfterSignup(true);
-          }
+        } catch (error) {
+          if (!mounted.current) return;
+          // The backend has just emailed a confirmation code.
+          if (notConfirmed(error)) startConfirmation(values.email, true);
+          else { setMode('login'); setEmail(values.email); setRegistered(false); setLoginAfterSignup(true); }
         }
       } else {
         await logIn(loginSchema.parse({ email, password }));
@@ -104,6 +186,8 @@ export function AuthScreen() {
       // A successful login is reflected by the auth provider and existing root navigator.
     } catch (error) {
       if (!mounted.current) return;
+      // A returning user who never confirmed: the earlier code may have expired.
+      if (mode === 'login' && notConfirmed(error)) { startConfirmation(email.trim(), false); return; }
       setFormError(t(mode === 'signup' ? signupErrorKey(error) : loginErrorKey(error)));
     } finally {
       busy.current = false;
@@ -142,13 +226,51 @@ export function AuthScreen() {
 
           <View style={styles.heading}>
             <Text variant="headlineMedium" style={styles.title} accessibilityRole="header">
-              {mode === 'signup' ? t('auth.signupTitle') : t('auth.loginTitle')}
+              {confirmEmail ? t('auth.confirmTitle') : mode === 'signup' ? t('auth.signupTitle') : t('auth.loginTitle')}
             </Text>
             <Text variant="bodyLarge" style={styles.subtitle}>
-              {mode === 'signup' ? t('auth.signupSubtitle') : t('auth.loginSubtitle')}
+              {confirmEmail ? t('auth.confirmSubtitle', { email: confirmEmail })
+                : mode === 'signup' ? t('auth.signupSubtitle') : t('auth.loginSubtitle')}
             </Text>
           </View>
 
+          {confirmEmail ? (
+            <View style={styles.form}>
+              {codeSent ? <InfoNote icon="email-check-outline" text={t('auth.codeSent')} /> : null}
+              <View>
+                <TextInput
+                  {...inputProps}
+                  label={t('auth.code')}
+                  accessibilityLabel={t('auth.code')}
+                  value={code}
+                  onChangeText={setCode}
+                  error={Boolean(codeError)}
+                  keyboardType="number-pad"
+                  maxLength={12}
+                  autoComplete={Platform.OS === 'android' ? 'sms-otp' : 'one-time-code'}
+                  textContentType="oneTimeCode"
+                  importantForAutofill="yes"
+                  autoCorrect={false}
+                  spellCheck={false}
+                  returnKeyType="done"
+                  submitBehavior="blurAndSubmit"
+                  onSubmitEditing={() => { void confirm(); }}
+                />
+                <HelperText type={codeError ? 'error' : 'info'} visible>
+                  {codeError ?? t('auth.codeHint')}
+                </HelperText>
+              </View>
+              <AppButton mode="contained" loading={pending} disabled={pending} onPress={() => { void confirm(); }}>
+                {t('auth.confirmSubmit')}
+              </AppButton>
+              <AppButton mode="text" disabled={pending || resendWait > 0} onPress={() => { void resend(); }}>
+                {resendWait > 0 ? t('auth.resendIn', { seconds: resendWait }) : t('auth.resend')}
+              </AppButton>
+              <AppButton mode="text" disabled={pending} onPress={() => { switchMode('login'); }}>
+                {t('auth.backToLogin')}
+              </AppButton>
+            </View>
+          ) : (
           <View style={styles.form}>
             {registered ? <InfoNote icon="check-circle-outline" text={t('auth.registered')} /> : null}
             {loginAfterSignup ? <InfoNote text={t('auth.loginAfterSignup')} /> : null}
@@ -243,6 +365,7 @@ export function AuthScreen() {
               {mode === 'signup' ? t('auth.signupSubmit') : t('auth.loginSubmit')}
             </AppButton>
           </View>
+          )}
 
         </ScrollView>
       </KeyboardAvoidingView>

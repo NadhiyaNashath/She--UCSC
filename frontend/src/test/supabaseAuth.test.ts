@@ -22,6 +22,7 @@ const signupReply = { id: 'fictional-user-id', email: registration.email };
 const auth = {
   getSession: jest.fn(), signInWithPassword: jest.fn(), setSession: jest.fn(), signOut: jest.fn(),
   startAutoRefresh: jest.fn(), stopAutoRefresh: jest.fn(), onAuthStateChange: jest.fn(),
+  verifyOtp: jest.fn(), resend: jest.fn(),
 };
 function reply(body: unknown, status = 200) {
   return { ok: status < 400, status, text: async () => JSON.stringify(body) } as Response;
@@ -190,7 +191,7 @@ env.apiBaseUrl = 'https://example.invalid';
   it.each([
     [{ status: 400, code: 'invalid_credentials' }, 'unauthorized', 'auth.errors.credentials'],
     [{ status: 400, code: 'user_not_found' }, 'unauthorized', 'auth.errors.credentials'],
-    [{ status: 400, code: 'email_not_confirmed' }, 'unauthorized', 'auth.errors.credentials'],
+    [{ status: 400, code: 'email_not_confirmed' }, 'email-not-confirmed', 'auth.errors.emailNotConfirmed'],
     [{ status: 429 }, 'rate-limit', 'auth.errors.rateLimit'],
     [{ name: 'AuthRetryableFetchError' }, 'network', 'auth.errors.network'],
     [{ status: 503 }, 'http', 'auth.errors.generic'],
@@ -332,5 +333,65 @@ env.apiBaseUrl = 'https://example.invalid';
     expect(selectServices('mock').auth).toBe(supabaseAuth);
     expect(selectServices('mock').safetyMap).toBe(testServices.safetyMap);
     expect(selectServices('mock').contacts).not.toBe(testServices.contacts);
+  });
+
+  describe('email confirmation', () => {
+    it('reports an unconfirmed email on login so the app can ask for the code', async () => {
+      auth.signInWithPassword.mockResolvedValueOnce({ data: { session: null },
+        error: { status: 400, code: 'email_not_confirmed', message: 'private upstream detail' } });
+      await expect(supabaseAuth.logIn({ email: user.email, password: 'Fictional123' }))
+        .rejects.toMatchObject({ kind: 'email-not-confirmed', message: 'auth.errors.emailNotConfirmed' });
+    });
+
+    it('still does not distinguish unknown email from a wrong password', async () => {
+      auth.signInWithPassword.mockResolvedValueOnce({ data: { session: null },
+        error: { status: 400, code: 'invalid_credentials', message: 'x' } });
+      await expect(supabaseAuth.logIn({ email: user.email, password: 'wrong' }))
+        .rejects.toMatchObject({ kind: 'unauthorized', message: 'auth.errors.credentials' });
+    });
+
+    it('confirms with the code, ignoring spaces, and signs in', async () => {
+      auth.verifyOtp.mockResolvedValueOnce({ data: { session, user }, error: null });
+      expect(await supabaseAuth.verifyEmail({ email: ` ${user.email} `, code: '123 456' }))
+        .toEqual({ id: user.id, email: user.email, name: 'Example User' });
+      expect(auth.verifyOtp).toHaveBeenCalledWith({ email: user.email, token: '123456', type: 'email' });
+      expect(auth.setSession).not.toHaveBeenCalled();
+    });
+
+    it.each(['', '12345', 'abcdef', '12345678901'])('rejects a malformed code (%j) without calling Supabase', async (code) => {
+      await expect(supabaseAuth.verifyEmail({ email: user.email, code }))
+        .rejects.toMatchObject({ kind: 'validation', message: 'auth.errors.code' });
+      expect(auth.verifyOtp).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [{ status: 403, code: 'otp_expired' }, 'validation', 'auth.errors.code'],
+      [{ status: 429, code: 'over_request_rate_limit' }, 'rate-limit', 'auth.errors.codeRateLimit'],
+      [{ status: 0, name: 'AuthRetryableFetchError' }, 'network', 'auth.errors.network'],
+    ])('maps a failed confirmation (%j) to a fixed message', async (error, kind, message) => {
+      auth.verifyOtp.mockResolvedValueOnce({ data: { session: null, user: null }, error: { ...error, message: 'private detail' } });
+      await expect(supabaseAuth.verifyEmail({ email: user.email, code: '123456' })).rejects.toMatchObject({ kind, message });
+    });
+
+    it('refuses a confirmed session for a non-traveller account', async () => {
+      const officer = { ...session, user: { ...user, app_metadata: { role: 'officer' } } };
+      auth.verifyOtp.mockResolvedValueOnce({ data: { session: officer, user: officer.user }, error: null });
+      await expect(supabaseAuth.verifyEmail({ email: user.email, code: '123456' }))
+        .rejects.toMatchObject({ kind: 'forbidden', message: 'auth.errors.role' });
+      expect(auth.signOut).toHaveBeenCalledWith({ scope: 'local' });
+    });
+
+    it('sends a new signup code', async () => {
+      auth.resend.mockResolvedValueOnce({ data: {}, error: null });
+      await supabaseAuth.resendEmailCode(` ${user.email} `);
+      expect(auth.resend).toHaveBeenCalledWith({ type: 'signup', email: user.email });
+    });
+
+    it('maps resend limits and other failures without upstream text', async () => {
+      auth.resend.mockResolvedValueOnce({ data: {}, error: { status: 429, code: 'over_email_send_rate_limit', message: 'x' } });
+      await expect(supabaseAuth.resendEmailCode(user.email)).rejects.toMatchObject({ kind: 'rate-limit', message: 'auth.errors.codeRateLimit' });
+      auth.resend.mockResolvedValueOnce({ data: {}, error: { status: 400, code: 'validation_failed', message: 'x' } });
+      await expect(supabaseAuth.resendEmailCode(user.email)).rejects.toMatchObject({ message: 'auth.errors.generic' });
+    });
   });
 });

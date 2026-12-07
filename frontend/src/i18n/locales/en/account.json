@@ -33,11 +33,23 @@
       "rateLimit": "Too many attempts. Please wait a few minutes and try again.",
       "validation": "Something went wrong. Please try again.",
       "restore": "Unable to reach authentication. Check your connection and try again.",
-      "configuration": "Authentication or secure storage is unavailable. Check the app configuration, unlock your device, and try again."
+      "configuration": "Authentication or secure storage is unavailable. Check the app configuration, unlock your device, and try again.",
+      "emailNotConfirmed": "Please confirm your email first.",
+      "code": "That code is wrong or has expired. Try again or send a new code.",
+      "codeRateLimit": "Too many codes requested. Please wait a minute and try again."
     },
     "nic": "NIC number",
     "registered": "Your account is ready. Logging you in...",
-    "loginAfterSignup": "Your account is ready. Please log in to continue."
+    "loginAfterSignup": "Your account is ready. Please log in to continue.",
+    "confirmTitle": "Confirm your email",
+    "confirmSubtitle": "We sent a code to {{email}}. Enter it here to finish creating your account.",
+    "code": "Confirmation code",
+    "codeHint": "Can't find the email? Check your spam folder.",
+    "codeSent": "Code sent. Check your inbox.",
+    "confirmSubmit": "Confirm email",
+    "resend": "Send a new code",
+    "resendIn": "Send a new code in {{seconds}}s",
+    "backToLogin": "Back to log in"
   },
   "account": {
     "hello": "Hello, {{name}}",

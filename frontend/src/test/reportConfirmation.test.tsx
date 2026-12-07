@@ -113,7 +113,7 @@ function authValue(userId = 'reporter') {
     user: { id: userId, name: 'Reporter', email: '' },
     error: null,
     logIn: jest.fn(),
-    signUp: jest.fn(),
+    signUp: jest.fn(), verifyEmail: jest.fn(), resendEmailCode: jest.fn(),
     logOut: jest.fn(),
     requestLogin: jest.fn(),
   };

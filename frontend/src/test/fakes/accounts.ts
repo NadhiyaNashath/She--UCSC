@@ -62,6 +62,13 @@ export const fakeAuth: AuthService = {
     await writeJson(sessionKey, { userId: user.id });
     return user;
   },
+  // Fake accounts are created confirmed; any code signs in an existing account.
+  async verifyEmail({ email }) {
+    return fakeAuth.logIn({ email, password: 'unused' });
+  },
+  async resendEmailCode() {
+    await wait();
+  },
   async logOut() {
     await wait();
     await removeKey(sessionKey);

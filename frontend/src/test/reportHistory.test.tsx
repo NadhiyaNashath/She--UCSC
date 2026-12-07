@@ -30,7 +30,7 @@ function auth(id: string | null) {
   jest.mocked(useAuth).mockReturnValue({
     user: id ? { id, name: 'Fictional user', email: 'fictional@example.invalid' } : null,
     status: 'ready', error: null, requestLogin,
-    logIn: jest.fn(), signUp: jest.fn(), logOut: jest.fn(),
+    logIn: jest.fn(), signUp: jest.fn(), verifyEmail: jest.fn(), resendEmailCode: jest.fn(), logOut: jest.fn(),
   });
 }
 function content() {

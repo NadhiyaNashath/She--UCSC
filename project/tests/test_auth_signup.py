@@ -51,9 +51,11 @@ def test_success(setup, caplog):
     with caplog.at_level(logging.DEBUG):
         response = api.post("/auth/signup", json=PAYLOAD)
     assert response.status_code == 201
-    assert response.json() == {"id": USER_ID, "email": PAYLOAD["email"]}
+    assert response.json() == {"id": USER_ID, "email": PAYLOAD["email"], "email_confirmation_required": True}
     attrs = client.auth.admin.create_user.call_args.args[0]
-    assert attrs["email_confirm"] is True
+    # The account stays unconfirmed until the emailed code is entered.
+    assert attrs["email_confirm"] is False
+    client.auth.resend.assert_called_once_with({"type": "signup", "email": PAYLOAD["email"]})
     assert attrs["app_metadata"]["role"] == "traveller"
     assert attrs["app_metadata"]["nic_verified"] is True
     assert "nic_verified_at" in attrs["app_metadata"]
@@ -67,6 +69,29 @@ def test_success(setup, caplog):
     assert "nic_hash" not in response.text + client.captured_logs.getvalue()
 
 
+def test_confirmation_can_be_disabled_for_demos(setup, monkeypatch):
+    api, client = setup
+    monkeypatch.setenv("SIGNUP_EMAIL_CONFIRMATION", "false")
+    response = api.post("/auth/signup", json=PAYLOAD)
+    assert response.status_code == 201
+    assert response.json()["email_confirmation_required"] is False
+    assert client.auth.admin.create_user.call_args.args[0]["email_confirm"] is True
+    client.auth.resend.assert_not_called()
+
+
+def test_confirmation_email_failure_keeps_account_without_leaking(setup):
+    api, client = setup
+    client.auth.resend.side_effect = AuthApiError(f"fictional detail {PAYLOAD['email']}", 500, "unexpected_failure")
+    response = api.post("/auth/signup", json=PAYLOAD)
+    # The account is complete; the app can ask for a new code.
+    assert response.status_code == 201
+    assert response.json()["email_confirmation_required"] is True
+    client.auth.admin.delete_user.assert_not_called()
+    logs = client.captured_logs.getvalue()
+    assert "confirmation_email_failed" in logs
+    assert PAYLOAD["email"] not in logs
+
+
 @pytest.mark.parametrize("name,expected", [
     ("  Fictional Traveller  ", "Fictional Traveller"), ("A", "A"),
     ("A" * 60, "A" * 60), ("", None), ("   ", None), (None, None),
@@ -75,7 +100,7 @@ def test_optional_name(setup, name, expected):
     api, client = setup
     response = api.post("/auth/signup", json={**PAYLOAD, "name": name})
     assert response.status_code == 201
-    assert response.json() == {"id": USER_ID, "email": PAYLOAD["email"]}
+    assert response.json() == {"id": USER_ID, "email": PAYLOAD["email"], "email_confirmation_required": True}
     attributes = client.auth.admin.create_user.call_args.args[0]
     if expected is None:
         assert "user_metadata" not in attributes

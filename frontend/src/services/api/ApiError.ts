@@ -6,6 +6,8 @@ export type ApiErrorKind =
   | 'cancelled'
   | 'validation'
   | 'unauthorized'
+  // Correct email and password, but the account's email is not confirmed yet.
+  | 'email-not-confirmed'
   | 'forbidden'
   | 'conflict'
   | 'limit'
