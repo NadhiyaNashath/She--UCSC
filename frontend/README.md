@@ -37,6 +37,7 @@ Status reflects the code in this repository.
 | English, සිංහල and தமிழ் interface, including the map's strings (a test fails if a string is missing in any language) | Implemented |
 | Accessibility: large touch targets, status never by colour alone, screen-reader labels | Implemented |
 | Live journey with a moving map dot, and sharing a tokenised tracking link with an emergency contact (SMS draft or share sheet) | Implemented; sharing needs API mode and the backend |
+| Warning before a reported area: about 300 m ahead on the route (1 km driving), with vibration, Find another way, Share my trip; **Watch around me** does the same with no route, by direction of travel | Implemented, on the phone only; works while the app is open. Demo: `scripts/demo-approach.sh` on the iOS Simulator |
 | Route reasoning in the viewer's language, plus Route Risk agent advice labelled as an AI estimate | Implemented; agent advice needs API mode |
 
 ## Reporting contract

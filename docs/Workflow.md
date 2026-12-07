@@ -132,11 +132,12 @@ sequenceDiagram
 ## 7. Live journey and sharing
 
 1. The traveller starts a journey. The position stays on the phone.
-2. If they share, the server creates a private link (stored only as a hash) and opens an SMS draft to their first emergency contact, or the share sheet.
-3. While sharing, the app sends the latest position at most every 10 seconds. No trail is kept.
-4. The contact's page refreshes every 5 seconds and warns if no position arrives for 2 minutes.
-5. Near the destination the traveller is asked to confirm arrival.
-6. Stopping sharing or ending the journey deletes the link and position.
+2. Before the route enters a reported area (about 300 m on foot, 1 km by car), the phone vibrates and says so, with the choice to find another way or share the journey. It vibrates again on entering. With no route planned, **Watch around me** does the same in the direction they are moving. This works only with the app open.
+3. If they share, the server creates a private link (stored only as a hash) and opens an SMS draft to their first emergency contact, or the share sheet.
+4. While sharing, the app sends the latest position at most every 10 seconds. No trail is kept.
+5. The contact's page refreshes every 5 seconds and warns if no position arrives for 2 minutes.
+6. Near the destination the traveller is asked to confirm arrival.
+7. Stopping sharing or ending the journey deletes the link and position.
 
 ## 8. SOS
 

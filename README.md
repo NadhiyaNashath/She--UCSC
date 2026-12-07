@@ -18,7 +18,7 @@ SafeStep helps women and girls who travel alone make better-informed journey dec
 | Report analysis | Background AI analysis, duplicate and spam checks, serious or uncertain reports sent to an officer |
 | Safety Map | Approximate reported areas (never individual reports), time-of-day filter |
 | Journey planner | Walking and driving routes compared by reported exposure and time, a choice of extra time, AI route advice that is checked before it is shown |
-| Live journey and sharing | Position followed on the phone; a private tracking link for an emergency contact only while sharing |
+| Live journey and sharing | Position followed on the phone; a warning before a reported area, also with no route planned; a private tracking link for an emergency contact only while sharing |
 | Officer web console | Case queue, decisions with reasons, hotspot map, action log |
 
 Still placeholders: SOS alert dispatch and nearby police lookup. Sinhala and Tamil text needs review by fluent speakers.
@@ -66,6 +66,7 @@ Also listed in [project details](docs/PROJECT_DETAILS.md#changes-from-the-propos
 | Support resources in the traveller's language | Off by default (`REPORT_TOOL_SUPPORT_RESOURCES_ENABLED`) | [support_resources](project/app/modules/support_resources) |
 | Location sharing from SOS, with a tracking page that expires after 30 minutes | Separate from journey sharing | [SOS service](project/app/modules/sos/service.py) |
 | Journey sharing with a tracking page for an emergency contact | Only a hash of the link is stored, and only the latest position | [journeys and hotspots](project/docs/journeys-and-hotspots.md) |
+| Warning before a reported area, on a planned route or (Watch around me) in the direction of travel | Phone only, nothing sent; with the app open | [journeys and hotspots](project/docs/journeys-and-hotspots.md#4-live-journey-and-sharing) |
 
 ## Reused components
 
