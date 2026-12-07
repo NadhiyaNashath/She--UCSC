@@ -89,6 +89,9 @@ function buildRoute(id: string, origin: Coordinate, destination: Coordinate, ben
     areaDistanceMeters: 0,
     incidentCategories: [...new Set(passed.flatMap((h) => h.topIncidentCategories))].slice(0, 3),
     safetyConcerns: [...new Set(passed.flatMap((h) => h.topSafetyConcerns))].slice(0, 3),
+    // Police stations come from the backend's OpenStreetMap snapshot only.
+    helpPoints: [],
+    reportsByTime: null,
     avoidablePassed: passedAvoidable.length,
     avoidableScore: exposureOf(passedAvoidable),
   };
@@ -171,5 +174,7 @@ export function buildSyntheticComparison(
     extraTime: 'default',
     extraTimeLimits: null,
     hiddenRoute: null,
+    allRoutesExposed: false,
+    timePeriod: 'all',
   };
 }

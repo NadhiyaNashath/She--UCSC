@@ -106,6 +106,9 @@ export function useLiveJourney(route: Route | null, destination: JourneyDestinat
   const [shareProblem, setShareProblem] = useState<ShareProblem>(null);
   // When the server last took a position: proof that the contact is being updated.
   const [sentAt, setSentAt] = useState<number | null>(null);
+  // The server says she is well past the expected arrival: her contact's page
+  // now suggests calling her.
+  const [overdue, setOverdue] = useState(false);
   const [arrival, setArrivalState] = useState<ArrivalState>('none');
   // After confirming: until when the contact sees that she arrived.
   const [arrivalSharedUntil, setArrivalSharedUntil] = useState<string | null>(null);
@@ -146,6 +149,7 @@ export function useLiveJourney(route: Route | null, destination: JourneyDestinat
     shareRef.current = null;
     setShare(null);
     setSentAt(null);
+    setOverdue(false);
   }, []);
 
   const applyExpiry = useCallback((expiresAt: string) => {
@@ -194,6 +198,7 @@ export function useLiveJourney(route: Route | null, destination: JourneyDestinat
         // The link expired or was stopped elsewhere.
         if (!session.sharing) { forgetShare(); return; }
         setSentAt(Date.now());
+        setOverdue(session.overdue === true && session.status === 'active');
         // Arriving shortens the link; show the time the server holds.
         if (session.shareExpiresAt) applyExpiry(session.shareExpiresAt);
         if (session.status === 'arrived') askArrival();
@@ -528,6 +533,7 @@ export function useLiveJourney(route: Route | null, destination: JourneyDestinat
     sharing,
     shareProblem,
     sentAt,
+    overdue,
     start,
     stop,
     startSharing,

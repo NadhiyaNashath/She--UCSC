@@ -24,6 +24,7 @@ import {
   type PlannerTarget,
 } from '../components/JourneyPlanner';
 import { AboutMapSheet } from '../components/AboutMapSheet';
+import { ExposedRouteSupport } from '../components/ExposedRouteSupport';
 import { EmptyAreasNotice } from '../components/MapEvidenceNotice';
 import { RecurringIncidentWarnings } from '../components/RecurringIncidentWarnings';
 import { RouteComparisonCard } from '../components/RouteComparisonCard';
@@ -190,6 +191,13 @@ export function SafetyMapScreen() {
     && Math.abs(area.center.longitude - selectedHotspot.center.longitude) < 0.005) ?? null;
   const routes = compared?.routes ?? [];
   const selectedRoute = routes.find((route) => route.id === selectedRouteId) ?? null;
+  // Police stations near the chosen route only, named in words for the map's bubbles.
+  const helpPoints = (selectedRoute?.helpPoints ?? []).map((point, index) => ({
+    key: `${selectedRoute?.id ?? ''}-${index}`,
+    coordinate: point.coordinate,
+    title: point.name ?? t('map.policeStation'),
+    description: t('map.helpPointDistance', { metres: point.metresFromRoute }),
+  }));
   const journeyDestination = useMemo(
     () => (destination ? { label: destination.label, coordinate: destination.coordinate } : null),
     [destination],
@@ -220,6 +228,13 @@ export function SafetyMapScreen() {
     cancelTimeRecompare();
     if (period === timePeriod || journey.active || !(comparison.data || comparison.isPending)) return;
     timeRecompare.current = setTimeout(() => runComparison(extraTime, period, true), TIME_RECOMPARE_MS);
+  };
+
+  // Every route is exposed: compare again at a time of day with fewer reports, at once.
+  const handleCompareAt = (period: TimePeriodFilter) => {
+    cancelTimeRecompare();
+    setTimePeriod(period);
+    runComparison(extraTime, period, true);
   };
 
   // The extra time buttons under the places. With routes on screen they are
@@ -311,6 +326,7 @@ export function SafetyMapScreen() {
             liveLabel={t('journey.youAreHere')}
             followedPath={journey.path}
             initialRegion={config?.initialRegion}
+            helpPoints={helpPoints}
           />
           {/* Only invented areas are flagged on the map itself, so they are never taken for real ones. */}
           {hotspotsQuery.data?.dataSource === 'synthetic' ? (
@@ -350,6 +366,16 @@ export function SafetyMapScreen() {
 
         {/* What shapes the map and the routes, right under them. */}
         <TripOptions comparison={compared} onChangeExtraTime={handleChangeExtraTime} busy={comparison.isPending} />
+
+        {/* Gap 4: no route avoids the reported areas, so say what can still help. */}
+        {compared?.allRoutesExposed && !journey.active ? (
+          <ExposedRouteSupport
+            route={selectedRoute}
+            timePeriod={compared.timePeriod}
+            busy={comparison.isPending}
+            onCompareAt={handleCompareAt}
+          />
+        ) : null}
 
         {hotspotsQuery.data && hotspots.length === 0 ? (
           <EmptyAreasNotice

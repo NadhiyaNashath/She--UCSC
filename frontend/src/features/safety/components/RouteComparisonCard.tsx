@@ -68,7 +68,9 @@ export function RouteComparisonCard({
 
         {/* Not shown when nothing was reported, or when a hidden route is
             offered under the map, which says more. */}
-        {longerClear || (recommendedId === null && comparison.hotspotDataAvailable && !nothingToAvoid && !hidden) ? (
+        {/* With every route exposed, the support card under the map says this and more. */}
+        {!comparison.allRoutesExposed
+          && (longerClear || (recommendedId === null && comparison.hotspotDataAvailable && !nothingToAvoid && !hidden)) ? (
           <View style={styles.notice}>
             <Icon source="information-outline" size={22} color={palette.navy} />
             <View style={styles.noticeText}>

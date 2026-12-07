@@ -1,0 +1,4249 @@
+{
+"attribution": "© OpenStreetMap contributors, ODbL",
+"source": "region.osm.pbf",
+"extracted_on": "2026-12-06",
+"kinds": [
+"police"
+],
+"points": [
+{
+"id": "w384150622",
+"kind": "police",
+"name": "Gandara Police Station",
+"name_si": "ගන්දර පොලිස් ස්ථානය",
+"name_ta": null,
+"lat": 5.941568,
+"lon": 80.614087
+},
+{
+"id": "n10579134245",
+"kind": "police",
+"name": null,
+"name_si": null,
+"name_ta": null,
+"lat": 5.944522,
+"lon": 80.460867
+},
+{
+"id": "w286996987",
+"kind": "police",
+"name": "Police - Matara",
+"name_si": null,
+"name_ta": null,
+"lat": 5.94776,
+"lon": 80.547013
+},
+{
+"id": "n1813409966",
+"kind": "police",
+"name": "Matara Head Office",
+"name_si": null,
+"name_ta": null,
+"lat": 5.950533,
+"lon": 80.538654
+},
+{
+"id": "n1846323348",
+"kind": "police",
+"name": "Sub Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 5.963974,
+"lon": 80.602326
+},
+{
+"id": "n8694303134",
+"kind": "police",
+"name": "Dickwella Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 5.964175,
+"lon": 80.693217
+},
+{
+"id": "n2643487662",
+"kind": "police",
+"name": "Ahangama",
+"name_si": null,
+"name_ta": null,
+"lat": 5.972223,
+"lon": 80.365205
+},
+{
+"id": "n9724393455",
+"kind": "police",
+"name": "Police Station Weligama",
+"name_si": null,
+"name_ta": null,
+"lat": 5.973141,
+"lon": 80.426563
+},
+{
+"id": "n2614664168",
+"kind": "police",
+"name": "Habaraduwa",
+"name_si": null,
+"name_ta": null,
+"lat": 5.987124,
+"lon": 80.327111
+},
+{
+"id": "w497852030",
+"kind": "police",
+"name": "Police Station Malimbada",
+"name_si": null,
+"name_ta": null,
+"lat": 6.010576,
+"lon": 80.517749
+},
+{
+"id": "n3508111709",
+"kind": "police",
+"name": "Thihagoda Police",
+"name_si": null,
+"name_ta": null,
+"lat": 6.015157,
+"lon": 80.567811
+},
+{
+"id": "n3200284658",
+"kind": "police",
+"name": "Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.02327,
+"lon": 80.797943
+},
+{
+"id": "w319225605",
+"kind": "police",
+"name": null,
+"name_si": null,
+"name_ta": null,
+"lat": 6.024032,
+"lon": 80.797259
+},
+{
+"id": "n8516814717",
+"kind": "police",
+"name": "Police Post Galle Fort",
+"name_si": null,
+"name_ta": null,
+"lat": 6.02608,
+"lon": 80.21831
+},
+{
+"id": "n684297123",
+"kind": "police",
+"name": "CID Department",
+"name_si": null,
+"name_ta": null,
+"lat": 6.027224,
+"lon": 80.219354
+},
+{
+"id": "n6247101321",
+"kind": "police",
+"name": null,
+"name_si": null,
+"name_ta": null,
+"lat": 6.028314,
+"lon": 80.219301
+},
+{
+"id": "w136711936",
+"kind": "police",
+"name": "Sri Lanka Police Galle",
+"name_si": null,
+"name_ta": null,
+"lat": 6.033018,
+"lon": 80.217124
+},
+{
+"id": "n12597991203",
+"kind": "police",
+"name": null,
+"name_si": null,
+"name_ta": null,
+"lat": 6.033027,
+"lon": 80.234304
+},
+{
+"id": "n2374496112",
+"kind": "police",
+"name": "Imaduwa police post",
+"name_si": null,
+"name_ta": null,
+"lat": 6.037111,
+"lon": 80.388858
+},
+{
+"id": "n4457360291",
+"kind": "police",
+"name": null,
+"name_si": null,
+"name_ta": null,
+"lat": 6.040171,
+"lon": 80.213451
+},
+{
+"id": "n1536701743",
+"kind": "police",
+"name": "PoLice Station Beliatta",
+"name_si": null,
+"name_ta": null,
+"lat": 6.047176,
+"lon": 80.735255
+},
+{
+"id": "n3354044402",
+"kind": "police",
+"name": "Karapitiya Police Post",
+"name_si": null,
+"name_ta": null,
+"lat": 6.067102,
+"lon": 80.225121
+},
+{
+"id": "n2910770807",
+"kind": "police",
+"name": "Akmeemana Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.073138,
+"lon": 80.27526
+},
+{
+"id": "w498394886",
+"kind": "police",
+"name": "Kamburupitiya Police",
+"name_si": null,
+"name_ta": null,
+"lat": 6.073688,
+"lon": 80.564167
+},
+{
+"id": "n1932061028",
+"kind": "police",
+"name": "Hakmana Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.08488,
+"lon": 80.642635
+},
+{
+"id": "w499937157",
+"kind": "police",
+"name": "Rathgama Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.092278,
+"lon": 80.139986
+},
+{
+"id": "n2164965808",
+"kind": "police",
+"name": "Akuressa Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.099054,
+"lon": 80.477642
+},
+{
+"id": "w766596346",
+"kind": "police",
+"name": "Yakkalamulla police",
+"name_si": null,
+"name_ta": null,
+"lat": 6.106221,
+"lon": 80.348106
+},
+{
+"id": "w233425174",
+"kind": "police",
+"name": "Hungama Policestation",
+"name_si": null,
+"name_ta": null,
+"lat": 6.111419,
+"lon": 80.932715
+},
+{
+"id": "n14353713929",
+"kind": "police",
+"name": "Police Station Ambalantota",
+"name_si": null,
+"name_ta": null,
+"lat": 6.123891,
+"lon": 81.023714
+},
+{
+"id": "n3247442143",
+"kind": "police",
+"name": "Tourist Police",
+"name_si": null,
+"name_ta": null,
+"lat": 6.124664,
+"lon": 80.109713
+},
+{
+"id": "n1814540517",
+"kind": "police",
+"name": "Hambantota Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.125921,
+"lon": 81.125389
+},
+{
+"id": "n4352200489",
+"kind": "police",
+"name": "Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.144727,
+"lon": 80.099478
+},
+{
+"id": "n3634825142",
+"kind": "police",
+"name": "Weeraketiya Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.153925,
+"lon": 80.767897
+},
+{
+"id": "n1932028058",
+"kind": "police",
+"name": "Walasmulla",
+"name_si": null,
+"name_ta": null,
+"lat": 6.154052,
+"lon": 80.696809
+},
+{
+"id": "n3699456581",
+"kind": "police",
+"name": "Angunukolapeless",
+"name_si": null,
+"name_ta": null,
+"lat": 6.165474,
+"lon": 80.896916
+},
+{
+"id": "n3257759129",
+"kind": "police",
+"name": "Baddegama",
+"name_si": null,
+"name_ta": null,
+"lat": 6.172726,
+"lon": 80.174878
+},
+{
+"id": "n4884263244",
+"kind": "police",
+"name": "Mawarala Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.198048,
+"lon": 80.586914
+},
+{
+"id": "n2185269482",
+"kind": "police",
+"name": "Udugama Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.210981,
+"lon": 80.339599
+},
+{
+"id": "n1138479783",
+"kind": "police",
+"name": "Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.244883,
+"lon": 80.047557
+},
+{
+"id": "w820868260",
+"kind": "police",
+"name": "Ambalangoda Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.245002,
+"lon": 80.047689
+},
+{
+"id": "n3633738908",
+"kind": "police",
+"name": "Middeniya Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.248147,
+"lon": 80.765084
+},
+{
+"id": "n9138253220",
+"kind": "police",
+"name": "Morawaka Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.256756,
+"lon": 80.493769
+},
+{
+"id": "n7777690018",
+"kind": "police",
+"name": "Police Post, Opatha.",
+"name_si": null,
+"name_ta": null,
+"lat": 6.260152,
+"lon": 80.415396
+},
+{
+"id": "n7099266278",
+"kind": "police",
+"name": "Police Station Weerawila",
+"name_si": null,
+"name_ta": null,
+"lat": 6.262083,
+"lon": 81.238004
+},
+{
+"id": "n3633720595",
+"kind": "police",
+"name": "Katuwana -Police station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.269724,
+"lon": 80.691052
+},
+{
+"id": "n9139587469",
+"kind": "police",
+"name": "Karandeniya Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.271718,
+"lon": 80.084761
+},
+{
+"id": "n1639032178",
+"kind": "police",
+"name": "Tissamaharama",
+"name_si": null,
+"name_ta": null,
+"lat": 6.275965,
+"lon": 81.290497
+},
+{
+"id": "n9139562848",
+"kind": "police",
+"name": "Elpitiya Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.279124,
+"lon": 80.142967
+},
+{
+"id": "n2155827701",
+"kind": "police",
+"name": "Kosmodara",
+"name_si": null,
+"name_ta": null,
+"lat": 6.289643,
+"lon": 80.560613
+},
+{
+"id": "w287440477",
+"kind": "police",
+"name": "Special Crime Investigation Branch",
+"name_si": null,
+"name_ta": null,
+"lat": 6.289893,
+"lon": 80.162992
+},
+{
+"id": "n9139570775",
+"kind": "police",
+"name": "Office of Superintendent of Police - Elpitiya Division",
+"name_si": null,
+"name_ta": null,
+"lat": 6.29796,
+"lon": 80.16225
+},
+{
+"id": "n4603377498",
+"kind": "police",
+"name": null,
+"name_si": null,
+"name_ta": null,
+"lat": 6.299886,
+"lon": 80.038585
+},
+{
+"id": "n7781410212",
+"kind": "police",
+"name": "The Office Of Assistant Superintendent Of Police,Hiniduma.",
+"name_si": null,
+"name_ta": null,
+"lat": 6.309164,
+"lon": 80.316767
+},
+{
+"id": "n3633692198",
+"kind": "police",
+"name": "Urubokka police station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.310393,
+"lon": 80.628972
+},
+{
+"id": "n9139681742",
+"kind": "police",
+"name": "Sri Lanka Police College - Elpitiya",
+"name_si": null,
+"name_ta": null,
+"lat": 6.320231,
+"lon": 80.161885
+},
+{
+"id": "n3155841938",
+"kind": "police",
+"name": "Embilipitiya",
+"name_si": null,
+"name_ta": null,
+"lat": 6.321847,
+"lon": 80.845149
+},
+{
+"id": "n7781439395",
+"kind": "police",
+"name": "Hiniduma Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.329449,
+"lon": 80.32237
+},
+{
+"id": "w804976532",
+"kind": "police",
+"name": "Pitigala Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.335255,
+"lon": 80.221113
+},
+{
+"id": "n1637711526",
+"kind": "police",
+"name": "Kosgoda",
+"name_si": null,
+"name_ta": null,
+"lat": 6.335338,
+"lon": 80.030361
+},
+{
+"id": "n9138186619",
+"kind": "police",
+"name": "Deniyaya Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.341499,
+"lon": 80.55868
+},
+{
+"id": "n2152922493",
+"kind": "police",
+"name": "Panamure",
+"name_si": null,
+"name_ta": null,
+"lat": 6.344417,
+"lon": 80.771531
+},
+{
+"id": "w1106521929",
+"kind": "police",
+"name": "sevanagala police staion",
+"name_si": null,
+"name_ta": null,
+"lat": 6.360723,
+"lon": 80.918555
+},
+{
+"id": "n3563683693",
+"kind": "police",
+"name": "Neluwa Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.379716,
+"lon": 80.358898
+},
+{
+"id": "n3274142188",
+"kind": "police",
+"name": "Kataragama",
+"name_si": null,
+"name_ta": null,
+"lat": 6.413396,
+"lon": 81.331233
+},
+{
+"id": "n10680923658",
+"kind": "police",
+"name": "Ittapana Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.419435,
+"lon": 80.083868
+},
+{
+"id": "n3145014076",
+"kind": "police",
+"name": "Udawalawa Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.421931,
+"lon": 80.8142
+},
+{
+"id": "w149137201",
+"kind": "police",
+"name": "Bentota Police",
+"name_si": null,
+"name_ta": null,
+"lat": 6.422155,
+"lon": 79.997063
+},
+{
+"id": "n12144914475",
+"kind": "police",
+"name": null,
+"name_si": null,
+"name_ta": null,
+"lat": 6.424,
+"lon": 79.996806
+},
+{
+"id": "n6257449255",
+"kind": "police",
+"name": "Assistant Superintendent of Police",
+"name_si": null,
+"name_ta": null,
+"lat": 6.430957,
+"lon": 81.113402
+},
+{
+"id": "w158778212",
+"kind": "police",
+"name": "Aluthgama Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.432785,
+"lon": 79.997875
+},
+{
+"id": "n6443888041",
+"kind": "police",
+"name": "Meegahathenna Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.436843,
+"lon": 80.194323
+},
+{
+"id": "n7092917308",
+"kind": "police",
+"name": "Police Station Thanmalwila",
+"name_si": null,
+"name_ta": null,
+"lat": 6.437658,
+"lon": 81.131112
+},
+{
+"id": "n4681385680",
+"kind": "police",
+"name": "Police Staion- Welipenna",
+"name_si": null,
+"name_ta": null,
+"lat": 6.467624,
+"lon": 80.107973
+},
+{
+"id": "n7369596380",
+"kind": "police",
+"name": "Rakawana Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.46983,
+"lon": 80.614096
+},
+{
+"id": "w935908171",
+"kind": "police",
+"name": "Beruwela Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.480281,
+"lon": 79.983444
+},
+{
+"id": "n4045295757",
+"kind": "police",
+"name": "Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.502079,
+"lon": 80.655917
+},
+{
+"id": "n1969470984",
+"kind": "police",
+"name": null,
+"name_si": null,
+"name_ta": null,
+"lat": 6.52091,
+"lon": 80.118187
+},
+{
+"id": "n9282370186",
+"kind": "police",
+"name": "Delwala Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.52337,
+"lon": 80.474899
+},
+{
+"id": "n5201831340",
+"kind": "police",
+"name": "kalawana police station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.531119,
+"lon": 80.390967
+},
+{
+"id": "n6257453135",
+"kind": "police",
+"name": null,
+"name_si": null,
+"name_ta": null,
+"lat": 6.532448,
+"lon": 81.132402
+},
+{
+"id": "w1161257086",
+"kind": "police",
+"name": "Ammaduwa Police Post",
+"name_si": null,
+"name_ta": null,
+"lat": 6.539906,
+"lon": 80.660433
+},
+{
+"id": "n6200434095",
+"kind": "police",
+"name": "Dodangoda Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.553279,
+"lon": 80.023671
+},
+{
+"id": "n5330461223",
+"kind": "police",
+"name": null,
+"name_si": null,
+"name_ta": null,
+"lat": 6.55836,
+"lon": 79.984877
+},
+{
+"id": "n1822724926",
+"kind": "police",
+"name": "Kalutara",
+"name_si": null,
+"name_ta": null,
+"lat": 6.584973,
+"lon": 79.961107
+},
+{
+"id": "n1822512877",
+"kind": "police",
+"name": "Kalutara North",
+"name_si": null,
+"name_ta": null,
+"lat": 6.601999,
+"lon": 79.955978
+},
+{
+"id": "n1994857762",
+"kind": "police",
+"name": "Opanayake Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.608424,
+"lon": 80.619317
+},
+{
+"id": "n6492139271",
+"kind": "police",
+"name": "Pelmadulla Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.632635,
+"lon": 80.521347
+},
+{
+"id": "n1828233555",
+"kind": "police",
+"name": "Balangoda Police Sation",
+"name_si": null,
+"name_ta": null,
+"lat": 6.649447,
+"lon": 80.700065
+},
+{
+"id": "n5362884021",
+"kind": "police",
+"name": null,
+"name_si": null,
+"name_ta": null,
+"lat": 6.650486,
+"lon": 80.176812
+},
+{
+"id": "w240090845",
+"kind": "police",
+"name": "Police Station-Morontuduwa",
+"name_si": null,
+"name_ta": null,
+"lat": 6.660098,
+"lon": 79.972529
+},
+{
+"id": "n1795321990",
+"kind": "police",
+"name": "Wadduwa Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.664444,
+"lon": 79.929907
+},
+{
+"id": "w385219211",
+"kind": "police",
+"name": "Police Station Ratnapura",
+"name_si": null,
+"name_ta": null,
+"lat": 6.679621,
+"lon": 80.402311
+},
+{
+"id": "n2151471652",
+"kind": "police",
+"name": "Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.67963,
+"lon": 80.402199
+},
+{
+"id": "w1201250049",
+"kind": "police",
+"name": "Pinnawala Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.705335,
+"lon": 80.688558
+},
+{
+"id": "w1185634212",
+"kind": "police",
+"name": "Superintendent of Police",
+"name_si": null,
+"name_ta": null,
+"lat": 6.712471,
+"lon": 79.902727
+},
+{
+"id": "w810360246",
+"kind": "police",
+"name": "Police Station, Bandaragama",
+"name_si": null,
+"name_ta": null,
+"lat": 6.714724,
+"lon": 79.988368
+},
+{
+"id": "n254367469",
+"kind": "police",
+"name": "Horana",
+"name_si": null,
+"name_ta": null,
+"lat": 6.714904,
+"lon": 80.069091
+},
+{
+"id": "w98391429",
+"kind": "police",
+"name": null,
+"name_si": null,
+"name_ta": null,
+"lat": 6.721006,
+"lon": 79.906948
+},
+{
+"id": "n8690607251",
+"kind": "police",
+"name": "Police Post Hirana",
+"name_si": null,
+"name_ta": null,
+"lat": 6.736673,
+"lon": 79.940392
+},
+{
+"id": "n4440052298",
+"kind": "police",
+"name": "Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.736979,
+"lon": 81.016279
+},
+{
+"id": "n6257453141",
+"kind": "police",
+"name": null,
+"name_si": null,
+"name_ta": null,
+"lat": 6.740076,
+"lon": 81.098334
+},
+{
+"id": "n2426343736",
+"kind": "police",
+"name": "Ingiriya",
+"name_si": null,
+"name_ta": null,
+"lat": 6.743649,
+"lon": 80.175109
+},
+{
+"id": "w1042197702",
+"kind": "police",
+"name": "Panadura North Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.749699,
+"lon": 79.899991
+},
+{
+"id": "n4559454589",
+"kind": "police",
+"name": "Police Station Panama",
+"name_si": null,
+"name_ta": null,
+"lat": 6.751868,
+"lon": 81.793743
+},
+{
+"id": "w352967077",
+"kind": "police",
+"name": "Police Station - Buttala",
+"name_si": null,
+"name_ta": null,
+"lat": 6.762631,
+"lon": 81.250487
+},
+{
+"id": "n1993203095",
+"kind": "police",
+"name": "Haputale Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.767779,
+"lon": 80.957854
+},
+{
+"id": "w906871533",
+"kind": "police",
+"name": "Kuruwita Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.778742,
+"lon": 80.364709
+},
+{
+"id": "n254367270",
+"kind": "police",
+"name": "Kahathuduwa Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.783085,
+"lon": 79.986125
+},
+{
+"id": "n14088419292",
+"kind": "police",
+"name": "Moratumulla Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.787325,
+"lon": 79.895054
+},
+{
+"id": "n4443856595",
+"kind": "police",
+"name": "Bogawantalawa Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.794628,
+"lon": 80.679401
+},
+{
+"id": "n6900008579",
+"kind": "police",
+"name": "Police Station Angulama",
+"name_si": null,
+"name_ta": null,
+"lat": 6.802189,
+"lon": 79.871489
+},
+{
+"id": "n256542350",
+"kind": "police",
+"name": "Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.802304,
+"lon": 79.922572
+},
+{
+"id": "n5111532890",
+"kind": "police",
+"name": null,
+"name_si": null,
+"name_ta": null,
+"lat": 6.812851,
+"lon": 80.499163
+},
+{
+"id": "w251128680",
+"kind": "police",
+"name": null,
+"name_si": null,
+"name_ta": null,
+"lat": 6.823447,
+"lon": 80.502021
+},
+{
+"id": "n621913275",
+"kind": "police",
+"name": "Mount Lavinia Poice Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.824946,
+"lon": 79.87022
+},
+{
+"id": "n3513452766",
+"kind": "police",
+"name": "Nallathanniya Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.825484,
+"lon": 80.521033
+},
+{
+"id": "n5544894922",
+"kind": "police",
+"name": "Bandarawela Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.831321,
+"lon": 80.986746
+},
+{
+"id": "n10682425424",
+"kind": "police",
+"name": "bandarawela police station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.835076,
+"lon": 80.985223
+},
+{
+"id": "n599815326",
+"kind": "police",
+"name": "Homagama",
+"name_si": null,
+"name_ta": null,
+"lat": 6.836038,
+"lon": 80.003738
+},
+{
+"id": "w1072532291",
+"kind": "police",
+"name": "Maskeliya Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.836254,
+"lon": 80.570544
+},
+{
+"id": "n4443704517",
+"kind": "police",
+"name": "Norwood Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.837207,
+"lon": 80.614257
+},
+{
+"id": "n13088449887",
+"kind": "police",
+"name": null,
+"name_si": null,
+"name_ta": null,
+"lat": 6.841285,
+"lon": 81.055344
+},
+{
+"id": "w599122709",
+"kind": "police",
+"name": "Boralesgamuwa Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.841319,
+"lon": 79.901252
+},
+{
+"id": "n1874238965",
+"kind": "police",
+"name": "Tourist Police",
+"name_si": null,
+"name_ta": null,
+"lat": 6.841398,
+"lon": 81.832503
+},
+{
+"id": "n1128190304",
+"kind": "police",
+"name": "Padukka Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.84219,
+"lon": 80.092444
+},
+{
+"id": "n8621676742",
+"kind": "police",
+"name": null,
+"name_si": null,
+"name_ta": null,
+"lat": 6.843632,
+"lon": 79.974263
+},
+{
+"id": "n1463832361",
+"kind": "police",
+"name": "Meegoda Pilice Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.844326,
+"lon": 80.045744
+},
+{
+"id": "n1853812162",
+"kind": "police",
+"name": "Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.84548,
+"lon": 79.928966
+},
+{
+"id": "n9179924434",
+"kind": "police",
+"name": null,
+"name_si": null,
+"name_ta": null,
+"lat": 6.84757,
+"lon": 79.926708
+},
+{
+"id": "n621940720",
+"kind": "police",
+"name": "Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.850093,
+"lon": 79.871796
+},
+{
+"id": "w1078135891",
+"kind": "police",
+"name": "Eheliyagoda Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.854743,
+"lon": 80.26056
+},
+{
+"id": "w775991209",
+"kind": "police",
+"name": "Arugambay Special Task Force Camp",
+"name_si": null,
+"name_ta": null,
+"lat": 6.85566,
+"lon": 81.83248
+},
+{
+"id": "n619035488",
+"kind": "police",
+"name": "Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.867135,
+"lon": 79.884429
+},
+{
+"id": "n864953533",
+"kind": "police",
+"name": "Police Station Athurugiriya",
+"name_si": null,
+"name_ta": null,
+"lat": 6.872256,
+"lon": 79.996203
+},
+{
+"id": "n13754087250",
+"kind": "police",
+"name": null,
+"name_si": null,
+"name_ta": null,
+"lat": 6.872938,
+"lon": 81.04931
+},
+{
+"id": "n10759414640",
+"kind": "police",
+"name": "Wellawatte police station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.873238,
+"lon": 79.861378
+},
+{
+"id": "n625793252",
+"kind": "police",
+"name": "Mirihana Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.874348,
+"lon": 79.902023
+},
+{
+"id": "w238285510",
+"kind": "police",
+"name": "Ella Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.877075,
+"lon": 81.048388
+},
+{
+"id": "n12589761704",
+"kind": "police",
+"name": null,
+"name_si": null,
+"name_ta": null,
+"lat": 6.877169,
+"lon": 81.060368
+},
+{
+"id": "w776262111",
+"kind": "police",
+"name": "Pottuvil Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.877769,
+"lon": 81.826991
+},
+{
+"id": "n619026122",
+"kind": "police",
+"name": null,
+"name_si": null,
+"name_ta": null,
+"lat": 6.878467,
+"lon": 79.874001
+},
+{
+"id": "n6743276485",
+"kind": "police",
+"name": "Special Task Force Post Aturugiriya",
+"name_si": null,
+"name_ta": null,
+"lat": 6.883364,
+"lon": 79.978116
+},
+{
+"id": "n6390655874",
+"kind": "police",
+"name": "Agarapatana Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.883848,
+"lon": 80.692878
+},
+{
+"id": "n2034206082",
+"kind": "police",
+"name": "Narahenpita Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.891815,
+"lon": 79.876764
+},
+{
+"id": "w406402315",
+"kind": "police",
+"name": "Police Station Narahenpita",
+"name_si": null,
+"name_ta": null,
+"lat": 6.892098,
+"lon": 79.876712
+},
+{
+"id": "n1838419599",
+"kind": "police",
+"name": "Bambalapitiya",
+"name_si": null,
+"name_ta": null,
+"lat": 6.892108,
+"lon": 79.855642
+},
+{
+"id": "w1216429817",
+"kind": "police",
+"name": "Hatton Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.894077,
+"lon": 80.598753
+},
+{
+"id": "n6341239160",
+"kind": "police",
+"name": null,
+"name_si": null,
+"name_ta": null,
+"lat": 6.896597,
+"lon": 79.853243
+},
+{
+"id": "n2911556166",
+"kind": "police",
+"name": "Welimada Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.900313,
+"lon": 80.905881
+},
+{
+"id": "n1843502803",
+"kind": "police",
+"name": "Parhathgama Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.900785,
+"lon": 80.087617
+},
+{
+"id": "w482789831",
+"kind": "police",
+"name": "Police Post Malabe",
+"name_si": null,
+"name_ta": null,
+"lat": 6.903832,
+"lon": 79.954248
+},
+{
+"id": "n6486926128",
+"kind": "police",
+"name": null,
+"name_si": null,
+"name_ta": null,
+"lat": 6.904436,
+"lon": 79.911078
+},
+{
+"id": "n4558168245",
+"kind": "police",
+"name": "Police Station Siyambanduwa",
+"name_si": null,
+"name_ta": null,
+"lat": 6.906655,
+"lon": 81.547754
+},
+{
+"id": "n599809017",
+"kind": "police",
+"name": "Cinnamon Gardens Police",
+"name_si": null,
+"name_ta": null,
+"lat": 6.907311,
+"lon": 79.863873
+},
+{
+"id": "n619155464",
+"kind": "police",
+"name": "Welikada Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.908887,
+"lon": 79.895284
+},
+{
+"id": "n617213481",
+"kind": "police",
+"name": "Police Station Thalangama - Koswatte",
+"name_si": null,
+"name_ta": null,
+"lat": 6.9109,
+"lon": 79.929348
+},
+{
+"id": "n10279937741",
+"kind": "police",
+"name": "Police post - Vihara maha devi park",
+"name_si": null,
+"name_ta": null,
+"lat": 6.913841,
+"lon": 79.860286
+},
+{
+"id": "n9775019022",
+"kind": "police",
+"name": "norton police station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.914002,
+"lon": 80.520908
+},
+{
+"id": "n675889221",
+"kind": "police",
+"name": "Kollupitiya",
+"name_si": null,
+"name_ta": null,
+"lat": 6.914089,
+"lon": 79.849099
+},
+{
+"id": "n619160908",
+"kind": "police",
+"name": "Borella Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.915285,
+"lon": 79.878292
+},
+{
+"id": "n1912538724",
+"kind": "police",
+"name": "Gothatuwa Police Post",
+"name_si": null,
+"name_ta": null,
+"lat": 6.922979,
+"lon": 79.913416
+},
+{
+"id": "w1543203665",
+"kind": "police",
+"name": "Gothatuwa Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.924426,
+"lon": 79.912176
+},
+{
+"id": "n1843534104",
+"kind": "police",
+"name": "Nawagamuwa Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.925275,
+"lon": 80.016617
+},
+{
+"id": "n1815549933",
+"kind": "police",
+"name": "Mulleriyawa Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.927262,
+"lon": 79.929212
+},
+{
+"id": "n678259133",
+"kind": "police",
+"name": "Slave Island",
+"name_si": null,
+"name_ta": null,
+"lat": 6.927636,
+"lon": 79.849287
+},
+{
+"id": "w400191157",
+"kind": "police",
+"name": "Maradana Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.927918,
+"lon": 79.865525
+},
+{
+"id": "n6365304600",
+"kind": "police",
+"name": "Ambagasdowa Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.928176,
+"lon": 80.898455
+},
+{
+"id": "n682080552",
+"kind": "police",
+"name": "Dematagoda",
+"name_si": null,
+"name_ta": null,
+"lat": 6.930428,
+"lon": 79.877037
+},
+{
+"id": "n2096504872",
+"kind": "police",
+"name": "CCD",
+"name_si": null,
+"name_ta": null,
+"lat": 6.930691,
+"lon": 79.882193
+},
+{
+"id": "n3163999192",
+"kind": "police",
+"name": "Police Station Deraniyagala",
+"name_si": null,
+"name_ta": null,
+"lat": 6.931539,
+"lon": 80.335899
+},
+{
+"id": "n4574308441",
+"kind": "police",
+"name": "Community Policing Division",
+"name_si": null,
+"name_ta": null,
+"lat": 6.933046,
+"lon": 79.857182
+},
+{
+"id": "n3188322284",
+"kind": "police",
+"name": "Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.93431,
+"lon": 79.8698
+},
+{
+"id": "n1945644177",
+"kind": "police",
+"name": "Passara",
+"name_si": null,
+"name_ta": null,
+"lat": 6.934469,
+"lon": 81.154829
+},
+{
+"id": "w303295580",
+"kind": "police",
+"name": "Junior Police Officers Mess",
+"name_si": null,
+"name_ta": null,
+"lat": 6.934878,
+"lon": 79.841235
+},
+{
+"id": "n3871115243",
+"kind": "police",
+"name": "Ettampitiya Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.935968,
+"lon": 80.989389
+},
+{
+"id": "n2096608521",
+"kind": "police",
+"name": "Pettah Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.936565,
+"lon": 79.850141
+},
+{
+"id": "w374793750",
+"kind": "police",
+"name": null,
+"name_si": null,
+"name_ta": null,
+"lat": 6.936991,
+"lon": 79.844152
+},
+{
+"id": "n2091834870",
+"kind": "police",
+"name": "Police Station Wellampitiya",
+"name_si": null,
+"name_ta": null,
+"lat": 6.937369,
+"lon": 79.896222
+},
+{
+"id": "w435967335",
+"kind": "police",
+"name": null,
+"name_si": null,
+"name_ta": null,
+"lat": 6.937918,
+"lon": 79.844647
+},
+{
+"id": "n9783648026",
+"kind": "police",
+"name": null,
+"name_si": null,
+"name_ta": null,
+"lat": 6.937974,
+"lon": 80.662367
+},
+{
+"id": "n6346389124",
+"kind": "police",
+"name": "Police Station Dam Street",
+"name_si": null,
+"name_ta": null,
+"lat": 6.938336,
+"lon": 79.856382
+},
+{
+"id": "n4275506289",
+"kind": "police",
+"name": "Nanuoya Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.93963,
+"lon": 80.744161
+},
+{
+"id": "n4574323081",
+"kind": "police",
+"name": "Police Station  Armour Street",
+"name_si": null,
+"name_ta": null,
+"lat": 6.942023,
+"lon": 79.864699
+},
+{
+"id": "n11775235135",
+"kind": "police",
+"name": null,
+"name_si": null,
+"name_ta": null,
+"lat": 6.943044,
+"lon": 80.138881
+},
+{
+"id": "n6242208558",
+"kind": "police",
+"name": "Watawala Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.945613,
+"lon": 80.537773
+},
+{
+"id": "n1854561012",
+"kind": "police",
+"name": "Police Station Kosgama",
+"name_si": null,
+"name_ta": null,
+"lat": 6.946535,
+"lon": 80.138018
+},
+{
+"id": "n2021530435",
+"kind": "police",
+"name": "Avissawella Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.947522,
+"lon": 80.215532
+},
+{
+"id": "n1843491188",
+"kind": "police",
+"name": "Dompe Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.949326,
+"lon": 80.057849
+},
+{
+"id": "n6507133023",
+"kind": "police",
+"name": "Foreshore Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.949556,
+"lon": 79.857325
+},
+{
+"id": "w736445205",
+"kind": "police",
+"name": "Police Station Kelaniya",
+"name_si": null,
+"name_ta": null,
+"lat": 6.950327,
+"lon": 79.917583
+},
+{
+"id": "n5177796746",
+"kind": "police",
+"name": "Kotahena Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.950545,
+"lon": 79.86102
+},
+{
+"id": "n1133150118",
+"kind": "police",
+"name": "Police Station Peliyagoda",
+"name_si": null,
+"name_ta": null,
+"lat": 6.955503,
+"lon": 79.885999
+},
+{
+"id": "n3667163562",
+"kind": "police",
+"name": "Police Station Bluemendhal",
+"name_si": null,
+"name_ta": null,
+"lat": 6.958377,
+"lon": 79.86759
+},
+{
+"id": "n10605420362",
+"kind": "police",
+"name": null,
+"name_si": null,
+"name_ta": null,
+"lat": 6.958382,
+"lon": 80.930373
+},
+{
+"id": "n1376877210",
+"kind": "police",
+"name": "City Traffic Police",
+"name_si": null,
+"name_ta": null,
+"lat": 6.961359,
+"lon": 79.880956
+},
+{
+"id": "n1843491231",
+"kind": "police",
+"name": "Biyagama Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.962282,
+"lon": 80.008973
+},
+{
+"id": "n3752559912",
+"kind": "police",
+"name": "Police Station - Modara",
+"name_si": null,
+"name_ta": null,
+"lat": 6.964949,
+"lon": 79.868354
+},
+{
+"id": "n6117715247",
+"kind": "police",
+"name": "Nuawara Eliya SSP's Office",
+"name_si": null,
+"name_ta": null,
+"lat": 6.972637,
+"lon": 80.765677
+},
+{
+"id": "n6615719577",
+"kind": "police",
+"name": null,
+"name_si": null,
+"name_ta": null,
+"lat": 6.973219,
+"lon": 79.869587
+},
+{
+"id": "n872987484",
+"kind": "police",
+"name": "Nuwara Eliya Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.974154,
+"lon": 80.767543
+},
+{
+"id": "n6615719520",
+"kind": "police",
+"name": "Mattakkuliya Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.975958,
+"lon": 79.879855
+},
+{
+"id": "n844674880",
+"kind": "police",
+"name": "Kiribathgoda Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.977989,
+"lon": 79.929501
+},
+{
+"id": "w491252704",
+"kind": "police",
+"name": "Dambagalla police station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.978936,
+"lon": 81.372073
+},
+{
+"id": "n4631860530",
+"kind": "police",
+"name": "Police Station  Pugoda",
+"name_si": null,
+"name_ta": null,
+"lat": 6.982877,
+"lon": 80.111155
+},
+{
+"id": "n8606476938",
+"kind": "police",
+"name": "Ginigathhena Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.989237,
+"lon": 80.493995
+},
+{
+"id": "n6702869778",
+"kind": "police",
+"name": "Badulla Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.991285,
+"lon": 81.055302
+},
+{
+"id": "n1179884791",
+"kind": "police",
+"name": "Waldeck Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.993651,
+"lon": 81.056938
+},
+{
+"id": "n1903643554",
+"kind": "police",
+"name": "Wattala",
+"name_si": null,
+"name_ta": null,
+"lat": 6.994001,
+"lon": 79.894776
+},
+{
+"id": "n3216905881",
+"kind": "police",
+"name": "Kithulgala",
+"name_si": null,
+"name_ta": null,
+"lat": 6.995206,
+"lon": 80.412391
+},
+{
+"id": "n2035867585",
+"kind": "police",
+"name": "Kandapola Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 6.997617,
+"lon": 80.823541
+},
+{
+"id": "n2028165276",
+"kind": "police",
+"name": "Kadawatha Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.001455,
+"lon": 79.950152
+},
+{
+"id": "n3737957609",
+"kind": "police",
+"name": "Gongithota Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.002389,
+"lon": 79.908043
+},
+{
+"id": "n2035867674",
+"kind": "police",
+"name": "Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.012466,
+"lon": 80.85848
+},
+{
+"id": "n1909618868",
+"kind": "police",
+"name": "Welisara",
+"name_si": null,
+"name_ta": null,
+"lat": 7.014857,
+"lon": 79.898429
+},
+{
+"id": "n4901575919",
+"kind": "police",
+"name": null,
+"name_si": null,
+"name_ta": null,
+"lat": 7.015054,
+"lon": 80.669729
+},
+{
+"id": "n9272291732",
+"kind": "police",
+"name": "Brookside Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.0181,
+"lon": 80.84079
+},
+{
+"id": "w484663327",
+"kind": "police",
+"name": "yatiyantota police",
+"name_si": null,
+"name_ta": null,
+"lat": 7.027334,
+"lon": 80.290847
+},
+{
+"id": "w387274866",
+"kind": "police",
+"name": "Weliweriya Police station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.034485,
+"lon": 80.026214
+},
+{
+"id": "n1370719657",
+"kind": "police",
+"name": "Ragama Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.035119,
+"lon": 79.924355
+},
+{
+"id": "n2021653678",
+"kind": "police",
+"name": "Police Station Kirindiwela",
+"name_si": null,
+"name_ta": null,
+"lat": 7.042992,
+"lon": 80.120316
+},
+{
+"id": "w286929127",
+"kind": "police",
+"name": "Ruwanwella Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.046228,
+"lon": 80.254291
+},
+{
+"id": "n4921735462",
+"kind": "police",
+"name": "Lunugala Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.047686,
+"lon": 81.203482
+},
+{
+"id": "n1515045846",
+"kind": "police",
+"name": "Kandana Police Station ",
+"name_si": null,
+"name_ta": null,
+"lat": 7.048687,
+"lon": 79.896991
+},
+{
+"id": "w454162479",
+"kind": "police",
+"name": "Nawalapitiya Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.057266,
+"lon": 80.536025
+},
+{
+"id": "n4430211066",
+"kind": "police",
+"name": "Police Station - Kotmale",
+"name_si": null,
+"name_ta": null,
+"lat": 7.063787,
+"lon": 80.685178
+},
+{
+"id": "w351116463",
+"kind": "police",
+"name": "Ganemulla Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.066606,
+"lon": 79.959731
+},
+{
+"id": "w390764605",
+"kind": "police",
+"name": "Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.066815,
+"lon": 79.960382
+},
+{
+"id": "n4943568452",
+"kind": "police",
+"name": "Police staion - Yakkala",
+"name_si": null,
+"name_ta": null,
+"lat": 7.06786,
+"lon": 80.01267
+},
+{
+"id": "n660913851",
+"kind": "police",
+"name": "Pamunugama Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.079292,
+"lon": 79.859615
+},
+{
+"id": "n7553744557",
+"kind": "police",
+"name": "Mathurata Police Statiion",
+"name_si": null,
+"name_ta": null,
+"lat": 7.079849,
+"lon": 80.80188
+},
+{
+"id": "n2143491503",
+"kind": "police",
+"name": "Jaela Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.081038,
+"lon": 79.890479
+},
+{
+"id": "w389507834",
+"kind": "police",
+"name": null,
+"name_si": null,
+"name_ta": null,
+"lat": 7.087787,
+"lon": 80.012221
+},
+{
+"id": "w286529009",
+"kind": "police",
+"name": "Gampaha Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.091891,
+"lon": 79.994716
+},
+{
+"id": "w769863435",
+"kind": "police",
+"name": "Thirukkovil Army Camp",
+"name_si": null,
+"name_ta": null,
+"lat": 7.093274,
+"lon": 81.822948
+},
+{
+"id": "n4322781578",
+"kind": "police",
+"name": "Police Station -Walapane",
+"name_si": null,
+"name_ta": null,
+"lat": 7.093383,
+"lon": 80.862309
+},
+{
+"id": "n12641237326",
+"kind": "police",
+"name": null,
+"name_si": null,
+"name_ta": null,
+"lat": 7.095484,
+"lon": 80.862329
+},
+{
+"id": "n3837561266",
+"kind": "police",
+"name": "Weeragula Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.097213,
+"lon": 80.060379
+},
+{
+"id": "n4350781695",
+"kind": "police",
+"name": "Attanagalla Police Check Post",
+"name_si": null,
+"name_ta": null,
+"lat": 7.11287,
+"lon": 80.136759
+},
+{
+"id": "w760083008",
+"kind": "police",
+"name": "Police station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.113895,
+"lon": 81.85191
+},
+{
+"id": "n3537669660",
+"kind": "police",
+"name": "Bemmulla Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.120743,
+"lon": 80.0261
+},
+{
+"id": "n5612027047",
+"kind": "police",
+"name": "Katunayake Highway Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.126321,
+"lon": 79.871743
+},
+{
+"id": "w392542671",
+"kind": "police",
+"name": "Police Station Seeduwa",
+"name_si": null,
+"name_ta": null,
+"lat": 7.128753,
+"lon": 79.877649
+},
+{
+"id": "w378424359",
+"kind": "police",
+"name": "Raddolugama Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.14051,
+"lon": 79.90037
+},
+{
+"id": "w1267107688",
+"kind": "police",
+"name": "Keerthibandara Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.14428,
+"lon": 80.855867
+},
+{
+"id": "n11768897342",
+"kind": "police",
+"name": "Keerthibandarapura Police Station",
+"name_si": "කිර්තිබණ්ඩාරපුර පොලිස් ස්ථානය",
+"name_ta": null,
+"lat": 7.144324,
+"lon": 80.855835
+},
+{
+"id": "n3737454950",
+"kind": "police",
+"name": "Police Station - Nittambuwa",
+"name_si": null,
+"name_ta": null,
+"lat": 7.149774,
+"lon": 80.10035
+},
+{
+"id": "n1830490078",
+"kind": "police",
+"name": "Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.16261,
+"lon": 80.571025
+},
+{
+"id": "n1512531194",
+"kind": "police",
+"name": "Police Station - Katunayake",
+"name_si": null,
+"name_ta": null,
+"lat": 7.165918,
+"lon": 79.882751
+},
+{
+"id": "n1847947657",
+"kind": "police",
+"name": "Minuwangoda",
+"name_si": null,
+"name_ta": null,
+"lat": 7.174238,
+"lon": 79.958119
+},
+{
+"id": "w1077592413",
+"kind": "police",
+"name": "Police Staton Hemmathagama",
+"name_si": null,
+"name_ta": null,
+"lat": 7.175456,
+"lon": 80.500238
+},
+{
+"id": "n2339029354",
+"kind": "police",
+"name": "Aranayake Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.186543,
+"lon": 80.455185
+},
+{
+"id": "n3789989597",
+"kind": "police",
+"name": "Galaha Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.195943,
+"lon": 80.670081
+},
+{
+"id": "w1570490717",
+"kind": "police",
+"name": "Damana Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.200956,
+"lon": 81.654493
+},
+{
+"id": "n1268335755",
+"kind": "police",
+"name": "A S P Office",
+"name_si": null,
+"name_ta": null,
+"lat": 7.205164,
+"lon": 79.851316
+},
+{
+"id": "n1268344851",
+"kind": "police",
+"name": "Negombo Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.211106,
+"lon": 79.835369
+},
+{
+"id": "w786132544",
+"kind": "police",
+"name": "Police Station Negombo",
+"name_si": null,
+"name_ta": null,
+"lat": 7.211176,
+"lon": 79.835289
+},
+{
+"id": "w758392039",
+"kind": "police",
+"name": "Akkaraipattu Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.216273,
+"lon": 81.853631
+},
+{
+"id": "n1877385132",
+"kind": "police",
+"name": "Inginiyagala Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.21997,
+"lon": 81.544948
+},
+{
+"id": "n2703689454",
+"kind": "police",
+"name": "Divulapitiya",
+"name_si": null,
+"name_ta": null,
+"lat": 7.221872,
+"lon": 80.017062
+},
+{
+"id": "n4600870380",
+"kind": "police",
+"name": "Police Station Divulapitiya",
+"name_si": null,
+"name_ta": null,
+"lat": 7.22669,
+"lon": 80.003553
+},
+{
+"id": "n7183582767",
+"kind": "police",
+"name": "Daulagala Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.227177,
+"lon": 80.57444
+},
+{
+"id": "n1798382655",
+"kind": "police",
+"name": "Warakapola",
+"name_si": null,
+"name_ta": null,
+"lat": 7.227508,
+"lon": 80.199716
+},
+{
+"id": "w1080678828",
+"kind": "police",
+"name": "Mirigama Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.244913,
+"lon": 80.128735
+},
+{
+"id": "n10121900178",
+"kind": "police",
+"name": "mirigama police station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.245063,
+"lon": 80.128553
+},
+{
+"id": "n10230336520",
+"kind": "police",
+"name": "Police Station - Karandugala",
+"name_si": null,
+"name_ta": null,
+"lat": 7.249936,
+"lon": 81.344489
+},
+{
+"id": "w220309406",
+"kind": "police",
+"name": "Thalathuoya Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.251716,
+"lon": 80.689551
+},
+{
+"id": "w797377964",
+"kind": "police",
+"name": "Kegalle Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.255326,
+"lon": 80.353853
+},
+{
+"id": "w797356414",
+"kind": "police",
+"name": "Kegalle Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.255827,
+"lon": 80.353255
+},
+{
+"id": "w1556735271",
+"kind": "police",
+"name": "Mawanella Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.257073,
+"lon": 80.445775
+},
+{
+"id": "w401401348",
+"kind": "police",
+"name": "Kochchikade Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.265066,
+"lon": 79.857215
+},
+{
+"id": "n2909252079",
+"kind": "police",
+"name": "Police Post",
+"name_si": null,
+"name_ta": null,
+"lat": 7.265922,
+"lon": 80.59262
+},
+{
+"id": "n4034332095",
+"kind": "police",
+"name": "Peradeniya Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.26764,
+"lon": 80.602182
+},
+{
+"id": "n2341556179",
+"kind": "police",
+"name": "Balagolla Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.278739,
+"lon": 80.720665
+},
+{
+"id": "n7085261329",
+"kind": "police",
+"name": "Tourist Police",
+"name_si": null,
+"name_ta": null,
+"lat": 7.290839,
+"lon": 80.643421
+},
+{
+"id": "n13001414762",
+"kind": "police",
+"name": "Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.29161,
+"lon": 80.490979
+},
+{
+"id": "n6370311702",
+"kind": "police",
+"name": "Sri Dalada Maligawa Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.292922,
+"lon": 80.642382
+},
+{
+"id": "w1225790935",
+"kind": "police",
+"name": "Kandy Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.293022,
+"lon": 80.633662
+},
+{
+"id": "w287477202",
+"kind": "police",
+"name": "Alawwa  Police  Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.295828,
+"lon": 80.242697
+},
+{
+"id": "n1684508309",
+"kind": "police",
+"name": "Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.297398,
+"lon": 81.676669
+},
+{
+"id": "n6602152851",
+"kind": "police",
+"name": "Police Dogs Training Headquaters",
+"name_si": null,
+"name_ta": null,
+"lat": 7.297974,
+"lon": 80.631439
+},
+{
+"id": "n6597782503",
+"kind": "police",
+"name": "Police Station Dankotuwa",
+"name_si": null,
+"name_ta": null,
+"lat": 7.299338,
+"lon": 79.882937
+},
+{
+"id": "n4698095790",
+"kind": "police",
+"name": null,
+"name_si": null,
+"name_ta": null,
+"lat": 7.299688,
+"lon": 80.735618
+},
+{
+"id": "n6853938346",
+"kind": "police",
+"name": "Tourist Police Pinnawalla",
+"name_si": null,
+"name_ta": null,
+"lat": 7.300105,
+"lon": 80.386517
+},
+{
+"id": "n1478540071",
+"kind": "police",
+"name": "Dankotuwa",
+"name_si": null,
+"name_ta": null,
+"lat": 7.300413,
+"lon": 79.882568
+},
+{
+"id": "n2334181663",
+"kind": "police",
+"name": "Divisional Crime Detective Bureau Teldeniya",
+"name_si": null,
+"name_ta": null,
+"lat": 7.310135,
+"lon": 80.763916
+},
+{
+"id": "n7181763045",
+"kind": "police",
+"name": "Police Station Theldeniya",
+"name_si": null,
+"name_ta": null,
+"lat": 7.310351,
+"lon": 80.763728
+},
+{
+"id": "n4039546289",
+"kind": "police",
+"name": "Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.317028,
+"lon": 80.702197
+},
+{
+"id": "n2308038415",
+"kind": "police",
+"name": "Ududumbara",
+"name_si": null,
+"name_ta": null,
+"lat": 7.317904,
+"lon": 80.879358
+},
+{
+"id": "n4184023189",
+"kind": "police",
+"name": "Rambukkana Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.324382,
+"lon": 80.387855
+},
+{
+"id": "w598859257",
+"kind": "police",
+"name": "Police Station Pannala",
+"name_si": null,
+"name_ta": null,
+"lat": 7.327689,
+"lon": 80.021396
+},
+{
+"id": "n4428950609",
+"kind": "police",
+"name": "Police Station, Rangala",
+"name_si": null,
+"name_ta": null,
+"lat": 7.331275,
+"lon": 80.772701
+},
+{
+"id": "n1836302388",
+"kind": "police",
+"name": "Katugastota",
+"name_si": null,
+"name_ta": null,
+"lat": 7.332004,
+"lon": 80.623076
+},
+{
+"id": "n1855201535",
+"kind": "police",
+"name": "Polgahawela Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.33353,
+"lon": 80.300375
+},
+{
+"id": "n5993353871",
+"kind": "police",
+"name": "Giriulla police",
+"name_si": null,
+"name_ta": null,
+"lat": 7.334532,
+"lon": 80.12503
+},
+{
+"id": "n4919739713",
+"kind": "police",
+"name": "Mahiyangana Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.335202,
+"lon": 80.99322
+},
+{
+"id": "n6183173988",
+"kind": "police",
+"name": "Hataraliyadda Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.336996,
+"lon": 80.471898
+},
+{
+"id": "w1229018986",
+"kind": "police",
+"name": null,
+"name_si": null,
+"name_ta": null,
+"lat": 7.337291,
+"lon": 81.847021
+},
+{
+"id": "n3658467129",
+"kind": "police",
+"name": "Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.339612,
+"lon": 79.842943
+},
+{
+"id": "n2055564997",
+"kind": "police",
+"name": "Hasalaka Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.353365,
+"lon": 80.954552
+},
+{
+"id": "n12880723580",
+"kind": "police",
+"name": "Uhana Police station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.36301,
+"lon": 81.636623
+},
+{
+"id": "w286863141",
+"kind": "police",
+"name": "Police Station Sammanthurai",
+"name_si": null,
+"name_ta": null,
+"lat": 7.365064,
+"lon": 81.811245
+},
+{
+"id": "n4073082135",
+"kind": "police",
+"name": "Galagedara Police",
+"name_si": null,
+"name_ta": null,
+"lat": 7.373847,
+"lon": 80.526065
+},
+{
+"id": "n1477742939",
+"kind": "police",
+"name": "Koswatta Police",
+"name_si": null,
+"name_ta": null,
+"lat": 7.374511,
+"lon": 79.898452
+},
+{
+"id": "n2026678212",
+"kind": "police",
+"name": "Galagedara Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.376208,
+"lon": 80.520496
+},
+{
+"id": "n3855878161",
+"kind": "police",
+"name": "Alawatugoda Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.409471,
+"lon": 80.608662
+},
+{
+"id": "n3320210425",
+"kind": "police",
+"name": "Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.414392,
+"lon": 81.824961
+},
+{
+"id": "n5983391002",
+"kind": "police",
+"name": "Pothuhera Police",
+"name_si": null,
+"name_ta": null,
+"lat": 7.416242,
+"lon": 80.327477
+},
+{
+"id": "n3207191570",
+"kind": "police",
+"name": "Mawathagama Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.432539,
+"lon": 80.449906
+},
+{
+"id": "n2902655416",
+"kind": "police",
+"name": "Police Narammala",
+"name_si": null,
+"name_ta": null,
+"lat": 7.433164,
+"lon": 80.215351
+},
+{
+"id": "n3213933932",
+"kind": "police",
+"name": "Ankumbura Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.438805,
+"lon": 80.571991
+},
+{
+"id": "n9769345591",
+"kind": "police",
+"name": null,
+"name_si": null,
+"name_ta": null,
+"lat": 7.454306,
+"lon": 80.682307
+},
+{
+"id": "n258615795",
+"kind": "police",
+"name": "Matale Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.462634,
+"lon": 80.626205
+},
+{
+"id": "n4948423117",
+"kind": "police",
+"name": "Girandurukotte Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.469124,
+"lon": 81.016791
+},
+{
+"id": "w1076808349",
+"kind": "police",
+"name": "n",
+"name_si": null,
+"name_ta": null,
+"lat": 7.47005,
+"lon": 80.623785
+},
+{
+"id": "n3213614419",
+"kind": "police",
+"name": "SSP Office",
+"name_si": null,
+"name_ta": null,
+"lat": 7.475156,
+"lon": 80.354421
+},
+{
+"id": "n5519131186",
+"kind": "police",
+"name": "Police Station - Weerambugedara",
+"name_si": null,
+"name_ta": null,
+"lat": 7.475726,
+"lon": 80.243255
+},
+{
+"id": "w1101874059",
+"kind": "police",
+"name": null,
+"name_si": null,
+"name_ta": null,
+"lat": 7.475821,
+"lon": 80.622509
+},
+{
+"id": "n2105408770",
+"kind": "police",
+"name": "Kurunegala Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.485806,
+"lon": 80.364125
+},
+{
+"id": "n3664405335",
+"kind": "police",
+"name": "Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.493847,
+"lon": 79.912393
+},
+{
+"id": "n9774013344",
+"kind": "police",
+"name": "Police station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.515944,
+"lon": 81.787043
+},
+{
+"id": "n5124025378",
+"kind": "police",
+"name": "Rattota Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.520654,
+"lon": 80.678887
+},
+{
+"id": "n7180789120",
+"kind": "police",
+"name": "Police Station Mangalagama",
+"name_si": null,
+"name_ta": null,
+"lat": 7.524654,
+"lon": 81.539663
+},
+{
+"id": "w1556642690",
+"kind": "police",
+"name": "Mahaoya Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.531075,
+"lon": 81.356396
+},
+{
+"id": "w519252236",
+"kind": "police",
+"name": "police station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.534558,
+"lon": 81.701471
+},
+{
+"id": "n3064717168",
+"kind": "police",
+"name": "Katupotha Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.535271,
+"lon": 80.192975
+},
+{
+"id": "n4946331207",
+"kind": "police",
+"name": "Hettipola Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.54208,
+"lon": 80.916482
+},
+{
+"id": "n3213647944",
+"kind": "police",
+"name": "Rideegama Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.548081,
+"lon": 80.492443
+},
+{
+"id": "w596463963",
+"kind": "police",
+"name": "Police Station Halawatha",
+"name_si": null,
+"name_ta": null,
+"lat": 7.578669,
+"lon": 79.794193
+},
+{
+"id": "n9438767413",
+"kind": "police",
+"name": "Mahawela Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.589355,
+"lon": 80.610198
+},
+{
+"id": "n6119394080",
+"kind": "police",
+"name": "Laggala Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.594563,
+"lon": 80.839261
+},
+{
+"id": "n5457501318",
+"kind": "police",
+"name": "Gokarella Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.595387,
+"lon": 80.480234
+},
+{
+"id": "n7176582353",
+"kind": "police",
+"name": "Police Station - Bingiriya",
+"name_si": null,
+"name_ta": null,
+"lat": 7.596881,
+"lon": 79.94897
+},
+{
+"id": "w494619911",
+"kind": "police",
+"name": null,
+"name_si": null,
+"name_ta": null,
+"lat": 7.599415,
+"lon": 81.719509
+},
+{
+"id": "w494577267",
+"kind": "police",
+"name": "Army Camp Kokkaddicholai",
+"name_si": null,
+"name_ta": null,
+"lat": 7.606317,
+"lon": 81.712447
+},
+{
+"id": "w493622285",
+"kind": "police",
+"name": "Police post",
+"name_si": null,
+"name_ta": null,
+"lat": 7.61712,
+"lon": 81.713539
+},
+{
+"id": "n3082525258",
+"kind": "police",
+"name": "Wariyapola Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.628154,
+"lon": 80.240875
+},
+{
+"id": "w463592094",
+"kind": "police",
+"name": "Puthumandapaththady Police",
+"name_si": null,
+"name_ta": null,
+"lat": 7.655002,
+"lon": 81.66306
+},
+{
+"id": "n5403415135",
+"kind": "police",
+"name": "Police Station Arachchikattuwa",
+"name_si": null,
+"name_ta": null,
+"lat": 7.661645,
+"lon": 79.837374
+},
+{
+"id": "n1974728803",
+"kind": "police",
+"name": "Dehiattakandiya Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.672381,
+"lon": 81.044475
+},
+{
+"id": "w462279441",
+"kind": "police",
+"name": "Ayithiyamalai Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.676801,
+"lon": 81.568988
+},
+{
+"id": "n4948615324",
+"kind": "police",
+"name": "Police Station - Naula",
+"name_si": null,
+"name_ta": null,
+"lat": 7.692619,
+"lon": 80.650161
+},
+{
+"id": "w497330123",
+"kind": "police",
+"name": "Police Station Vavunathivu",
+"name_si": null,
+"name_ta": null,
+"lat": 7.696506,
+"lon": 81.653649
+},
+{
+"id": "w470165129",
+"kind": "police",
+"name": "Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.702508,
+"lon": 81.536385
+},
+{
+"id": "n11950647771",
+"kind": "police",
+"name": "national police commission batticaloa",
+"name_si": null,
+"name_ta": null,
+"lat": 7.710399,
+"lon": 81.697341
+},
+{
+"id": "w1301486714",
+"kind": "police",
+"name": "Sri Lanka Police Training Center",
+"name_si": null,
+"name_ta": null,
+"lat": 7.714688,
+"lon": 81.717358
+},
+{
+"id": "w257069716",
+"kind": "police",
+"name": null,
+"name_si": null,
+"name_ta": null,
+"lat": 7.717065,
+"lon": 81.702569
+},
+{
+"id": "w224986472",
+"kind": "police",
+"name": "Batticaloa Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.717992,
+"lon": 81.699271
+},
+{
+"id": "w232403060",
+"kind": "police",
+"name": null,
+"name_si": null,
+"name_ta": null,
+"lat": 7.71874,
+"lon": 81.703999
+},
+{
+"id": "w231986211",
+"kind": "police",
+"name": "Kokkuvil Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.744852,
+"lon": 81.673368
+},
+{
+"id": "w517877949",
+"kind": "police",
+"name": "SSP's Office",
+"name_si": null,
+"name_ta": null,
+"lat": 7.753731,
+"lon": 80.120219
+},
+{
+"id": "w483369623",
+"kind": "police",
+"name": "Mylampavely Police Post",
+"name_si": null,
+"name_ta": null,
+"lat": 7.757842,
+"lon": 81.630432
+},
+{
+"id": "n2112572127",
+"kind": "police",
+"name": "Police Station - Galewela",
+"name_si": null,
+"name_ta": null,
+"lat": 7.76325,
+"lon": 80.57419
+},
+{
+"id": "n11359499279",
+"kind": "police",
+"name": null,
+"name_si": null,
+"name_ta": null,
+"lat": 7.777013,
+"lon": 81.603578
+},
+{
+"id": "w473489582",
+"kind": "police",
+"name": "Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.800913,
+"lon": 81.613215
+},
+{
+"id": "n5207522921",
+"kind": "police",
+"name": "Police Station Mundalama",
+"name_si": null,
+"name_ta": null,
+"lat": 7.807797,
+"lon": 79.825586
+},
+{
+"id": "n4682160915",
+"kind": "police",
+"name": "Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.808795,
+"lon": 79.825383
+},
+{
+"id": "n5273749127",
+"kind": "police",
+"name": "Kotawehera Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.808931,
+"lon": 80.077809
+},
+{
+"id": "n2322766190",
+"kind": "police",
+"name": "Maho Police station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.824511,
+"lon": 80.280641
+},
+{
+"id": "w760432075",
+"kind": "police",
+"name": "police ,Mahakubukkadawala",
+"name_si": null,
+"name_ta": null,
+"lat": 7.848392,
+"lon": 79.902981
+},
+{
+"id": "w487587794",
+"kind": "police",
+"name": "santhively",
+"name_si": null,
+"name_ta": null,
+"lat": 7.852572,
+"lon": 81.544542
+},
+{
+"id": "n4910873252",
+"kind": "police",
+"name": "Dambulla Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.862206,
+"lon": 80.649121
+},
+{
+"id": "w456294408",
+"kind": "police",
+"name": "Pulipainthakal Police Post",
+"name_si": null,
+"name_ta": null,
+"lat": 7.863691,
+"lon": 81.506666
+},
+{
+"id": "n4359583750",
+"kind": "police",
+"name": "Anamaduwa police",
+"name_si": null,
+"name_ta": null,
+"lat": 7.874803,
+"lon": 80.013216
+},
+{
+"id": "w388180018",
+"kind": "police",
+"name": null,
+"name_si": null,
+"name_ta": null,
+"lat": 7.908264,
+"lon": 81.533123
+},
+{
+"id": "n9400769330",
+"kind": "police",
+"name": "Ambanpola Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.917057,
+"lon": 80.243801
+},
+{
+"id": "n1880451724",
+"kind": "police",
+"name": "Kalkudah",
+"name_si": null,
+"name_ta": null,
+"lat": 7.919225,
+"lon": 81.563715
+},
+{
+"id": "n7706873750",
+"kind": "police",
+"name": "Tourist Police Post Pasikudah",
+"name_si": null,
+"name_ta": null,
+"lat": 7.923415,
+"lon": 81.567171
+},
+{
+"id": "n2297851961",
+"kind": "police",
+"name": "Kaduruwela",
+"name_si": null,
+"name_ta": null,
+"lat": 7.924532,
+"lon": 81.03745
+},
+{
+"id": "n10806720105",
+"kind": "police",
+"name": null,
+"name_si": null,
+"name_ta": null,
+"lat": 7.925642,
+"lon": 80.994011
+},
+{
+"id": "n5138765248",
+"kind": "police",
+"name": "Sigiriya Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.942427,
+"lon": 80.732595
+},
+{
+"id": "n10806977307",
+"kind": "police",
+"name": null,
+"name_si": null,
+"name_ta": null,
+"lat": 7.951572,
+"lon": 81.003083
+},
+{
+"id": "n10804400105",
+"kind": "police",
+"name": null,
+"name_si": null,
+"name_ta": null,
+"lat": 7.953403,
+"lon": 80.756104
+},
+{
+"id": "n10806977308",
+"kind": "police",
+"name": null,
+"name_si": null,
+"name_ta": null,
+"lat": 7.958529,
+"lon": 81.005297
+},
+{
+"id": "n10806990605",
+"kind": "police",
+"name": null,
+"name_si": null,
+"name_ta": null,
+"lat": 7.961977,
+"lon": 81.005613
+},
+{
+"id": "n9391398311",
+"kind": "police",
+"name": null,
+"name_si": null,
+"name_ta": null,
+"lat": 7.962859,
+"lon": 81.408484
+},
+{
+"id": "n10808049105",
+"kind": "police",
+"name": null,
+"name_si": null,
+"name_ta": null,
+"lat": 7.965212,
+"lon": 80.99854
+},
+{
+"id": "n10873402246",
+"kind": "police",
+"name": null,
+"name_si": null,
+"name_ta": null,
+"lat": 7.965448,
+"lon": 81.004334
+},
+{
+"id": "n10806977309",
+"kind": "police",
+"name": null,
+"name_si": null,
+"name_ta": null,
+"lat": 7.969008,
+"lon": 81.005909
+},
+{
+"id": "n9400452495",
+"kind": "police",
+"name": "Nawagattegama Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 7.998634,
+"lon": 80.102354
+},
+{
+"id": "w758038167",
+"kind": "police",
+"name": "Galgamuwa Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 8.00097,
+"lon": 80.277873
+},
+{
+"id": "n4081329204",
+"kind": "police",
+"name": "Aukana Temple Police Post",
+"name_si": null,
+"name_ta": null,
+"lat": 8.00954,
+"lon": 80.513844
+},
+{
+"id": "w1157631545",
+"kind": "police",
+"name": "Police Station Puttalam",
+"name_si": null,
+"name_ta": null,
+"lat": 8.030386,
+"lon": 79.835001
+},
+{
+"id": "n5435909751",
+"kind": "police",
+"name": "Habarana Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 8.039459,
+"lon": 80.756649
+},
+{
+"id": "n5510505274",
+"kind": "police",
+"name": "Hingurakgoda Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 8.04873,
+"lon": 80.965859
+},
+{
+"id": "n9410978572",
+"kind": "police",
+"name": "Meegalewa Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 8.056729,
+"lon": 80.356194
+},
+{
+"id": "n5403417424",
+"kind": "police",
+"name": "Police Station - Karuwalagaswewa",
+"name_si": null,
+"name_ta": null,
+"lat": 8.056893,
+"lon": 79.95994
+},
+{
+"id": "w568473452",
+"kind": "police",
+"name": "Giribawa Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 8.117488,
+"lon": 80.188961
+},
+{
+"id": "w392041854",
+"kind": "police",
+"name": "Police Station Vakarai",
+"name_si": null,
+"name_ta": null,
+"lat": 8.129157,
+"lon": 81.43805
+},
+{
+"id": "n5841371992",
+"kind": "police",
+"name": "Police Station - Galoya",
+"name_si": null,
+"name_ta": null,
+"lat": 8.149075,
+"lon": 80.837216
+},
+{
+"id": "n4089568090",
+"kind": "police",
+"name": "Thambuttegama Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 8.150911,
+"lon": 80.293893
+},
+{
+"id": "n5210393894",
+"kind": "police",
+"name": "Police Station - Saliyawewa",
+"name_si": null,
+"name_ta": null,
+"lat": 8.191402,
+"lon": 80.091588
+},
+{
+"id": "n4104000610",
+"kind": "police",
+"name": "Rajanganaya Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 8.197864,
+"lon": 80.151694
+},
+{
+"id": "n2414636004",
+"kind": "police",
+"name": "Kalpitiya Police",
+"name_si": null,
+"name_ta": null,
+"lat": 8.235039,
+"lon": 79.764729
+},
+{
+"id": "w758074945",
+"kind": "police",
+"name": "siwalakulama police station",
+"name_si": null,
+"name_ta": null,
+"lat": 8.255112,
+"lon": 80.635827
+},
+{
+"id": "w766602509",
+"kind": "police",
+"name": "Nochhiyagama Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 8.265068,
+"lon": 80.212108
+},
+{
+"id": "n12118351074",
+"kind": "police",
+"name": "galenbindunuwewa police station",
+"name_si": null,
+"name_ta": null,
+"lat": 8.290378,
+"lon": 80.715083
+},
+{
+"id": "n4904980062",
+"kind": "police",
+"name": "Galenbindunuwewa Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 8.290537,
+"lon": 80.715275
+},
+{
+"id": "n5841324588",
+"kind": "police",
+"name": "Police Station - Agbopura",
+"name_si": null,
+"name_ta": null,
+"lat": 8.3207,
+"lon": 80.968933
+},
+{
+"id": "n10614985211",
+"kind": "police",
+"name": "Police Station, serunuwara",
+"name_si": null,
+"name_ta": null,
+"lat": 8.321888,
+"lon": 81.299381
+},
+{
+"id": "n1181921781",
+"kind": "police",
+"name": "Anuradhapura Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 8.329491,
+"lon": 80.407442
+},
+{
+"id": "n5174699444",
+"kind": "police",
+"name": "Udamaluwa Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 8.343354,
+"lon": 80.399613
+},
+{
+"id": "w537304757",
+"kind": "police",
+"name": "Mihintale",
+"name_si": null,
+"name_ta": null,
+"lat": 8.359671,
+"lon": 80.511659
+},
+{
+"id": "n10810570805",
+"kind": "police",
+"name": "Ticket check",
+"name_si": null,
+"name_ta": null,
+"lat": 8.370753,
+"lon": 80.391854
+},
+{
+"id": "n10168133835",
+"kind": "police",
+"name": null,
+"name_si": null,
+"name_ta": null,
+"lat": 8.460959,
+"lon": 81.259276
+},
+{
+"id": "n10148867873",
+"kind": "police",
+"name": "Sampur police station",
+"name_si": null,
+"name_ta": null,
+"lat": 8.463576,
+"lon": 81.291878
+},
+{
+"id": "w1039251659",
+"kind": "police",
+"name": "mutur police station",
+"name_si": null,
+"name_ta": null,
+"lat": 8.465112,
+"lon": 81.298067
+},
+{
+"id": "w754641475",
+"kind": "police",
+"name": "Kinniya Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 8.496238,
+"lon": 81.190777
+},
+{
+"id": "n5214836640",
+"kind": "police",
+"name": "Baththalangunduwa Police Post",
+"name_si": null,
+"name_ta": null,
+"lat": 8.503262,
+"lon": 79.782574
+},
+{
+"id": "w327738154",
+"kind": "police",
+"name": "Trincomalee Harbour Police",
+"name_si": null,
+"name_ta": null,
+"lat": 8.567085,
+"lon": 81.231438
+},
+{
+"id": "n1243367618",
+"kind": "police",
+"name": null,
+"name_si": null,
+"name_ta": null,
+"lat": 8.56949,
+"lon": 81.236225
+},
+{
+"id": "n1242793106",
+"kind": "police",
+"name": "Police Station Headquarters",
+"name_si": null,
+"name_ta": null,
+"lat": 8.579929,
+"lon": 81.224267
+},
+{
+"id": "n1242795084",
+"kind": "police",
+"name": null,
+"name_si": null,
+"name_ta": null,
+"lat": 8.581478,
+"lon": 81.226129
+},
+{
+"id": "w540818694",
+"kind": "police",
+"name": "Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 8.591676,
+"lon": 81.216668
+},
+{
+"id": "w541494217",
+"kind": "police",
+"name": "Uppuveli Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 8.593738,
+"lon": 81.217474
+},
+{
+"id": "n4589977141",
+"kind": "police",
+"name": "Neiryakualm Police Post",
+"name_si": null,
+"name_ta": "நேரியகுளம் காவல் நிலையம்",
+"lat": 8.601307,
+"lon": 80.370972
+},
+{
+"id": "n11523651637",
+"kind": "police",
+"name": "Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 8.639841,
+"lon": 80.669083
+},
+{
+"id": "w1240312449",
+"kind": "police",
+"name": "Kebithigollawa Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 8.639856,
+"lon": 80.669072
+},
+{
+"id": "n4201582948",
+"kind": "police",
+"name": "Cheddikulam Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 8.650951,
+"lon": 80.314503
+},
+{
+"id": "w537053896",
+"kind": "police",
+"name": "Sithamparapuram Police Post",
+"name_si": null,
+"name_ta": null,
+"lat": 8.678749,
+"lon": 80.519797
+},
+{
+"id": "w525399609",
+"kind": "police",
+"name": "Ulukulama Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 8.693943,
+"lon": 80.415804
+},
+{
+"id": "w523586405",
+"kind": "police",
+"name": "Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 8.698434,
+"lon": 80.48229
+},
+{
+"id": "n4416984049",
+"kind": "police",
+"name": "Silawaththai Police",
+"name_si": null,
+"name_ta": null,
+"lat": 8.746825,
+"lon": 79.954859
+},
+{
+"id": "w375095473",
+"kind": "police",
+"name": "SSP Office",
+"name_si": null,
+"name_ta": null,
+"lat": 8.747338,
+"lon": 80.496156
+},
+{
+"id": "n4589957868",
+"kind": "police",
+"name": "Parayanalankulam Police Station",
+"name_si": null,
+"name_ta": "பறையனாலங்குளம் காவற்துறை நிலையம்",
+"lat": 8.747442,
+"lon": 80.186128
+},
+{
+"id": "n3926512289",
+"kind": "police",
+"name": "Ukkulankulam Police Post",
+"name_si": null,
+"name_ta": null,
+"lat": 8.750143,
+"lon": 80.480554
+},
+{
+"id": "n3932170275",
+"kind": "police",
+"name": "Poovarasankulam Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 8.752447,
+"lon": 80.372654
+},
+{
+"id": "n1728780074",
+"kind": "police",
+"name": "Vavuniya Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 8.754402,
+"lon": 80.4985
+},
+{
+"id": "n3932334381",
+"kind": "police",
+"name": "Nelukulam Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 8.761924,
+"lon": 80.459
+},
+{
+"id": "n2408670143",
+"kind": "police",
+"name": "Poonthoddam Police Post",
+"name_si": null,
+"name_ta": null,
+"lat": 8.764656,
+"lon": 80.506912
+},
+{
+"id": "n3778950757",
+"kind": "police",
+"name": "Sector 4 Police Post",
+"name_si": null,
+"name_ta": null,
+"lat": 8.765761,
+"lon": 80.304763
+},
+{
+"id": "n4175233901",
+"kind": "police",
+"name": "Maharambaikulam Police Post",
+"name_si": null,
+"name_ta": null,
+"lat": 8.783181,
+"lon": 80.509968
+},
+{
+"id": "w523601004",
+"kind": "police",
+"name": "Pudubulankulama Police Point",
+"name_si": null,
+"name_ta": null,
+"lat": 8.783501,
+"lon": 80.532408
+},
+{
+"id": "w526439797",
+"kind": "police",
+"name": "Mamaduwa Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 8.801253,
+"lon": 80.535186
+},
+{
+"id": "n1723379309",
+"kind": "police",
+"name": "Police Kuchchaveli",
+"name_si": null,
+"name_ta": null,
+"lat": 8.818995,
+"lon": 81.099927
+},
+{
+"id": "n4210859210",
+"kind": "police",
+"name": "Echchankulam Police Post",
+"name_si": null,
+"name_ta": null,
+"lat": 8.825287,
+"lon": 80.437584
+},
+{
+"id": "n1886444965",
+"kind": "police",
+"name": "Padaviya",
+"name_si": null,
+"name_ta": null,
+"lat": 8.836752,
+"lon": 80.757369
+},
+{
+"id": "n3553448892",
+"kind": "police",
+"name": "Omantai Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 8.847167,
+"lon": 80.497854
+},
+{
+"id": "w1178265720",
+"kind": "police",
+"name": null,
+"name_si": null,
+"name_ta": null,
+"lat": 8.896177,
+"lon": 79.928829
+},
+{
+"id": "n7266347249",
+"kind": "police",
+"name": "Padavisripura Police",
+"name_si": null,
+"name_ta": null,
+"lat": 8.929584,
+"lon": 80.814381
+},
+{
+"id": "n3561360090",
+"kind": "police",
+"name": "Puliyankulam Police",
+"name_si": null,
+"name_ta": null,
+"lat": 8.967544,
+"lon": 80.526378
+},
+{
+"id": "w555231724",
+"kind": "police",
+"name": "Welioya Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 8.980592,
+"lon": 80.774069
+},
+{
+"id": "n4209410770",
+"kind": "police",
+"name": "Mankulam SSP Office",
+"name_si": null,
+"name_ta": null,
+"lat": 9.049989,
+"lon": 80.512446
+},
+{
+"id": "n3956851280",
+"kind": "police",
+"name": "Nedunkerny Police",
+"name_si": null,
+"name_ta": "நெடுங்கேணி பொலிஸ்",
+"lat": 9.060851,
+"lon": 80.660373
+},
+{
+"id": "n4209404186",
+"kind": "police",
+"name": "Kangarayankulam Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 9.067552,
+"lon": 80.499056
+},
+{
+"id": "w1445451744",
+"kind": "police",
+"name": null,
+"name_si": null,
+"name_ta": null,
+"lat": 9.086008,
+"lon": 80.085923
+},
+{
+"id": "n3926615928",
+"kind": "police",
+"name": "Mankulam Police Station",
+"name_si": null,
+"name_ta": "மாங்குளம் பொலிஸ் நிலையம்",
+"lat": 9.124048,
+"lon": 80.448244
+},
+{
+"id": "n4211960255",
+"kind": "police",
+"name": "Oddusuddan Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 9.161328,
+"lon": 80.652295
+},
+{
+"id": "n4700425192",
+"kind": "police",
+"name": "Mulliyawalai Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 9.212708,
+"lon": 80.760368
+},
+{
+"id": "n3539255560",
+"kind": "police",
+"name": "Akkarayan",
+"name_si": null,
+"name_ta": null,
+"lat": 9.311516,
+"lon": 80.307877
+},
+{
+"id": "n3530236249",
+"kind": "police",
+"name": "Nachchikuda Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 9.312401,
+"lon": 80.159888
+},
+{
+"id": "n4079994412",
+"kind": "police",
+"name": "Puthukkudiyiruppu Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 9.31992,
+"lon": 80.684237
+},
+{
+"id": "n3958986292",
+"kind": "police",
+"name": "SSP Office",
+"name_si": null,
+"name_ta": null,
+"lat": 9.348119,
+"lon": 80.40904
+},
+{
+"id": "n2152832425",
+"kind": "police",
+"name": "Killinochchi Pollice Station",
+"name_si": null,
+"name_ta": null,
+"lat": 9.392285,
+"lon": 80.407995
+},
+{
+"id": "n4080133422",
+"kind": "police",
+"name": "Tharmapuram Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 9.408382,
+"lon": 80.523164
+},
+{
+"id": "n4449896901",
+"kind": "police",
+"name": "Police Post Maruthankerny",
+"name_si": null,
+"name_ta": null,
+"lat": 9.623006,
+"lon": 80.397366
+},
+{
+"id": "w575492343",
+"kind": "police",
+"name": "Gurunagar Police Post",
+"name_si": null,
+"name_ta": null,
+"lat": 9.650278,
+"lon": 80.023648
+},
+{
+"id": "w638696925",
+"kind": "police",
+"name": null,
+"name_si": null,
+"name_ta": null,
+"lat": 9.659972,
+"lon": 80.010995
+},
+{
+"id": "n2380386360",
+"kind": "police",
+"name": "Jaffna Police",
+"name_si": null,
+"name_ta": null,
+"lat": 9.663628,
+"lon": 80.013247
+},
+{
+"id": "n4464818321",
+"kind": "police",
+"name": "Special Task Force",
+"name_si": null,
+"name_ta": null,
+"lat": 9.664091,
+"lon": 80.005694
+},
+{
+"id": "n3958933614",
+"kind": "police",
+"name": "Chavakachcheri Police",
+"name_si": null,
+"name_ta": null,
+"lat": 9.666548,
+"lon": 80.132458
+},
+{
+"id": "n4464829826",
+"kind": "police",
+"name": "Jaffna Prison",
+"name_si": null,
+"name_ta": null,
+"lat": 9.667264,
+"lon": 80.003008
+},
+{
+"id": "n2059587723",
+"kind": "police",
+"name": "Kopai",
+"name_si": null,
+"name_ta": null,
+"lat": 9.685946,
+"lon": 80.038016
+},
+{
+"id": "n4451788837",
+"kind": "police",
+"name": "Police Station-Manipay",
+"name_si": null,
+"name_ta": null,
+"lat": 9.727196,
+"lon": 79.99688
+},
+{
+"id": "w456153249",
+"kind": "police",
+"name": "Vaddukoddai Pollice Station",
+"name_si": null,
+"name_ta": null,
+"lat": 9.728399,
+"lon": 79.947973
+},
+{
+"id": "n3674339125",
+"kind": "police",
+"name": "Tellipalai Police",
+"name_si": null,
+"name_ta": null,
+"lat": 9.776389,
+"lon": 80.030005
+},
+{
+"id": "w423587593",
+"kind": "police",
+"name": "Ilavalai Police Station",
+"name_si": null,
+"name_ta": null,
+"lat": 9.795077,
+"lon": 79.9939
+},
+{
+"id": "n14096720711",
+"kind": "police",
+"name": "Police Communication Division",
+"name_si": null,
+"name_ta": null,
+"lat": 9.809089,
+"lon": 80.040564
+},
+{
+"id": "n10857182520",
+"kind": "police",
+"name": null,
+"name_si": null,
+"name_ta": null,
+"lat": 9.823188,
+"lon": 80.16944
+},
+{
+"id": "w805878939",
+"kind": "police",
+"name": "Police Station Point Pedro",
+"name_si": null,
+"name_ta": null,
+"lat": 9.826429,
+"lon": 80.233434
+},
+{
+"id": "w287218946",
+"kind": "police",
+"name": null,
+"name_si": null,
+"name_ta": null,
+"lat": 9.826725,
+"lon": 80.234112
+}
+]
+}

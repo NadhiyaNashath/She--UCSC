@@ -16,6 +16,8 @@ const journeyWireSchema = z.object({
   expires_at: z.string().min(1),
   sharing: z.boolean(),
   share_expires_at: z.string().nullable(),
+  // Still travelling well past the expected arrival. Absent from older backends.
+  overdue: z.boolean().default(false),
 });
 
 export const journeySessionSchema = journeyWireSchema.transform((journey) => ({
@@ -25,9 +27,11 @@ export const journeySessionSchema = journeyWireSchema.transform((journey) => ({
   expiresAt: journey.expires_at,
   sharing: journey.sharing,
   shareExpiresAt: journey.share_expires_at,
+  overdue: journey.overdue,
 }));
 
-export type JourneySession = z.infer<typeof journeySessionSchema>;
+// Sessions the app builds itself (and older saved ones) have no overdue flag.
+export type JourneySession = Omit<z.infer<typeof journeySessionSchema>, 'overdue'> & { overdue?: boolean };
 
 export const shareSessionSchema = z
   .object({

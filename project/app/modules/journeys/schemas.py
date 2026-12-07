@@ -64,6 +64,22 @@ class RoutesRequest(JourneyScope):
     language: Language = "en"
 
 
+class HelpPointOption(SharedModel):
+    """A police station near the route, for the map. Public OpenStreetMap data."""
+
+    kind: Literal["police"] = "police"
+    # Null when OpenStreetMap has no name for it.
+    name: str | None = None
+    lat: float = Field(ge=-90, le=90)
+    lng: float = Field(ge=-180, le=180)
+    metres_from_route: int = Field(ge=0)
+    km_from_start: float = Field(ge=0)
+
+
+# The times of day reports are counted for (TimePeriodFilter without "all" and "unknown").
+TimeOfDay = Literal["morning", "afternoon", "evening", "night", "late_night"]
+
+
 class RouteOption(SharedModel):
     id: str
     role: RouteRole
@@ -82,6 +98,12 @@ class RouteOption(SharedModel):
     geometry: list[Coordinates] = Field(min_length=2)
     incident_categories: list[str] = Field(max_length=3)
     safety_concerns: list[str] = Field(max_length=3)
+    # Police stations within reach of the route, in the order they are passed.
+    help_points: list[HelpPointOption] = Field(default_factory=list, max_length=30)
+    # Reports in the areas this route enters, counted per time of day. Set only
+    # when every route is exposed, so she can weigh travelling at another time.
+    # A time with too few reports to form an area counts 0 here.
+    reports_by_time: dict[TimeOfDay, int] | None = None
 
 
 class ExtraTimeLimits(SharedModel):
@@ -132,6 +154,10 @@ class RoutesResponse(JourneyScope):
     extra_time: ExtraTime = "default"
     extra_time_limits: ExtraTimeLimits | None = None
     hidden_route: HiddenRouteNotice | None = None
+    # Every route that may be suggested enters an avoidable reported area, and no
+    # route avoiding them is shown or needs more extra time. Areas around the
+    # start or destination are not counted: no route can avoid them.
+    all_routes_exposed: bool = False
 
 
 class RouteAdviceResponse(SharedModel):
@@ -196,6 +222,8 @@ class JourneyResponse(JourneyScope):
     # True only while a share session is live. Positions are stored only then.
     sharing: bool
     share_expires_at: datetime | None = None
+    # Still travelling well past the expected arrival (see service.overdue_at).
+    overdue: bool = False
 
 
 class ShareSessionRequest(SharedModel):
@@ -226,8 +254,10 @@ class TrackingResponse(SharedModel):
     # arrived: at the destination, not yet confirmed (position still shown).
     # confirmed: the traveller said so; no position is shown.
     status: Literal["active", "arrived", "confirmed"]
-    # Arrived a while ago and still unanswered: the contact may want to call.
+    # Arrived a while ago and still unanswered, or overdue: the contact may want to call.
     call_suggested: bool = False
+    # Still travelling well past the expected arrival, without having arrived.
+    overdue: bool = False
     mode: TravelMode
     destination: Coordinates
     destination_label: str

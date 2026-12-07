@@ -130,6 +130,30 @@ export type ExtraTime = z.infer<typeof extraTimeSchema>;
 export type RouteRole = z.infer<typeof routeRoleSchema>;
 export type TravelMode = z.infer<typeof travelModeSchema>;
 
+// A police station near a route, from OpenStreetMap: somewhere to ask for help,
+// not a sign that the route has fewer incidents. Unnamed ones have a null name.
+const helpPointWireSchema = z.object({
+  kind: z.literal('police'),
+  name: z.string().min(1).max(80).nullable(),
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+  metres_from_route: z.number().int().min(0),
+  km_from_start: z.number().min(0),
+}).transform((point) => ({
+  kind: point.kind,
+  name: point.name,
+  coordinate: { latitude: point.lat, longitude: point.lng },
+  metresFromRoute: point.metres_from_route,
+  kmFromStart: point.km_from_start,
+}));
+
+export type HelpPoint = z.infer<typeof helpPointWireSchema>;
+
+// The times of day reports are counted for: the filter's choices without "all" and "unknown".
+export const TIMES_OF_DAY = ['morning', 'afternoon', 'evening', 'night', 'late_night'] as const;
+export type TimeOfDay = (typeof TIMES_OF_DAY)[number];
+const timeOfDaySchema = z.enum(TIMES_OF_DAY);
+
 const routeWireSchema = z.object({
   id: z.string().min(1),
   role: routeRoleSchema,
@@ -147,6 +171,11 @@ const routeWireSchema = z.object({
   geometry: z.array(wireCoordinateSchema).min(2),
   incident_categories: z.array(incidentCategorySchema).max(3),
   safety_concerns: z.array(safetyConcernSchema).max(3),
+  // Absent from older backends: no stations listed.
+  help_points: z.array(helpPointWireSchema).max(30).default([]),
+  // Reports in the areas the route enters, per time of day. Only when every
+  // route is exposed; a time with too few reports to form an area counts 0.
+  reports_by_time: z.record(timeOfDaySchema, z.number().int().min(0)).nullable().default(null),
 });
 
 export const routeSchema = routeWireSchema.transform((route) => ({
@@ -163,6 +192,8 @@ export const routeSchema = routeWireSchema.transform((route) => ({
   reasoning: route.reasoning,
   incidentCategories: route.incident_categories,
   safetyConcerns: route.safety_concerns,
+  helpPoints: route.help_points,
+  reportsByTime: route.reports_by_time as Partial<Record<TimeOfDay, number>> | null,
 }));
 
 export type Route = z.infer<typeof routeSchema>;
@@ -199,6 +230,9 @@ export const routeComparisonResultSchema = z
     // A route passing fewer areas that needs more extra time than was chosen.
     hidden_route: z.object({ extra_minutes: z.number().min(1), extra_time: extraTimeSchema })
       .nullable().default(null),
+    // Every route that may be suggested enters a reported area it could avoid,
+    // and no route avoiding them is shown or needs more extra time.
+    all_routes_exposed: z.boolean().default(false),
   })
   .transform((result) => ({
     routes: result.routes,
@@ -220,6 +254,9 @@ export const routeComparisonResultSchema = z
     hiddenRoute: result.hidden_route
       ? { extraMinutes: result.hidden_route.extra_minutes, extraTime: result.hidden_route.extra_time }
       : null,
+    allRoutesExposed: result.all_routes_exposed,
+    // The time of day these routes were compared for.
+    timePeriod: result.time_period,
   }));
 
 export type RouteComparisonResult = z.infer<typeof routeComparisonResultSchema>;

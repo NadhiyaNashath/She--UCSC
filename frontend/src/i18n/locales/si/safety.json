@@ -22,7 +22,9 @@
     "recencyToday": "වඩාත්ම මෑත වාර්තාව අද",
     "areasTitle": "වාර්තා වූ ප්‍රදේශ",
     "routesTitle": "මාර්ග",
-    "closeAbout": "වසන්න"
+    "closeAbout": "වසන්න",
+    "policeStation": "පොලිස් ස්ථානය",
+    "helpPointDistance": "මාර්ගයේ සිට මීටර් {{metres}} · OpenStreetMap"
   },
   "planner": {
     "title": "ඇවිදීමේ ගමනක් සැලසුම් කරන්න",
@@ -150,7 +152,9 @@
     },
     "lessNearReports": "වාර්තා වූ ප්‍රදේශ තුළ අඩුවෙන්",
     "insideKm": "වාර්තා වූ ප්‍රදේශ තුළ කි.මී. {{km}}",
-    "number": "මාර්ගය {{n}}"
+    "number": "මාර්ගය {{n}}",
+    "policeNear_one": "අසල පොලිස් ස්ථාන {{count}}ක්",
+    "policeNear_other": "අසල පොලිස් ස්ථාන {{count}}ක්"
   },
   "timePeriod": {
     "label": "දවසේ වේලාව",
@@ -227,7 +231,8 @@
     "sharingShort": "{{time}} දක්වා · SafeStep විවෘතව තබන්න",
     "shareLink": "සබැඳිය බෙදන්න",
     "sendingPosition": "ඔබේ පිහිටීම යවමින්…",
-    "positionSent": "පිහිටීම {{time}} ට යවන ලදී"
+    "positionSent": "පිහිටීම {{time}} ට යවන ලදී",
+    "overdue": "ඔබ අපේක්ෂිත වේලාවට වඩා ප්‍රමාදයි, එබැවින් ඔබේ සම්බන්ධතාවයේ පිටුව දැන් ඔබට කතා කරන ලෙස යෝජනා කරයි."
   },
   "steps": {
     "plan": "සැලසුම",
@@ -256,6 +261,20 @@
         "more": "මිනි. +10–20"
       }
     }
+  },
+  "exposed": {
+    "description": "අඩුම ප්‍රදේශ ගණනක් හරහා යන මාර්ගය පහත සලකුණු කර ඇත. තවමත් උපකාර විය හැකි දේ මෙන්න.",
+    "when": {
+      "morning": "උදෑසන",
+      "afternoon": "දහවල්",
+      "evening": "සවස",
+      "night": "රාත්‍රියේ",
+      "late_night": "මධ්‍යම රාත්‍රියෙන් පසු"
+    },
+    "timeOther": "{{when}} මෙම මාර්ගයේ වාර්තා අඩුයි: {{count}}, ඔබ තෝරාගත් වේලාවේ {{chosen}}ට සාපේක්ෂව.",
+    "timeSpread": "මෙම මාර්ගයේ වැඩිම වාර්තා {{busiest}} ({{busiestCount}}), අඩුම වාර්තා {{when}} ({{count}}).",
+    "timeCaveat": "වාර්තා අඩු වීම අවදානමක් නැති බව අදහස් නොකරයි.",
+    "compareAt": "{{when}} මාර්ග සසඳන්න"
   },
   "recurrence": {
     "title": "සමාලෝචිත නැවත සිදුවීම්",

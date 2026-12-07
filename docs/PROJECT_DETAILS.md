@@ -195,6 +195,9 @@ Limits: one run per design, so run-to-run variation is not measured; 7 single-ag
 | Support resources in the traveller's language | Off by default (`REPORT_TOOL_SUPPORT_RESOURCES_ENABLED`) | [support_resources](../project/app/modules/support_resources) |
 | Location sharing from SOS, with a tracking page that expires after 30 minutes | Separate from journey sharing | [SOS service](../project/app/modules/sos/service.py) |
 | Journey sharing with a tracking page for an emergency contact | Only a hash of the link is stored, and only the latest position | [journeys and hotspots](../project/docs/journeys-and-hotspots.md) |
+| Police stations along a planned route | Stations within 300 m of each route from OpenStreetMap data, marked on the map; Route Risk can look them up but they never decide the pick | [journeys and hotspots](../project/docs/journeys-and-hotspots.md) |
+| Support when every route passes reported areas | A folded "no route avoids every reported area" card that opens to another time of day with clearly fewer reports | [journeys and hotspots](../project/docs/journeys-and-hotspots.md) |
+| Overdue alert on the tracking page | Worked out on the server, so it shows even if her phone stops sending; only while sharing | [journeys and hotspots](../project/docs/journeys-and-hotspots.md) |
 | Warning before a reported area, on a planned route or (Watch around me) in the direction of travel | Phone only, nothing sent; with the app open | [journeys and hotspots](../project/docs/journeys-and-hotspots.md#4-live-journey-and-sharing) |
 
 Claim-by-claim pointers are in [CLAIMS.md](CLAIMS.md). The same tables are in the [README](../README.md#changes-from-the-proposal).

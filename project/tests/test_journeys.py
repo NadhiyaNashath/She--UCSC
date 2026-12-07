@@ -348,7 +348,7 @@ def test_model_prompt_carries_only_aggregate_tool_output() -> None:
         "route_id", "time_minutes", "distance_km", "exposure_count", "suggested", "lowest_exposure", "allowed",
         "beyond_extra_time",
         "extra_minutes", "area_distance_km", "area_km_less_than_fastest", "reports_passed", "newest_report_days_ago",
-        "report_peak_times", "incident_categories", "safety_concerns", "areas"}
+        "report_peak_times", "incident_categories", "safety_concerns", "areas", "police_nearby", "help_points"}
 
 
 def test_route_graph_finishes_with_audited_agent_advice() -> None:
@@ -566,7 +566,7 @@ def test_share_track_and_stop_lifecycle(client) -> None:
     seen = client.get(f"/track/{token}").json()
     assert seen["position"] == {"lat": 6.905, "lng": 79.85} and seen["accuracy_m"] == 12
     assert seen["destination_label"] == "Fictional Library" and seen["status"] == "active"
-    assert set(seen) == {"status", "call_suggested", "mode", "destination", "destination_label", "geometry",
+    assert set(seen) == {"status", "call_suggested", "overdue", "mode", "destination", "destination_label", "geometry",
                          "eta_minutes", "position", "accuracy_m", "updated_at", "expires_at"}
 
     reached = move(client, journey["id"], DESTINATION)

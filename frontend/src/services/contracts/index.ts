@@ -83,6 +83,7 @@ export type {
   EvidenceLevel,
   Hotspot,
   HotspotsRequest,
+  HelpPoint,
   HotspotsResult,
   Route,
   RouteAdvice,
@@ -92,11 +93,13 @@ export type {
   RouteComparisonResult,
   RouteRole,
   SafetyMapService,
+  TimeOfDay,
   TimePeriod,
   TimePeriodFilter,
   TravelMode,
   ExtraTime,
 } from './safetyMap';
+export { TIMES_OF_DAY } from './safetyMap';
 export type {
   JourneyContext,
   JourneyService,

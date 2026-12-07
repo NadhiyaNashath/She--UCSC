@@ -22,7 +22,9 @@
     "recencyToday": "Most recent report today",
     "areasTitle": "Reported areas",
     "routesTitle": "Routes",
-    "closeAbout": "Close"
+    "closeAbout": "Close",
+    "policeStation": "Police station",
+    "helpPointDistance": "{{metres}} m from the route · OpenStreetMap"
   },
   "planner": {
     "title": "Plan a journey",
@@ -150,7 +152,9 @@
     },
     "lessNearReports": "Less in reported areas",
     "insideKm": "{{km}} km in reported areas",
-    "number": "Route {{n}}"
+    "number": "Route {{n}}",
+    "policeNear_one": "{{count}} police station nearby",
+    "policeNear_other": "{{count}} police stations nearby"
   },
   "timePeriod": {
     "label": "Time of day",
@@ -227,7 +231,8 @@
     "sharingShort": "Until {{time}} · keep SafeStep open",
     "shareLink": "Share link",
     "sendingPosition": "Sending your position…",
-    "positionSent": "Position sent {{time}}"
+    "positionSent": "Position sent {{time}}",
+    "overdue": "You are later than expected, so your contact's page now suggests calling you."
   },
   "steps": {
     "plan": "Plan",
@@ -256,6 +261,20 @@
         "more": "+10–20 min"
       }
     }
+  },
+  "exposed": {
+    "description": "The route with the fewest is marked below. Here is what can still help.",
+    "when": {
+      "morning": "in the morning",
+      "afternoon": "in the afternoon",
+      "evening": "in the evening",
+      "night": "at night",
+      "late_night": "late at night"
+    },
+    "timeOther": "Fewer reports on this route {{when}}: {{count}}, against {{chosen}} at the time you chose.",
+    "timeSpread": "On this route most reports were {{busiest}} ({{busiestCount}}), and fewest {{when}} ({{count}}).",
+    "timeCaveat": "Fewer reports does not mean no risk.",
+    "compareAt": "Compare routes {{when}}"
   },
   "recurrence": {
     "title": "Reviewed recurring incidents",

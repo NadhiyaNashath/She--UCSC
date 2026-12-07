@@ -6,6 +6,7 @@ change a result, or see coordinates, report text or anyone's identity.
 """
 
 from app.agents.base import ToolRegistry
+from app.modules.journeys.help_points import NEAR_ROUTE_M
 from app.modules.journeys.reasoning import PROMPT_AREAS
 from app.shared.schemas.case_record import RouteToolOutput
 
@@ -20,6 +21,11 @@ TOOL_GUIDE: dict[str, dict] = {
         "args": ["route_id", "other_route_id"],
         "returns": "what the first route gains and costs against the second: minutes, km inside reported areas, "
                    "and which areas are on both or only one",
+    },
+    "nearby_help": {
+        "args": ["route_id"],
+        "returns": "police stations along one route, from OpenStreetMap: how many are within reach, and the first "
+                   "few passed with their name, metres from the route and km from the start",
     },
 }
 
@@ -75,9 +81,19 @@ def route_tool_registry(routes: list[RouteToolOutput]) -> ToolRegistry:
             "areas_only_on_other": sorted(theirs - mine),
         }
 
+    def nearby_help(route_id: str) -> dict:
+        route = find(route_id)
+        return {
+            "route_id": route.route_id, "within_metres": NEAR_ROUTE_M, "police_stations": route.police_nearby,
+            "first_passed": [point.model_dump(exclude={"kind"}) for point in route.help_points],
+            "about": "places to ask for help, mapped by volunteers; they say nothing about incidents on the "
+                     "route, and a station that is not listed may be unmapped",
+        }
+
     registry = ToolRegistry()
     registry.register("inspect_route", inspect_route)
     registry.register("compare_routes", compare_routes)
+    registry.register("nearby_help", nearby_help)
     return registry
 
 

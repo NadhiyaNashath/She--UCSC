@@ -23,7 +23,7 @@ LEAFLET_CSS_SRI = "sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
 # The page's own names for the shared-locale strings ("tracking_<name>").
 KEYS = {"title": "title", "loading": "loading", "unavailable": "unavailable", "noFix": "no_fix",
         "accuracy": "accuracy", "caveat": "caveat", "onTheWay": "on_the_way", "arrived": "arrived",
-        "updated": "updated", "expires": "expires", "confirmed": "confirmed", "call": "call", "stale": "stale",
+        "updated": "updated", "expires": "expires", "confirmed": "confirmed", "call": "call", "overdue": "overdue", "stale": "stale",
         "live": "live", "to": "to", "left": "left", "recenter": "recenter", "progress": "progress"}
 # No new position for this long is said out loud to the contact.
 STALE_AFTER_SECONDS = 120
@@ -183,7 +183,7 @@ _TEMPLATE = """<!doctype html>
     var confirmed = j.status === "confirmed";
     var quiet = j.updated_at ? Math.floor((Date.now() - new Date(j.updated_at).getTime()) / 1000) : 0;
     var stale = !confirmed && quiet >= __STALE__;
-    var warning = confirmed ? "" : j.call_suggested ? S.call
+    var warning = confirmed ? "" : j.overdue ? S.overdue : j.call_suggested ? S.call
       : stale ? S.stale.replace("{m}", Math.floor(quiet / 60)) : "";
     $("warning").textContent = warning; $("warning").hidden = !warning;
     $("state").textContent = { arrived: S.arrived, confirmed: S.confirmed }[j.status] || S.onTheWay;
