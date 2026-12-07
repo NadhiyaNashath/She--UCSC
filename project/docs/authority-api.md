@@ -7,6 +7,10 @@ first numbered 010, then 012 (only the file name changed): do not run it again o
 
 The web console that uses this API is in [`webfrontend/`](../../webfrontend/README.md) (`VITE_DATA_MODE=api`).
 
+Migration 025 adds grouped officer review cases under `/authority/patterns`.
+The [recurring incident guide](recurring-incidents.md) covers eligibility,
+jurisdiction, review actions and publication of area warnings.
+
 ## Built on the reporting pipeline the mobile app uses
 
 The console does not keep its own copy of cases or hotspots. It reads what the mobile reporting flow already
