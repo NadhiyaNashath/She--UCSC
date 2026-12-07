@@ -162,6 +162,14 @@ export function JourneyPanel({ journey, destinationLabel, contact, handle = null
           </View>
         ) : null}
 
+        {/* From the server: past the expected arrival, so her contact is told to call. */}
+        {share && journey.overdue ? (
+          <View style={styles.warning} accessibilityRole="alert" testID="journey-overdue">
+            <Icon source="clock-alert-outline" size={20} color={palette.coralDeep} />
+            <Text variant="bodySmall" style={[styles.text, styles.flex]}>{t('journey.overdue')}</Text>
+          </View>
+        ) : null}
+
         {journey.shareProblem === 'failed' ? (
           <Text variant="bodySmall" style={styles.error}>{t('journey.shareFailed')}</Text>
         ) : null}
@@ -248,19 +256,19 @@ export function JourneyPanel({ journey, destinationLabel, contact, handle = null
               <View style={styles.personRow}>
                 <LiveAvatar contact={contact} />
                 <View style={styles.flex}>
-                  <Text variant="titleSmall" style={styles.navyText}>{shareAction}</Text>
-                  <Text variant="bodySmall" style={styles.text}>
+                  <Text variant="titleSmall" style={styles.personTitle}>{shareAction}</Text>
+                  <Text variant="bodySmall" style={styles.personHint}>
                     {t(contact ? 'journey.shareHint' : 'journey.shareHintNoContact')}
                   </Text>
                 </View>
                 {journey.sharing
-                  ? <ActivityIndicator size={18} color={palette.navy} />
-                  : <View style={styles.send}><Icon source="send" size={16} color={palette.navy} /></View>}
+                  ? <ActivityIndicator size={20} color={palette.surface} />
+                  : <View style={styles.send}><Icon source="send" size={18} color={palette.navy} /></View>}
               </View>
             </TouchableRipple>
             {/* Any other app, from the start. */}
             {contact ? (
-              <IconButton icon="share-variant" size={16} iconColor={palette.navy} containerColor={palette.surface}
+              <IconButton icon="share-variant" size={18} iconColor={palette.navy} containerColor={palette.surface}
                 style={styles.shareStart} disabled={journey.sharing} accessibilityLabel={t('journey.shareOther')}
                 onPress={() => { void startSharing(shareElsewhere); }} />
             ) : null}
@@ -296,16 +304,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8,
     paddingVertical: 2, borderRadius: tokens.radii.pill, backgroundColor: palette.surface,
   },
-  // Sharing is the foot of the same panel, set off by a thin line.
+  // Sharing is the one thing to do once moving: a filled navy bar, hard to miss.
   person: {
-    flexDirection: 'row', alignItems: 'flex-end', gap: 6, borderTopWidth: 1, borderTopColor: palette.surface,
-    marginTop: 2,
+    flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4, paddingLeft: 10, paddingRight: 8,
+    borderRadius: tokens.radii.md, backgroundColor: palette.navy,
   },
+  personTitle: { color: palette.surface, fontWeight: '700' },
+  personHint: { color: palette.surface, opacity: 0.85 },
   // Level with the send circle beside it.
-  shareStart: { margin: 0, width: 28, height: 28, marginBottom: 3 },
-  personRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 8, paddingBottom: 3 },
+  shareStart: { margin: 0, width: 34, height: 34 },
+  personRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
   send: {
-    width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center',
+    width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center',
     backgroundColor: palette.coral,
   },
   disabled: { opacity: 0.6 },

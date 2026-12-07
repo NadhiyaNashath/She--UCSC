@@ -37,6 +37,15 @@ class RouteAreaFact(SharedModel):
     km_inside: float = Field(default=0, ge=0)
 
 
+class HelpPointFact(SharedModel):
+    """Owner A: a place to ask for help near a route. A name and distances; no coordinates."""
+
+    kind: Literal["police"] = "police"
+    name: str | None = Field(default=None, max_length=80)
+    metres_from_route: int = Field(ge=0)
+    km_from_start: float = Field(ge=0)
+
+
 class RouteToolOutput(CountryRegion, StubResponse):
     """Orchestrator-owned tool data; agents read it without changing it."""
 
@@ -64,6 +73,10 @@ class RouteToolOutput(CountryRegion, StubResponse):
     safety_concerns: list[str] = Field(default_factory=list, max_length=3)
     # What the agent's inspect and compare tools read.
     areas: list[RouteAreaFact] = Field(default_factory=list, max_length=60)
+    # Owner A: police stations within reach of the route, from OpenStreetMap.
+    # The count covers all of them; the list holds the first few passed.
+    police_nearby: int = Field(default=0, ge=0)
+    help_points: list[HelpPointFact] = Field(default_factory=list, max_length=8)
 
 
 class RouteContext(CountryRegion, StubResponse):

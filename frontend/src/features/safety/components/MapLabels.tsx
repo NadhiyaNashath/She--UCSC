@@ -1,4 +1,5 @@
 import { StyleSheet, Text, View } from 'react-native';
+import { Icon } from 'react-native-paper';
 
 import { tokens } from '../../../shared/theme/tokens';
 
@@ -38,12 +39,31 @@ export function HotspotCountLabel({ count, color, selected = false }: {
   );
 }
 
+// A police station near the chosen route: a small badge, distinct from area counts.
+export function HelpPointPin() {
+  return (
+    <View style={styles.helpPin}>
+      <Icon source="police-badge" size={14} color={tokens.colors.surface} />
+    </View>
+  );
+}
+
 // The traveller's position: navy with a white ring, legible on any tile.
 export function LivePositionDot() {
   return <View style={styles.liveDot} />;
 }
 
 const styles = StyleSheet.create({
+  helpPin: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: tokens.colors.primaryDark,
+    borderWidth: 2,
+    borderColor: tokens.colors.surface,
+  },
   liveDot: {
     width: 20,
     height: 20,

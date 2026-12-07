@@ -8,7 +8,15 @@ import { tokens } from '../../../shared/theme/tokens';
 import { hotspotFill, hotspotMarkerColor } from '../constants/issueTypes';
 import { palette } from '../constants/palette';
 import { closeUpOn, frameAreas } from '../utils/frameAreas';
-import { HotspotCountLabel, LivePositionDot, RouteDurationLabel } from './MapLabels';
+import { HelpPointPin, HotspotCountLabel, LivePositionDot, RouteDurationLabel } from './MapLabels';
+
+// A police station near the chosen route, with its name and distance already in words.
+export interface MapHelpPoint {
+  key: string;
+  coordinate: Coordinate;
+  title: string;
+  description: string;
+}
 
 interface SafetyMapCanvasProps {
   hotspots: Hotspot[];
@@ -32,6 +40,8 @@ interface SafetyMapCanvasProps {
   followedPath?: Coordinate[] | null;
   // Start view from the country record; the built-in default until it loads.
   initialRegion?: MapConfiguration['initialRegion'];
+  // Police stations near the selected route only, so the map stays readable.
+  helpPoints?: MapHelpPoint[];
 }
 
 export function SafetyMapCanvas({
@@ -52,6 +62,7 @@ export function SafetyMapCanvas({
   liveLabel,
   followedPath = null,
   initialRegion = mapsConfig.initialRegion,
+  helpPoints = [],
 }: SafetyMapCanvasProps) {
   const mapRef = useRef<MapView | null>(null);
   // Under half the screen, so what follows the map comes into view.
@@ -75,7 +86,7 @@ export function SafetyMapCanvas({
   // leaving tracking on re-rasterises every label on each frame and stutters.
   // Tracking is derived from whether this set of labels has settled yet, so
   // changing the labels starts it again without a render-time state write.
-  const labelSignature = `${hotspots.length}|${routes.length}|${selectedRouteId ?? ''}|${selectedHotspotId ?? ''}`;
+  const labelSignature = `${hotspots.length}|${routes.length}|${selectedRouteId ?? ''}|${selectedHotspotId ?? ''}|${helpPoints.length}`;
   const [settledSignature, setSettledSignature] = useState<string | null>(null);
   const tracksLabels = settledSignature !== labelSignature;
 
@@ -207,6 +218,23 @@ export function SafetyMapCanvas({
             </Marker>
           );
         })}
+
+        {/* Places to ask for help, not a measure of risk: a native bubble names each. */}
+        {helpPoints.map((point) => (
+          <Marker
+            key={`help-${point.key}`}
+            testID="help-point"
+            coordinate={point.coordinate}
+            title={point.title}
+            description={point.description}
+            accessibilityLabel={`${point.title}, ${point.description}`}
+            anchor={{ x: 0.5, y: 0.5 }}
+            tracksViewChanges={tracksLabels}
+            zIndex={4}
+          >
+            <HelpPointPin />
+          </Marker>
+        ))}
 
         {/* The accuracy ring is drawn, so a wide fix is never read as a precise one. */}
         {livePosition && liveAccuracyMeters ? (

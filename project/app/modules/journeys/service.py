@@ -6,6 +6,7 @@ Integrity audit never run inside a request: they are scheduled as a background
 job and the app polls for the result.
 """
 
+import asyncio
 import hashlib
 import logging
 import math
@@ -18,19 +19,21 @@ from fastapi import BackgroundTasks, HTTPException, status
 
 from app.core.auth import CurrentUser
 from app.core.countries import get_country
-from app.modules.journeys import places, routing
+from app.modules.journeys import help_points, places, routing
 from app.modules.journeys.config import get_journey_settings
 from app.modules.journeys.reasoning import explain, name_route, rules_pick
 from app.modules.journeys.schemas import (
     AdviceTicket, ArrivalRequest, ExposureScore, ExtraTimeLimits, HiddenRouteNotice, JourneyConfigResponse, JourneyMapRegion, JourneyResponse, LocationRequest,
-    MapBounds, Place, RouteAdviceResponse, RouteOption,
+    HelpPointOption, MapBounds, Place, RouteAdviceResponse, RouteOption,
     RoutesRequest, RoutesResponse, SearchPlacesRequest, SearchPlacesResponse, ShareSessionRequest,
-    ShareSessionResponse, ShareStopResponse, StartJourneyRequest, TrackingResponse,
+    ShareSessionResponse, ShareStopResponse, StartJourneyRequest, TimeOfDay, TrackingResponse,
 )
 from app.modules.journeys.store import (
     AdviceRecord, JourneyRecord, ShareRecord, StoreUnavailable, get_store,
 )
-from app.shared.schemas.case_record import CorridorArea, RouteAreaFact, RouteContext, RouteToolOutput
+from app.shared.schemas.case_record import (
+    CorridorArea, HelpPointFact, RouteAreaFact, RouteContext, RouteToolOutput,
+)
 from app.shared.schemas.common import Coordinates
 from app.shared.schemas.hotspots import EvidenceLevel, HotspotArea, HotspotQuery, HotspotSource
 
@@ -42,6 +45,9 @@ ARRIVAL_RADIUS_M = 30.0
 MAX_ARRIVAL_ACCURACY_M = 30.0
 # The areas kept per route for the route agent, those with the most reports first.
 MAX_ROUTE_AREAS = 60
+# Police stations listed to the agents per route (the count covers all), and drawn on the map.
+MAX_HELP_FACTS = 8
+MAX_HELP_ON_MAP = 30
 # Areas are looked for this far around the journey's bounding box (degrees).
 HOTSPOT_MARGIN_DEG = 0.03
 ADVICE_TTL = timedelta(hours=1)
@@ -51,6 +57,12 @@ UNCONFIRMED_WINDOW = timedelta(minutes=60)
 CONFIRMED_WINDOW = timedelta(minutes=30)
 # When an unanswered arrival is worth a phone call.
 CALL_SUGGESTED_AFTER = timedelta(minutes=3)
+# Not arrived by the expected time plus this share of it (at least the minimum):
+# overdue. Generous, because walking times can be estimates.
+OVERDUE_SHARE = 0.5
+OVERDUE_MIN = timedelta(minutes=15)
+# The times of day the routes are recounted for when every route is exposed.
+TIMES_OF_DAY: tuple[TimeOfDay, ...] = ("morning", "afternoon", "evening", "night", "late_night")
 
 _NOT_FOUND = "Journey not found"
 _NOT_SHARED = "This journey is not being shared"
@@ -129,6 +141,23 @@ async def _areas(payload: RoutesRequest, source: HotspotSource | None) -> list[H
         return None
 
 
+async def _reports_by_time(payload: RoutesRequest, source: HotspotSource | None,
+                           routes: list[routing.ScoredRoute]) -> dict[str, dict[TimeOfDay, int]]:
+    """Reports in the areas each route enters, for every time of day.
+
+    Each time's areas are read like the journey's own, so a time whose reports
+    are too few to form an area counts 0. Empty when any time cannot be read:
+    a partial picture would point to a time that only looks quieter.
+    """
+    found = await asyncio.gather(*(_areas(payload.model_copy(update={"time_period": period}), source)
+                                   for period in TIMES_OF_DAY))
+    if any(areas is None for areas in found):
+        return {}
+    return {route.id: {period: sum(a.report_count for a in routing.score_route(route.geometry, areas or [])[1])
+                       for period, areas in zip(TIMES_OF_DAY, found, strict=True)}
+            for route in routes}
+
+
 def _evidence(areas: list[HotspotArea]) -> EvidenceLevel:
     if not areas:
         return "insufficient"
@@ -198,6 +227,8 @@ async def plan_routes(payload: RoutesRequest, source: HotspotSource | None,
     # Worked out here so the model never has to subtract (and never confuses
     # the distance inside areas with the distance saved).
     fastest_inside = next((round(r.inside_m / 1000, 1) for r in comparison.routes if r.extra_duration_s == 0), 0.0)
+    # Police stations along each route: places to ask for help, not a measure of risk.
+    help_near = {r.id: help_points.near_route(r.geometry, payload.country) for r in comparison.routes}
     tools = [RouteToolOutput(
         country=payload.country, region=payload.region, route_id=r.id, time_minutes=round(r.duration_s / 60, 1),
         distance_km=round(r.distance_m / 1000, 2), exposure_count=r.hotspots_passed,
@@ -213,8 +244,13 @@ async def plan_routes(payload: RoutesRequest, source: HotspotSource | None,
                              usual_time=a.usual_time, newest_report_days_ago=a.newest_report_days,
                              km_inside=round(a.inside_m / 1000, 1))
                for a in sorted(r.areas, key=lambda a: -a.report_count)[:MAX_ROUTE_AREAS]],
+        police_nearby=len(help_near[r.id]),
+        help_points=[HelpPointFact(name=h.point.name_in(payload.language), metres_from_route=h.metres_from_route,
+                                   km_from_start=h.km_from_start) for h in help_near[r.id][:MAX_HELP_FACTS]],
     ) for r in comparison.routes]
     limits, hidden = comparison.extra_limits_s, comparison.hidden
+    # Every route is exposed: how the same routes compare at other times of day.
+    by_time = await _reports_by_time(payload, source, comparison.routes) if comparison.all_exposed else {}
 
     return RoutesResponse(
         country=payload.country, region=payload.region, mode=payload.mode, time_period=payload.time_period,
@@ -225,6 +261,11 @@ async def plan_routes(payload: RoutesRequest, source: HotspotSource | None,
             area_distance_km=round(r.inside_m / 1000, 1),
             reasoning=per_route[r.id], geometry=_coords(r.geometry),
             incident_categories=r.incident_categories, safety_concerns=r.safety_concerns,
+            help_points=[HelpPointOption(
+                name=h.point.name_in(payload.language), lat=round(h.point.lat, 6), lng=round(h.point.lng, 6),
+                metres_from_route=h.metres_from_route, km_from_start=h.km_from_start,
+            ) for h in help_near[r.id][:MAX_HELP_ON_MAP]],
+            reports_by_time=by_time.get(r.id),
         ) for r in comparison.routes],
         recommended_route_id=comparison.recommended_id, lowest_exposure_route_id=comparison.lowest_exposure_id,
         clear_route_id=comparison.clear_id, origin_in_reported_area=bool(at_origin),
@@ -235,6 +276,7 @@ async def plan_routes(payload: RoutesRequest, source: HotspotSource | None,
         extra_time_limits=ExtraTimeLimits(**{k: round(v / 60) for k, v in limits.items()}) if limits else None,
         hidden_route=HiddenRouteNotice(extra_minutes=max(1, round(hidden.extra_duration_s / 60)),
                                        extra_time=hidden.extra_time) if hidden else None,
+        all_routes_exposed=comparison.all_exposed,
         advice=_schedule_advice(
             payload, tools, summary, background_tasks, signed_in=signed_in,
             # The traveller's situation and the area report-count lookup for
@@ -337,11 +379,23 @@ def _is_live(journey: JourneyRecord, now: datetime) -> bool:
     return journey.status != "stopped" and journey.expires_at > now
 
 
+def overdue_at(journey: JourneyRecord) -> datetime:
+    """When a journey not yet at its destination is overdue: the expected time
+    plus half of it, and at least 15 minutes more. Counted from when it was
+    saved, which is when sharing started, with the whole route's time."""
+    expected = timedelta(minutes=journey.eta_minutes)
+    return journey.started_at + expected + max(OVERDUE_MIN, expected * OVERDUE_SHARE)
+
+
+def _overdue(journey: JourneyRecord, now: datetime) -> bool:
+    return journey.status == "active" and now >= overdue_at(journey)
+
+
 def _journey_response(journey: JourneyRecord, share: ShareRecord | None) -> JourneyResponse:
     return JourneyResponse(
         id=journey.id, country=journey.country, region=journey.region, status=journey.status,
         started_at=journey.started_at, expires_at=journey.expires_at, sharing=share is not None,
-        share_expires_at=share.expires_at if share else None,
+        share_expires_at=share.expires_at if share else None, overdue=_overdue(journey, _now()),
     )
 
 
@@ -482,8 +536,10 @@ def track(token: str) -> TrackingResponse:
     state = {"arrived": "arrived", "stopped": "confirmed"}.get(journey.status, "active")
     # An arrival shortens the link to an hour from then, which dates it.
     call = state == "arrived" and now - (share.expires_at - UNCONFIRMED_WINDOW) >= CALL_SUGGESTED_AFTER
+    # Worked out here, not on her phone: a flat battery or a closed app must not hide it.
+    late = state == "active" and _overdue(journey, now)
     return TrackingResponse(
-        status=state, call_suggested=call, mode=journey.mode,
+        status=state, call_suggested=call or late, overdue=late, mode=journey.mode,
         destination=Coordinates(lat=journey.destination[0], lng=journey.destination[1]),
         destination_label=journey.destination_label, geometry=_coords(journey.geometry),
         eta_minutes=journey.eta_minutes,

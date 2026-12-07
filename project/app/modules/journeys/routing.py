@@ -138,6 +138,9 @@ class Comparison:
     hidden: HiddenRoute | None = None
     # The extra seconds each limited choice allows on this trip.
     extra_limits_s: dict[str, int] = field(default_factory=dict)
+    # Every route she may be suggested enters an avoidable reported area, and no
+    # route avoiding them is shown or held back for more extra time.
+    all_exposed: bool = False
 
 
 def haversine_m(a: Point, b: Point) -> float:
@@ -665,4 +668,5 @@ def compare_routes(candidates: list[Candidate], areas: list[HotspotArea], mode: 
         scored, recommended, lowest.id, recommended if fewest == 0 else clear_id,
         fastest_clear=recommended is None and fewest == 0, allowed_ids=allowed, hidden=hidden,
         extra_limits_s={k: v for k, v in limits.items() if v is not None},
+        all_exposed=fewest > 0 and clear_id is None and hidden is None,
     )

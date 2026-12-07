@@ -246,8 +246,8 @@ def test_the_agent_investigates_with_its_own_tools_before_deciding() -> None:
     # It starts with a summary only; details come from what it chooses to look at.
     assert "areas" not in first["routes"][0] and first["tool_results"] == [] and first["tool_calls_left"] == 3
     # It must look before it may answer.
-    assert llm.offered[0] == ["inspect_route", "compare_routes"]
-    assert llm.offered[1] == ["inspect_route", "compare_routes", "recommend_route"]
+    assert llm.offered[0] == ["inspect_route", "compare_routes", "nearby_help"]
+    assert llm.offered[1] == ["inspect_route", "compare_routes", "nearby_help", "recommend_route"]
     assert [a["area"] for a in second["tool_results"][0]["areas"]] == ["area-1", "area-2"]
     assert third["tool_results"][1]["areas_only_on_other"] == ["area-2"]
     assert third["tool_results"][1]["km_more_inside_reported_areas"] == -2.4
@@ -310,7 +310,7 @@ def test_a_refused_reply_while_investigating_is_asked_again_for_the_answer_only(
     llm = Refusing(1, ANSWER)
     output = RouteRiskAgent(llm).run(investigated()).content
     assert output.by_model and output.model_failure is None
-    assert llm.offered == [["inspect_route", "compare_routes"], ["recommend_route"]]
+    assert llm.offered == [["inspect_route", "compare_routes", "nearby_help"], ["recommend_route"]]
     again = json.loads(llm.prompts[1])
     assert again["tool_calls_left"] == 0 and again["routes"][0]["areas"]
 
@@ -399,7 +399,7 @@ def test_the_client_offers_functions_and_returns_the_call_made() -> None:
     client = GroqChatClient("fictional", "model", "system", transport=httpx.MockTransport(reply))
     answer = json.loads(client.complete("x", model_functions(True)))
     assert answer == {"tool": "inspect_route", "args": {"route_id": "route-1"}}
-    assert [t["function"]["name"] for t in sent[0]["tools"]] == ["inspect_route", "compare_routes", "recommend_route"]
+    assert [t["function"]["name"] for t in sent[0]["tools"]] == ["inspect_route", "compare_routes", "nearby_help", "recommend_route"]
     assert sent[0]["tool_choice"] == "required" and "response_format" not in sent[0]
 
 

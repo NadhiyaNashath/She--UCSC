@@ -36,6 +36,7 @@
   "tracking_expires": "Link stops working at {t}",
   "tracking_confirmed": "Confirmed arrived",
   "tracking_call": "Arrival has not been confirmed. If you are unsure, call them.",
+  "tracking_overdue": "They have not arrived by the expected time. If you are unsure, call them.",
   "tracking_stale": "No new position for {m} min. Their phone may be locked or the app closed. If you are unsure, call them.",
   "tracking_live": "Live",
   "tracking_to": "To {d}",

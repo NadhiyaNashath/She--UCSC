@@ -19,6 +19,7 @@ from collections.abc import Iterable
 from typing import Literal
 
 from app.core.i18n import t
+from app.modules.journeys.help_points import NEAR_ROUTE_M
 from app.modules.journeys.routing import Comparison, ScoredRoute
 from app.shared.schemas.case_record import RouteToolOutput
 from app.shared.schemas.hotspots import EvidenceLevel
@@ -183,6 +184,9 @@ _AREA_LABEL = re.compile(r"\barea-\d+", re.IGNORECASE)
 _ROUTE_REF = re.compile(r"\broute[- ](\d+)\b", re.IGNORECASE)
 _AREA_COUNT = re.compile(r"\b(\d+)\s+reported\s+areas?\b", re.IGNORECASE)
 _NUMBER = re.compile(r"\d+(?:\.\d+)?")
+_POLICE_COUNT = re.compile(r"\b(\d+)\s+police\s+stations?\b", re.IGNORECASE)
+# How each language names the police. Sinhala and Tamil need fluent review.
+_POLICE = {"en": re.compile(r"\bpolice\b", re.IGNORECASE), "si": re.compile("පොලිස"), "ta": re.compile("காவல்")}
 
 # What Agent 3 must change, per rejection code: the "required" field of the
 # structured Integrity -> Route Risk message (proposal 5.2). English, because
@@ -210,7 +214,8 @@ AUDIT_FIELDS = {"route_id", "time_minutes", "distance_km", "exposure_count", "su
                 "allowed", "beyond_extra_time", "extra_minutes", "area_distance_km", "area_km_less_than_fastest",
                 "reports_passed",
                 "newest_report_days_ago",
-                "report_peak_times", "incident_categories", "safety_concerns", "areas"}
+                "report_peak_times", "incident_categories", "safety_concerns", "areas",
+                "police_nearby", "help_points"}
 # A long route can pass many areas; a prompt carries only those with the most reports.
 PROMPT_AREAS = 8
 
@@ -318,6 +323,12 @@ def supported_numbers(route_tools: list[dict]) -> set[str]:
             if row.get(key) is not None:
                 values.append(float(row[key]))
         values.append(abs(float(row.get("area_km_less_than_fastest") or 0)))
+    # Police stations near a route, as the nearby_help tool states them.
+    values.append(NEAR_ROUTE_M)
+    for row in route_tools:
+        values.append(int(row.get("police_nearby", 0)))
+        for point in row.get("help_points") or []:
+            values += [float(point.get("metres_from_route", 0)), float(point.get("km_from_start", 0))]
     # Quantities worth comparing between routes, and their differences.
     for key in ("time_minutes", "area_distance_km", "reports_passed"):
         found = [float(row[key]) for row in route_tools if row.get(key) is not None]
@@ -432,6 +443,17 @@ def audit_route_pick(advice: str, route_tools: list[dict], pick: str | None,
     return passed, reason
 
 
+def police_claims_hold(advice: str, route_tools: list[dict], language: str = "en") -> bool:
+    """Police are mentioned only when a route has a station near it, and counted as the tool did."""
+    pattern = _POLICE.get(language, _POLICE["en"])
+    if not (pattern.search(advice) or _POLICE["en"].search(advice)):
+        return True
+    counts = {int(row.get("police_nearby", 0)) for row in route_tools}
+    if not any(counts):
+        return False
+    return all(int(n) in counts for n in _POLICE_COUNT.findall(advice))
+
+
 def audit_route_advice(advice: str, route_tools: list[dict], language: str = "en") -> tuple[bool, str]:
     """Deterministic checks the Integrity agent applies to a Route Risk draft.
 
@@ -441,7 +463,8 @@ def audit_route_advice(advice: str, route_tools: list[dict], language: str = "en
     * names only routes that were actually compared;
     * suggests only the route the scorer suggested;
     * quotes only reported-area counts, and when the tool output carries
-      times, only numbers that the tool output supports.
+      times, only numbers that the tool output supports;
+    * mentions police only when a route has a station near it, with its count.
 
     "Not enough data" is not required: a route with no reports is labelled on its
     card.
@@ -464,6 +487,8 @@ def audit_route_advice(advice: str, route_tools: list[dict], language: str = "en
     counts = {int(row.get("exposure_count", 0)) for row in route_tools}
     if any(int(n) not in counts for n in _AREA_COUNT.findall(advice)):
         return False, "count_mismatch"
+    if not police_claims_hold(advice, route_tools, language):
+        return False, "unfaithful_claim"
     if any("time_minutes" in row for row in route_tools):
         allowed = supported_numbers(route_tools)
         if any(f"{float(n):g}" not in allowed for n in _NUMBER.findall(advice)):

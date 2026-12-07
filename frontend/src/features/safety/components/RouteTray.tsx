@@ -141,6 +141,9 @@ function RouteRow({
             {recommended ? <Pill tone="mint" icon="shield-check" label={t('routes.recommended')} /> : null}
             {lowestExposure ? <Pill icon="chart-line-variant" label={t('routes.lowestExposure')} /> : null}
             <AreaPill count={route.hotspotsPassed} />
+            {route.helpPoints.length > 0 ? (
+              <Pill icon="police-badge" label={t('routes.policeNear', { count: route.helpPoints.length })} />
+            ) : null}
             {showInside && route.areaDistanceMeters >= 100 ? (
               <Pill icon="map-marker-distance"
                 label={t('routes.insideKm', { km: (route.areaDistanceMeters / 1000).toFixed(1) })} />

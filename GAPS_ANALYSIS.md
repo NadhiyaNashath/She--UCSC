@@ -14,7 +14,7 @@ This document checks four reported gaps against the current code (backend in `pr
 | 1 | Anyone can sign in, genuine or not | **Real** | The NIC is checked for format only, emails are auto-confirmed, and areas count reports, not different people |
 | 2 | Recurring incidents are not linked or escalated | **Real** | Duplicates are flagged, never linked, and then removed from the map. One report = one case. No evidence uploads, no warnings |
 | 3 | No warning before reaching a vulnerable area | **Partly real** | A banner appears only once she is already *inside* an area, with the app open during a journey |
-| 4 | Every available route is vulnerable | **Mostly covered** | Honest least-exposure advice and detours. Missing: timing advice, sharing prompt, safe places, overdue alert |
+| 4 | Every available route is vulnerable | **Addressed** (branch `feature/gap4-exposed-routes`) | Honest least-exposure advice and detours, plus an every-route-exposed card (folded, opens to a quieter time), police stations on the map and a server-side overdue alert |
 
 ### Recommended for the finals (cheap, high impact)
 
@@ -22,10 +22,10 @@ This document checks four reported gaps against the current code (backend in `pr
 |---|---|---|---|
 | 1 | Areas need **3 different reporters**, not 3 reports | 1 | Small: one view and one clustering change |
 | 2 | **Approach alert** 200–300 m before an area on the route | 3 | Small: phone only, no backend change |
-| 3 | **Every-route-exposed card**: share journey, a better time, approach alerts | 4 | Small–medium |
+| 3 | **Every-route-exposed card**: share journey, a better time | 4 | ✅ Built |
 | 4 | **Recurring label** on hotspot cards | 2 | Small–medium |
 | 5 | Stop removing duplicates **from different reporters** from the map | 2 | Small |
-| 6 | **Overdue alert** when she hasn't arrived by the expected time | 4 | Medium |
+| 6 | **Overdue alert** when she hasn't arrived by the expected time | 4 | ✅ Built (server side) |
 | 7 | Real email confirmation, then **phone OTP** | 1 | Medium: SMS provider cost |
 
 Larger, post-finals work:
@@ -34,7 +34,7 @@ Larger, post-finals work:
 - background and lock-screen alerts;
 - device-integrity checks.
 
-Ready to merge: **police stations along the route** are already built on a teammate's branch (Gap 4). They only need merging and connecting to the every-route-exposed card.
+**Police stations along the route** (Gap 4) are now part of `feature/gap4-exposed-routes`: marked on the map and counted on each route card.
 
 ---
 
@@ -174,8 +174,8 @@ Only area-level risk exists. That is general awareness, not recurring-incident h
 
 ### What exists in code
 - **Areas shown:** the map and each route card list the areas a route passes.
-- **Live journey:** follows her GPS every 3 s or 3 m along the chosen route ([useLiveJourney.ts:241-245](frontend/src/features/safety/hooks/useLiveJourney.ts#L241-L245)).
-- **Inside-area check:** an "inside an area" test ([useLiveJourney.ts:514](frontend/src/features/safety/hooks/useLiveJourney.ts#L514)) shows a banner, *"You are in a reported area"* ([JourneyPanel.tsx:150-162](frontend/src/features/safety/components/JourneyPanel.tsx#L150-L162)).
+- **Live journey:** follows her GPS every 3 s or 3 m along the chosen route ([useLiveJourney.ts:246-250](frontend/src/features/safety/hooks/useLiveJourney.ts#L246-L250)).
+- **Inside-area check:** an "inside an area" test ([useLiveJourney.ts:519](frontend/src/features/safety/hooks/useLiveJourney.ts#L519)) shows a banner, *"You are in a reported area"* ([JourneyPanel.tsx:150-163](frontend/src/features/safety/components/JourneyPanel.tsx#L150-L163)).
 - **Foreground only:** background location is off ([app.config.ts:39-40](frontend/app.config.ts#L39-L40)), and `expo-task-manager` and `expo-notifications` are not installed.
 
 ### Review of the team notes
@@ -239,16 +239,16 @@ She is told once she's inside an area, not before.
 
 ### What exists in code
 - **Detours:** if every route within her extra time passes an area, the backend asks for detours around up to 3 areas ([journeys-and-hotspots.md:39](project/docs/journeys-and-hotspots.md)).
-- **Least exposure:** only routes passing the fewest avoidable areas may be suggested ([routing.py:643-655](project/app/modules/journeys/routing.py#L643-L655)).
+- **Least exposure:** only routes passing the fewest avoidable areas may be suggested ([routing.py:646-658](project/app/modules/journeys/routing.py#L646-L658)).
 - **What the agent weighs:** distance inside each area, report counts, how recent they are, and time of day ([route_risk/prompts.py:18-22](project/app/agents/route_risk/prompts.py#L18-L22)).
 - **Honesty:**
   - it never claims a route avoids an area it passes;
   - every draft is **audited** by Integrity, with one revision allowed before a fixed fallback ([route_risk/agent.py:8-14](project/app/agents/route_risk/agent.py#L8-L14)).
-- **Start and destination areas** are stated, not counted ([reasoning.py:154-159](project/app/modules/journeys/reasoning.py#L154-L159)).
-- **What the UI says:** *"No route avoids every reported area"* ([RouteComparisonCard.tsx:71-81](frontend/src/features/safety/components/RouteComparisonCard.tsx#L71-L81)). The cost of a longer detour is shown ([TripOptions.tsx](frontend/src/features/safety/components/TripOptions.tsx)).
+- **Start and destination areas** are stated, not counted ([reasoning.py:155-160](project/app/modules/journeys/reasoning.py#L155-L160)).
+- **What the UI says:** *"No route avoids every reported area"* ([RouteComparisonCard.tsx:72-83](frontend/src/features/safety/components/RouteComparisonCard.tsx#L72-L83)). The cost of a longer detour is shown ([TripOptions.tsx](frontend/src/features/safety/components/TripOptions.tsx)).
 - **Time of day:** she can change it and compare again ([SafetyMapScreen.tsx](frontend/src/features/safety/screens/SafetyMapScreen.tsx)).
 - **Arrival check:**
-  - At the destination (within 30 m), the app buzzes and asks if she has arrived, then reminds her after 3 minutes ([useLiveJourney.ts:176-193](frontend/src/features/safety/hooks/useLiveJourney.ts#L176-L193)).
+  - At the destination (within 30 m), the app buzzes and asks if she has arrived, then reminds her after 3 minutes ([useLiveJourney.ts:180-198](frontend/src/features/safety/hooks/useLiveJourney.ts#L180-L198)).
   - The contact's tracking page shows **"call"** if arrival isn't confirmed within 3 minutes ([journeys/service.py:53,484](project/app/modules/journeys/service.py#L484)).
   - Sharing ends after 60 minutes.
 
@@ -257,52 +257,63 @@ She is told once she's inside an area, not before.
 |---|---|
 | Detours, fewest-areas rule, agent weighing, never says "avoids", audited | ✅ All correct |
 | Start and destination areas stated, not counted; extra-time cost told | ✅ Correct |
-| Suggest a different time using the time-of-day option | ✅ Good. Most of the work is done: the re-compare exists, and the peak periods already reach the agent ([routing.py:608-610](project/app/modules/journeys/routing.py#L608-L610)) |
-| "Show police stations along the route (already built and parked)" | ✅ Built on a teammate's branch, not yet merged into `incident` or `main`. Here, `nearby_police()` is still a placeholder ([sos/service.py:132-133](project/app/modules/sos/service.py#L132-L133)), which the merge should replace |
+| Suggest a different time using the time-of-day option | ✅ Good. Most of the work is done: the re-compare exists, and the peak periods already reach the agent ([routing.py:611-613](project/app/modules/journeys/routing.py#L611-L613)) |
+| "Show police stations along the route (already built and parked)" | ✅ Built and phone-tested on 6 Dec, now included in `feature/gap4-exposed-routes`. It finds stations **along a route** (journeys module). It does **not** replace `nearby_police()` ([sos/service.py:132-133](project/app/modules/sos/service.py#L132-L133)): that SOS placeholder needs stations near her **current position**, a separate small job that can reuse the same data file |
 | Check-in timer: "the arrival question with its reminder already does part" | ✅ Correct, with two holes: (1) it only starts when she **reaches the destination**, so if she never arrives, nothing alerts; (2) the contact is **not notified**, they must have the tracking page open to see "call" |
 
-### What's missing
+### What was missing (before 7 Dec)
 - No separate "every route is exposed" result that changes behaviour.
 - No suggestion of a better time.
 - No prompt to share the journey.
-- Police stations along the route are built but not merged (teammate's branch).
+- Police stations along the route were built but parked.
 - No overdue alert when she never arrives.
 
-### Verdict: **Mostly covered**
-The core "least-exposed, honest" behaviour is solid. Extra support for the worst case is missing.
+### Verdict: **Addressed**
+The core "least-exposed, honest" behaviour was already solid. The extra support for the worst case is now built on `feature/gap4-exposed-routes` (7 Dec).
 
-### Plan
-1. **New `all_routes_exposed` result**
-   - In [reasoning.py](project/app/modules/journeys/reasoning.py) and [journeys/schemas.py](project/app/modules/journeys/schemas.py), return `all_routes_exposed: true` when every candidate route, including detours, passes an avoidable area.
-   - Add the text to `project/app/shared/locales/{en,si,ta}.json`.
-2. **Every-route-exposed card:** a new `ExposedRouteSupport.tsx`, shown in [RouteComparisonCard.tsx](frontend/src/features/safety/components/RouteComparisonCard.tsx) when the flag is set.
-   - **Share this journey:** one tap to the existing sharing ([JourneyPanel.tsx](frontend/src/features/safety/components/JourneyPanel.tsx)).
-   - **A better time:**
-     - when the areas' peak period differs from her chosen time, show *"Fewer reports on this route in the morning"*;
-     - one tap re-compares with that time ([TimeSelect.tsx](frontend/src/features/safety/components/TimeSelect.tsx)).
-     - Allow this in [route_risk/prompts.py](project/app/agents/route_risk/prompts.py), with a fixed fallback in [route_risk/agent.py](project/app/agents/route_risk/agent.py).
-   - **Approach alerts on:** tell her she'll be warned before each area she can't avoid (Gap 3).
-   - **Keep SOS handy:** show the SOS pill during the journey ([SosPill.tsx](frontend/src/features/emergency/components/SosPill.tsx)).
-3. **Overdue alert:** this closes the check-in hole.
-   - The journey already has an expected arrival time. If she is **not at the destination by ETA + a buffer** (e.g. +15 min or +50%), act:
-     - the app asks "Are you OK?";
-     - with no answer in 3 minutes, the contact's tracking page shows **"call"**. This reuses `call_suggested` in [journeys/service.py](project/app/modules/journeys/service.py), with an overdue state added.
-   - **Notify the contact, not just the page:**
-     - from the phone, pre-fill an SMS through the existing composer ([emergency/sms.ts](frontend/src/features/emergency/sms.ts));
-     - or, later, send a server SMS (provider cost).
-4. **Police stations along the route** (built on a teammate's branch)
-   - Merge the branch. It should replace the `nearby_police` placeholder in [sos/service.py](project/app/modules/sos/service.py).
-   - Connect it to the every-route-exposed card:
-     - highlight the stations nearest the route segments that cross areas;
-     - add a "nearest police station" action to the approach-alert banner (Gap 3).
-   - Later: add other safe places (hospitals, 24-hour shops) the same way.
-5. **How to check it works**
-   - Backend test with a synthetic fixture ([generate_synthetic_hotspot_fixture.py](project/scripts/generate_synthetic_hotspot_fixture.py)): both routes cross areas → `all_routes_exposed` is true and the time hint is present.
-   - Frontend tests:
-     - the card renders only when the flag is set;
-     - each action calls the existing hook;
-     - extend [adviceText.test.ts](frontend/src/test/adviceText.test.ts).
-   - Overdue test: a fake clock past ETA + buffer → the "Are you OK?" prompt appears, then `call_suggested` is set.
+### What was built
+
+**1. `all_routes_exposed` flag** ([routing.py](project/app/modules/journeys/routing.py) `Comparison.all_exposed`, [journeys/schemas.py](project/app/modules/journeys/schemas.py) `RoutesResponse.all_routes_exposed`)
+- True only when the fewest **avoidable** areas on any route she may be suggested is above 0, **and** no longer route avoiding them is shown, **and** none is held back for more extra time.
+- Not set for areas only around her start or destination (every route crosses those), or when a clear route needs more extra time: those keep their own messages ("A longer route avoids them" and the hidden-route offer).
+
+**2. A better time, from real counts** ([journeys/service.py](project/app/modules/journeys/service.py) `_reports_by_time`, `RouteOption.reports_by_time`)
+- Only when every route is exposed, the backend reads the areas for each time of day (morning to late night) and counts the reports in the areas each shown route enters.
+- If any time of day can't be read, no counts are sent: a partial picture could point to a time that only looks quieter.
+- The app ([quieterTime.ts](frontend/src/features/safety/utils/quieterTime.ts)) names another time only when it has **at least 2 fewer reports** than the time chosen ("Fewer reports on this route in the morning: 2, against 9 at the time you chose"). With "Any time" it says when reports are most and fewest. Always followed by "Fewer reports does not mean no risk."
+- One tap compares the routes again at that time.
+- **Not given to the Route Risk agent.** Its advice is unchanged. Times would need adding to its tool output and to the audit's supported claims first, or every draft mentioning a time would be rejected.
+
+**3. Every-route-exposed card** ([ExposedRouteSupport.tsx](frontend/src/features/safety/components/ExposedRouteSupport.tsx)), under the map, before the journey starts. It replaces the one-line "No route avoids every reported area" notice in the route list, so this is said once.
+- **A better time** (above), when the counts clearly differ.
+- **Folded by default:** the card shows one line with a red alert icon and opens on a tap to the description, the quieter time and a button to compare the routes again for it.
+- **Sharing:** not repeated on the card. The existing share bar on the journey card was made more prominent (a filled navy bar) so she finds it as soon as the journey starts.
+- **Police stations** within 300 m of the chosen route are marked on the map and counted on each route card, so the card doesn't repeat them.
+
+**4. Overdue alert** ([journeys/service.py](project/app/modules/journeys/service.py) `overdue_at`, [tracking_page.py](project/app/modules/journeys/tracking_page.py))
+- **Overdue** = still travelling (not arrived) past the expected time **plus half of it, and at least 15 minutes more**. Generous, because walking times can be estimates.
+- **Worked out on the server**, not the phone: the contact's tracking page shows "They have not arrived by the expected time. If you are unsure, call them" even if her phone is dead or the app closed. `call_suggested` is set too.
+- **Her app** hears it with the next position it sends and shows "You are later than expected, so your contact's page now suggests calling you."
+- **Limits:**
+  - only while she is sharing, since the journey is saved on the server only then;
+  - counted from when sharing started, with the whole route's time, so it errs late, not early;
+  - a link ends at the journey's time plus an hour (4 hours at most), so on very long journeys the link can end before "overdue";
+  - the contact is told on the page, not by SMS. An automatic SMS needs a provider (cost): post-finals.
+- **Changed from the earlier plan:** no SMS draft from her phone. If she is in trouble she can't press Send, so it wouldn't help when it matters.
+
+**5. Already existed, so not built:** the SOS button is in the Safety Map header during a journey ([MainTabs.tsx](frontend/src/app/navigation/MainTabs.tsx) `SosPill`).
+
+**Text** in English, Sinhala and Tamil ([safety.json](frontend/src/i18n/locales/en/safety.json) `exposed.*`, `journey.overdue`; [shared locales](project/app/shared/locales/en.json) `tracking_overdue`). The Sinhala and Tamil lines need a fluent check.
+
+### How it was checked
+- **Backend:** [test_gap4_exposed_routes.py](project/tests/test_gap4_exposed_routes.py), 14 tests:
+  - when the flag is and isn't set (clear route, hidden route, areas only at the endpoints);
+  - counts per time of day, and none when a time can't be read;
+  - the routes endpoint end to end;
+  - the overdue rule (25, 60 and 10-minute trips), the contact's page, her app, and no overdue after arrival;
+  - the tracking page text in all three languages.
+- **App:** [exposedRoutes.test.tsx](frontend/src/test/exposedRoutes.test.tsx), 8 tests: the contract, the quieter-time rule, the card replacing the notice, and one tap re-comparing at the quieter time.
+- **Full runs** (before the card was simplified; its tests rerun after): backend 2,006 passed. App 573 passed; the 23 failures are the same ones already on `main` (account, report confirmation, locale parity), none from these changes.
 
 ---
 
