@@ -262,11 +262,17 @@ Model calls have deadlines, bounded retries and a rate limiter. Outputs are vali
 
 ### 6.2 Privacy and security
 
+- **Who can sign in.** Not anyone. An account needs all three of these, and sign-in is required to report:
+  - **A valid women's NIC.** The NIC number is checked for format, and its encoded gender must be female. Only women can create an account. The app is for women, so this keeps out unwanted accounts.
+  - **One account per NIC.** A keyed hash of the NIC is stored, never the number itself, so the same NIC cannot be used for a second account.
+  - **A confirmed email address.** A new account is created unconfirmed. Supabase emails a one-time code (OTP), and the user must enter it in the app before logging in. An address that cannot receive the code never gets a session.
+
+  Together with the sign-up limit per network address, these checks keep unwanted and fake accounts out. They are a format and email check, not a lookup against the government's NIC records, so they raise the cost of faking an account rather than making it impossible. Phone verification is a planned next step. Setup: [email-confirmation.md](../project/docs/email-confirmation.md).
 - **Redaction.** Names, addresses, phone numbers and ID numbers are redacted before storage. The regex pass runs before model-assisted name and address removal, so the redactor can still see those strings, and redaction can miss details.
 - **Location.** Stored coordinates are coarsened to about 1 km, and at least 3 reports are needed for an area.
 - **Identity separation.** Reporter ownership and identity are kept apart from reports, behind row-level security. Owner-HMAC and consent-backed identity are separate, private report state.
 - **Officer and human reviewer access.** Officers work from redacted report content. They see the reporter's identity only when the reporter has given consent.
-- **National ID numbers.** They are never stored, only a keyed hash used to prevent duplicate accounts.
+- **National ID numbers.** They are never stored, only a keyed hash used to prevent duplicate accounts (see "Who can sign in" above).
 - **Share links.** They are stored only as hashes, and only the latest position is kept.
 - **Access control.** The backend validates Supabase JWTs and traveller and officer roles. Analysis RPCs use the service role, authority operations are scope-checked, and allowlisted agent tools receive scoped facts only.
 - **Voice.** Raw voice is handled in memory in the backend transcription adapter.

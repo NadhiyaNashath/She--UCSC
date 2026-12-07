@@ -76,13 +76,15 @@ def signup(data: SignupRequest, client) -> SignupResponse:
     finally:
         data.nic = SecretStr("")
     verified_at = datetime.now(timezone.utc).isoformat()
+    confirmation_required = get_settings().signup_email_confirmation
     create_status = 503
     create_detail = "Signup temporarily unavailable"
     user = None
     try:
         attributes = {
             "email": str(data.email), "password": data.password.get_secret_value(),
-            "email_confirm": True,
+            # Unconfirmed accounts cannot get a session until the emailed code is entered.
+            "email_confirm": not confirmation_required,
             "app_metadata": {"role": "traveller", "nic_verified": True, "nic_verified_at": verified_at},
         }
         if data.name is not None:
@@ -130,7 +132,23 @@ def signup(data: SignupRequest, client) -> SignupResponse:
         _cleanup_signup(client, str(user.id))
         logger.warning("profile_unavailable class=%s status=%s code=%s target=profiles", *profile_fields)
         raise HTTPException(503, "Signup temporarily unavailable")
-    return SignupResponse(id=user.id, email=user.email)
+    if confirmation_required:
+        send_confirmation_email(client, str(user.email))
+    return SignupResponse(id=user.id, email=user.email, email_confirmation_required=confirmation_required)
+
+
+def send_confirmation_email(client, email: str) -> bool:
+    """Ask Supabase to email the signup confirmation code.
+
+    Admin-created users get no email automatically. Best effort: the account is
+    already complete, and the app offers "Send a new code" if this one is lost.
+    """
+    try:
+        client.auth.resend({"type": "signup", "email": email})
+        return True
+    except Exception as error:
+        logger.warning("confirmation_email_failed class=%s status=%s code=%s", *safe_upstream_error_fields(error))
+        return False
 
 
 def get_profile(user: CurrentUser, client) -> MeResponse:

@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react';
 
-import type { LogInInput, RegistrationInput, User } from '../../services/contracts';
+import type { LogInInput, RegistrationInput, User, VerifyEmailInput } from '../../services/contracts';
 import type { ApiError } from '../../services/api/ApiError';
 
 export type AuthMode = 'login' | 'signup';
@@ -12,6 +12,9 @@ export interface AuthContextValue {
   error: ApiError | null;
   logIn: (input: LogInInput) => Promise<User>;
   signUp: (input: RegistrationInput) => Promise<null>;
+  // Confirms a new account with the emailed code, then signs in.
+  verifyEmail: (input: VerifyEmailInput) => Promise<User>;
+  resendEmailCode: (email: string) => Promise<void>;
   logOut: () => Promise<void>;
   // Backend 401 recovery: discard the current session and return to Auth.
   requestLogin: () => void;

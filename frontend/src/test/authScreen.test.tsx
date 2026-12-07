@@ -32,6 +32,7 @@ describe('traveller auth form', () => {
     context = {
       status: 'ready', user: null, error: null, 
       signUp: jest.fn(async () => null), logIn: jest.fn(async () => exampleUser),
+      verifyEmail: jest.fn(async () => exampleUser), resendEmailCode: jest.fn(async () => undefined),
       logOut: async () => undefined, requestLogin: () => undefined,
     };
   });
@@ -162,5 +163,64 @@ describe('traveller auth form', () => {
     await view.unmount(); finish(null);
     await Promise.resolve(); await Promise.resolve();
     expect(context.logIn).not.toHaveBeenCalled();
+  });
+
+  describe('email confirmation', () => {
+    const unconfirmed = () => new ApiError('email-not-confirmed', 'auth.errors.emailNotConfirmed', 400);
+
+    it('asks for the emailed code after signup, then confirms and signs in', async () => {
+      jest.mocked(context.logIn).mockRejectedValueOnce(unconfirmed());
+      await mount(); await fill(); await submit();
+      expect(await screen.findByText('Confirm your email')).toBeTruthy();
+      expect(screen.getByText(`We sent a code to ${exampleUser.email}. Enter it here to finish creating your account.`)).toBeTruthy();
+      // Signup just sent a code: wait before offering another.
+      expect(screen.getByText('Send a new code in 60s')).toBeTruthy();
+      expect(screen.queryByLabelText('Password')).toBeNull();
+      expect(screen.getByLabelText('Confirmation code').props).toMatchObject({ keyboardType: 'number-pad', textContentType: 'oneTimeCode' });
+      await fireEvent.changeText(screen.getByLabelText('Confirmation code'), '123456');
+      await fireEvent.press(screen.getByText('Confirm email'));
+      await waitFor(() => expect(context.verifyEmail).toHaveBeenCalledWith({ email: exampleUser.email, code: '123456' }));
+      expect(context.resendEmailCode).not.toHaveBeenCalled();
+    });
+
+    it('shows the code step for a returning unconfirmed user and can send a new code', async () => {
+      jest.mocked(context.logIn).mockRejectedValueOnce(unconfirmed());
+      await mount(false, false);
+      await fireEvent.changeText(screen.getByLabelText('Email'), exampleUser.email);
+      await fireEvent.changeText(screen.getByLabelText('Password'), 'Fictional123');
+      await fireEvent.press(screen.getAllByText('Log in').slice(-1)[0]);
+      expect(await screen.findByText('Confirm your email')).toBeTruthy();
+      expect(screen.queryByText('Please confirm your email first.')).toBeNull();
+      await fireEvent.press(screen.getByText('Send a new code'));
+      await waitFor(() => expect(context.resendEmailCode).toHaveBeenCalledWith(exampleUser.email));
+      expect(await screen.findByText('Code sent. Check your inbox.')).toBeTruthy();
+      expect(screen.getByText('Send a new code in 60s')).toBeTruthy();
+    });
+
+    it('rejects a malformed code locally and shows a fixed message for a wrong one', async () => {
+      jest.mocked(context.logIn).mockRejectedValueOnce(unconfirmed());
+      jest.mocked(context.verifyEmail).mockRejectedValueOnce(new ApiError('validation', 'auth.errors.code', 403));
+      await mount(); await fill(); await submit();
+      await screen.findByText('Confirm your email');
+      const wrong = "That code is wrong or has expired. Try again or send a new code.";
+      await fireEvent.changeText(screen.getByLabelText('Confirmation code'), '12');
+      await fireEvent.press(screen.getByText('Confirm email'));
+      expect(await screen.findByText(wrong)).toBeTruthy();
+      expect(context.verifyEmail).not.toHaveBeenCalled();
+      await fireEvent.changeText(screen.getByLabelText('Confirmation code'), '654321');
+      await fireEvent.press(screen.getByText('Confirm email'));
+      await waitFor(() => expect(context.verifyEmail).toHaveBeenCalledTimes(1));
+      expect(await screen.findByText(wrong)).toBeTruthy();
+    });
+
+    it('goes back to login with the email kept', async () => {
+      jest.mocked(context.logIn).mockRejectedValueOnce(unconfirmed());
+      await mount(); await fill(); await submit();
+      await screen.findByText('Confirm your email');
+      await fireEvent.press(screen.getByText('Back to log in'));
+      expect(screen.getByText('Welcome back')).toBeTruthy();
+      expect(screen.getByLabelText('Email').props.value).toBe(exampleUser.email);
+      expect(screen.getByLabelText('Password').props.value).toBe('');
+    });
   });
 });

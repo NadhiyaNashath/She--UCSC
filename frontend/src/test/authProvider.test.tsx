@@ -8,7 +8,7 @@ import { services } from '../services';
 import type { AuthService, User } from '../services/contracts';
 
 jest.mock('../services', () => ({ services: { auth: {
-  getSession: jest.fn(), subscribe: jest.fn(), logIn: jest.fn(), signUp: jest.fn(), logOut: jest.fn(),
+  getSession: jest.fn(), subscribe: jest.fn(), logIn: jest.fn(), signUp: jest.fn(), verifyEmail: jest.fn(), resendEmailCode: jest.fn(), logOut: jest.fn(),
 } } }));
 
 const user = { id: 'new-user', name: 'New User', email: 'user@example.invalid' };

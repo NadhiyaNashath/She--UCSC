@@ -46,6 +46,9 @@ class Settings(BaseSettings):
     supabase_publishable_key: SecretStr | None = None
     supabase_secret_key: SecretStr | None = None
     signup_rate_limit_per_hour: int = Field(default=5, ge=1)
+    # New accounts must confirm their email with the code Supabase sends before they
+    # can log in. Turn off only for demos without an SMTP provider configured.
+    signup_email_confirmation: bool = True
     nic_hash_pepper: SecretStr | None = None
     report_owner_pepper: SecretStr | None = Field(default=None, repr=False)
     database_url: SecretStr | None = None

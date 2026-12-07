@@ -53,13 +53,27 @@ export const registrationSchema = z.object({
 });
 export type RegistrationInput = z.infer<typeof registrationSchema>;
 
-export const signupResponseSchema = z.object({ id: z.string().min(1), email: z.email() });
+export const signupResponseSchema = z.object({
+  id: z.string().min(1), email: z.email(), email_confirmation_required: z.boolean().optional(),
+});
+
+// The code from the "Confirm your email" message. Supabase codes are 6 digits by default;
+// the project setting allows up to 10, so accept that range. Spaces are ignored.
+export const verifyEmailSchema = z.object({
+  email: registrationSchema.shape.email,
+  code: z.string().transform((value) => value.replace(/\s+/g, '')).pipe(z.string().regex(/^[0-9]{6,10}$/)),
+});
+export type VerifyEmailInput = z.input<typeof verifyEmailSchema>;
 
 export interface AuthService {
   // Resolves to the signed-in user, or null when there is no session.
   getSession(): Promise<User | null>;
   signUp(input: RegistrationInput): Promise<null>;
   logIn(input: LogInInput): Promise<User>;
+  // Confirms a new account with the emailed code and signs it in.
+  verifyEmail(input: VerifyEmailInput): Promise<User>;
+  // Sends a new confirmation code to an unconfirmed account.
+  resendEmailCode(email: string): Promise<void>;
   logOut(): Promise<void>;
   subscribe?(listener: (user: User | null, error?: Error) => void): () => void;
 }

@@ -78,7 +78,10 @@ Faking is made more expensive, but one person with one account can still create 
    - New migration replacing `hotspot_eligible_reports`. Add `reporter_key = HMAC(secret, owner_id)`, joined through `report_owners`, so no user ID leaves the database.
    - [clustering.py](project/app/modules/hotspots/clustering.py) and [hotspots/repository.py](project/app/modules/hotspots/repository.py): an area must have **at least 3 distinct `reporter_key`s**. Each reporter counts once per area, so one account's 5 reports count as 1.
    - Test: 3 reports from one account → no area. 3 reports from 3 accounts → an area.
-2. **Real email confirmation.** Remove `email_confirm: True` so Supabase sends a confirmation link. Stop stamping `nic_verified: True`; rename it `nic_format_ok` or set it to false.
+2. **Real email confirmation.** ✅ **Done.**
+   - Accounts are created unconfirmed and Supabase emails a code, which the app asks for after signup or at a later login.
+   - Setup steps: [project/docs/email-confirmation.md](project/docs/email-confirmation.md).
+   - Still to do: stop stamping `nic_verified: True`; rename it `nic_format_ok` or set it to false.
 3. **Phone OTP** (team suggestion; agreed). Use Supabase Auth phone sign-in with an SMS provider, and allow one account per verified phone. Store a hash of the phone number for duplicate checks, like the NIC. Add the step to [AuthScreen.tsx](frontend/src/features/account/screens/AuthScreen.tsx) and [supabaseAuth.ts](frontend/src/services/auth/supabaseAuth.ts).
 4. **New accounts count for less** (team suggestion; agreed).
    - Add `profiles.trust_level` (`new` → `established` → `trusted`):
