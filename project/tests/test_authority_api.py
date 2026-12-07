@@ -28,7 +28,7 @@ REPORTER = "00000000-0000-4000-8000-0000000000b1"
 KEY = "00000000-0000-4000-8000-0000000000d1"
 OFFICER = {"X-Dev-Role": "officer"}
 LIST_ROUTES = {"/authority/cases", "/authority/hotspots", "/authority/actions", "/authority/all/cases",
-               "/authority/all/hotspots"}
+               "/authority/all/hotspots", "/authority/patterns"}
 
 
 def case_row(**changes):
@@ -137,12 +137,12 @@ def test_authority_routes_take_only_limit_and_cursor_and_opaque_ids():
     """reporting-contract section 21: list routes may declare only limit and cursor, including dependencies."""
     routes = [route for route in create_app().routes
               if isinstance(route, APIRoute) and route.path.startswith("/authority")]
-    if {route.path for route in routes if "GET" in route.methods} != LIST_ROUTES | {"/authority/cases/{case_id}"}:
+    if {route.path for route in routes if "GET" in route.methods} != LIST_ROUTES | {"/authority/cases/{case_id}", "/authority/patterns/{pattern_id}"}:
         raise AssertionError("authority_route_inventory_changed")
     for route in routes:
-        if set(re.findall(r"\{([^}:]+)(?::[^}]+)?\}", route.path)) - {"case_id"}:
+        if set(re.findall(r"\{([^}:]+)(?::[^}]+)?\}", route.path)) - {"case_id", "pattern_id"}:
             raise AssertionError("authority_path_parameter_must_be_opaque_id")
-        allowed = {"limit", "cursor"} if route.path in LIST_ROUTES and "GET" in route.methods else set()
+        allowed = {"limit", "cursor"} if route.path in LIST_ROUTES | {"/authority/patterns/{pattern_id}"} and "GET" in route.methods else set()
         for dependency in _dependants(route):
             if {param.name for param in dependency.query_params} - allowed:
                 raise AssertionError("authority_query_parameter_not_allowed")

@@ -16,6 +16,7 @@ SafeStep helps women and girls who travel alone make better-informed journey dec
 | SOS | Open the dialer for Police 119 or call a saved contact, or prepare an SMS with a 30-minute location link |
 | Reporting | Text or voice report (voice in Sinhala, Tamil or English, transcribed by Whisper and checked by the reporter) → personal details redacted → review → submit, report history, support and legal guidance when enabled |
 | Report analysis | Background AI analysis, duplicate and spam checks, serious or uncertain reports sent to an officer |
+| Recurring incidents | After migration 025 and enabling the worker: grouped area/type cases for officer review, conservative event counting, and reviewed area warnings on the mobile map. [Setup and thresholds](project/docs/recurring-incidents.md) |
 | Safety Map | Approximate reported areas (never individual reports), time-of-day filter |
 | Journey planner | Walking and driving routes compared by reported exposure and time, a choice of extra time, AI route advice that is checked before it is shown |
 | Live journey and sharing | Position followed on the phone; a private tracking link for an emergency contact only while sharing |
