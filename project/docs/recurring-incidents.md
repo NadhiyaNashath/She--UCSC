@@ -45,6 +45,13 @@ confirmation never clears an individual anomaly flag or confirms another case.
 
 ## Candidate events, witnesses and uncertainty
 
+The incident classifier assigns a type to each report separately. For example,
+reports about obscene remarks and unwanted sexual comments can both receive
+`verbal_harassment`. The recurrence worker groups that stored type within the
+same privacy cell, country and region. Jaccard word overlap belongs to the
+Integrity duplicate check. A `possible_duplicate` flag excludes the report
+from the recurrence count.
+
 The first version conservatively counts reports on the same incident date and
 broad period as one candidate event. If an eligible report has unknown period,
 automatic buckets for that entire date collapse to one. This can undercount
@@ -116,6 +123,28 @@ spam/anomaly flag. The existing hotspot filters and urgent escalation remain in
 force. The warning describes reviewed reports, never guaranteed current danger or
 safety. Officer identity access stays in the existing per-report case API, under
 current consent; this feature exposes no reporter identity.
+
+## Check the feature in a test project
+
+1. Enable the worker as described above. Choose a map pin in the test officer's
+   jurisdiction, preferably in a cell with no earlier reports.
+2. Submit three fictional reports of separate incidents of the same type at that
+   pin on three recent evenings. In **When & where**, expand **Add exact date or
+   time (optional)**, enter each incident's date as `YYYY-MM-DD`, and check it on
+   the review screen. Submitting all three today is fine. The rule uses the
+   incident dates.
+3. After analysis and Integrity checks finish, open **Recurring incidents** at
+   `/console/patterns`. With three eligible reports in a fresh cell, expect one
+   case awaiting review with three events across three dates.
+4. Select **Confirm pattern for area warning**, enter a reason, and record the
+   action. Open the mobile **Safety Map** in API mode and allow one 30-second
+   refresh interval for the warning to appear.
+
+If the case is missing, check the saved incident dates first. Three reports for
+the same night can contribute at most one automatic event. A pattern can also
+have linked reports and zero eligible events. Check for incomplete Integrity
+checks, flags and open individual cases before comparing the counts with the
+threshold. A grouped case first appears in the officer queue when it qualifies.
 
 ## Verify without a live database
 
