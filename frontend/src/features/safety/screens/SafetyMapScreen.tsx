@@ -28,7 +28,7 @@ import { EmptyAreasNotice } from '../components/MapEvidenceNotice';
 import { RouteComparisonCard } from '../components/RouteComparisonCard';
 import { RouteTray } from '../components/RouteTray';
 import { SafetyMapCanvas } from '../components/SafetyMapCanvas';
-import { StartJourneyButton } from '../components/StartJourneyButton';
+import { StartJourneyButton, WatchAroundButton } from '../components/StartJourneyButton';
 import { TripOptions } from '../components/TripOptions';
 import { useHotspots } from '../hooks/useHotspots';
 import { useJourneyConfig } from '../hooks/useJourneyConfig';
@@ -128,11 +128,13 @@ export function SafetyMapScreen() {
   }, []);
 
   const { compare } = comparison;
-  const runComparison = useCallback((extra: ExtraTime, period: TimePeriodFilter, reuse: boolean) => {
-    if (!origin || !destination) return;
+  // From the planned start, or from somewhere else (where she is, mid-journey).
+  const runComparison = useCallback((extra: ExtraTime, period: TimePeriodFilter, reuse: boolean,
+    from: PlannerPoint | null = origin) => {
+    if (!from || !destination) return;
     compare(
       {
-        origin: origin.coordinate,
+        origin: from.coordinate,
         destination: destination.coordinate,
         timePeriod: period,
         travelMode: mode,
@@ -193,6 +195,17 @@ export function SafetyMapScreen() {
   );
   const journey = useLiveJourney(selectedRoute, journeyDestination, compared?.travelMode ?? mode,
     hotspots);
+  // An area is coming up: end this (unshared) journey and compare routes again
+  // from where she is to the same destination. She chooses, and starts again.
+  const { position: here, stop: stopJourney } = journey;
+  const handleRerouteFromHere = useCallback(async () => {
+    if (!here || !destination) return;
+    await stopJourney();
+    const start = { label: t('planner.myLocation'), coordinate: here };
+    dropComparison();
+    setOrigin(start);
+    runComparison(extraTime, timePeriod, false, start);
+  }, [destination, dropComparison, extraTime, here, runComparison, stopJourney, t, timePeriod]);
   const contacts = useContacts();
   const primaryContact = contacts.data?.[0] ?? null;
 
@@ -226,6 +239,7 @@ export function SafetyMapScreen() {
           journey={journey}
           destinationLabel={journey.destinationLabel || destination?.label || ''}
           contact={primaryContact}
+          onReroute={() => { void handleRerouteFromHere(); }}
           routes={journey.active && compared ? (
             <RouteTray comparison={compared} selectedRouteId={selectedRouteId} onSelectRoute={chooseRoute}
               following={journey.followedRoute} />
@@ -313,6 +327,8 @@ export function SafetyMapScreen() {
                 canStart={selectedRoute !== null && destination !== null}
               />
             ) : null}
+            {/* Already on the way, with no plan: told about areas coming up all the same. */}
+            {!compared && !journey.active && !journey.interrupted ? <WatchAroundButton journey={journey} /> : null}
             {openArea ? (
               <HotspotDetailCard hotspot={openArea} windowDays={windowDays}
                 onClose={() => setSelectedHotspot(null)} />
