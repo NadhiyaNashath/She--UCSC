@@ -1,7 +1,8 @@
-import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { Linking, Share, Vibration } from 'react-native';
 
 import { SafetyMapScreen } from '../features/safety';
+import { APPROACH_BUZZ, ENTER_BUZZ } from '../features/safety/hooks/useApproachWarnings';
 import { ARRIVAL_REMINDER_MS, ARRIVAL_TIMEOUT_MS } from '../features/safety/hooks/useLiveJourney';
 import i18n from '../i18n';
 import { ApiError } from '../services/api/ApiError';
@@ -64,6 +65,10 @@ async function planAndStart() {
   await screen.findByTestId('journey-live-card');
   return rendered;
 }
+
+// The arrival buzz is a plain one; areas coming up or entered buzz in a pattern.
+// The destination below lies inside the Fort demo area, so both happen there.
+const arrivalBuzzes = (buzz: jest.SpyInstance) => buzz.mock.calls.filter((call) => call.length === 0).length;
 
 const share: ShareSession = {
   id: 'share-1', journeyId: 'j', trackingUrl: 'https://track.example.invalid/t/fictional-token',
@@ -128,6 +133,110 @@ describe('live journey', () => {
     await at(fort.center.latitude, fort.center.longitude);
     expect(screen.getByText('You are in a reported area')).toBeTruthy();
     expect(screen.getByText(/around Fort, Colombo\. This is not a warning about now/)).toBeTruthy();
+    queryClient.clear();
+  });
+
+  it('warns before a reported area on the route, once, and again on entering it', async () => {
+    const buzz = jest.spyOn(Vibration, 'vibrate').mockImplementation(() => undefined);
+    buzz.mockClear();
+    const { queryClient } = await planAndStart();
+    await at(6.92, 79.8495);
+    expect(screen.queryByTestId('approach-warning')).toBeNull();
+    expect(buzz).not.toHaveBeenCalled();
+
+    // About 230 m short of the Fort area's edge: told now, while there is a choice.
+    await at(6.928, 79.85);
+    const warning = screen.getByTestId('approach-warning');
+    expect(within(warning).getByText(/^Reported area ahead · about \d+ m$/)).toBeTruthy();
+    expect(within(warning).getByText(
+      'Incidents have been reported around Fort, Colombo, ahead of you. This does not mean something will happen.',
+    )).toBeTruthy();
+    expect(within(warning).getByText('Find another way')).toBeTruthy();
+    expect(within(warning).getByText('Share my trip')).toBeTruthy();
+    expect(buzz).toHaveBeenCalledTimes(1);
+    expect(buzz).toHaveBeenLastCalledWith(APPROACH_BUZZ);
+    expect(screen.queryByText('You are in a reported area')).toBeNull();
+
+    // Moving on does not buzz again; "OK" puts it away until the area is behind her.
+    await at(6.9285, 79.85);
+    expect(buzz).toHaveBeenCalledTimes(1);
+    await fireEvent.press(within(warning).getByText('OK'));
+    expect(screen.queryByTestId('approach-warning')).toBeNull();
+    await at(6.929, 79.85);
+    expect(screen.queryByTestId('approach-warning')).toBeNull();
+
+    // Entering is its own, longer buzz.
+    const fort = demoHotspots.hotspots.find((hotspot) => hotspot.areaName === 'Fort, Colombo')!;
+    await at(fort.center.latitude, fort.center.longitude);
+    expect(screen.getByText('You are in a reported area')).toBeTruthy();
+    expect(buzz).toHaveBeenCalledTimes(2);
+    expect(buzz).toHaveBeenLastCalledWith(ENTER_BUZZ);
+    queryClient.clear();
+  });
+
+  it('does not warn from a rough position fix', async () => {
+    const buzz = jest.spyOn(Vibration, 'vibrate').mockImplementation(() => undefined);
+    buzz.mockClear();
+    const { queryClient } = await planAndStart();
+    await act(async () => { emit?.({ coords: { latitude: 6.928, longitude: 79.85, accuracy: 150 } }); });
+    expect(screen.queryByTestId('approach-warning')).toBeNull();
+    expect(buzz).not.toHaveBeenCalled();
+    queryClient.clear();
+  });
+
+  it('plans again from where the traveller is when she asks for another way', async () => {
+    const compare = jest.spyOn(testServices.safetyMap, 'compareRoutes');
+    const { queryClient } = await planAndStart();
+    compare.mockClear();
+    await at(6.928, 79.85);
+    await fireEvent.press(within(screen.getByTestId('approach-warning')).getByText('Find another way'));
+    await waitFor(() => expect(screen.queryByTestId('journey-live-card')).toBeNull());
+    await waitFor(() => expect(compare).toHaveBeenCalled());
+    expect(compare.mock.calls.at(-1)?.[0]).toMatchObject({
+      origin: { latitude: 6.928, longitude: 79.85 }, destination: { latitude: FORT[0], longitude: FORT[1] },
+    });
+    expect(await screen.findByText('Start journey')).toBeTruthy();
+    queryClient.clear();
+  });
+
+  it('watches around the traveller with no plan, warning about areas in the direction she moves', async () => {
+    const buzz = jest.spyOn(Vibration, 'vibrate').mockImplementation(() => undefined);
+    buzz.mockClear();
+    const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
+    await screen.findByTestId('about-map');
+    await anyTime();
+    await fireEvent.press(screen.getByText('Watch around me'));
+    expect(await screen.findByText('Watching around you')).toBeTruthy();
+    // Nothing to arrive at and nothing to share: no route, no link.
+    expect(screen.queryByTestId('journey-track')).toBeNull();
+    expect(screen.queryByText(/Send link to|Share my journey link/)).toBeNull();
+
+    // Walking north, towards the Fort area.
+    await at(6.925, 79.85);
+    expect(screen.queryByTestId('approach-warning')).toBeNull();
+    await at(6.928, 79.85);
+    const warning = screen.getByTestId('approach-warning');
+    expect(within(warning).getByText(/^Reported area ahead · about \d+ m$/)).toBeTruthy();
+    expect(within(warning).queryByText('Find another way')).toBeNull();
+    expect(within(warning).queryByText('Share my trip')).toBeNull();
+    expect(buzz).toHaveBeenLastCalledWith(APPROACH_BUZZ);
+
+    await fireEvent.press(screen.getByText('Stop watching'));
+    await waitFor(() => expect(screen.queryByTestId('journey-live-card')).toBeNull());
+    expect(screen.getByText('Watch around me')).toBeTruthy();
+    queryClient.clear();
+  });
+
+  it('does not warn about an area she is walking away from', async () => {
+    const { queryClient } = await renderWithProviders(<SafetyMapScreen />);
+    await screen.findByTestId('about-map');
+    await anyTime();
+    await fireEvent.press(screen.getByText('Watch around me'));
+    await screen.findByText('Watching around you');
+    // About 120 m, then 230 m, from the Fort area's edge, but heading south, away from it.
+    await at(6.929, 79.85);
+    await at(6.928, 79.85);
+    expect(screen.queryByTestId('approach-warning')).toBeNull();
     queryClient.clear();
   });
 
@@ -278,7 +387,7 @@ describe('live journey', () => {
 
     await at(...FORT);
     expect(await screen.findByText("You've arrived. Stop sharing?")).toBeTruthy();
-    expect(buzz).toHaveBeenCalledTimes(1);
+    expect(arrivalBuzzes(buzz)).toBe(1);
     expect(screen.getByTestId('sharing-on')).toBeTruthy(); // still shared until answered
     expect(confirm).not.toHaveBeenCalled();
 
@@ -334,7 +443,7 @@ describe('live journey', () => {
     };
 
     await fire(ARRIVAL_REMINDER_MS);
-    expect(buzz).toHaveBeenCalledTimes(2);
+    expect(arrivalBuzzes(buzz)).toBe(2);
     await fire(ARRIVAL_TIMEOUT_MS);
     expect(screen.getByText('Sharing ended because arrival was not confirmed.')).toBeTruthy();
     expect(screen.queryByTestId('sharing-on')).toBeNull();

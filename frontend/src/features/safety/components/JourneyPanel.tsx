@@ -19,13 +19,15 @@ interface JourneyPanelProps {
   contact: EmergencyContact | null;
   // The drag handle, when there is something to drag up.
   handle?: ReactNode;
+  // Plan again from here, when an area is coming up on the route.
+  onReroute?: () => void;
 }
 
 function minutes(seconds: number) {
   return Math.max(1, Math.round(seconds / 60));
 }
 
-export function JourneyPanel({ journey, destinationLabel, contact, handle = null }: JourneyPanelProps) {
+export function JourneyPanel({ journey, destinationLabel, contact, handle = null, onReroute }: JourneyPanelProps) {
   const { t, i18n } = useTranslation('safety');
   const clock = (iso: string) => new Date(iso).toLocaleTimeString(i18n.language, { hour: '2-digit', minute: '2-digit' });
   const message = (share: ShareSession) => t('journey.shareMessage', {
@@ -94,7 +96,12 @@ export function JourneyPanel({ journey, destinationLabel, contact, handle = null
     );
   }
 
-  const { share, followedRoute: followed } = journey;
+  const { share, followedRoute: followed, watching } = journey;
+  // The nearest area coming up, rounded: "about 250 m" is what can be known.
+  const coming = journey.approaching[0] ?? null;
+  const ahead = (meters: number) => (meters >= 1000
+    ? t('journey.aheadDistanceKm', { distance: (meters / 1000).toFixed(1) })
+    : t('journey.aheadDistance', { distance: Math.max(10, Math.round(meters / 10) * 10) }));
   // Metres up close; from a kilometre on, kilometres to one decimal.
   const metres = journey.remainingMeters === null ? null : Math.round(journey.remainingMeters);
   const distance = journey.arrived || metres === null ? null
@@ -114,38 +121,86 @@ export function JourneyPanel({ journey, destinationLabel, contact, handle = null
           </View>
           <Button mode="contained-tonal" compact icon="stop-circle-outline" buttonColor={palette.surface}
             textColor={palette.navy} labelStyle={styles.buttonLabel} onPress={() => { void journey.stop(); }}>
-            {t('journey.stop')}
+            {t(watching ? 'journey.watchStop' : 'journey.stop')}
           </Button>
         </View>
-        <Text variant="titleSmall" style={styles.big} numberOfLines={1} adjustsFontSizeToFit
-          accessibilityLiveRegion="polite">
-          {journey.arrived
-            ? t('journey.arrived')
-            : journey.remainingSeconds === null
-              ? t('journey.locating')
-              // Time and distance left, on one line.
-              : [t('journey.remainingTime', { minutes: minutes(journey.remainingSeconds) }), distance]
-                .filter(Boolean).join(' · ')}
-        </Text>
-        <JourneyTrack progress={journey.arrived ? 1 : journey.progress} label={t('journey.progress')} />
-        {/* Each of these stays whole: if both do not fit, the second moves down. */}
-        <View style={styles.underRoad}>
-          {/* The route being followed. Its length is the distance above. */}
-          {followed?.role ? (
-            <Text variant="bodySmall" style={styles.muted} testID="followed-route">
-              {[
-                t(`routes.role.${followed.role}`),
-                ...(followed.hotspotsPassed === undefined || followed.role === 'avoids-all' ? []
-                  : [t('routes.hotspotsPassed', { count: followed.hotspotsPassed })]),
-              ].join(' · ')}
+        {watching ? (
+          <View testID="watching">
+            <Text variant="titleSmall" style={styles.big}>{t('journey.watchTitle')}</Text>
+            <Text variant="bodySmall" style={styles.text}>
+              {journey.position === null ? t('journey.locating') : t('journey.watchHint')}
             </Text>
-          ) : null}
-          {journey.arrived || journey.arrivalAt === null ? null : (
-            <Text variant="bodySmall" style={styles.arriveAt}>
-              {t('journey.arriveAbout', { time: clock(new Date(journey.arrivalAt).toISOString()) })}
+          </View>
+        ) : (
+          <>
+            <Text variant="titleSmall" style={styles.big} numberOfLines={1} adjustsFontSizeToFit
+              accessibilityLiveRegion="polite">
+              {journey.arrived
+                ? t('journey.arrived')
+                : journey.remainingSeconds === null
+                  ? t('journey.locating')
+                  // Time and distance left, on one line.
+                  : [t('journey.remainingTime', { minutes: minutes(journey.remainingSeconds) }), distance]
+                    .filter(Boolean).join(' · ')}
             </Text>
-          )}
-        </View>
+            <JourneyTrack progress={journey.arrived ? 1 : journey.progress} label={t('journey.progress')} />
+            {/* Each of these stays whole: if both do not fit, the second moves down. */}
+            <View style={styles.underRoad}>
+              {/* The route being followed. Its length is the distance above. */}
+              {followed?.role ? (
+                <Text variant="bodySmall" style={styles.muted} testID="followed-route">
+                  {[
+                    t(`routes.role.${followed.role}`),
+                    ...(followed.hotspotsPassed === undefined || followed.role === 'avoids-all' ? []
+                      : [t('routes.hotspotsPassed', { count: followed.hotspotsPassed })]),
+                  ].join(' · ')}
+                </Text>
+              ) : null}
+              {journey.arrived || journey.arrivalAt === null ? null : (
+                <Text variant="bodySmall" style={styles.arriveAt}>
+                  {t('journey.arriveAbout', { time: clock(new Date(journey.arrivalAt).toISOString()) })}
+                </Text>
+              )}
+            </View>
+          </>
+        )}
+
+        {/* Before she is in it: the nearest area coming up, and what she can do. */}
+        {coming ? (
+          <View style={styles.warning} accessibilityRole="alert" testID="approach-warning">
+            <Icon source="map-marker-alert-outline" size={20} color={palette.coralDeep} />
+            <View style={[styles.flex, styles.warningBody]}>
+              <Text variant="labelLarge" style={styles.navyText}>
+                {[t('journey.aheadTitle'), ahead(coming.metersAhead)].join(' · ')}
+              </Text>
+              <Text variant="bodySmall" style={styles.text}>
+                {coming.area.areaName
+                  ? t('journey.aheadNamed', { area: coming.area.areaName })
+                  : t('journey.ahead')}
+              </Text>
+              <View style={styles.actions}>
+                {/* Planning again ends this journey, so not while a contact is following it. */}
+                {onReroute && !watching && !share ? (
+                  <Button mode="contained" compact icon="directions-fork" buttonColor={palette.mint}
+                    textColor={palette.navy} labelStyle={styles.buttonLabel} onPress={onReroute}>
+                    {t('journey.aheadReroute')}
+                  </Button>
+                ) : null}
+                {!watching && !share ? (
+                  <Button mode="contained-tonal" compact icon="send" buttonColor={palette.surface}
+                    textColor={palette.navy} labelStyle={styles.buttonLabel} disabled={journey.sharing}
+                    onPress={() => { void startSharing(sendFirst); }}>
+                    {t('journey.aheadShare')}
+                  </Button>
+                ) : null}
+                <Button mode="text" compact textColor={palette.navy} labelStyle={styles.buttonLabel}
+                  onPress={() => journey.dismissApproach(coming.area.id)}>
+                  {t('journey.aheadDismiss')}
+                </Button>
+              </View>
+            </View>
+          </View>
+        ) : null}
 
         {/* The point of travelling with the app open: say it while it matters. */}
         {journey.insideAreas.length > 0 ? (
@@ -190,7 +245,8 @@ export function JourneyPanel({ journey, destinationLabel, contact, handle = null
           </View>
         ) : null}
 
-        {journey.arrival === 'confirmed' && journey.arrivalSharedUntil ? (
+        {/* Watching has no destination and nothing to share. */}
+        {watching ? null : journey.arrival === 'confirmed' && journey.arrivalSharedUntil ? (
           <Text variant="bodySmall" style={styles.text}>
             {t('journey.contactSeesArrived', { time: clock(journey.arrivalSharedUntil) })}
           </Text>
@@ -316,6 +372,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row', gap: tokens.spacing.sm, alignItems: 'flex-start', padding: tokens.spacing.sm,
     borderRadius: tokens.radii.md, backgroundColor: palette.coralSoft,
   },
+  warningBody: { gap: 4 },
   prompt: {
     gap: tokens.spacing.sm, padding: tokens.spacing.sm, borderRadius: tokens.radii.md, backgroundColor: palette.coralSoft,
   },

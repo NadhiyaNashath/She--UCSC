@@ -13,7 +13,7 @@ This document checks four reported gaps against the current code (backend in `pr
 |---|-----|---------|-------------|
 | 1 | Anyone can sign in, genuine or not | **Real** | The NIC is checked for format only, emails are auto-confirmed, and areas count reports, not different people |
 | 2 | Recurring incidents are not linked or escalated | **Real** | Duplicates are flagged, never linked, and then removed from the map. One report = one case. No evidence uploads, no warnings |
-| 3 | No warning before reaching a vulnerable area | **Partly real** | A banner appears only once she is already *inside* an area, with the app open during a journey |
+| 3 | No warning before reaching a vulnerable area | **Partly real** → **built, app open only** | A banner appeared only once she was already *inside* an area. Now warned ahead; see [Gap 3 status](#status-7-dec) |
 | 4 | Every available route is vulnerable | **Mostly covered** | Honest least-exposure advice and detours. Missing: timing advice, sharing prompt, safe places, overdue alert |
 
 ### Recommended for the finals (cheap, high impact)
@@ -21,7 +21,7 @@ This document checks four reported gaps against the current code (backend in `pr
 | Priority | Fix | Gap | Effort |
 |---|---|---|---|
 | 1 | Areas need **3 different reporters**, not 3 reports | 1 | Small: one view and one clustering change |
-| 2 | **Approach alert** 200–300 m before an area on the route | 3 | Small: phone only, no backend change |
+| 2 | **Approach alert** 200–300 m before an area on the route | 3 | Small: phone only, no backend change. **Built** |
 | 3 | **Every-route-exposed card**: share journey, a better time, approach alerts | 4 | Small–medium |
 | 4 | **Recurring label** on hotspot cards | 2 | Small–medium |
 | 5 | Stop removing duplicates **from different reporters** from the map | 2 | Small |
@@ -198,6 +198,17 @@ Only area-level risk exists. That is general awareness, not recurring-incident h
 
 ### Verdict: **Partly real**
 She is told once she's inside an area, not before.
+
+### Status (7 Dec)
+Built on branch `feature/approach-warnings` ([approach.ts](frontend/src/features/safety/utils/approach.ts), [useApproachWarnings.ts](frontend/src/features/safety/hooks/useApproachWarnings.ts)). Details in [journeys and hotspots](project/docs/journeys-and-hotspots.md#4-live-journey-and-sharing).
+- **Plan 1, approach alert: built**, with these differences:
+  - look-ahead is a distance by mode, 300 m walking and 1 km driving (about 70 s at 50 km/h), not speed × 40 s;
+  - the banner names the area and the distance, but not its categories or peak time;
+  - actions are Find another way, Share my trip and OK; no Call my contact.
+- **Plan 3, areas off the route: built.** More than 60 m off the line, the check uses her direction of travel against all nearby areas.
+- **Plan 4, partly:** **Watch around me** on the map follows her with no route, by direction of travel. It is foreground only, not a background setting.
+- **Not built:** the "left your route" alert (plan 2) and background or lock-screen alerts (plan 4). The screen is kept awake for the whole journey instead.
+- **Plan 5, checks: done.** Unit tests in [approach.test.ts](frontend/src/test/approach.test.ts) and screen tests in [liveJourney.test.tsx](frontend/src/test/liveJourney.test.tsx). Simulator demo: [demo-approach.sh](frontend/scripts/demo-approach.sh).
 
 ### Plan
 1. **Approach alert** (team suggestion; finals feature)
