@@ -57,6 +57,7 @@ def test_nic_pepper(monkeypatch):
     monkeypatch.setenv("REPORT_OWNER_PEPPER", "fictional-report-owner-pepper-not-for-production")
     monkeypatch.setenv("REPORT_PURGE_ENABLED", "false")
     monkeypatch.setenv("REPORT_INTEGRITY_ENABLED", "false")
+    monkeypatch.setenv("REPORT_RECURRENCE_ENABLED", "false")
     # Provider tests use MockTransport; keep their shared limiter fast.
     monkeypatch.setenv("GROQ_REQUESTS_PER_MINUTE", "600")
     monkeypatch.setenv("GROQ_BURST_CAPACITY", "20")

@@ -289,5 +289,51 @@
     "howToJudge": "Judge this case from its area, time and priority. To learn more, use ‘Request more information’: the reporter’s app then shows that more information is requested.",
     "noDismiss": "Nothing in this case has been fully checked, so review it before you dismiss it.",
     "many": "If many cases like this arrive in a short time, tell the technical team. Part of the system may not be working."
+  },
+  "patterns": {
+    "title": "Recurring incidents",
+    "description": "Review related reports together. Area and incident-type matches suggest a pattern; they do not identify an offender or prove an allegation.",
+    "counts": "{{events}} candidate events · {{reports}} eligible reports · {{dates}} incident dates",
+    "error": "Recurring incidents could not be loaded or the action could not be confirmed. Refresh and retry the same action if needed.",
+    "loading": "Loading recurring incidents…",
+    "empty": "No recurring cases in your jurisdiction.",
+    "belowThreshold": "This pattern is below the current threshold. It cannot be confirmed for public display.",
+    "bucketNotice": "Reports on the same date and broad time period count as one candidate event. Unknown times are grouped conservatively. Review the timeline before confirming.",
+    "included": "Eligible for the pattern count",
+    "excluded": "Not counted: excluded, outside the window or awaiting an eligible assessment",
+    "openCase": "Open individual officer case",
+    "action": "Review action",
+    "report": "Report",
+    "target": "Another report describing the same event (same date)",
+    "reason": "Reason for this action",
+    "record": "Record review action",
+    "changed": "The evidence changed or the action conflicts with its current state. Review the refreshed pattern before acting again.",
+    "history": "Review history",
+    "refresh": "Refresh",
+    "previous": "Previous",
+    "next": "Next",
+    "states": {
+      "awaiting_review": "Awaiting review",
+      "info_requested": "More information requested",
+      "confirmed": "Confirmed pattern",
+      "dismissed": "Dismissed",
+      "closed": "Closed"
+    },
+    "priorities": {
+      "standard": "Standard priority",
+      "high": "High priority"
+    },
+    "actions": {
+      "confirm": "Confirm pattern for area warning",
+      "dismiss": "Dismiss pattern",
+      "request_info": "Mark more information needed",
+      "close": "Close pattern",
+      "reopen": "Reopen review",
+      "exclude_report": "Exclude report from pattern",
+      "restore_report": "Restore report to eligibility checks",
+      "same_event": "Group as the same event",
+      "separate_event": "Count as a separate candidate event",
+      "raise_priority": "Raise case priority"
+    }
   }
 }

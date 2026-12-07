@@ -359,3 +359,15 @@ from `anon` and `authenticated`; the console RPCs name their columns).
 `report_graph_trace_not_recorded` and the backend log is the only record of the
 handoffs. `project/tests/report_agent_trace_smoke.sql` is a rollback-only SQL smoke
 test for 023.
+
+## Recurring incident cases
+
+Apply `025_recurring_incidents.sql` after 024. It adds service-only area/type
+pattern cases, linked reports, a durable scope queue and officer review actions.
+Defaults are three candidate events across two dates within 30 days. Same-date,
+same-period reports are conservatively bucketed as one event until officer review.
+Public warnings require current eligibility and explicit officer confirmation;
+changes suppress stale warnings. No reports are merged, no identities are linked,
+and individual urgent escalation remains independent. See
+[recurring incidents](../../../docs/recurring-incidents.md) for rollout, policy,
+API and isolated PostgreSQL verification instructions.
