@@ -22,6 +22,7 @@ it('shows a translated network error and re-enables login after the app timeout'
   const context: AuthContextValue = {
     status: 'ready', user: null, error: null, 
     logIn: (input) => supabaseAuth.logIn(input), signUp: async () => null,
+    verifyEmail: async () => { throw new Error('unused'); }, resendEmailCode: async () => undefined,
     logOut: async () => undefined, requestLogin: () => undefined,
   };
   const view = await renderWithProviders(<AuthContext.Provider value={context}><AuthScreen /></AuthContext.Provider>, { signedIn: false });

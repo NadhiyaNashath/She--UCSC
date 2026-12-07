@@ -13,7 +13,7 @@ This document checks four reported gaps against the current code (backend in `pr
 |---|-----|---------|-------------|
 | 1 | Anyone can sign in, genuine or not | **Real** | The NIC is checked for format only, emails are auto-confirmed, and areas count reports, not different people |
 | 2 | Recurring incidents are not linked or escalated | **Real** | Duplicates are flagged, never linked, and then removed from the map. One report = one case. No evidence uploads, no warnings |
-| 3 | No warning before reaching a vulnerable area | **Partly real** | A banner appears only once she is already *inside* an area, with the app open during a journey |
+| 3 | No warning before reaching a vulnerable area | **Partly real** → **built, app open only** | A banner appeared only once she was already *inside* an area. Now warned ahead; see [Gap 3 status](#status-7-dec) |
 | 4 | Every available route is vulnerable | **Addressed** (branch `feature/gap4-exposed-routes`) | Honest least-exposure advice and detours, plus an every-route-exposed card (folded, opens to a quieter time), police stations on the map and a server-side overdue alert |
 
 ### Recommended for the finals (cheap, high impact)
@@ -21,8 +21,8 @@ This document checks four reported gaps against the current code (backend in `pr
 | Priority | Fix | Gap | Effort |
 |---|---|---|---|
 | 1 | Areas need **3 different reporters**, not 3 reports | 1 | Small: one view and one clustering change |
-| 2 | **Approach alert** 200–300 m before an area on the route | 3 | Small: phone only, no backend change |
-| 3 | **Every-route-exposed card**: share journey, a better time | 4 | ✅ Built |
+| 2 | **Approach alert** 200–300 m before an area on the route | 3 | Small: phone only, no backend change. **Built** |
+| 3 | **Every-route-exposed card**: a better time (sharing and approach alerts come during the journey) | 4 | ✅ Built |
 | 4 | **Recurring label** on hotspot cards | 2 | Small–medium |
 | 5 | Stop removing duplicates **from different reporters** from the map | 2 | Small |
 | 6 | **Overdue alert** when she hasn't arrived by the expected time | 4 | ✅ Built (server side) |
@@ -78,7 +78,10 @@ Faking is made more expensive, but one person with one account can still create 
    - New migration replacing `hotspot_eligible_reports`. Add `reporter_key = HMAC(secret, owner_id)`, joined through `report_owners`, so no user ID leaves the database.
    - [clustering.py](project/app/modules/hotspots/clustering.py) and [hotspots/repository.py](project/app/modules/hotspots/repository.py): an area must have **at least 3 distinct `reporter_key`s**. Each reporter counts once per area, so one account's 5 reports count as 1.
    - Test: 3 reports from one account → no area. 3 reports from 3 accounts → an area.
-2. **Real email confirmation.** Remove `email_confirm: True` so Supabase sends a confirmation link. Stop stamping `nic_verified: True`; rename it `nic_format_ok` or set it to false.
+2. **Real email confirmation.** ✅ **Done.**
+   - Accounts are created unconfirmed and Supabase emails a code, which the app asks for after signup or at a later login.
+   - Setup steps: [project/docs/email-confirmation.md](project/docs/email-confirmation.md).
+   - Still to do: stop stamping `nic_verified: True`; rename it `nic_format_ok` or set it to false.
 3. **Phone OTP** (team suggestion; agreed). Use Supabase Auth phone sign-in with an SMS provider, and allow one account per verified phone. Store a hash of the phone number for duplicate checks, like the NIC. Add the step to [AuthScreen.tsx](frontend/src/features/account/screens/AuthScreen.tsx) and [supabaseAuth.ts](frontend/src/services/auth/supabaseAuth.ts).
 4. **New accounts count for less** (team suggestion; agreed).
    - Add `profiles.trust_level` (`new` → `established` → `trusted`):
@@ -174,8 +177,8 @@ Only area-level risk exists. That is general awareness, not recurring-incident h
 
 ### What exists in code
 - **Areas shown:** the map and each route card list the areas a route passes.
-- **Live journey:** follows her GPS every 3 s or 3 m along the chosen route ([useLiveJourney.ts:246-250](frontend/src/features/safety/hooks/useLiveJourney.ts#L246-L250)).
-- **Inside-area check:** an "inside an area" test ([useLiveJourney.ts:519](frontend/src/features/safety/hooks/useLiveJourney.ts#L519)) shows a banner, *"You are in a reported area"* ([JourneyPanel.tsx:150-163](frontend/src/features/safety/components/JourneyPanel.tsx#L150-L163)).
+- **Live journey:** follows her GPS every 3 s or 3 m along the chosen route ([useLiveJourney.ts:228-232](frontend/src/features/safety/hooks/useLiveJourney.ts#L228-L232)).
+- **Inside-area check:** an "inside an area" test ([useLiveJourney.ts:528](frontend/src/features/safety/hooks/useLiveJourney.ts#L528)) shows a banner, *"You are in a reported area"* ([JourneyPanel.tsx:205-218](frontend/src/features/safety/components/JourneyPanel.tsx#L205-L218)).
 - **Foreground only:** background location is off ([app.config.ts:39-40](frontend/app.config.ts#L39-L40)), and `expo-task-manager` and `expo-notifications` are not installed.
 
 ### Review of the team notes
@@ -195,6 +198,17 @@ Only area-level risk exists. That is general awareness, not recurring-incident h
 
 ### Verdict: **Partly real**
 She is told once she's inside an area, not before.
+
+### Status (7 Dec)
+Built on branch `feature/approach-warnings` ([approach.ts](frontend/src/features/safety/utils/approach.ts), [useApproachWarnings.ts](frontend/src/features/safety/hooks/useApproachWarnings.ts)). Details in [journeys and hotspots](project/docs/journeys-and-hotspots.md#4-live-journey-and-sharing).
+- **Plan 1, approach alert: built**, with these differences:
+  - look-ahead is a distance by mode, 300 m walking and 1 km driving (about 70 s at 50 km/h), not speed × 40 s;
+  - the banner names the area and the distance, but not its categories or peak time;
+  - actions are Find another way, Share my trip and OK; no Call my contact.
+- **Plan 3, areas off the route: built.** More than 60 m off the line, the check uses her direction of travel against all nearby areas.
+- **Plan 4, partly:** **Watch around me** on the map follows her with no route, by direction of travel. It is foreground only, not a background setting.
+- **Not built:** the "left your route" alert (plan 2) and background or lock-screen alerts (plan 4). The screen is kept awake for the whole journey instead.
+- **Plan 5, checks: done.** Unit tests in [approach.test.ts](frontend/src/test/approach.test.ts) and screen tests in [liveJourney.test.tsx](frontend/src/test/liveJourney.test.tsx). Simulator demo: [demo-approach.sh](frontend/scripts/demo-approach.sh).
 
 ### Plan
 1. **Approach alert** (team suggestion; finals feature)
@@ -248,7 +262,7 @@ She is told once she's inside an area, not before.
 - **What the UI says:** *"No route avoids every reported area"* ([RouteComparisonCard.tsx:72-83](frontend/src/features/safety/components/RouteComparisonCard.tsx#L72-L83)). The cost of a longer detour is shown ([TripOptions.tsx](frontend/src/features/safety/components/TripOptions.tsx)).
 - **Time of day:** she can change it and compare again ([SafetyMapScreen.tsx](frontend/src/features/safety/screens/SafetyMapScreen.tsx)).
 - **Arrival check:**
-  - At the destination (within 30 m), the app buzzes and asks if she has arrived, then reminds her after 3 minutes ([useLiveJourney.ts:180-198](frontend/src/features/safety/hooks/useLiveJourney.ts#L180-L198)).
+  - At the destination (within 30 m), the app buzzes and asks if she has arrived, then reminds her after 3 minutes ([useLiveJourney.ts:162-181](frontend/src/features/safety/hooks/useLiveJourney.ts#L162-L181)).
   - The contact's tracking page shows **"call"** if arrival isn't confirmed within 3 minutes ([journeys/service.py:53,484](project/app/modules/journeys/service.py#L484)).
   - Sharing ends after 60 minutes.
 
@@ -325,7 +339,7 @@ The core "least-exposed, honest" behaviour was already solid. The extra support 
   - The system suggests links; officers decide.
 - **Shared foundations.**
   - The distinct-reporter count (Gap 1) is needed by Gap 2's patterns and the duplicate fix.
-  - The approach alert (Gap 3) is reused by Gap 4's card and Gap 2's recurring label.
+  - The approach alert (Gap 3) also covers Gap 4: on an exposed route she is warned before each area. It could feed Gap 2's recurring label.
 - **Correct before the judges see it:**
   - "nic_verified" is set without any check;
   - "duplicates link reports" is not true either: they are flagged and dropped from the map.

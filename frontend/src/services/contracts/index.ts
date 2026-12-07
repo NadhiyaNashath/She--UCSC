@@ -15,6 +15,7 @@ export type {
   LogInInput,
   RegistrationInput,
   User,
+  VerifyEmailInput,
 } from './account';
 export type {
   ApproximateLocation,

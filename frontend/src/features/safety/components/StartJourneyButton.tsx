@@ -47,6 +47,46 @@ export function StartJourneyButton({ journey, canStart }: { journey: LiveJourney
   );
 }
 
+// Following with no route or destination: areas in the direction she is moving
+// are mentioned as they come up.
+export function WatchAroundButton({ journey }: { journey: LiveJourney }) {
+  const { t } = useTranslation('safety');
+  const starting = journey.status === 'starting';
+  const problem = journey.status === 'denied' ? 'journey.locationDenied'
+    : journey.status === 'unavailable' ? 'journey.locationUnavailable' : null;
+
+  return (
+    <View style={styles.dock} pointerEvents="box-none" testID="watch-start">
+      {problem ? (
+        <View style={styles.problem} accessibilityRole="alert">
+          <Icon source="alert-circle-outline" size={18} color={tokens.colors.status.error} />
+          <Text variant="bodySmall" style={styles.problemText}>{t(problem)}</Text>
+        </View>
+      ) : null}
+      <View style={[styles.pill, starting && styles.disabled]}>
+        <TouchableRipple
+          onPress={() => { void journey.watch(); }}
+          disabled={starting}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: starting, busy: starting }}
+          accessibilityLabel={t('journey.watchStart')}
+          rippleColor="rgba(255,255,255,0.2)"
+          hitSlop={8}
+        >
+          <View style={styles.row}>
+            <View style={styles.go}>
+              {starting
+                ? <ActivityIndicator size={16} color={palette.navy} />
+                : <Icon source="radar" size={18} color={palette.navy} />}
+            </View>
+            <Text variant="labelLarge" style={styles.label}>{t('journey.watchStart')}</Text>
+          </View>
+        </TouchableRipple>
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   // Bottom right, within reach of a thumb. The map's foot stacks it above an open area card.
   dock: { alignItems: 'flex-end', gap: tokens.spacing.xs },

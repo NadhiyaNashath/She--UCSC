@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { type PropsWithChildren, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { services } from '../../services';
-import type { LogInInput, RegistrationInput, User } from '../../services/contracts';
+import type { LogInInput, RegistrationInput, User, VerifyEmailInput } from '../../services/contracts';
 import { ApiError } from '../../services/api/ApiError';
 import { toAuthError } from '../../services/auth/errors';
 import { queryKeys } from '../../services/queryKeys';
@@ -46,14 +46,22 @@ export function AuthProvider({ children }: PropsWithChildren) {
     return () => { active = false; mounted.current = false; revision.current++; unsubscribe?.(); };
   }, [applyUser]);
 
-  const logIn = useCallback(async (input: LogInInput) => {
+  // Password login and email-code confirmation both end with a new session.
+  const establish = useCallback(async (start: () => Promise<User>) => {
     const request = ++revision.current;
-    const user = await services.auth.logIn(input);
+    const user = await start();
     if (!mounted.current) throw new ApiError('cancelled', 'Authentication was interrupted.');
     if (revision.current === request) applyUser(user);
     else if (currentUser.current?.id !== user.id) throw new ApiError('cancelled', 'The session changed during login.');
     return user;
   }, [applyUser]);
+
+  const logIn = useCallback((input: LogInInput) => establish(() => services.auth.logIn(input)), [establish]);
+
+  const verifyEmail = useCallback(
+    (input: VerifyEmailInput) => establish(() => services.auth.verifyEmail(input)), [establish]);
+
+  const resendEmailCode = useCallback((email: string) => services.auth.resendEmailCode(email), []);
 
   const signUp = useCallback(async (input: RegistrationInput) => {
     revision.current++;
@@ -75,8 +83,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }, [applyUser, logOut]);
 
   const value = useMemo(
-    () => ({ ...state, logIn, signUp, logOut, requestLogin }),
-    [state, logIn, signUp, logOut, requestLogin],
+    () => ({ ...state, logIn, signUp, verifyEmail, resendEmailCode, logOut, requestLogin }),
+    [state, logIn, signUp, verifyEmail, resendEmailCode, logOut, requestLogin],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

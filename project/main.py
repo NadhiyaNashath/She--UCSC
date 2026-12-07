@@ -23,6 +23,8 @@ from app.modules.journeys.cleanup import journey_purge_loop
 from app.modules.journeys.config import require_tracking_page_base_url
 from app.modules.journeys.router import router as journeys_router
 from app.modules.reports.router import router as reports_router
+from app.modules.recurrence.router import router as recurrence_router
+from app.modules.recurrence.jobs import recurring_incident_loop
 from app.agents.integrity.jobs import report_integrity_loop
 from app.modules.reports.cleanup import report_analysis_sweep_loop, report_purge_loop
 from app.modules.sos.router import router as sos_router
@@ -75,6 +77,8 @@ async def lifespan(application: FastAPI):
     loops = [report_purge_loop, report_analysis_sweep_loop] if settings.report_purge_enabled else []
     if settings.report_integrity_enabled:
         loops.append(report_integrity_loop)
+    if settings.report_recurrence_enabled:
+        loops.append(recurring_incident_loop)
     loops += [journey_purge_loop, hotspot_refresh_loop]
     # Keep a reference to every task: the event loop holds only weak ones, so
     # an unreferenced background task can be garbage-collected mid-run.
@@ -121,6 +125,7 @@ def create_app() -> FastAPI:
         location_router,
         reports_router,
         authority_router,
+        recurrence_router,
         support_resources_router,
     ):
         application.include_router(router)

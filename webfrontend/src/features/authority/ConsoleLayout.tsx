@@ -15,6 +15,7 @@ const tabs = [
   { to: '/console/cases', key: 'tabs.queue', icon: ClipboardList },
   { to: '/console/map', key: 'tabs.map', icon: MapIcon },
   { to: '/console/actions', key: 'tabs.log', icon: History },
+  { to: '/console/patterns', key: 'patterns.title', icon: ClipboardList },
 ] as const
 
 function Console({ officer }: { officer: Officer }) {

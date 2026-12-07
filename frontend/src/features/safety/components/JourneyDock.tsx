@@ -17,11 +17,13 @@ interface JourneyDockProps {
   contact: EmergencyContact | null;
   // The route options, tucked under the live card until it is dragged up.
   routes?: ReactNode;
+  // Plan again from where she is, when an area is coming up.
+  onReroute?: () => void;
 }
 
 // The fixed foot of the screen during a journey. Only the live card shows;
 // dragging it up (or tapping its handle) brings the route options with it.
-export function JourneyDock({ journey, destinationLabel, contact, routes = null }: JourneyDockProps) {
+export function JourneyDock({ journey, destinationLabel, contact, routes = null, onReroute }: JourneyDockProps) {
   const { t } = useTranslation('safety');
   const [open, setOpen] = useState(false);
   const show = useMemo(() => (next: boolean) => {
@@ -45,6 +47,7 @@ export function JourneyDock({ journey, destinationLabel, contact, routes = null 
           journey={journey}
           destinationLabel={destinationLabel}
           contact={contact}
+          onReroute={onReroute}
           handle={expandable ? (
             <TouchableRipple onPress={() => show(!open)} accessibilityRole="button" hitSlop={8}
               accessibilityState={{ expanded: open }} testID="route-handle"

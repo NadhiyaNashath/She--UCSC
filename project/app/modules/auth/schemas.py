@@ -41,11 +41,16 @@ class SignupRequest(BaseModel):
         return self
 
 
-class SignupResponse(BaseModel):
+class AccountResponse(BaseModel):
     id: UUID
     email: str
 
 
-class MeResponse(SignupResponse):
+class SignupResponse(AccountResponse):
+    # True when the user must enter the emailed code before logging in.
+    email_confirmation_required: bool = False
+
+
+class MeResponse(AccountResponse):
     role: str
     country: str

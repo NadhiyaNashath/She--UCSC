@@ -22,6 +22,10 @@ import type {
 } from '../../../services/contracts';
 import { useAuth } from '../../account/authContext';
 import { journeyMemory, type JourneySnapshot } from '../storage/journeyMemory';
+import { closestOnRoute, haversineM } from '../utils/approach';
+import { useApproachWarnings } from './useApproachWarnings';
+
+export { haversineM };
 
 export interface JourneyDestination {
   label: string;
@@ -42,9 +46,8 @@ export type ArrivalState = 'none' | 'asking' | 'kept' | 'confirmed' | 'unanswere
 // Asked again if there is no answer; the same hour after which the link stops.
 export const ARRIVAL_REMINDER_MS = 3 * 60_000;
 export const ARRIVAL_TIMEOUT_MS = 60 * 60_000;
-const KEEP_AWAKE_TAG = 'safestep-sharing';
+const KEEP_AWAKE_TAG = 'safestep-journey';
 
-const EARTH_RADIUS_M = 6_371_000;
 // Arrival ends the sharing, so it takes being close and knowing it: the same
 // distance and accuracy the server asks for.
 const ARRIVAL_RADIUS_M = 30;
@@ -58,15 +61,6 @@ const HEARTBEAT_MS = 60_000;
 
 const isLive = (share: ShareSession) => Date.parse(share.expiresAt) > Date.now();
 
-export function haversineM(a: Coordinate, b: Coordinate): number {
-  const toRad = (deg: number) => (deg * Math.PI) / 180;
-  const dLat = toRad(b.latitude - a.latitude);
-  const dLon = toRad(b.longitude - a.longitude);
-  const h = Math.sin(dLat / 2) ** 2
-    + Math.cos(toRad(a.latitude)) * Math.cos(toRad(b.latitude)) * Math.sin(dLon / 2) ** 2;
-  return 2 * EARTH_RADIUS_M * Math.asin(Math.sqrt(h));
-}
-
 export function hasArrived(position: Coordinate, accuracyMeters: number | null, destination: Coordinate): boolean {
   return (accuracyMeters === null || accuracyMeters <= MAX_ARRIVAL_ACCURACY_M)
     && haversineM(position, destination) <= ARRIVAL_RADIUS_M;
@@ -77,26 +71,9 @@ export function hasArrived(position: Coordinate, accuracyMeters: number | null, 
 // as it is travelled instead of jumping from corner to corner.
 export function remainingAlong(route: Pick<Route, 'geometry'>, position: Coordinate): number {
   const points = route.geometry;
-  // Flat coordinates around the position: accurate enough over a street.
-  const scale = Math.cos((position.latitude * Math.PI) / 180);
-  const flat = (point: Coordinate) => ({
-    x: (point.longitude - position.longitude) * scale, y: point.latitude - position.latitude,
-  });
-  let best = Infinity;
-  let stretch = 0;
-  let share = 0;
-  for (let i = 0; i < points.length - 1; i += 1) {
-    const a = flat(points[i]);
-    const b = flat(points[i + 1]);
-    const dx = b.x - a.x;
-    const dy = b.y - a.y;
-    const length = dx * dx + dy * dy;
-    // How far along this stretch the closest place is, from 0 to 1.
-    const along = length === 0 ? 0 : Math.min(1, Math.max(0, -(a.x * dx + a.y * dy) / length));
-    const away = Math.hypot(a.x + along * dx, a.y + along * dy);
-    if (away < best) { best = away; stretch = i; share = along; }
-  }
-  if (points.length < 2) return 0;
+  const spot = closestOnRoute(points, position);
+  if (!spot) return 0;
+  const { stretch, share } = spot;
   let total = haversineM(points[stretch], points[stretch + 1]) * (1 - share);
   for (let i = stretch + 1; i < points.length - 1; i += 1) total += haversineM(points[i], points[i + 1]);
   return total;
@@ -111,6 +88,9 @@ export function remainingAlong(route: Pick<Route, 'geometry'>, position: Coordin
  * journey ends. At the destination she is asked to confirm; sharing never ends
  * on a guess. The journey in progress is remembered on the phone, so it can be
  * resumed or stopped after the app was closed.
+ *
+ * Reported areas are mentioned as they come up, before she is in one. With
+ * watch() there is no route or destination: "ahead" is the way she is moving.
  */
 export function useLiveJourney(route: Route | null, destination: JourneyDestination | null,
   travelMode: TravelMode, areas: Hotspot[]) {
@@ -139,6 +119,8 @@ export function useLiveJourney(route: Route | null, destination: JourneyDestinat
   const [activeRoute, setActiveRoute] = useState<FollowedRoute | null>(null);
   const [activeDestination, setActiveDestination] = useState<JourneyDestination | null>(null);
   const [activeMode, setActiveMode] = useState<TravelMode>(travelMode);
+  // Watching around her: following with no route or destination.
+  const [watching, setWatching] = useState(false);
 
   const lastSent = useRef(0);
   const following = useRef(false);
@@ -265,6 +247,7 @@ export function useLiveJourney(route: Route | null, destination: JourneyDestinat
     mode: TravelMode) => {
     following.current = true;
     targetRef.current = nextDestination;
+    setWatching(false);
     setActive(true);
     setActiveRoute(nextRoute);
     setActiveDestination(nextDestination);
@@ -299,6 +282,25 @@ export function useLiveJourney(route: Route | null, destination: JourneyDestinat
     begin(route, destination, travelMode);
   }, [begin, deleteSaved, destination, interrupted, permitted, route, setArrival, travelMode]);
 
+  // "Watch around me": no plan needed. Nothing is saved or sent; there is no
+  // destination to arrive at, and nothing to share.
+  const watch = useCallback(async () => {
+    if (following.current) return;
+    setStatus('starting');
+    setShareProblem(null);
+    setArrival('none');
+    if (!(await permitted())) return;
+    following.current = true;
+    targetRef.current = null;
+    startedAt.current = Date.now();
+    setWatching(true);
+    setActive(true);
+    setActiveRoute(null);
+    setActiveDestination(null);
+    setActiveMode(travelMode);
+    setStatus('locating');
+  }, [permitted, setArrival, travelMode]);
+
   const stop = useCallback(async () => {
     // The shared journey is removed first: if that fails she must know her
     // contact's link is still on, so nothing is cleared.
@@ -311,7 +313,7 @@ export function useLiveJourney(route: Route | null, destination: JourneyDestinat
     // position is gone and the notice expires by itself.
     forgetShare();
     setActive(false); setSharing(false); setShareProblem(null); setArrivalSharedUntil(null); setArrival('none');
-    setInterrupted(null); setActiveRoute(null); setActiveDestination(null);
+    setInterrupted(null); setActiveRoute(null); setActiveDestination(null); setWatching(false);
     setPosition(null); setAccuracy(null); setStatus('idle');
     await journeyMemory.clear();
   }, [clearTimers, deleteSaved, forgetShare, interrupted, setArrival]);
@@ -370,13 +372,14 @@ export function useLiveJourney(route: Route | null, destination: JourneyDestinat
     });
   }, [active, activeDestination, activeMode, activeRoute, arrival, share, user?.id]);
 
-  // While shared, the screen stays on: a locked phone sends nothing.
-  const shareId = share?.id;
+  // During a journey the screen stays on: a locked phone neither sends her
+  // position nor tells her about an area coming up.
   useEffect(() => {
-    if (!shareId) return undefined;
+    if (!active) return undefined;
     void activateKeepAwakeAsync(KEEP_AWAKE_TAG).catch(() => undefined);
     return () => { void Promise.resolve(deactivateKeepAwake(KEEP_AWAKE_TAG)).catch(() => undefined); };
-  }, [shareId]);
+  }, [active]);
+  const shareId = share?.id;
 
   // Standing still produces no GPS ticks, so a fresh fix is taken now and then:
   // otherwise the contact would be told the position is old.
@@ -482,8 +485,12 @@ export function useLiveJourney(route: Route | null, destination: JourneyDestinat
   // No reminder may fire after the screen is gone.
   useEffect(() => () => clearTimers(), [clearTimers]);
 
-  const followed: FollowedRoute | null = activeRoute ?? route;
-  const target = activeDestination ?? destination;
+  const followed: FollowedRoute | null = watching ? null : activeRoute ?? route;
+  const target = watching ? null : activeDestination ?? destination;
+  const approach = useApproachWarnings({
+    active, position, accuracyMeters, travelMode: activeMode, areas,
+    routePoints: active && !watching ? activeRoute?.geometry ?? null : null,
+  });
   const remainingMeters = followed && position ? remainingAlong(followed, position) : null;
   const totalMeters = followed ? Math.max(1, followed.distanceMeters) : 1;
   const remainingSeconds = remainingMeters === null || !followed
@@ -498,6 +505,8 @@ export function useLiveJourney(route: Route | null, destination: JourneyDestinat
     arrival,
     arrivalSharedUntil,
     interrupted,
+    watching,
+    watch,
     resume,
     confirmArrival,
     keepSharing,
@@ -517,6 +526,9 @@ export function useLiveJourney(route: Route | null, destination: JourneyDestinat
     arrived,
     // Named rather than counted: "you are in a reported area" is the useful sentence.
     insideAreas: position ? areas.filter((area) => haversineM(position, area.center) <= area.radiusM) : [],
+    // Areas coming up, nearest first, each with the distance to its edge.
+    approaching: approach.ahead,
+    dismissApproach: approach.dismiss,
     share,
     sharing,
     shareProblem,

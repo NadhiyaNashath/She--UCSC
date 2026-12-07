@@ -6,8 +6,8 @@ import { env } from '../../config/env';
 import { ApiError } from '../api/ApiError';
 import { createApiClient } from '../api/client';
 import type { AuthService, User } from '../contracts';
-import { registrationSchema, signupResponseSchema } from '../contracts/account';
-import { toAuthError, toSignupError } from './errors';
+import { registrationSchema, signupResponseSchema, verifyEmailSchema } from '../contracts/account';
+import { toAuthError, toEmailCodeError, toSignupError } from './errors';
 import { assertStorageHealthy, subscribeStorageErrors } from './secureStorage';
 import { getSupabaseClient } from './supabaseClient';
 
@@ -62,6 +62,51 @@ async function requireTraveller(session: Session) {
   throw error;
 }
 
+type SessionResult = { data: { session: Session | null }; error: unknown };
+
+// Shared by password login and email-code confirmation. `prepare` validates input
+// (throwing a safe ApiError); `start` asks Supabase for a session.
+async function establishSession<T>(
+  prepare: () => T,
+  start: (client: ReturnType<typeof getSupabaseClient>, value: T) => Promise<SessionResult>,
+  mapError: (error: unknown) => ApiError,
+): Promise<User> {
+  const operation = ++revision;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const value = prepare();
+    const client = getSupabaseClient();
+    // The SDK persists before resolving. Gate its events and serialize mutations
+    // so a late timed-out success is cleaned up before a newer login starts.
+    const attempt = serialize(async () => {
+      if (operation !== revision) throw new ApiError('cancelled', 'Authentication was interrupted.');
+      installing = true;
+      try {
+        const { data, error } = await start(client, value);
+        assertStorageHealthy();
+        if (error) throw error;
+        if (operation !== revision) {
+          await signOutLocally();
+          throw new ApiError('cancelled', 'Authentication was interrupted.');
+        }
+        if (!validSession(data.session)) throw new ApiError('unauthorized', 'No valid authenticated session was returned.');
+        await requireTraveller(data.session);
+        const user = mapUser(data.session.user);
+        for (const listener of listeners) listener(user);
+        return user;
+      } finally { installing = false; }
+    });
+    const timeout = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => {
+        if (operation === revision) revision++;
+        reject(new ApiError('timeout', 'auth.errors.network'));
+      }, 30_000);
+    });
+    return await Promise.race([attempt, timeout]);
+  } catch (error) { throw mapError(error); }
+  finally { if (timer !== undefined) clearTimeout(timer); }
+}
+
 export const supabaseAuth: AuthService = {
   async getSession() {
     const operation = revision;
@@ -92,42 +137,31 @@ export const supabaseAuth: AuthService = {
     // Session establishment is handled by the screen in the subsequent UI step.
     return null;
   },
-  async logIn(input) {
-    const operation = ++revision;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    try {
+  logIn(input) {
+    return establishSession(() => {
       const parsed = loginSchema.safeParse(input);
       if (!parsed.success) throw new ApiError('validation', 'Check your email and password.', 422);
-      const client = getSupabaseClient();
-      // The SDK persists before resolving. Gate its events and serialize mutations
-      // so a late timed-out success is cleaned up before a newer login starts.
-      const attempt = serialize(async () => {
-        if (operation !== revision) throw new ApiError('cancelled', 'Authentication was interrupted.');
-        installing = true;
-        try {
-          const { data, error } = await client.auth.signInWithPassword(parsed.data);
-          assertStorageHealthy();
-          if (error) throw error;
-          if (operation !== revision) {
-            await signOutLocally();
-            throw new ApiError('cancelled', 'Authentication was interrupted.');
-          }
-          if (!validSession(data.session)) throw new ApiError('unauthorized', 'No valid authenticated session was returned.');
-          await requireTraveller(data.session);
-          const user = mapUser(data.session.user);
-          for (const listener of listeners) listener(user);
-          return user;
-        } finally { installing = false; }
-      });
-      const timeout = new Promise<never>((_resolve, reject) => {
-        timer = setTimeout(() => {
-          if (operation === revision) revision++;
-          reject(new ApiError('timeout', 'auth.errors.network'));
-        }, 30_000);
-      });
-      return await Promise.race([attempt, timeout]);
-    } catch (error) { throw toAuthError(error); }
-    finally { if (timer !== undefined) clearTimeout(timer); }
+      return parsed.data;
+    }, (client, credentials) => client.auth.signInWithPassword(credentials), toAuthError);
+  },
+  verifyEmail(input) {
+    return establishSession(() => {
+      const parsed = verifyEmailSchema.safeParse(input);
+      if (!parsed.success) throw new ApiError('validation', 'auth.errors.code', 422);
+      return parsed.data;
+    }, (client, { email, code }) => client.auth.verifyOtp({ email, token: code, type: 'email' }), toEmailCodeError);
+  },
+  async resendEmailCode(email) {
+    const parsed = verifyEmailSchema.shape.email.safeParse(email);
+    if (!parsed.success) throw new ApiError('validation', 'auth.errors.email', 422);
+    try {
+      const { error } = await getSupabaseClient().auth.resend({ type: 'signup', email: parsed.data });
+      if (error) throw error;
+    } catch (error) {
+      const mapped = toEmailCodeError(error);
+      // There is no code to be wrong here: report anything else as a generic failure.
+      throw mapped.kind === 'validation' ? new ApiError('http', 'auth.errors.generic', mapped.status) : mapped;
+    }
   },
   async logOut() {
     const operation = ++revision;

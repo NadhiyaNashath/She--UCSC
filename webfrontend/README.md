@@ -13,6 +13,7 @@ React 19, Vite, TypeScript, Tailwind CSS 4, react-i18next (English, Sinhala, Tam
 | Officer login (`/login`) | Done: Supabase Auth, officer role only, confirmed with `GET /auth/me` |
 | Console: case queue and case detail (`/console/cases`) | Done. Real data by default (`api` mode, the [authority API](../project/docs/authority-api.md)); `mock` shows fictional sample cases |
 | Console: hotspot map (`/console/map`) | Done, as above. In `api` mode it shows the same published areas as the mobile Safety Map |
+| Recurring incidents (`/console/patterns`) | Officers review grouped events in their jurisdiction and can confirm a pattern for an area warning. [Setup and manual test](../project/docs/recurring-incidents.md) |
 | Console: actions with reasons, action log (`/console/actions`) | Done. Stored in `api` mode once migration 015 is applied; kept in memory in sample mode |
 
 ## Run it

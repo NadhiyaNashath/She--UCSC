@@ -114,7 +114,14 @@ routing tool output (times, distances, exposure facts)  ||  Integrity: corridor 
 
 **Overdue.** A shared journey not yet at its destination is overdue from the expected time plus half of it, and at least 15 minutes more (`overdue_at` in `service.py`; generous, because walking times can be estimates). The server works it out, so it shows even if her phone stops sending: `GET /track/{token}` returns `overdue: true` and `call_suggested: true`, and the tracking page says "They have not arrived by the expected time. If you are unsure, call them." Her app hears it with the next position it sends (`overdue` on the journey response) and says her contact's page now suggests calling her. It is counted from when sharing started, with the whole route's time, so it errs late rather than early. Limits: only while sharing (the journey is saved on the server only then); a link ends at the journey's time plus an hour (4 hours at most), so on a very long journey the link can end first; the contact is told on the page, not by SMS (an automatic SMS needs a provider). An arrival is never overdue.
 
-**On the phone.** The app asks "You've arrived. Stop sharing?", vibrates again after 3 minutes, and stops sharing after an hour without claiming an arrival. If End journey or Stop sharing cannot reach the server, the app says the link is still on. The journey in progress is kept in encrypted device storage, so after the app is closed it offers Resume, Stop sharing or End. While sharing, the screen is kept awake and a fresh position is sent at least every minute. Nothing is sent while the app is closed or in the background.
+**On the phone.** The app asks "You've arrived. Stop sharing?", vibrates again after 3 minutes, and stops sharing after an hour without claiming an arrival. If End journey or Stop sharing cannot reach the server, the app says the link is still on. The journey in progress is kept in encrypted device storage, so after the app is closed it offers Resume, Stop sharing or End. The screen is kept awake for the whole journey, and while sharing a fresh position is sent at least every minute. Nothing is sent while the app is closed or in the background.
+
+**Before a reported area.** The phone mentions an area before she is in it, using only the route and areas it already holds, so nothing new is sent to the server (`utils/approach.ts`, `hooks/useApproachWarnings.ts`).
+- **On the route:** it looks ahead along the line, 300 m on foot or 1 km by car, for areas the route enters, and gives the distance along the route to the edge. An area beside the road that the route does not enter is not mentioned.
+- **Off the route or with no route:** more than 60 m from the line, or in **Watch around me** (following with no destination; nothing is saved or shared), "ahead" is her direction of travel from recent fixes. An area is mentioned if it is within the look-ahead and either within 45° of that direction or across her straight path, or if it is within 100 m whatever the direction.
+- **Once per area:** two short vibrations as it comes up, and one longer one on entering, after which "You are in a reported area" shows as before. An area is forgotten only 100 m beyond the look-ahead, so GPS jitter at the edge does not repeat it. Fixes less accurate than 100 m are not used.
+- **What she can do:** Find another way (ends an unshared journey and compares routes again from her position to the same destination), Share my trip, or OK (hides that area until it is behind her).
+- **Limits:** the warnings use the areas on the map, so they follow the time-of-day filter. They work only with the app open; there are no lock-screen alerts, which would need background location (off). There is no separate "you left your route" alert.
 
 | Endpoint | Who | What |
 |---|---|---|
@@ -160,7 +167,7 @@ Replay works while the advice row is kept (until it expires).
 | `screens/SafetyMapScreen.tsx` | Composition |
 | `components/JourneyPlanner.tsx`, `PlaceSearchField.tsx` | From/To search (debounced; "search unavailable" distinct from "no results"), walk/drive |
 | `components/TimeSelect.tsx`, `ExtraTimeSelect.tsx` | One row in the planner: the time of day (chosen from a sheet) and three buttons for the most extra time |
-| `components/StartJourneyButton.tsx` | Starts the chosen route from the map's bottom corner |
+| `components/StartJourneyButton.tsx` | Starts the chosen route from the map's bottom corner; before any routes are compared, **Watch around me** in the same place |
 | `components/TripOptions.tsx`, `OptionTile.tsx` | Under the map, when it matters: the longer route, or the way back |
 | `components/RouteTray.tsx`, `RouteCarousel.tsx` | Route cards fixed at the foot of the screen (Suggested badge); during a journey they are tucked under the live card, shown by dragging it up (`JourneyDock.tsx`) |
 | `components/AdviceText.tsx`, `utils/adviceText.ts` | The advice as a main message and points, with figures and route names in bold; text without line breaks is split into sentences |
@@ -168,7 +175,8 @@ Replay works while the advice row is kept (until it expires).
 | `components/ExposedRouteSupport.tsx`, `utils/quieterTime.ts` | When every route is exposed: folded card that opens to another time of day with clearly fewer reports |
 | `components/MapLabels.tsx` (`HelpPointPin`), `RouteTray.tsx` | Police station pins on the map for the chosen route; "N police stations nearby" on each route card |
 | `components/SafetyMapCanvas.tsx` | Areas, labels, routes, **moving position dot** with accuracy ring, camera follow, opens framed on areas |
-| `components/JourneyPanel.tsx`, `hooks/useLiveJourney.ts` | Start/end, time and distance left, "you are in a reported area", share to the primary emergency contact (SMS draft) or the share sheet (a filled navy bar, so it is easy to find), stop sharing, arrival question, "you are later than expected" when the server says she is overdue, resume after the app was closed |
+| `components/JourneyPanel.tsx`, `hooks/useLiveJourney.ts` | Start/end, time and distance left, "reported area ahead" with its actions, "you are in a reported area", share to the primary emergency contact (SMS draft) or the share sheet (a filled navy bar, so it is easy to find), stop sharing, arrival question, "you are later than expected" when the server says she is overdue, resume after the app was closed |
+| `utils/approach.ts`, `hooks/useApproachWarnings.ts` | Which areas are coming up (along the route, or by direction of travel), once per area, with the vibrations |
 | `storage/journeyMemory.ts` | The journey in progress, encrypted on the device |
 | `hooks/useRouteAdvice.ts` | Polls advice (capped at ~1 minute) |
 

@@ -62,7 +62,7 @@ beforeEach(async () => {
   await i18n.changeLanguage('en');
   jest.mocked(useAuth).mockReturnValue({
     user: { id: 'owner-a', name: 'Fictional user', email: 'fictional@example.invalid' },
-    status: 'ready', error: null, requestLogin: jest.fn(), logIn: jest.fn(), signUp: jest.fn(), logOut: jest.fn(),
+    status: 'ready', error: null, requestLogin: jest.fn(), logIn: jest.fn(), signUp: jest.fn(), verifyEmail: jest.fn(), resendEmailCode: jest.fn(), logOut: jest.fn(),
   });
   load = jest.spyOn(testServices.reports, 'getReportFollowups');
   answer = jest.spyOn(testServices.reports, 'answerReportFollowups');
